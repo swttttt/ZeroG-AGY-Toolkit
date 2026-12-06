@@ -1,0 +1,10 @@
+# Every text file is stored and checked out with LF line endings (the shell scripts need it;
+# PowerShell 5.1 and 7 read LF scripts fine).
+* text=auto eol=lf
+*.sh text eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.zip binary
+*.woff2 binary

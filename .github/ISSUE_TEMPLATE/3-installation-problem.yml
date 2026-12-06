@@ -1,0 +1,50 @@
+name: Installation problem
+description: Installing or uninstalling ZeroG failed or behaved unexpectedly.
+title: "[Install] "
+labels: [installation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check [TROUBLESHOOTING.md](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/main/docs/TROUBLESHOOTING.md) first.
+  - type: dropdown
+    id: os
+    attributes:
+      label: System
+      options: [Windows 11, Windows 10, macOS (Apple Silicon), macOS (Intel), Linux, WSL2 — Antigravity on Windows, WSL2 — Antigravity inside WSL, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: method
+    attributes:
+      label: How you installed
+      options: [Release package + install.ps1, Release package + install.sh, From source, An agent installed it (INSTALL_AGENT.md), Other]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ZeroG version you installed (and the one installed before, if any)
+      placeholder: "0.4.0 (over 0.3.2)"
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and full output
+      description: The exact command you ran and everything it printed.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Doctor output
+      description: "`install.ps1 -Doctor` or `./install.sh --doctor`"
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else

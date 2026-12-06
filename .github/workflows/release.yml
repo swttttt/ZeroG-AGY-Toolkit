@@ -1,0 +1,105 @@
+name: Release
+
+# Only a version tag (vX.Y.Z or vX.Y.Z-beta.N) makes a release. Ordinary commits never do, so
+# they never reach the in-app updater: it reads published GitHub Releases and nothing else.
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: test · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: true
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint --release
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: node scripts/smoke.mjs
+      - run: node scripts/e2e-update.mjs
+
+  publish:
+    name: publish
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: The tag, the version and the repository agree
+        id: version
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          version="$(node -p "require('./package.json').version")"
+          repo="$(node -p "require('./package.json').repository.url.replace(/^git\+/, '').replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, '')")"
+          if [ "$tag" != "v$version" ]; then echo "::error::tag $tag does not match package.json version $version"; exit 1; fi
+          if [ "$repo" != "$GITHUB_REPOSITORY" ]; then echo "::error::package.json points updates at $repo, this is $GITHUB_REPOSITORY"; exit 1; fi
+          # Releases come from main only.
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then echo "::error::$tag is not on main"; exit 1; fi
+          case "$version" in *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;; *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;; esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "::error::release $tag exists already; a published release is never replaced"; exit 1; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Build, package, checksum and sign
+        run: pnpm release
+        env:
+          # Public key built into the updater (repository variable), private key for the signature (secret).
+          # Both empty: the release is checked by SHA-256 only, and the updater says so.
+          ZEROG_UPDATE_PUBKEY: ${{ vars.ZEROG_UPDATE_PUBKEY }}
+          ZEROG_SIGNING_KEY: ${{ secrets.ZEROG_SIGNING_KEY }}
+
+      - name: Release notes from CHANGELOG.md
+        run: node scripts/release-notes.mjs "${{ steps.version.outputs.version }}" > "$RUNNER_TEMP/notes.md"
+
+      - name: Publish the GitHub release
+        run: |
+          files=(release/ZeroG-AGY-Toolkit-v*-universal.zip release/SHA256SUMS.txt release/release.json)
+          if [ -f release/SHA256SUMS.txt.sig ]; then files+=(release/SHA256SUMS.txt.sig); fi
+          flags=()
+          if [ "${{ steps.version.outputs.prerelease }}" = "true" ]; then flags+=(--prerelease); else flags+=(--latest); fi
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+            --title "ZeroG-AGY-Toolkit $GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --verify-tag "${flags[@]}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Check what was published
+        run: |
+          gh release view "$GITHUB_REF_NAME" --json assets,isPrerelease,isDraft --jq '{draft: .isDraft, prerelease: .isPrerelease, assets: [.assets[].name]}'
+          mkdir -p "$RUNNER_TEMP/check" && cd "$RUNNER_TEMP/check"
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
+          sha256sum -c SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ github.token }}

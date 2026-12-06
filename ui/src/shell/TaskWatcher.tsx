@@ -1,0 +1,49 @@
+import { useEffect, useRef } from 'react';
+import type { AgentsResponse } from '../../../src/shared/api';
+import { useI18n } from '../i18n';
+import { usePrefs } from '../lib/prefs';
+import { useResource } from '../lib/resource';
+import { navigate } from '../lib/router';
+import { taskNotices, taskSnapshot, type TaskSnapshot } from '../lib/task-notices';
+import { useToast } from '../lib/toast';
+
+// The Task Center's default window, so both share one cached request.
+const KEY = '/api/agents?hours=24';
+const POLL_MS = 10_000;
+
+/**
+ * Tells the user when one of Antigravity's own tasks changes state while
+ * ZeroG is open: it starts waiting for approval, it stops running, or a
+ * background task ends. The first poll is a baseline and never notifies.
+ * Polling pauses while the panel is hidden, so whatever changed meanwhile is
+ * reported when the user comes back.
+ */
+export function TaskWatcher() {
+  const { t } = useI18n();
+  const { settings } = usePrefs();
+  const toast = useToast();
+  const mode = settings.taskNotify;
+  const res = useResource<AgentsResponse>(mode === 'off' ? null : KEY, { pollMs: POLL_MS, maxAgeMs: POLL_MS });
+  const seen = useRef<TaskSnapshot | null>(null);
+
+  useEffect(() => {
+    if (mode === 'off') seen.current = null;
+  }, [mode]);
+
+  useEffect(() => {
+    const data = res.data;
+    if (!data || mode === 'off') return;
+    const next = taskSnapshot(data);
+    const prev = seen.current;
+    seen.current = next;
+    if (!prev) return;
+    for (const n of taskNotices(prev, data, next, mode)) {
+      const action = { label: t('tasks.open'), onClick: () => navigate('tasks', { id: n.sessionId }) };
+      if (n.kind === 'waiting') toast(t('tasks.notifyWaiting', { title: n.title }), 'warn', action);
+      else if (n.kind === 'done') toast(t('tasks.notifyDone', { title: n.title }), n.failed ? 'warn' : 'ok', action);
+      else toast(t('tasks.notifyBackgroundDone', { title: n.title }), 'ok', action);
+    }
+  }, [res.data, mode, t, toast]);
+
+  return null;
+}

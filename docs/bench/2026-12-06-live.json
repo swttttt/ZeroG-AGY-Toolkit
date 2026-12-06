@@ -1,0 +1,85 @@
+{
+  "tool": "ZeroG-AGY Toolkit 0.3.0",
+  "mode": "running server",
+  "node": "v22.23.5",
+  "platform": "win32-x64",
+  "at": "2026-12-06T07:20:36.087Z",
+  "memoryAfterWarmup": {
+    "rssMb": 78.9,
+    "heapMb": 26.1
+  },
+  "latency": {
+    "/api/meta": {
+      "status": 200,
+      "n": 10,
+      "p50": 0.99,
+      "p95": 1.26,
+      "max": 1.26
+    },
+    "/api/host": {
+      "status": 200,
+      "n": 10,
+      "p50": 0.32,
+      "p95": 0.55,
+      "max": 0.55
+    },
+    "/api/sessions": {
+      "status": 200,
+      "n": 10,
+      "p50": 0.44,
+      "p95": 0.59,
+      "max": 0.59
+    },
+    "/api/usage?days=30": {
+      "status": 200,
+      "n": 10,
+      "p50": 3.54,
+      "p95": 4.47,
+      "max": 4.47
+    },
+    "/api/quota": {
+      "status": 200,
+      "n": 10,
+      "p50": 0.76,
+      "p95": 1.15,
+      "max": 1.15
+    },
+    "/api/agents": {
+      "status": 200,
+      "n": 10,
+      "p50": 0.62,
+      "p95": 0.96,
+      "max": 0.96
+    },
+    "/api/attention": {
+      "status": 200,
+      "n": 10,
+      "p50": 24.25,
+      "p95": 25.93,
+      "max": 25.93
+    },
+    "/api/diagnostics": {
+      "status": 200,
+      "n": 10,
+      "p50": 15.21,
+      "p95": 18.89,
+      "max": 18.89
+    }
+  },
+  "underLoad": {
+    "requests": 80,
+    "cpuMs": 219,
+    "cpuPctOfOneCore": 47.31
+  },
+  "memoryAfterLoad": {
+    "rssMb": 85.1,
+    "heapMb": 24.9
+  },
+  "idle": {
+    "seconds": 30,
+    "cpuMs": 124,
+    "cpuPctOfOneCore": 0.41,
+    "rssMb": 86.5,
+    "heapMb": 24
+  }
+}

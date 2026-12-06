@@ -1,0 +1,255 @@
+import { createServer, type Server } from 'node:http';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AutoShortcuts } from '../src/native/auto';
+import { NativeBridge, runtimeConfig } from '../src/native/bridge';
+import { isHubPage, portFileCandidates, probeEndpoint, readDevtoolsPort, safePath, type CdpTarget } from '../src/native/devtools';
+import { NATIVE_TRANSLATION_LOCALES, translationFor } from '../src/native/i18n';
+import { ZH_CN_BASE } from '../src/native/i18n/zh-cn-dict';
+import { ZH_CN_TEMPLATES } from '../src/native/i18n/templates';
+import { registerNativeRoutes } from '../src/native/routes';
+import { ShortcutManager } from '../src/native/launch';
+import { ActionLog } from '../src/server/store/actions';
+import { DEFAULT_SETTINGS, SettingsStore } from '../src/server/store/settings';
+import type { Handler } from '../src/server/http';
+import type { NativeAction, Settings } from '../src/shared/api';
+
+const quiet = { info() {}, warn() {}, error() {}, debug() {}, recent: () => [] } as never;
+
+describe('devtools discovery', () => {
+  it('knows where each platform writes DevToolsActivePort', () => {
+    expect(portFileCandidates({ APPDATA: 'C:\\Users\\u\\AppData\\Roaming' }, 'win32', 'C:\\Users\\u')[0]).toBe(join('C:\\Users\\u\\AppData\\Roaming', 'Antigravity', 'DevToolsActivePort'));
+    expect(portFileCandidates({}, 'darwin', '/Users/u')[0]).toBe(join('/Users/u', 'Library', 'Application Support', 'Antigravity', 'DevToolsActivePort'));
+    expect(portFileCandidates({ XDG_CONFIG_HOME: '/x' }, 'linux', '/home/u')[0]).toBe(join('/x', 'Antigravity', 'DevToolsActivePort'));
+    expect(portFileCandidates({ ORBITX_DEVTOOLS_PORT_FILE: '/o/p' }, 'linux', '/home/u')[0]).toBe('/o/p');
+  });
+
+  it('reads the port from the first line and rejects junk', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'orbitx-port-'));
+    try {
+      const good = join(dir, 'good');
+      const bad = join(dir, 'bad');
+      await writeFile(good, '4878\n/devtools/browser/abc\n');
+      await writeFile(bad, 'not a port\n');
+      expect(await readDevtoolsPort([join(dir, 'missing'), good])).toBe(4878);
+      expect(await readDevtoolsPort([bad])).toBeNull();
+      expect(await readDevtoolsPort([join(dir, 'missing')])).toBeNull();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('only accepts the Antigravity window on the same loopback port', () => {
+    const t = (over: Partial<CdpTarget>): CdpTarget => ({ id: '1', type: 'page', title: 'Antigravity', url: 'https://127.0.0.1:4881/', webSocketDebuggerUrl: 'ws://127.0.0.1:4878/devtools/page/1', ...over });
+    expect(isHubPage(t({}), 4878)).toBe(true);
+    expect(isHubPage(t({ url: 'https://127.0.0.1:4881/c/abc' }), 4878)).toBe(true);
+    expect(isHubPage(t({ type: 'iframe' }), 4878)).toBe(false);
+    expect(isHubPage(t({ url: 'plugin://orbitx--hub-1/?token=x' }), 4878)).toBe(false);
+    expect(isHubPage(t({ url: 'https://evil.example/' }), 4878)).toBe(false);
+    expect(isHubPage(t({ webSocketDebuggerUrl: 'ws://10.0.0.2:4878/devtools/page/1' }), 4878)).toBe(false);
+    expect(isHubPage(t({ webSocketDebuggerUrl: 'ws://127.0.0.1:9999/devtools/page/1' }), 4878)).toBe(false);
+    expect(isHubPage(t({ webSocketDebuggerUrl: undefined }), 4878)).toBe(false);
+  });
+
+  it('drops tokens and conversation ids from page paths', () => {
+    expect(safePath('https://127.0.0.1:4881/c/0b9f-1?token=secret#x')).toBe('/c/…');
+    expect(safePath('https://127.0.0.1:4881/customizations?x=1')).toBe('/customizations');
+    expect(safePath('nonsense')).toBe('');
+  });
+
+  describe('endpoint probe', () => {
+    let server: Server;
+    let port = 0;
+    let ua = '';
+    beforeAll(async () => {
+      server = createServer((req, res) => {
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify(req.url === '/json/version' ? { Browser: 'Chrome/152.0', 'User-Agent': ua } : []));
+      });
+      await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+      port = (server.address() as { port: number }).port;
+    });
+    afterAll(() => new Promise<void>((r) => server.close(() => r())));
+
+    it('confirms Antigravity by its user agent', async () => {
+      ua = 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Antigravity/2.38.0 Chrome/152.0.0.0 Electron/44.9.1 Safari/537.36';
+      expect(await probeEndpoint(port)).toEqual({ state: 'ok', port, browser: 'Antigravity/2.38.0 Chrome/152.0.0.0' });
+    });
+
+    it('refuses a port that belongs to another program', async () => {
+      ua = 'Mozilla/5.0 Chrome/152.0.0.0 Safari/537.36';
+      expect((await probeEndpoint(port)).state).toBe('foreign');
+    });
+
+    it('reports missing and unreachable ports', async () => {
+      expect((await probeEndpoint(null)).state).toBe('missing');
+      const closed = createServer();
+      await new Promise<void>((r) => closed.listen(0, '127.0.0.1', r));
+      const dead = (closed.address() as { port: number }).port;
+      await new Promise<void>((r) => closed.close(() => r()));
+      expect((await probeEndpoint(dead, 500)).state).toBe('unreachable');
+    });
+  });
+});
+
+describe('native translation tables', () => {
+  it('exist for Simplified and Traditional Chinese only', () => {
+    expect(NATIVE_TRANSLATION_LOCALES).toEqual(['zh-CN', 'zh-TW']);
+    expect(translationFor('en')).toBeNull();
+    expect(translationFor('ja')).toBeNull();
+    const cn = translationFor('zh-CN')!;
+    const tw = translationFor('zh-TW')!;
+    expect(Object.keys(cn.dict).length).toBeGreaterThan(700);
+    expect(Object.keys(tw.dict)).toEqual(Object.keys(cn.dict));
+    expect(tw.templates.length).toBe(cn.templates.length);
+    expect(translationFor('zh-CN')).toBe(cn);
+  });
+
+  it('every template compiles, has its groups, and nothing maps to itself', () => {
+    for (const [source, flags, replacement] of ZH_CN_TEMPLATES) {
+      const re = new RegExp(source, flags);
+      expect(source.startsWith('^') && source.endsWith('$'), source).toBe(true);
+      // A lost backslash in the TS source ('\d' → 'd') would silently change the pattern.
+      expect(source, source).not.toMatch(/(^|[^\\])\(d\+/);
+      const groups = new RegExp(`${re.source}|`).exec('')!.length - 1;
+      for (const m of replacement.matchAll(/\{(\d)/g)) expect(Number(m[1]), source).toBeLessThanOrEqual(groups);
+    }
+    for (const [en, value] of Object.entries(ZH_CN_BASE)) {
+      const zh = typeof value === 'string' ? value : value[0];
+      expect(zh.trim(), en).not.toBe('');
+    }
+  });
+});
+
+describe('native settings and config', () => {
+  it('translation is on by default (Antigravity opens in Chinese) and can be switched off', async () => {
+    expect(DEFAULT_SETTINGS.nativeTranslate).toBe(true);
+    expect(DEFAULT_SETTINGS.language).toBe('zh-CN');
+    const dir = await mkdtemp(join(tmpdir(), 'orbitx-native-settings-'));
+    try {
+      const store = new SettingsStore(dir);
+      await store.load();
+      const seen: boolean[] = [];
+      store.subscribe((next) => seen.push(next.nativeTranslate));
+      await store.update({ nativeTranslate: false });
+      expect(store.get().nativeTranslate).toBe(false);
+      expect(seen).toEqual([false]);
+      await expect(store.update({ nativeTranslate: 'yes' })).rejects.toThrow();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('builds a runtime config only when there is something to run', () => {
+    const s = (over: Partial<Settings>): Settings => ({ ...DEFAULT_SETTINGS, ...over });
+    expect(runtimeConfig(s({ nativeTranslate: false }), 'v')).toBeNull();
+    expect(runtimeConfig(s({ nativeTranslate: true, language: 'en' }), 'v')).toBeNull();
+    const cfg = runtimeConfig(s({ nativeTranslate: true, language: 'zh-CN' }), 'v', {})!;
+    expect(cfg.translate?.lang).toBe('zh-CN');
+    expect(cfg.collectMisses).toBe(false);
+    expect(runtimeConfig(s({ nativeTranslate: true, language: 'zh-TW' }), 'v', { ORBITX_NATIVE_MISSES: '1' })!.collectMisses).toBe(true);
+  });
+});
+
+describe('native routes', () => {
+  let dir: string;
+  let routes: Map<string, Handler>;
+  const settings: Settings = { ...DEFAULT_SETTINGS, nativeTranslate: true };
+  const call = (key: string, body: unknown = {}) => routes.get(key)!({ url: new URL('http://x/'), method: 'POST', body: async () => body });
+
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'orbitx-native-routes-'));
+    // No port file: the bridge must report "missing" and never connect anywhere.
+    const env = { ORBITX_DEVTOOLS_PORT_FILE: join(dir, 'none'), APPDATA: join(dir, 'none'), ORBITX_ANTIGRAVITY_EXE: join(dir, 'Antigravity.exe') };
+    const bridge = new NativeBridge({ version: 't', dataDir: dir, settings: () => settings, log: quiet, env });
+    routes = new Map();
+    registerNativeRoutes(routes, {
+      bridge,
+      shortcuts: new ShortcutManager(join(dir, 'state')),
+      stateDir: join(dir, 'state'),
+      actions: new ActionLog<NativeAction>(dir, 'native-actions.json'),
+      sessions: async () => [{ id: 'a', running: true } as never],
+      log: quiet,
+      env,
+    });
+  });
+  afterAll(() => rm(dir, { recursive: true, force: true }));
+
+  it('reports status without an enhanced-mode Antigravity', async () => {
+    const res = await routes.get('GET /api/native')!({ url: new URL('http://x/'), method: 'GET', body: async () => ({}) });
+    const status = (res as { data: import('../src/shared/api').NativeStatus }).data;
+    expect(status.endpoint.state).toBe('missing');
+    expect(status.windows).toEqual([]);
+    expect(status.translate).toEqual({ enabled: true, language: 'zh-CN', available: true, builtIn: true, custom: 0, collecting: false });
+    expect(status.launch.manualCommand).toContain('--remote-debugging-port=0');
+  });
+
+  it('write actions need an explicit confirm', async () => {
+    await expect(call('POST /api/native/relaunch', {})).rejects.toMatchObject({ status: 400, code: 'confirm_required' });
+    await expect(call('POST /api/native/shortcuts', { action: 'apply' })).rejects.toMatchObject({ status: 400, code: 'confirm_required' });
+    await expect(call('POST /api/native/shortcuts', { action: 'delete', confirm: true })).rejects.toMatchObject({ status: 400, code: 'bad_param' });
+  });
+
+  it.runIf(process.platform === 'win32')('relaunch refuses while tasks run unless the user accepted that', async () => {
+    await expect(call('POST /api/native/relaunch', { confirm: true })).rejects.toMatchObject({ status: 409, code: 'tasks_running' });
+  });
+
+  it('safe mode keeps the bridge from running', async () => {
+    await writeFile(join(dir, 'safe-mode'), '');
+    const bridge = new NativeBridge({ version: 't', dataDir: dir, settings: () => settings, log: quiet, env: {} });
+    expect(bridge.safeMode).toBe(true);
+    bridge.apply();
+    const status = await bridge.status();
+    expect(status.safeMode).toBe(true);
+    expect(status.active).toBe(false);
+    await bridge.shutdown();
+    await rm(join(dir, 'safe-mode'));
+  });
+});
+
+describe('automatic enhanced-mode shortcuts', () => {
+  const make = (over: Partial<Settings> = {}, safe = false) => {
+    let current: Settings = { ...DEFAULT_SETTINGS, ...over };
+    const calls: string[] = [];
+    const recorded: unknown[] = [];
+    const shortcuts = {
+      supported: true,
+      ensure: async () => {
+        calls.push('ensure');
+        return [{ path: 'a.lnk', ok: true, changed: true }, { path: 'b.lnk', ok: true, changed: false, note: 'already' }];
+      },
+    };
+    const auto = new AutoShortcuts({
+      bridge: { safeMode: safe } as never,
+      shortcuts: shortcuts as never,
+      actions: { record: async (a: unknown) => void recorded.push(a) } as never,
+      settings: () => current,
+      log: quiet,
+    });
+    return { auto, calls, recorded, set: (s: Partial<Settings>) => (current = { ...current, ...s }) };
+  };
+
+  it('runs by default and records what it changed', async () => {
+    const { auto, calls, recorded } = make();
+    expect(auto.wanted()).toBe(true);
+    await auto.run();
+    expect(calls).toEqual(['ensure']);
+    expect(recorded).toEqual([{ action: 'shortcuts-auto', ok: true, detail: '1 changed, 0 failed' }]);
+  });
+
+  it('does nothing when the translation is off, has no table, or in safe mode', async () => {
+    for (const { auto, calls } of [make({ nativeTranslate: false }), make({ language: 'en' }), make({}, true)]) {
+      expect(auto.wanted()).toBe(false);
+      await auto.run();
+      expect(calls).toEqual([]);
+    }
+  });
+
+  it('merges overlapping runs', async () => {
+    const { auto, calls } = make();
+    await Promise.all([auto.run(), auto.run(), auto.run()]);
+    expect(calls).toEqual(['ensure']);
+  });
+});

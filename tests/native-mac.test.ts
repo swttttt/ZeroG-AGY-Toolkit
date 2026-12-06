@@ -1,0 +1,241 @@
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { locations, removeMacLauncher } from '../src/installer/lib';
+import {
+  appleScriptString,
+  DEBUG_FLAG,
+  findAntigravityApp,
+  lastRelaunch,
+  launcherScript,
+  MAC_LAUNCHER_MARK,
+  MAC_LAUNCHER_NAME,
+  MAC_RELAUNCH_SCRIPT,
+  macAppBundle,
+  MacLauncher,
+  relaunchEnhanced,
+  relaunchMac,
+  type CommandRunner,
+} from '../src/native/launch';
+
+/**
+ * macOS launch support, run on any platform: the system tools (osacompile, plutil, open) are
+ * stand-ins that record their arguments and touch only a temporary home folder.
+ */
+
+const APP = '/Applications/Antigravity.app';
+
+describe('macOS: finding Antigravity.app', () => {
+  it('takes the outermost .app of a path, not a helper app inside it', () => {
+    expect(macAppBundle(`${APP}/Contents/MacOS/Electron`)).toBe(APP);
+    expect(macAppBundle(`${APP}/Contents/Frameworks/Antigravity Helper (Renderer).app/Contents/MacOS/x`)).toBe(APP);
+    expect(macAppBundle(APP)).toBe(APP);
+    expect(macAppBundle('/usr/local/bin/node')).toBeNull();
+  });
+
+  it('prefers an explicit path, then the bundle it runs from, then the Applications folders', async () => {
+    const none = () => false;
+    expect(await findAntigravityApp({ ORBITX_ANTIGRAVITY_APP: '/x/Y.app' }, '/Users/u', none, '/usr/bin/node')).toBe('/x/Y.app');
+    expect(await findAntigravityApp({}, '/Users/u', none, '/Volumes/Apps/Antigravity.app/Contents/MacOS/Electron')).toBe('/Volumes/Apps/Antigravity.app');
+    // Another app's bundle (an editor running the tests, say) is not Antigravity.
+    expect(await findAntigravityApp({}, '/Users/u', none, '/Applications/Other.app/Contents/MacOS/Other')).toBeNull();
+    expect(await findAntigravityApp({}, '/Users/u', (p) => p === APP, '/usr/bin/node')).toBe(APP);
+    expect(await findAntigravityApp({}, '/Users/u', (p) => p === join('/Users/u', 'Applications', 'Antigravity.app'), '/usr/bin/node')).toBe(join('/Users/u', 'Applications', 'Antigravity.app'));
+  });
+});
+
+describe('macOS: the launcher script', () => {
+  it('quotes the app path as an AppleScript string and passes only the flag', () => {
+    expect(appleScriptString('a "b" \\c')).toBe('"a \\"b\\" \\\\c"');
+    const lines = launcherScript('/Applications/My "Anti" gravity.app');
+    expect(lines.join('\n')).toContain('quoted form of "/Applications/My \\"Anti\\" gravity.app"');
+    expect(lines.at(-1)).toContain(`--args ${DEBUG_FLAG}`);
+    expect(lines.every((l) => !/[\r\n]/.test(l))).toBe(true);
+  });
+
+  it('the relaunch helper is a plain sh script with LF line endings that never kills processes', () => {
+    expect(MAC_RELAUNCH_SCRIPT.startsWith('#!/bin/sh\n')).toBe(true);
+    expect(MAC_RELAUNCH_SCRIPT).not.toContain('\r');
+    expect(MAC_RELAUNCH_SCRIPT).not.toMatch(/\bkill(all)?\b|pkill/);
+    // Quits the way the user would, and opens the app again only once it is gone.
+    expect(MAC_RELAUNCH_SCRIPT).toContain('to quit');
+    expect(MAC_RELAUNCH_SCRIPT).toMatch(/if running; then log "aborted/);
+  });
+});
+
+describe('macOS: the "Antigravity (ZeroG)" launcher', () => {
+  let home: string;
+  let app: string;
+  let calls: { file: string; args: string[] }[];
+  let icon: string;
+  let failCompile: boolean;
+
+  const run: CommandRunner = async (file, args) => {
+    calls.push({ file, args });
+    if (file === '/usr/bin/osacompile') {
+      if (failCompile) throw new Error('osacompile: syntax error');
+      const out = args[args.indexOf('-o') + 1]!;
+      await mkdir(join(out, 'Contents', 'Resources'), { recursive: true });
+      await writeFile(join(out, 'Contents', 'Resources', 'applet.icns'), 'default icon');
+      return '';
+    }
+    if (file === '/usr/bin/plutil') {
+      const key = args[1];
+      if (key === 'CFBundleIconFile') return `${icon}\n`;
+      if (key === 'CFBundleIdentifier') return 'com.google.antigravity\n';
+    }
+    throw new Error(`unexpected command ${file}`);
+  };
+
+  const launcher = (found: string | null = app) => new MacLauncher({ home, run, findApp: async () => found });
+  const target = () => join(home, 'Applications', MAC_LAUNCHER_NAME);
+
+  beforeEach(async () => {
+    home = await mkdtemp(join(tmpdir(), 'zerog-mac-'));
+    app = join(home, 'Apps', 'Antigravity.app');
+    await mkdir(join(app, 'Contents', 'Resources'), { recursive: true });
+    await writeFile(join(app, 'Contents', 'Resources', 'Antigravity.icns'), 'antigravity icon');
+    calls = [];
+    icon = 'Antigravity';
+    failCompile = false;
+  });
+  afterEach(async () => {
+    await rm(home, { recursive: true, force: true });
+  });
+
+  it('is listed as not created until the user asks, and is never created on its own', async () => {
+    const l = launcher();
+    expect(await l.list()).toEqual([{ path: target(), kind: 'launcher', target: app, arguments: DEBUG_FLAG, enhanced: false }]);
+    expect(await l.ensure()).toEqual([]);
+    expect(await l.managed()).toEqual([]);
+    expect(existsSync(target())).toBe(false);
+    expect(calls).toEqual([]);
+  });
+
+  it('creates the launcher with Antigravity’s icon and a ZeroG marker, then lists it as ZeroG’s', async () => {
+    const l = launcher();
+    expect(await l.apply()).toEqual([{ path: target(), ok: true, changed: true }]);
+    const compile = calls.find((c) => c.file === '/usr/bin/osacompile')!;
+    expect(compile.args.filter((a, i) => compile.args[i - 1] === '-e')).toEqual(launcherScript(app));
+    expect(await readFile(join(target(), 'Contents', 'Resources', 'applet.icns'), 'utf8')).toBe('antigravity icon');
+    const mark = JSON.parse(await readFile(join(target(), 'Contents', 'Resources', MAC_LAUNCHER_MARK), 'utf8'));
+    expect(mark).toMatchObject({ by: 'ZeroG-AGY Toolkit', app, flag: DEBUG_FLAG });
+    expect((await l.list())[0]!.enhanced).toBe(true);
+    expect(await l.managed()).toHaveLength(1);
+    // Built beside the final place and renamed in: nothing else is left in ~/Applications.
+    expect(await readdir(join(home, 'Applications'))).toEqual([MAC_LAUNCHER_NAME]);
+    // Antigravity's own app is only read.
+    expect(await readdir(join(app, 'Contents', 'Resources'))).toEqual(['Antigravity.icns']);
+  });
+
+  it('still creates the launcher when the icon cannot be used, and says so', async () => {
+    icon = 'Missing.icns';
+    expect(await launcher().apply()).toEqual([{ path: target(), ok: true, changed: true, note: 'icon' }]);
+    expect(await readFile(join(target(), 'Contents', 'Resources', 'applet.icns'), 'utf8')).toBe('default icon');
+    // An icon name that tries to leave the Resources folder is not followed.
+    await launcher().restore();
+    icon = '../../../../secret';
+    expect((await launcher().apply())[0]!.note).toBe('icon');
+  });
+
+  it('a failed build leaves nothing behind', async () => {
+    failCompile = true;
+    const [r] = await launcher().apply();
+    expect(r).toMatchObject({ ok: false, changed: false, error: 'osacompile: syntax error' });
+    expect(await readdir(join(home, 'Applications'))).toEqual([]);
+  });
+
+  it('never replaces or removes an app of the same name that ZeroG did not make', async () => {
+    await mkdir(join(target(), 'Contents'), { recursive: true });
+    await writeFile(join(target(), 'Contents', 'Info.plist'), 'theirs');
+    const l = launcher();
+    await expect(l.apply()).rejects.toThrow(/not made by ZeroG/);
+    expect(await l.restore()).toEqual([{ path: target(), ok: false, changed: false, error: 'not made by ZeroG; left alone' }]);
+    expect(await readFile(join(target(), 'Contents', 'Info.plist'), 'utf8')).toBe('theirs');
+  });
+
+  it('re-creating replaces ZeroG’s own launcher, and restore deletes only it', async () => {
+    const l = launcher();
+    await l.apply();
+    expect((await l.apply())[0]!.ok).toBe(true);
+    expect(await l.restore()).toEqual([{ path: target(), ok: true, changed: true }]);
+    expect(existsSync(target())).toBe(false);
+    expect(await l.restore()).toEqual([]);
+    expect(existsSync(app)).toBe(true);
+  });
+
+  it('refuses to create a launcher when Antigravity.app is not found', async () => {
+    await expect(launcher(null).apply()).rejects.toThrow(/Antigravity\.app was not found/);
+    expect(existsSync(join(home, 'Applications'))).toBe(false);
+  });
+
+  it('the uninstaller removes ZeroG’s launcher and leaves anyone else’s', async () => {
+    const loc = locations({ ORBITX_GEMINI_DIR: join(home, '.gemini') }, home);
+    expect(loc.launcher).toBe(target());
+    const log = () => {};
+    await launcher().apply();
+    expect(await removeMacLauncher({ loc, log, platform: 'win32' })).toBe(false);
+    expect(existsSync(target())).toBe(true);
+    expect(await removeMacLauncher({ loc, log, platform: 'darwin' })).toBe(true);
+    expect(existsSync(target())).toBe(false);
+    await mkdir(join(target(), 'Contents'), { recursive: true });
+    expect(await removeMacLauncher({ loc, log, platform: 'darwin' })).toBe(false);
+    expect(existsSync(target())).toBe(true);
+  });
+});
+
+describe('macOS: relaunch', () => {
+  let state: string;
+  beforeEach(async () => {
+    state = await mkdtemp(join(tmpdir(), 'zerog-relaunch-'));
+  });
+  afterEach(async () => {
+    await rm(state, { recursive: true, force: true });
+  });
+
+  it('starts the helper detached through /bin/sh with the app, its bundle id and a clean environment', async () => {
+    const spawned: { file: string; args: string[]; opts: { detached?: boolean; env?: NodeJS.ProcessEnv } }[] = [];
+    const spawnFn = ((file: string, args: string[], opts: { detached?: boolean; env?: NodeJS.ProcessEnv }) => {
+      spawned.push({ file, args, opts });
+      return { unref() {} };
+    }) as unknown as typeof import('node:child_process').spawn;
+    const run: CommandRunner = async (file, args) => {
+      expect(file).toBe('/usr/bin/plutil');
+      expect(args.at(-1)).toBe(join(APP, 'Contents', 'Info.plist'));
+      return 'com.google.antigravity\n';
+    };
+    process.env.ELECTRON_RUN_AS_NODE = '1';
+    try {
+      await relaunchMac(APP, state, { run, spawnFn });
+    } finally {
+      delete process.env.ELECTRON_RUN_AS_NODE;
+    }
+    expect(spawned).toHaveLength(1);
+    const [s] = spawned;
+    const script = join(state, 'relaunch.sh');
+    expect(s!.file).toBe('/bin/sh');
+    expect(s!.args).toEqual([script, join(state, 'relaunch.log'), APP, 'com.google.antigravity', 'Antigravity', DEBUG_FLAG]);
+    expect(s!.opts.detached).toBe(true);
+    expect(s!.opts.env?.ELECTRON_RUN_AS_NODE).toBeUndefined();
+    expect(await readFile(script, 'utf8')).toBe(MAC_RELAUNCH_SCRIPT);
+  });
+
+  it('falls back to the app name when the bundle id cannot be read, and refuses odd paths', async () => {
+    const args: string[][] = [];
+    const spawnFn = ((_: string, a: string[]) => (args.push(a), { unref() {} })) as unknown as typeof import('node:child_process').spawn;
+    await relaunchMac(APP, state, { run: async () => Promise.reject(new Error('no plutil')), spawnFn });
+    expect(args[0]!.slice(3, 5)).toEqual(['', 'Antigravity']);
+    await expect(relaunchMac('/Applications/A\nB.app', state, { spawnFn })).rejects.toThrow(/line break/);
+  });
+
+  it('reads the helper’s log in the same format as on Windows', async () => {
+    await writeFile(join(state, 'relaunch.log'), '2026-12-06T10:00:00Z start\n2026-12-06T10:00:01Z asked Antigravity to quit\n2026-12-06T10:00:04Z launched\n');
+    expect(await lastRelaunch(state)).toEqual({ at: '2026-12-06T10:00:04Z', line: 'launched' });
+  });
+
+  it('is not offered on other systems', async () => {
+    await expect(relaunchEnhanced('/opt/antigravity', state, 'linux')).rejects.toThrow(/Windows and macOS/);
+  });
+});

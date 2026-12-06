@@ -1,0 +1,289 @@
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { install, InstallError, latestBackup, locations, rollback, uninstall, verifyInstalled } from '../src/installer/lib';
+import { readPointer, writePointer } from '../src/update/slots';
+
+const silent = () => {};
+
+/** A sidecar that answers like the real one: '/' and /api/meta with the given version (and checks the token). */
+const answering = (version: string) => `import { createServer } from 'node:http';
+createServer((req, res) => {
+  if (req.url === '/api/meta') {
+    if (req.headers['x-sidecar-token'] !== process.env.ANTIGRAVITY_SIDECAR_UI_TOKEN) { res.writeHead(401); return res.end(); }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ version: '${version}' }));
+  }
+  res.end('ok');
+}).listen(Number(process.env.ANTIGRAVITY_SIDECAR_WEB_PORT), '127.0.0.1');
+`;
+
+function fakeBuild(version: string, main = `// v${version}`) {
+  const dir = mkdtempSync(join(tmpdir(), 'orbitx-build-'));
+  const files: Record<string, string> = {
+    'plugin.json': JSON.stringify({ name: 'orbitx', version }),
+    'sidecars/hub/main.mjs': main,
+    'sidecars/hub/sidecar.json': '{}',
+  };
+  const manifest: Record<string, string> = {};
+  for (const [rel, body] of Object.entries(files)) {
+    mkdirSync(join(dir, rel, '..'), { recursive: true });
+    writeFileSync(join(dir, rel), body);
+    manifest[rel] = createHash('sha256').update(body).digest('hex');
+  }
+  writeFileSync(join(dir, 'orbitx-manifest.json'), JSON.stringify({ name: 'orbitx', version, files: manifest }));
+  return dir;
+}
+
+/** A build with the version-slot layout (0.4+): loader, app/<version>/server.mjs, manifest layout 2. */
+function fakeSlotBuild(version: string, server = `// server ${version}`) {
+  const dir = mkdtempSync(join(tmpdir(), 'orbitx-build-'));
+  const files: Record<string, string> = {
+    'plugin.json': JSON.stringify({ name: 'orbitx', version }),
+    'sidecars/hub/main.mjs': '// loader',
+    'sidecars/hub/sidecar.json': '{}',
+    [`sidecars/hub/app/${version}/server.mjs`]: server,
+    [`sidecars/hub/app/${version}/ui/index.html`]: `<title>${version}</title>`,
+  };
+  const manifest: Record<string, string> = {};
+  for (const [rel, body] of Object.entries(files)) {
+    mkdirSync(join(dir, rel, '..'), { recursive: true });
+    writeFileSync(join(dir, rel), body);
+    manifest[rel] = createHash('sha256').update(body).digest('hex');
+  }
+  writeFileSync(join(dir, 'orbitx-manifest.json'), JSON.stringify({ name: 'orbitx', version, layout: 2, files: manifest }));
+  return dir;
+}
+
+const notRunning = async () => ({ host: false, status: null, running: false });
+const inUse = async () => {
+  throw new InstallError('IN_USE', 'in use');
+};
+const version = (dir: string) => JSON.parse(readFileSync(join(dir, 'plugin.json'), 'utf8')).version as string;
+const hub = (target: string) => join(target, 'sidecars', 'hub');
+
+function profile() {
+  const home = mkdtempSync(join(tmpdir(), 'orbitx-home-'));
+  const gemini = join(home, '.gemini');
+  mkdirSync(join(gemini, 'config', 'plugins', 'other-plugin'), { recursive: true });
+  writeFileSync(join(gemini, 'config', 'plugins', 'other-plugin', 'plugin.json'), '{"name":"other-plugin"}');
+  writeFileSync(join(gemini, 'config', 'config.json'), '{"plugins":{}}');
+  mkdirSync(join(gemini, 'antigravity', 'conversations'), { recursive: true });
+  writeFileSync(join(gemini, 'antigravity', 'conversations', 'c.pb'), 'chat');
+  const loc = locations({ ORBITX_GEMINI_DIR: gemini, ORBITX_BACKUP_DIR: join(home, 'backups') }, home);
+  return { home, gemini, loc };
+}
+
+describe('installer', () => {
+  it('installs a verified build and leaves everything else untouched', async () => {
+    const { gemini, loc } = profile();
+    await install({ source: fakeBuild('1.0.0'), loc, log: silent });
+    expect(JSON.parse(readFileSync(join(loc.target, 'plugin.json'), 'utf8')).version).toBe('1.0.0');
+    expect(readFileSync(join(gemini, 'config', 'config.json'), 'utf8')).toBe('{"plugins":{}}');
+    expect(existsSync(join(gemini, 'config', 'plugins', 'other-plugin', 'plugin.json'))).toBe(true);
+    expect(readdirSync(join(gemini, 'config')).filter((n) => n.includes('staging'))).toEqual([]);
+  });
+
+  it('backs up the previous version on upgrade and can restore it', async () => {
+    const { loc } = profile();
+    await install({ source: fakeBuild('1.0.0'), loc, log: silent });
+    const res = await install({ source: fakeBuild('1.1.0'), loc, log: silent });
+    expect(res.backup).toBeTruthy();
+    expect(JSON.parse(readFileSync(join(loc.target, 'plugin.json'), 'utf8')).version).toBe('1.1.0');
+    const backup = await latestBackup(loc);
+    await install({ source: backup!, loc, log: silent });
+    expect(JSON.parse(readFileSync(join(loc.target, 'plugin.json'), 'utf8')).version).toBe('1.0.0');
+  });
+
+  it('puts the previous version back when the new one does not start', async () => {
+    const { loc } = profile();
+    await install({ source: fakeBuild('1.0.0'), loc, log: silent });
+    const failing = async () => {
+      throw new Error('exit code 1');
+    };
+    await expect(install({ source: fakeBuild('2.0.0'), loc, log: silent, verify: failing })).rejects.toMatchObject({ code: 'VERIFY_FAILED', message: expect.stringMatching(/2\.0\.0 did not start.*previous version was put back/) });
+    expect(JSON.parse(readFileSync(join(loc.target, 'plugin.json'), 'utf8')).version).toBe('1.0.0');
+    // The failed copy is gone and is never offered by --restore.
+    expect(readdirSync(loc.backups).some((n) => n.includes('2.0.0'))).toBe(false);
+    expect(JSON.parse(readFileSync(join((await latestBackup(loc)) ?? loc.target, 'plugin.json'), 'utf8')).version).not.toBe('2.0.0');
+  });
+
+  it('leaves nothing installed when a first install does not start', async () => {
+    const { loc } = profile();
+    await expect(install({ source: fakeBuild('1.0.0'), loc, log: silent, verify: async () => Promise.reject(new Error('no answer')) })).rejects.toMatchObject({ code: 'VERIFY_FAILED' });
+    expect(existsSync(loc.target)).toBe(false);
+  });
+
+  it('checks an installed copy by starting it in a throw-away profile', async () => {
+    const good = fakeBuild('1.0.0', answering('1.0.0'));
+    await expect(verifyInstalled(good, '1.0.0')).resolves.toBeUndefined();
+    await expect(verifyInstalled(good, '1.0.1')).rejects.toThrow(/version 1\.0\.0, expected 1\.0\.1/);
+    await expect(verifyInstalled(fakeBuild('1.0.0', 'process.exit(3)'), '1.0.0')).rejects.toThrow(/did not start \(exit code 3\)/);
+  }, 30_000);
+
+  // Antigravity runs the sidecar from the plugin folder; Windows then refuses to move it.
+  it.runIf(process.platform === 'win32')('leaves a plugin in use untouched and cleans up its staging copy', async () => {
+    const { gemini, loc } = profile();
+    await install({ source: fakeBuild('1.0.0'), loc, log: silent });
+    const holder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { cwd: loc.target, stdio: 'ignore' });
+    try {
+      await new Promise((r) => setTimeout(r, 300));
+      await expect(install({ source: fakeBuild('1.1.0'), loc, log: silent })).rejects.toMatchObject({ code: 'IN_USE' });
+      expect(JSON.parse(readFileSync(join(loc.target, 'plugin.json'), 'utf8')).version).toBe('1.0.0');
+      expect(readdirSync(join(gemini, 'config')).filter((n) => n.includes('staging'))).toEqual([]);
+    } finally {
+      holder.kill();
+    }
+  });
+
+  it('refuses a corrupted build', async () => {
+    const { loc } = profile();
+    const src = fakeBuild('1.0.0');
+    writeFileSync(join(src, 'sidecars', 'hub', 'main.mjs'), 'tampered');
+    await expect(install({ source: src, loc, log: silent })).rejects.toThrow(/checksum/);
+    expect(existsSync(loc.target)).toBe(false);
+  });
+
+  it('refuses to overwrite a folder that is not ZeroG-AGY Toolkit', async () => {
+    const { loc } = profile();
+    mkdirSync(loc.target, { recursive: true });
+    writeFileSync(join(loc.target, 'plugin.json'), '{"name":"someone-else"}');
+    await expect(install({ source: fakeBuild('1.0.0'), loc, log: silent })).rejects.toThrow(/not a ZeroG-AGY-Toolkit plugin/);
+    expect(JSON.parse(readFileSync(join(loc.target, 'plugin.json'), 'utf8')).name).toBe('someone-else');
+  });
+
+  it('fails clearly when Antigravity has never run', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'orbitx-empty-'));
+    const loc = locations({ ORBITX_GEMINI_DIR: join(home, '.gemini') }, home);
+    await expect(install({ source: fakeBuild('1.0.0'), loc, log: silent })).rejects.toThrow(/plugin folder not found/);
+  });
+});
+
+describe('installer: next to a running version (slots)', () => {
+  it('installs the new version as a slot, keeps the running one, and can go back', async () => {
+    const { loc } = profile();
+    await install({ source: fakeSlotBuild('1.0.0'), loc, log: silent });
+    const res = await install({ source: fakeSlotBuild('1.1.0'), loc, log: silent, beforeSwap: inUse, service: notRunning });
+    expect(res).toMatchObject({ mode: 'slot', version: '1.1.0', switched: 'next-start' });
+    expect(existsSync(join(hub(loc.target), 'app', '1.0.0', 'server.mjs'))).toBe(true);
+    expect(readFileSync(join(hub(loc.target), 'app', '1.1.0', 'server.mjs'), 'utf8')).toBe('// server 1.1.0');
+    expect(version(loc.target)).toBe('1.1.0');
+    expect(readPointer(hub(loc.target))).toMatchObject({ version: '1.1.0', previous: '1.0.0', state: 'pending' });
+    expect(res.backup && existsSync(join(res.backup, 'sidecars', 'hub', 'app', '1.0.0'))).toBe(true);
+    // No staging leftovers anywhere.
+    expect(readdirSync(join(hub(loc.target), 'app')).filter((n) => n.startsWith('.staging'))).toEqual([]);
+
+    let restarted = false;
+    const to = await rollback({
+      loc,
+      log: silent,
+      restart: async () => {
+        restarted = true;
+        return true;
+      },
+    });
+    expect(to).toBe('1.0.0');
+    expect(restarted).toBe(true);
+    expect(version(loc.target)).toBe('1.0.0');
+    expect(readPointer(hub(loc.target))).toMatchObject({ version: '1.0.0' });
+  });
+
+  it('asks Antigravity to restart the service and waits for the new version to confirm', async () => {
+    const { loc } = profile();
+    await install({ source: fakeSlotBuild('1.0.0'), loc, log: silent });
+    const res = await install({
+      source: fakeSlotBuild('1.2.0'),
+      loc,
+      log: silent,
+      beforeSwap: inUse,
+      service: async () => ({ host: true, status: 'RUNNING', running: true }),
+      // What the boot loader does once the new slot answered: the pointer becomes "ok".
+      restart: async () => {
+        const p = readPointer(hub(loc.target))!;
+        setTimeout(() => writePointer(hub(loc.target), { ...p, state: 'ok' }), 300);
+        return true;
+      },
+      waitMs: 10_000,
+    });
+    expect(res).toMatchObject({ mode: 'slot', switched: 'ok' });
+  });
+
+  it('never switches to a slot that fails its test run', async () => {
+    const { loc } = profile();
+    await install({ source: fakeSlotBuild('1.0.0'), loc, log: silent });
+    const failing = async () => Promise.reject(new Error('no answer'));
+    await expect(install({ source: fakeSlotBuild('1.1.0'), loc, log: silent, beforeSwap: inUse, verify: failing, service: notRunning })).rejects.toMatchObject({ code: 'VERIFY_FAILED', message: expect.stringMatching(/test run.*left as it was/) });
+    expect(version(loc.target)).toBe('1.0.0');
+    expect(readPointer(hub(loc.target))).toBeNull();
+    expect(existsSync(join(hub(loc.target), 'app', '1.1.0'))).toBe(false);
+    expect(readdirSync(loc.configDir).filter((n) => n.includes('probe') || n.includes('staging'))).toEqual([]);
+  });
+
+  it('refuses an older version next to a running one', async () => {
+    const { loc } = profile();
+    await install({ source: fakeSlotBuild('1.1.0'), loc, log: silent });
+    await expect(install({ source: fakeSlotBuild('1.0.0'), loc, log: silent, beforeSwap: inUse, service: notRunning })).rejects.toThrow(/not newer/);
+    expect(version(loc.target)).toBe('1.1.0');
+  });
+
+  it('starts a slot build through its loader entry in a throw-away profile', async () => {
+    const dir = fakeSlotBuild('1.0.0', answering('1.0.0'));
+    await expect(verifyInstalled(dir, '1.0.0', 'app/1.0.0/server.mjs')).resolves.toBeUndefined();
+  }, 30_000);
+});
+
+describe('uninstaller', () => {
+  it('removes only ZeroG, keeps a backup, and never touches conversations', async () => {
+    const { gemini, loc } = profile();
+    await install({ source: fakeBuild('1.0.0'), loc, log: silent });
+    mkdirSync(loc.data, { recursive: true });
+    writeFileSync(join(loc.data, 'settings.json'), '{}');
+    const res = await uninstall({ loc, log: silent });
+    expect(res.removed).toBe(true);
+    expect(existsSync(loc.target)).toBe(false);
+    expect(res.backup && existsSync(res.backup)).toBe(true);
+    expect(existsSync(join(loc.data, 'settings.json'))).toBe(true);
+    expect(readFileSync(join(gemini, 'antigravity', 'conversations', 'c.pb'), 'utf8')).toBe('chat');
+    expect(existsSync(join(gemini, 'config', 'plugins', 'other-plugin'))).toBe(true);
+  });
+
+  it('deletes ZeroG data only when asked', async () => {
+    const { gemini, loc } = profile();
+    await install({ source: fakeBuild('1.0.0'), loc, log: silent });
+    mkdirSync(loc.data, { recursive: true });
+    await uninstall({ loc, removeData: true, log: silent });
+    expect(existsSync(loc.data)).toBe(false);
+    expect(existsSync(join(gemini, 'antigravity', 'conversations', 'c.pb'))).toBe(true);
+  });
+
+  it('removes the sign-ins ZeroG saved, never Antigravity’s own', async () => {
+    const { loc } = profile();
+    await install({ source: fakeBuild('1.0.0'), loc, log: silent });
+    const calls: string[][] = [];
+    const listing = [
+      'Currently stored credentials:',
+      '    Target: LegacyGeneric:target=gemini:antigravity',
+      '    Target: LegacyGeneric:target=zerog-agy:acct:0123456789ab',
+      '    Target: LegacyGeneric:target=zerog-agy:acct:ba9876543210',
+      '    Target: LegacyGeneric:target=zerog-agy:backup',
+      '    Target: LegacyGeneric:target=zerog-agy:backupx',
+    ].join('\r\n');
+    const run = async (args: string[]) => {
+      calls.push(args);
+      return args[0] === '/list' ? listing : 'ok';
+    };
+    await uninstall({ loc, log: silent, signIns: { run } });
+    expect(calls.slice(1)).toEqual([['/delete:zerog-agy:acct:0123456789ab'], ['/delete:zerog-agy:acct:ba9876543210'], ['/delete:zerog-agy:backup']]);
+  });
+
+  it('refuses to remove a foreign folder', async () => {
+    const { loc } = profile();
+    mkdirSync(loc.target, { recursive: true });
+    writeFileSync(join(loc.target, 'plugin.json'), '{"name":"x"}');
+    await expect(uninstall({ loc, log: silent })).rejects.toThrow(/not a ZeroG-AGY-Toolkit plugin/);
+    expect(existsSync(loc.target)).toBe(true);
+  });
+});

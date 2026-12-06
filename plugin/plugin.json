@@ -1,0 +1,12 @@
+{
+  "name": "orbitx",
+  "displayName": "ZeroG-AGY-Toolkit",
+  "version": "0.0.0",
+  "description": "Professional control center for Antigravity: quota, token usage, context health, session search and agent status. Local-first and read-only.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "How full is the context window of this session?",
+    "Summarize my token usage for the last 7 days",
+    "Find the session where we discussed the deploy script"
+  ]
+}

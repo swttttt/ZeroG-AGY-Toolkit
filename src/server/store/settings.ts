@@ -1,0 +1,447 @@
+import { readdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { EFFECT_SPEED_MAX, EFFECT_SPEED_MIN } from '../../shared/comet.js';
+import { z } from 'zod';
+import {
+  CURRENCIES,
+  DASHBOARD_CARDS,
+  DEFAULT_NATIVE_SHORTCUTS,
+  DEFAULT_NATIVE_UI,
+  LOCAL_SETTINGS,
+  LOCALES,
+  NATIVE_KEY_ACTIONS,
+  SETTINGS_FILE_FORMAT,
+  type NativeKeyAction,
+  type NativeUi,
+  type Settings,
+  type SettingsBackup,
+  type SettingsBackupReason,
+  type SettingsChangeResult,
+  type SettingsImportPreview,
+  type SettingsSkip,
+} from '../../shared/api.js';
+import { validShortcut } from '../../shared/shortcuts.js';
+import { readJson, writeFileAtomic } from './atomic.js';
+import { DEFAULT_UPDATE_SETTINGS, UPDATE_INTERVALS } from '../../shared/update.js';
+
+const PriceRule = z.object({
+  pattern: z.string().trim().min(1).max(120),
+  inputPerMTok: z.number().min(0).max(10_000),
+  outputPerMTok: z.number().min(0).max(10_000),
+  cacheReadPerMTok: z.number().min(0).max(10_000),
+});
+
+const Shortcut = z.string().max(40).refine(validShortcut, 'not a shortcut');
+/** CSS font-family list: names, quotes, commas and spaces only (no url(), no semicolons, no braces). */
+const FontFamily = z
+  .string()
+  .trim()
+  .max(200)
+  .refine((v) => [...v].every((c) => c === ' ' || c === ',' || c === "'" || c === '"' || c === '-' || c === '_' || /[\p{L}\p{N}]/u.test(c)), 'not a font-family list');
+
+export { DEFAULT_NATIVE_SHORTCUTS, DEFAULT_NATIVE_UI };
+
+const NativeUiShape = z.object({
+  inputBar: z.boolean(),
+  overview: z.boolean(),
+  ovContext: z.boolean(),
+  ovTask: z.boolean(),
+  ovSubagents: z.boolean(),
+  ovKeepOpen: z.boolean(),
+  footer: z.boolean(),
+  sidebar: z.boolean(),
+  turnSummary: z.boolean(),
+  turnRail: z.boolean(),
+  modelQuota: z.boolean(),
+  quickActions: z.boolean(),
+  todayUsage: z.boolean(),
+  titleUnread: z.boolean(),
+  fileMenu: z.boolean(),
+  pasteToFile: z.boolean(),
+  palette: z.boolean(),
+  runGlow: z.boolean(),
+  rowGlow: z.boolean(),
+  rowGlowHideSpinner: z.boolean(),
+  phaseOrb: z.boolean(),
+  replyStats: z.boolean(),
+  quotaHalo: z.boolean(),
+  haloRings: z.enum(['one', 'two']),
+  effectLevel: z.enum(['light', 'standard', 'bold']),
+  effectPalette: z.enum(['orbit', 'dawn', 'lagoon', 'ink', 'host']),
+  effectSpeed: z.number().int().min(EFFECT_SPEED_MIN).max(EFFECT_SPEED_MAX),
+  density: z.enum(['native', 'compact']),
+  fontFamily: FontFamily,
+  fontWeight: z.number().int().refine((n) => n === 0 || (n >= 100 && n <= 900), 'font weight must be 0 or 100–900'),
+  fontSize: z.number().int().refine((n) => n === 0 || (n >= 11 && n <= 22), 'font size must be 0 or 11–22'),
+  codeFont: FontFamily,
+  userMessage: z.enum(['native', 'accent', 'wide']),
+  shortcuts: z.object(Object.fromEntries(NATIVE_KEY_ACTIONS.map((a) => [a, Shortcut])) as Record<NativeKeyAction, typeof Shortcut>),
+});
+
+
+/** Field rules without defaults, shared by the full schema and the patch. */
+const Fields = {
+  language: z.enum(LOCALES),
+  theme: z.enum(['system', 'dark', 'light']),
+  motion: z.enum(['full', 'reduced', 'off']),
+  density: z.enum(['comfortable', 'compact']),
+  pricing: z.array(PriceRule).max(100),
+  pricingNote: z.string().max(500),
+  pricingSource: z.enum(['preset', 'custom']),
+  pricingMode: z.enum(['current', 'standard']),
+  taskNotify: z.enum(['all', 'approval', 'off']),
+  nativeTranslate: z.boolean(),
+  nativeCollectMisses: z.boolean(),
+  agentRuleProgress: z.boolean(),
+  agentRuleEfficientIO: z.boolean(),
+  currency: z.enum(CURRENCIES),
+  // Units per US dollar; KRW and similar run into the thousands.
+  fxRates: z.partialRecord(
+    z.enum(CURRENCIES),
+    z.object({ rate: z.number().min(0.0001).max(1_000_000), source: z.enum(['manual', 'ecb']), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).strict(),
+  ),
+  fxAuto: z.boolean(),
+  fxFetchedAt: z.union([z.literal(''), z.iso.datetime()]),
+  // Absolute folder the user syncs between computers themselves; "" = not shared.
+  shareDir: z.string().trim().max(1000),
+  shareDeviceName: z.string().trim().max(60),
+  shareTitles: z.boolean(),
+  dashboard: z.object({
+    order: z.array(z.enum(DASHBOARD_CARDS)).max(DASHBOARD_CARDS.length),
+    hidden: z.array(z.enum(DASHBOARD_CARDS)).max(DASHBOARD_CARDS.length),
+    layout: z.enum(['detailed', 'compact']),
+  }),
+  quotaAlerts: z.object({ lowAt: z.number().min(0.05).max(0.9), notifyRecovered: z.boolean() }),
+  systemNotify: z.object({ quota: z.boolean(), context: z.boolean() }),
+  sessionIndex: z.boolean(),
+  nativeUi: NativeUiShape,
+  updates: z.object({
+    autoCheck: z.boolean(),
+    channel: z.enum(['stable', 'beta']),
+    intervalHours: z.number().int().refine((n) => (UPDATE_INTERVALS as readonly number[]).includes(n), 'not an offered interval'),
+    notifyBeforeDownload: z.boolean(),
+    autoApply: z.boolean(),
+    autoRollback: z.boolean(),
+  }),
+};
+
+export const SettingsSchema = z.object({
+  language: Fields.language.default('zh-CN'),
+  theme: Fields.theme.default('system'),
+  motion: Fields.motion.default('full'),
+  density: Fields.density.default('comfortable'),
+  pricing: Fields.pricing.default([]),
+  pricingNote: Fields.pricingNote.default(''),
+  // Built-in list prices with their sources; a table saved before 0.3.2 switches this to custom on load.
+  pricingSource: Fields.pricingSource.default('preset'),
+  pricingMode: Fields.pricingMode.default('current'),
+  taskNotify: Fields.taskNotify.default('all'),
+  // Experimental native-UI features are off until the user turns them on.
+  // Antigravity opens in Chinese out of the box; it follows the ZeroG language.
+  nativeTranslate: Fields.nativeTranslate.default(true),
+  nativeCollectMisses: Fields.nativeCollectMisses.default(false),
+  // Rules change how the agent works, so they stay off until the user turns them on.
+  agentRuleProgress: Fields.agentRuleProgress.default(false),
+  agentRuleEfficientIO: Fields.agentRuleEfficientIO.default(false),
+  // Costs show in US dollars, the currency the price lists use, in every interface
+  // language. Another currency is the user's choice, and the UI shows which rate is in use.
+  currency: Fields.currency.default('USD'),
+  fxRates: Fields.fxRates.default({ CNY: { rate: 7.2, source: 'manual' } }),
+  // Fetching rates goes online, so it happens only when the user asks or turns this on.
+  fxAuto: Fields.fxAuto.default(false),
+  fxFetchedAt: Fields.fxFetchedAt.default(''),
+  // Multi-device usage: off until the user picks a folder; titles stay out unless asked for.
+  shareDir: Fields.shareDir.default(''),
+  shareDeviceName: Fields.shareDeviceName.default(''),
+  shareTitles: Fields.shareTitles.default(false),
+  dashboard: Fields.dashboard.default({ order: [...DASHBOARD_CARDS], hidden: [], layout: 'detailed' }),
+  quotaAlerts: Fields.quotaAlerts.default({ lowAt: 0.2, notifyRecovered: true }),
+  // Only real changes notify, and only while Antigravity is in the background.
+  systemNotify: Fields.systemNotify.default({ quota: true, context: true }),
+  // Local search index of conversations (kept in ZeroG's data folder, never uploaded).
+  sessionIndex: Fields.sessionIndex.default(true),
+  // In-window components follow Antigravity's look; typography stays Antigravity's until the user changes it.
+  nativeUi: Fields.nativeUi.default(DEFAULT_NATIVE_UI),
+  // Checks GitHub every six hours on the stable channel; installing always waits for the user.
+  updates: Fields.updates.default(DEFAULT_UPDATE_SETTINGS),
+});
+
+/**
+ * Partial update accepted from the UI: every field optional, nothing unknown.
+ * Built from the default-free fields on purpose — in Zod 4 `.partial()` keeps
+ * inner defaults, which would silently reset every field the patch omits.
+ */
+export const SettingsPatch = z.object(Fields).partial().strict();
+
+export const DEFAULT_SETTINGS: Settings = SettingsSchema.parse({});
+
+const SCHEMA_VERSION = 1;
+const FileShape = z.object({ version: z.number().int(), settings: z.unknown() });
+
+/** Brings a settings object written by an older version up to date; changes `source` in place. */
+function migrate(source: Record<string, unknown>): void {
+  // Before 0.3.2: a price table of one's own was the only source, and CNY had a single rate.
+  if (source.pricingSource === undefined && Array.isArray(source.pricing) && source.pricing.length > 0) source.pricingSource = 'custom';
+  if (source.fxRates === undefined && typeof source.usdToCny === 'number') source.fxRates = { CNY: { rate: source.usdToCny, source: 'manual' } };
+  // "Automatic" (pick by interface language) is gone: costs stay in US dollars unless a currency is chosen.
+  if (source.currency === 'auto') source.currency = 'USD';
+}
+
+const LOCAL = new Set<string>(LOCAL_SETTINGS);
+/** Settings that came in a file before 0.3.2 and are read only to migrate, or are gone. */
+const RETIRED = new Set(['usdToCny']);
+/** Window options that are gone (the overview's 额度 section: the quota card shows the same). */
+const RETIRED_UI = new Set(['ovQuota']);
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** Deep equality for settings values (plain JSON). */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => same(v, b[i]));
+  if (isObject(a) && isObject(b)) {
+    const ka = Object.keys(a);
+    return ka.length === Object.keys(b).length && ka.every((k) => k in b && same(a[k], b[k]));
+  }
+  return false;
+}
+
+export class SettingsFileError extends Error {}
+
+/** Every setting except this computer's own, in the form 导出设置 writes. */
+export function exportSettings(settings: Settings, app: string, now = new Date()): { format: string; version: number; exportedAt: string; app: string; settings: Partial<Settings> } {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(settings)) if (!LOCAL.has(k)) out[k] = v;
+  return { format: SETTINGS_FILE_FORMAT, version: SCHEMA_VERSION, exportedAt: now.toISOString(), app, settings: out as Partial<Settings> };
+}
+
+export interface ImportPlan extends SettingsImportPreview {
+  patch: Partial<Settings>;
+}
+
+/**
+ * What a settings file would change, setting by setting: one bad value never stops the rest,
+ * this computer's own settings are never taken, and window options missing from an older file
+ * keep their current values. Takes an exported file or ZeroG's own settings.json.
+ */
+export function planImport(raw: unknown, current: Settings): ImportPlan {
+  if (!isObject(raw) || !isObject(raw.settings) || (raw.format !== undefined && raw.format !== SETTINGS_FILE_FORMAT) || (raw.format === undefined && typeof raw.version !== 'number')) {
+    throw new SettingsFileError('not a ZeroG settings file');
+  }
+  const source: Record<string, unknown> = { ...raw.settings };
+  migrate(source);
+  const patch: Record<string, unknown> = {};
+  const changed: string[] = [];
+  const skipped: SettingsSkip[] = [];
+  for (const [key, value] of Object.entries(source)) {
+    if (LOCAL.has(key)) {
+      skipped.push({ key, reason: 'local' });
+      continue;
+    }
+    if (RETIRED.has(key)) continue;
+    if (!(key in DEFAULT_SETTINGS)) {
+      skipped.push({ key, reason: 'unknown' });
+      continue;
+    }
+    if (key === 'nativeUi') {
+      if (!isObject(value)) {
+        skipped.push({ key, reason: 'invalid' });
+        continue;
+      }
+      const ui: Record<string, unknown> = { ...current.nativeUi, shortcuts: { ...current.nativeUi.shortcuts } };
+      for (const [k, v] of Object.entries(value)) {
+        const name = `nativeUi.${k}`;
+        if (RETIRED_UI.has(k)) continue;
+        if (!(k in DEFAULT_NATIVE_UI)) {
+          skipped.push({ key: name, reason: 'unknown' });
+        } else if (k === 'shortcuts') {
+          if (!isObject(v)) {
+            skipped.push({ key: name, reason: 'invalid' });
+            continue;
+          }
+          for (const [action, keys] of Object.entries(v)) {
+            const sub = `${name}.${action}`;
+            if (!(NATIVE_KEY_ACTIONS as readonly string[]).includes(action)) skipped.push({ key: sub, reason: 'unknown' });
+            else if (Shortcut.safeParse(keys).success) (ui.shortcuts as Record<string, unknown>)[action] = keys;
+            else skipped.push({ key: sub, reason: 'invalid' });
+          }
+        } else {
+          const field = NativeUiShape.shape[k as keyof typeof NativeUiShape.shape].safeParse(v);
+          if (field.success) ui[k] = field.data;
+          else skipped.push({ key: name, reason: 'invalid' });
+        }
+      }
+      const next = NativeUiShape.safeParse(ui);
+      if (!next.success) {
+        skipped.push({ key, reason: 'invalid' });
+        continue;
+      }
+      for (const k of Object.keys(DEFAULT_NATIVE_UI) as (keyof NativeUi)[]) {
+        if (k === 'shortcuts') {
+          for (const a of NATIVE_KEY_ACTIONS) if (next.data.shortcuts[a] !== current.nativeUi.shortcuts[a]) changed.push(`nativeUi.shortcuts.${a}`);
+        } else if (!same(next.data[k], current.nativeUi[k])) changed.push(`nativeUi.${k}`);
+      }
+      if (!same(next.data, current.nativeUi)) patch.nativeUi = next.data;
+      continue;
+    }
+    const field = SettingsSchema.shape[key as keyof Settings].safeParse(value);
+    if (!field.success) {
+      skipped.push({ key, reason: 'invalid' });
+      continue;
+    }
+    if (same(field.data, current[key as keyof Settings])) continue;
+    patch[key] = field.data;
+    changed.push(key);
+  }
+  return {
+    patch: patch as Partial<Settings>,
+    changed,
+    skipped,
+    ...(typeof raw.exportedAt === 'string' ? { exportedAt: raw.exportedAt } : {}),
+    ...(typeof raw.app === 'string' ? { app: raw.app } : {}),
+  };
+}
+
+/** Backups kept; the oldest goes when a new one is taken. */
+const KEEP_BACKUPS = 10;
+const BACKUP_ID = /^(\d{8})-(\d{6})-(\d{3})-(import|reset|restore)$/;
+
+export class SettingsStore {
+  private current: Settings = DEFAULT_SETTINGS;
+  private readonly file: string;
+  private readonly dir: string;
+  private queue: Promise<void> = Promise.resolve();
+  private readonly listeners = new Set<(next: Settings, prev: Settings) => void>();
+
+  constructor(dataDir: string) {
+    this.dir = dataDir;
+    this.file = join(dataDir, 'settings.json');
+  }
+
+  async load(): Promise<Settings> {
+    const raw = await readJson(this.file);
+    const shape = FileShape.safeParse(raw);
+    // Field-by-field fallback: one bad value never resets the whole file.
+    const source = shape.success && isObject(shape.data.settings) ? shape.data.settings : {};
+    const merged: Record<string, unknown> = {};
+    // Native-UI options added in later versions fill in from the defaults instead of resetting the rest.
+    const ui = source.nativeUi;
+    if (ui && typeof ui === 'object') {
+      const shortcuts = (ui as { shortcuts?: unknown }).shortcuts;
+      source.nativeUi = { ...DEFAULT_NATIVE_UI, ...ui, shortcuts: { ...DEFAULT_NATIVE_SHORTCUTS, ...(shortcuts && typeof shortcuts === 'object' ? shortcuts : {}) } };
+    }
+    migrate(source);
+    for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
+      const field = SettingsSchema.shape[key].safeParse(source[key]);
+      merged[key] = field.success ? field.data : DEFAULT_SETTINGS[key];
+    }
+    this.current = SettingsSchema.parse(merged);
+    return this.current;
+  }
+
+  get(): Settings {
+    return this.current;
+  }
+
+  /**
+   * Takes what a settings file changes, after saving a copy of the current settings.
+   * Nothing is saved, and no copy is taken, when the file changes nothing.
+   */
+  async import(raw: unknown): Promise<SettingsChangeResult> {
+    const plan = planImport(raw, this.current);
+    return this.apply(plan, 'import');
+  }
+
+  /** Every setting back to its default, except the interface language and this computer's own. */
+  async reset(): Promise<SettingsChangeResult> {
+    return this.apply(this.planReset(), 'reset');
+  }
+
+  /** The settings a reset would change. */
+  resetPlan(): string[] {
+    return this.planReset().changed;
+  }
+
+  private planReset(): ImportPlan {
+    const defaults: Record<string, unknown> = { ...DEFAULT_SETTINGS, language: this.current.language };
+    return planImport({ format: SETTINGS_FILE_FORMAT, settings: Object.fromEntries(Object.entries(defaults).filter(([k]) => !LOCAL.has(k))) }, this.current);
+  }
+
+  /** Puts back a copy taken earlier; the settings it replaces are copied first, so a restore can be undone too. */
+  async restore(id: string): Promise<SettingsChangeResult> {
+    if (!BACKUP_ID.test(id)) throw new SettingsFileError('no such backup');
+    const raw = await readJson(join(this.backupDir, `${id}.json`));
+    if (raw === undefined) throw new SettingsFileError('no such backup');
+    return this.apply(planImport(raw, this.current), 'restore');
+  }
+
+  /** Copies taken before imports, resets and restores, newest first. */
+  async backups(): Promise<SettingsBackup[]> {
+    let names: string[];
+    try {
+      names = await readdir(this.backupDir);
+    } catch {
+      return [];
+    }
+    const out: SettingsBackup[] = [];
+    for (const name of names) {
+      const m = BACKUP_ID.exec(name.replace(/\.json$/, ''));
+      if (!m || !name.endsWith('.json')) continue;
+      const [, d, t, ms, reason] = m;
+      const at = new Date(Date.UTC(+d!.slice(0, 4), +d!.slice(4, 6) - 1, +d!.slice(6, 8), +t!.slice(0, 2), +t!.slice(2, 4), +t!.slice(4, 6), +ms!));
+      out.push({ id: name.slice(0, -5), at: at.toISOString(), reason: reason as SettingsBackupReason });
+    }
+    return out.sort((a, b) => b.id.localeCompare(a.id));
+  }
+
+  private get backupDir(): string {
+    return join(this.dir, 'settings-backups');
+  }
+
+  private async apply(plan: ImportPlan, reason: SettingsBackupReason): Promise<SettingsChangeResult> {
+    if (!plan.changed.length) return { settings: this.current, changed: [], skipped: plan.skipped, backup: null };
+    const backup = await this.backup(reason);
+    const settings = await this.update(plan.patch);
+    return { settings, changed: plan.changed, skipped: plan.skipped, backup };
+  }
+
+  private async backup(reason: SettingsBackupReason): Promise<SettingsBackup> {
+    const now = new Date();
+    const iso = now.toISOString();
+    const id = `${iso.slice(0, 10).replace(/-/g, '')}-${iso.slice(11, 19).replace(/:/g, '')}-${iso.slice(20, 23)}-${reason}`;
+    // Two in the same millisecond: the later one waits its turn.
+    const taken = new Set((await this.backups()).map((b) => b.id));
+    if (taken.has(id)) {
+      await new Promise((r) => setTimeout(r, 2));
+      return this.backup(reason);
+    }
+    await writeFileAtomic(join(this.backupDir, `${id}.json`), JSON.stringify({ ...exportSettings(this.current, 'backup', now), reason }, null, 2));
+    const all = [...taken, id].sort().reverse();
+    for (const old of all.slice(KEEP_BACKUPS)) await rm(join(this.backupDir, `${old}.json`), { force: true }).catch(() => {});
+    return { id, at: iso, reason };
+  }
+
+  /** Called after every successful update. */
+  subscribe(fn: (next: Settings, prev: Settings) => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  /** Validates, applies and persists a patch; writes are serialised. */
+  async update(patch: unknown): Promise<Settings> {
+    const parsed = SettingsPatch.parse(patch);
+    const next = SettingsSchema.parse({ ...this.current, ...parsed });
+    const prev = this.current;
+    this.current = next;
+    const write = this.queue.then(() => writeFileAtomic(this.file, JSON.stringify({ version: SCHEMA_VERSION, settings: next }, null, 2)));
+    this.queue = write.catch(() => {});
+    await write;
+    for (const fn of this.listeners) {
+      try {
+        fn(next, prev);
+      } catch {
+        // a listener never fails the update
+      }
+    }
+    return next;
+  }
+}

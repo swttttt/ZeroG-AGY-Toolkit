@@ -1,0 +1,31 @@
+name: UI / UX feedback
+description: Layout, wording, translation, accessibility or visual problems.
+title: "[UI] "
+labels: [ui-ux]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [Visual / layout, Wording, Translation, Accessibility (keyboard, screen reader, contrast), Animation / performance, Other]
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: Page or component, interface language, theme.
+      placeholder: "Usage page, 日本語, dark theme"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What could be better
+      description: Screenshots help a lot — hide personal information first.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ZeroG version

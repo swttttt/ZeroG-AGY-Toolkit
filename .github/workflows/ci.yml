@@ -1,0 +1,136 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.os }} · Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-22.04, windows-latest, windows-2022, macos-latest]
+        node: ['22.13', '24']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - name: Smoke-test the bundled sidecar
+        run: node scripts/smoke.mjs
+      - name: End-to-end update test (real builds, loopback release feed, real restarts)
+        run: node scripts/e2e-update.mjs
+
+  installer:
+    name: installer · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-22.04, windows-latest, windows-2022, macos-latest]
+    env:
+      # A throw-away Antigravity profile: the runner's own home is never touched.
+      ORBITX_GEMINI_DIR: ${{ github.workspace }}/../profile/.gemini
+      ORBITX_BACKUP_DIR: ${{ github.workspace }}/../profile/backups
+      ORBITX_NATIVE_STATE_DIR: ${{ github.workspace }}/../profile/native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Release package (built, packed, self-tested)
+        run: pnpm release
+      - name: Unpack the release like a user would
+        shell: bash
+        run: |
+          mkdir -p ../unpacked "$ORBITX_GEMINI_DIR/config/plugins" "$ORBITX_GEMINI_DIR/antigravity"
+          node -e "
+            const { readFileSync, mkdirSync, writeFileSync, chmodSync } = require('node:fs');
+            const { join, dirname } = require('node:path');
+            const { inflateRawSync } = require('node:zlib');
+            const zip = readFileSync(process.argv[1]);
+            // Minimal reader for the release zip (deflate, no ZIP64), keeping Unix modes.
+            const eocd = zip.lastIndexOf(Buffer.from([0x50,0x4b,0x05,0x06]));
+            let p = zip.readUInt32LE(eocd + 16);
+            for (let i = 0, n = zip.readUInt16LE(eocd + 10); i < n; i++) {
+              const nameLen = zip.readUInt16LE(p + 28), extra = zip.readUInt16LE(p + 30), comment = zip.readUInt16LE(p + 32);
+              const size = zip.readUInt32LE(p + 20), mode = zip.readUInt32LE(p + 38) >>> 16, off = zip.readUInt32LE(p + 42);
+              const name = zip.toString('utf8', p + 46, p + 46 + nameLen);
+              p += 46 + nameLen + extra + comment;
+              const start = off + 30 + zip.readUInt16LE(off + 26) + zip.readUInt16LE(off + 28);
+              const data = inflateRawSync(zip.subarray(start, start + size));
+              const dest = join('../unpacked', name);
+              mkdirSync(dirname(dest), { recursive: true });
+              writeFileSync(dest, data);
+              if (mode & 0o111) chmodSync(dest, 0o755);
+            }
+          " release/ZeroG-AGY-Toolkit-v*-universal.zip
+          ls ../unpacked
+      - name: Install, check, reinstall, roll back, uninstall (macOS / Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          cd ../unpacked/ZeroG-AGY-Toolkit-v*
+          ./install.sh
+          ./install.sh --doctor
+          ./install.sh                       # same version again: kept, verified
+          ./install.sh --restore
+          ./uninstall.sh
+          test ! -e "$ORBITX_GEMINI_DIR/config/plugins/orbitx"
+          ls "$ORBITX_BACKUP_DIR"
+      - name: Install, check, reinstall, uninstall (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = Get-ChildItem ../unpacked -Directory | Select-Object -First 1
+          Set-Location $dir.FullName
+          ./install.ps1;            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./install.ps1 -Doctor;    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./install.ps1;            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./install.ps1 -Restore;   if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./uninstall.ps1;          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (Test-Path "$env:ORBITX_GEMINI_DIR/config/plugins/orbitx") { throw 'plugin folder still there' }
+      - name: Shell scripts pass shellcheck
+        if: runner.os == 'Linux'
+        run: shellcheck -S warning -s sh install.sh uninstall.sh scripts/node.sh
+      - name: PowerShell scripts parse (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          foreach ($f in 'install.ps1', 'uninstall.ps1') {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { $errors; exit 1 }
+          }
+      - name: Upload the release package
+        if: matrix.os == 'ubuntu-24.04'
+        uses: actions/upload-artifact@v4
+        with:
+          name: zerog-release-package
+          path: |
+            release/ZeroG-AGY-Toolkit-v*-universal.zip
+            release/SHA256SUMS.txt
+            release/release.json
+          retention-days: 14

@@ -1,0 +1,251 @@
+{
+  "tool": "ZeroG-AGY Toolkit 0.3.0",
+  "mode": "running server",
+  "node": "v22.23.5",
+  "platform": "win32-x64",
+  "at": "2026-12-06T07:21:39.206Z",
+  "memoryAfterWarmup": {
+    "rssMb": 83.5,
+    "heapMb": 20.1
+  },
+  "latency": {
+    "/api/meta": {
+      "status": 200,
+      "n": 5,
+      "p50": 0.94,
+      "p95": 1.68,
+      "max": 1.68
+    },
+    "/api/host": {
+      "status": 200,
+      "n": 5,
+      "p50": 0.57,
+      "p95": 0.77,
+      "max": 0.77
+    },
+    "/api/sessions": {
+      "status": 200,
+      "n": 5,
+      "p50": 0.38,
+      "p95": 0.42,
+      "max": 0.42
+    },
+    "/api/usage?days=30": {
+      "status": 200,
+      "n": 5,
+      "p50": 3.3,
+      "p95": 3.7,
+      "max": 3.7
+    },
+    "/api/quota": {
+      "status": 200,
+      "n": 5,
+      "p50": 0.71,
+      "p95": 1.02,
+      "max": 1.02
+    },
+    "/api/agents": {
+      "status": 200,
+      "n": 5,
+      "p50": 0.63,
+      "p95": 0.92,
+      "max": 0.92
+    },
+    "/api/attention": {
+      "status": 200,
+      "n": 5,
+      "p50": 22.81,
+      "p95": 23.77,
+      "max": 23.77
+    },
+    "/api/diagnostics": {
+      "status": 200,
+      "n": 5,
+      "p50": 12.21,
+      "p95": 12.94,
+      "max": 12.94
+    }
+  },
+  "underLoad": {
+    "requests": 40,
+    "cpuMs": 78,
+    "cpuPctOfOneCore": 36.88
+  },
+  "memoryAfterLoad": {
+    "rssMb": 85.9,
+    "heapMb": 22
+  },
+  "idle": {
+    "seconds": 10,
+    "cpuMs": 15,
+    "cpuPctOfOneCore": 0.15,
+    "rssMb": 85.9,
+    "heapMb": 23.1
+  },
+  "soak": {
+    "seconds": 300,
+    "requests": 1385,
+    "cpuPctOfOneCore": 1.91,
+    "heapMbFirstThird": 28.08,
+    "heapMbLastThird": 30.4,
+    "rssMbFirstThird": 97.05,
+    "rssMbLastThird": 107.35,
+    "series": [
+      {
+        "sec": 0,
+        "rssMb": 85.7,
+        "heapMb": 23.8
+      },
+      {
+        "sec": 10,
+        "rssMb": 86.2,
+        "heapMb": 23.6
+      },
+      {
+        "sec": 20,
+        "rssMb": 88.9,
+        "heapMb": 26.4
+      },
+      {
+        "sec": 30,
+        "rssMb": 89.8,
+        "heapMb": 27.6
+      },
+      {
+        "sec": 40,
+        "rssMb": 100.5,
+        "heapMb": 30.7
+      },
+      {
+        "sec": 50,
+        "rssMb": 101.5,
+        "heapMb": 26
+      },
+      {
+        "sec": 60,
+        "rssMb": 105.4,
+        "heapMb": 31.7
+      },
+      {
+        "sec": 70,
+        "rssMb": 104.7,
+        "heapMb": 33.3
+      },
+      {
+        "sec": 80,
+        "rssMb": 102.1,
+        "heapMb": 23.9
+      },
+      {
+        "sec": 90,
+        "rssMb": 105.7,
+        "heapMb": 33.8
+      },
+      {
+        "sec": 100,
+        "rssMb": 101.7,
+        "heapMb": 21.5
+      },
+      {
+        "sec": 110,
+        "rssMb": 105.4,
+        "heapMb": 30.8
+      },
+      {
+        "sec": 120,
+        "rssMb": 104.8,
+        "heapMb": 31.7
+      },
+      {
+        "sec": 130,
+        "rssMb": 101.7,
+        "heapMb": 21.8
+      },
+      {
+        "sec": 140,
+        "rssMb": 106.2,
+        "heapMb": 31.4
+      },
+      {
+        "sec": 150,
+        "rssMb": 104,
+        "heapMb": 26.7
+      },
+      {
+        "sec": 160,
+        "rssMb": 106.2,
+        "heapMb": 30.4
+      },
+      {
+        "sec": 170,
+        "rssMb": 106.6,
+        "heapMb": 33
+      },
+      {
+        "sec": 180,
+        "rssMb": 102.5,
+        "heapMb": 24.6
+      },
+      {
+        "sec": 190,
+        "rssMb": 105.7,
+        "heapMb": 28.6
+      },
+      {
+        "sec": 200,
+        "rssMb": 106.7,
+        "heapMb": 29.7
+      },
+      {
+        "sec": 210,
+        "rssMb": 109.2,
+        "heapMb": 35.8
+      },
+      {
+        "sec": 220,
+        "rssMb": 107.4,
+        "heapMb": 33.5
+      },
+      {
+        "sec": 230,
+        "rssMb": 104.4,
+        "heapMb": 25.9
+      },
+      {
+        "sec": 240,
+        "rssMb": 107.6,
+        "heapMb": 33.6
+      },
+      {
+        "sec": 250,
+        "rssMb": 104.5,
+        "heapMb": 24
+      },
+      {
+        "sec": 260,
+        "rssMb": 108.2,
+        "heapMb": 26.5
+      },
+      {
+        "sec": 270,
+        "rssMb": 107.7,
+        "heapMb": 32.7
+      },
+      {
+        "sec": 280,
+        "rssMb": 109.3,
+        "heapMb": 35.4
+      },
+      {
+        "sec": 290,
+        "rssMb": 108.8,
+        "heapMb": 27.1
+      },
+      {
+        "sec": 300,
+        "rssMb": 106.4,
+        "heapMb": 29.5
+      }
+    ]
+  }
+}

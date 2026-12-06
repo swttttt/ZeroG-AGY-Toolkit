@@ -1,0 +1,347 @@
+[简体中文](README.md) | [繁體中文](README.zh-TW.md) | [English](README.en.md) | [Français](README.fr.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Русский](README.ru.md) | **Tiếng Việt** | [Português (BR)](README.pt-BR.md) | [Türkçe](README.tr.md) | [ไทย](README.th.md)
+
+<p align="center">
+  <img src="assets/Logo.svg" width="88" alt="Logo ZeroG">
+</p>
+
+<p align="center">
+  <img src="assets/README-Banner.png" alt="ZeroG-AGY-Toolkit — Zero Gravity. Maximum Productivity.">
+</p>
+
+<h1 align="center">ZeroG-AGY-Toolkit</h1>
+
+<p align="center"><b>Zero Gravity. Maximum Productivity.</b></p>
+
+<p align="center">
+Bộ công cụ nâng cấp cao cấp cho Google Antigravity, ưu tiên xử lý cục bộ.<br>
+Hạn mức, lượng token, ngữ cảnh, phiên, tác vụ của agent gốc, tài khoản và dự án gom trong một bảng — và nếu muốn, ngay bên trong cửa sổ của chính Antigravity.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/swttttt/ZeroG-AGY-Toolkit?style=flat-square" alt="License"></a>
+  <a href="https://github.com/swttttt/ZeroG-AGY-Toolkit/releases/latest"><img src="https://img.shields.io/github/v/release/swttttt/ZeroG-AGY-Toolkit?sort=semver&style=flat-square" alt="Latest release"></a>
+  <a href="https://github.com/swttttt/ZeroG-AGY-Toolkit/stargazers"><img src="https://img.shields.io/github/stars/swttttt/ZeroG-AGY-Toolkit?style=flat-square" alt="Stars"></a>
+  <a href="https://github.com/swttttt/ZeroG-AGY-Toolkit/network/members"><img src="https://img.shields.io/github/forks/swttttt/ZeroG-AGY-Toolkit?style=flat-square" alt="Forks"></a>
+  <a href="https://github.com/swttttt/ZeroG-AGY-Toolkit/issues"><img src="https://img.shields.io/github/issues/swttttt/ZeroG-AGY-Toolkit?style=flat-square" alt="Issues"></a>
+  <a href="https://github.com/swttttt/ZeroG-AGY-Toolkit/pulls"><img src="https://img.shields.io/github/issues-pr/swttttt/ZeroG-AGY-Toolkit?style=flat-square" alt="Pull requests"></a>
+  <a href="https://github.com/swttttt/ZeroG-AGY-Toolkit/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/swttttt/ZeroG-AGY-Toolkit/ci.yml?branch=main&label=CI&style=flat-square" alt="CI"></a>
+  <a href="docs/COMPATIBILITY.md"><img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-6d70f5?style=flat-square" alt="Platforms"></a>
+</p>
+
+---
+
+## Ảnh chụp màn hình
+
+Mọi ảnh chụp màn hình đều là ZeroG thật với dữ liệu Antigravity thật; tài khoản, dự án, tiêu đề cuộc trò chuyện, đường dẫn và thông điệp commit đã được làm mờ.
+
+![Trung tâm điều khiển](screenshots/en/dashboard.png)
+
+| | |
+|---|---|
+| ![Mức sử dụng](screenshots/en/usage.png)<br>**Mức sử dụng**: token, bộ nhớ đệm, độ trễ và chi phí ước tính | ![Ngữ cảnh](screenshots/en/context.png)<br>**Ngữ cảnh**: cấu trúc cửa sổ, mức tăng và tình trạng |
+| ![Hạn mức](screenshots/en/quota.png)<br>**Hạn mức**: phần còn lại, nhịp dùng, dự báo cạn | ![Phiên](screenshots/en/sessions.png)<br>**Phiên**: tìm kiếm, sắp xếp, tạo nhánh và xuất |
+| ![Tác vụ](screenshots/en/tasks.png)<br>**Trung tâm tác vụ**: agent gốc, kế hoạch và lệnh gọi công cụ | ![Tài khoản](screenshots/en/accounts.png)<br>**Tài khoản**: gói, kiểm tra tình trạng, chuyển đổi một chạm |
+| ![Dự án](screenshots/en/projects.png)<br>**Dự án**: cuộc trò chuyện, token, dòng thời gian commit Git | ![Prompt](screenshots/en/prompts.png)<br>**Prompt**: mẫu theo tình huống và lịch sử prompt |
+| ![Giao diện](screenshots/en/appearance.png)<br>**Giao diện**: chủ đề, chuyển động, mật độ, ngôn ngữ | ![Giao diện gốc](screenshots/en/native-ui.png)<br>**Giao diện gốc**: các thành phần trong cửa sổ Antigravity |
+
+## Tính năng
+
+### Bảng ZeroG (trong ngăn phụ của Antigravity)
+
+| Trang | Nội dung hiển thị |
+|---|---|
+| Trung tâm điều khiển | Kết nối, tài khoản và gói, mô hình hiện tại, các phiên đang chạy, hạn mức còn lại và đếm ngược đến lúc đặt lại, token hôm nay và trong 7/30 ngày, tỷ lệ trúng bộ nhớ đệm, độ trễ token đầu tiên và tốc độ đầu ra, xu hướng sử dụng, bản đồ nhiệt hoạt động, cơ cấu mô hình; có thể sắp xếp lại và ẩn các thẻ |
+| Mức sử dụng | Token đầu vào / đầu ra / suy luận / bộ nhớ đệm, từ theo giờ đến theo năm; lọc chéo theo mô hình, phiên, dự án và tài khoản; danh sách yêu cầu theo từng lệnh gọi (đánh dấu các lần thử lại, mất bộ nhớ đệm và nén ngữ cảnh); chi phí ước tính theo bảng giá chính thức tích hợp sẵn với 16 loại tiền tệ; xuất CSV / JSON; tùy chọn xem mức sử dụng trên nhiều thiết bị |
+| Ngữ cảnh | Mức dùng cửa sổ, cấu trúc theo các danh mục của chính Antigravity, đường cong tăng trưởng, các tin nhắn nặng nhất, tình trạng, số lượt còn lại (kèm cơ sở tính) |
+| Hạn mức | Mọi cửa sổ của mọi nhóm hạn mức kèm thời gian đến lúc đặt lại, lịch sử, dự báo cạn dựa trên nhịp dùng gần đây, cảnh báo hạn mức thấp |
+| Phiên | Tìm kiếm chính thức của Antigravity cùng chỉ mục toàn văn cục bộ, bộ lọc, gắn sao / ghim / lưu trữ, thẻ và nhóm, tạo nhánh từ bất kỳ lượt nào, xuất Markdown / JSON, thao tác hàng loạt |
+| Trung tâm tác vụ | Agent gốc và subagent đang chạy, đang chờ phê duyệt hoặc đang rảnh; dòng thời gian song song; kế hoạch do agent viết; dòng thời gian lệnh gọi công cụ và lý do thất bại; MCP và tác vụ nền; dừng qua API chính thức sau khi xác nhận |
+| Tài khoản | Tài khoản hiện tại, các tài khoản đã thấy trước đây kèm số liệu hạn mức gần nhất, ghi chú và nhóm, kiểm tra tình trạng, **chuyển đổi tài khoản một chạm** (Windows) |
+| Dự án | Theo từng không gian làm việc: cuộc trò chuyện, token, chi phí ước tính, commit Git và số dòng, dòng thời gian hoạt động |
+| Prompt | 10 mẫu tình huống tích hợp sẵn, mẫu của riêng bạn, `{{variables}}`, mẫu theo dự án, lịch sử prompt; được chèn vào ô nhập, không bao giờ tự gửi thay bạn |
+| Trung tâm cập nhật | Kiểm tra phiên bản mới trên GitHub Releases, cập nhật một chạm, tiến trình, lịch sử cập nhật, hoàn nguyên |
+| Cài đặt | 13 ngôn ngữ giao diện, chủ đề, chuyển động, mật độ, giao diện gốc, quy tắc cho agent, giá và tiền tệ, quyền riêng tư, cập nhật, chẩn đoán, nhập / xuất cài đặt và các bản sao |
+
+`Ctrl/⌘ + K` mở bảng lệnh ở bất cứ đâu.
+
+### Bên trong cửa sổ Antigravity (chế độ nâng cao)
+
+Mỗi mục có công tắc riêng, tự tắt khi gặp lỗi và biến mất khi bị tắt:
+
+- **Thanh nhập**: pin hạn mức và thẻ hạn mức, cảnh báo ngữ cảnh; **vầng sáng hạn mức** vẽ phần hạn mức còn lại dọc theo viền ô nhập.
+- **Các mục trong ngăn tổng quan**: tác vụ hiện tại, kế hoạch và dấu vết từng bước, ngữ cảnh, mức sử dụng của subagent.
+- **Thống kê cuộc trò chuyện**: nhánh Git và thay đổi, số lượt / token / chi phí / tốc độ của cuộc trò chuyện này, biểu đồ tốc độ.
+- **Số liệu dưới mỗi phản hồi**: mô hình, token, lượt trúng bộ nhớ đệm, chi phí ước tính, phân tích bộ nhớ đệm của từng lệnh gọi.
+- **Trạng thái chạy trên thanh bên** và **hiệu ứng khi chạy**: bộ hẹn giờ, tiến độ kế hoạch, chờ phê duyệt, hiệu ứng sao chổi và quả cầu hạt (ba mức cường độ, năm bảng màu).
+- **Bảng lệnh trong cửa sổ** (`Ctrl/⌘ + Shift + K`), hạn mức trong menu mô hình, thao tác nhanh và mức sử dụng hôm nay trên thanh tiêu đề, số chưa đọc trên tiêu đề cửa sổ.
+- **Xuất cuộc trò chuyện** (Markdown / JSON, có thể kèm lệnh gọi công cụ và phần suy nghĩ nếu muốn), **menu ngữ cảnh cho tệp**, **lưu nội dung dán dài thành tệp**, chọn phông chữ cục bộ, phím tắt tùy chỉnh, dịch giao diện kèm từ điển tùy chỉnh.
+
+### Quy tắc cho agent (mặc định tắt)
+
+Hai thói quen làm việc cho các agent của Antigravity: “Báo cáo tiến độ” và “Tìm kiếm và đọc hiệu quả”. Đúng như tài liệu của Antigravity mô tả, chúng được ghi vào `rules/` trong thư mục plugin riêng của ZeroG và bị xóa khi tắt; các yêu cầu và phê duyệt của Antigravity không bị động đến.
+
+## Vì sao chọn ZeroG
+
+- **Chỉ dành cho Antigravity**: không có agent hay nền tảng mô hình nào khác; mọi số liệu đều lấy từ API và tệp cục bộ của chính Antigravity.
+- **Dữ liệu đáng tin cậy**: mỗi con số đều cho biết nguồn gốc — **Chính thức** (do máy chủ ngôn ngữ trả về), **Nhật ký** (phân tích từ nhật ký cục bộ), **Ước tính** (kèm cơ sở tính và khoảng giá trị). Không bịa ra token, hạn mức, chi phí hay tiến độ.
+- **Ưu tiên cục bộ, không telemetry**: lịch sử trò chuyện, mã nguồn và dữ liệu tài khoản không rời khỏi máy tính của bạn.
+- **Không bao giờ làm hỏng ứng dụng chủ**: các thành phần trong cửa sổ tự tắt khi gặp lỗi; thư mục cài đặt của Antigravity, `config.json`, các cuộc trò chuyện và thông tin đăng nhập không bao giờ bị sửa đổi.
+- **Cập nhật tự động an toàn**: chỉ từ GitHub Releases chính thức, xác minh SHA-256 (và chữ ký Ed25519 khi bản phát hành được ký), cài bên cạnh phiên bản đang chạy, tự động hoàn nguyên khi thất bại, không bao giờ đóng Antigravity hay agent đang chạy.
+- **Nhẹ**: dịch vụ nền dùng khoảng 0,1 % của một lõi khi rảnh và 60–90 MB bộ nhớ; các thành phần trong cửa sổ hiển thị trong khoảng 1,6 ms ([số liệu đo](docs/performance.md)).
+- **13 ngôn ngữ**: 简体中文, 繁體中文, English, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Italiano, Tiếng Việt, Türkçe.
+
+## Cài đặt và gỡ cài đặt
+
+### Yêu cầu
+
+> - **Antigravity** 2.38 trở lên, đã khởi động ít nhất một lần (đã kiểm chứng với 2.38.0).
+> - **Windows** 10 / 11 (x64); **macOS** 11+ (Apple Silicon, Intel); **Linux**: Ubuntu 22.04 / 24.04 LTS được kiểm thử trong CI, các bản phân phối khác ở mức thử nghiệm; **WSL2**: thử nghiệm, ZeroG được cài ở phía mà Antigravity đang chạy.
+> - **Node.js**: không cần cho gói phát hành — nếu không có Node.js 22.13+, trình cài đặt dùng runtime đi kèm Antigravity (chỉ đọc, không bao giờ bị thay đổi). Build từ mã nguồn cần Node.js 22.13+ và pnpm.
+> - **Không** cần `npm install` (gói phát hành), **không** cần quyền administrator / root.
+> - **Mạng**: chỉ để tải xuống; bản thân ZeroG chạy ngoại tuyến, còn việc kiểm tra cập nhật kết nối tới `api.github.com` (có thể tắt).
+> - Trên Linux, cần `unzip` (hoặc bất kỳ công cụ nén nào) để giải nén.
+>
+> Mức độ kiểm thử của từng hệ thống: [Tương thích](#tương-thích).
+
+### Cách 1: để agent cài đặt giúp bạn (khuyên dùng)
+
+Gửi nội dung này cho agent của Antigravity (hoặc bất kỳ agent lập trình cục bộ nào bạn đang dùng):
+
+```text
+Hãy cài đặt (hoặc cập nhật) ZeroG-AGY-Toolkit, plugin cho Google Antigravity, trên máy tính này.
+Làm đúng theo https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/main/docs/INSTALL_AGENT.md:
+1. Đọc README của ZeroG và hướng dẫn đó trước.
+2. Kiểm tra hệ điều hành, đây có phải WSL không, và thư mục hồ sơ (profile) của Antigravity có tồn tại không.
+3. Kiểm tra các phụ thuộc (Node.js là tùy chọn, Linux cần unzip); không tự cài đặt bất cứ thứ gì.
+4. Chỉ lấy bản phát hành ổn định mới nhất từ github.com/swttttt/ZeroG-AGY-Toolkit/releases.
+5. Đối chiếu SHA-256 của tệp zip với SHA256SUMS.txt; nếu không khớp thì dừng lại và báo cho tôi.
+6. Chạy trình cài đặt có sẵn trong gói với --doctor (-Doctor trên Windows) trước, rồi mới cài đặt.
+7. Giữ nguyên cài đặt ZeroG, bản ghi tài khoản, lịch sử trò chuyện và các plugin khác của tôi.
+8. Không sửa tệp chương trình hay cài đặt của Antigravity; không đóng hoặc khởi động lại Antigravity hay các agent đang chạy.
+9. Không bao giờ pipe nội dung tải về thẳng vào shell; không bao giờ dùng quyền administrator.
+10. Sau đó chạy lại doctor để kiểm tra phiên bản và xác nhận plugin được tải.
+11. Báo cáo phiên bản đã cài, phiên bản bị thay thế, vị trí bản sao lưu và những việc tôi còn cần làm (bật plugin trong Customizations, hoặc khởi động lại sidecar ZeroG).
+```
+
+Toàn bộ quy tắc cho agent và lệnh cho từng bước: [docs/INSTALL_AGENT.md](docs/INSTALL_AGENT.md).
+
+### Cách 2: dòng lệnh
+
+**Windows (PowerShell)** — tải bản phát hành ổn định mới nhất, xác minh SHA-256, giải nén và cài đặt:
+
+```powershell
+$ProgressPreference = 'SilentlyContinue'
+$repo = 'swttttt/ZeroG-AGY-Toolkit'
+$rel  = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest"
+$zip  = $rel.assets | Where-Object { $_.name -like 'ZeroG-AGY-Toolkit-v*-universal.zip' }
+$sums = $rel.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' }
+$dir  = Join-Path $env:TEMP "zerog-$($rel.tag_name)"
+New-Item -ItemType Directory -Force $dir | Out-Null
+Invoke-WebRequest $zip.browser_download_url -OutFile "$dir\$($zip.name)"
+Invoke-WebRequest $sums.browser_download_url -OutFile "$dir\SHA256SUMS.txt"
+$want = ((Get-Content "$dir\SHA256SUMS.txt") -match [regex]::Escape($zip.name) -split '\s+')[0]
+$have = (Get-FileHash "$dir\$($zip.name)" -Algorithm SHA256).Hash.ToLower()
+if ($want -ne $have) { throw "SHA-256 mismatch for $($zip.name): do not install it" }
+Expand-Archive "$dir\$($zip.name)" -DestinationPath $dir -Force
+powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\ZeroG-AGY-Toolkit-$($rel.tag_name)\install.ps1"
+```
+
+`-ExecutionPolicy Bypass` chỉ áp dụng cho tiến trình PowerShell đó; không có cài đặt hệ thống nào bị thay đổi.
+
+**macOS**:
+
+```sh
+REPO=swttttt/ZeroG-AGY-Toolkit
+TAG=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
+DIR=$(mktemp -d) && cd "$DIR"
+curl -fLO "https://github.com/$REPO/releases/download/$TAG/ZeroG-AGY-Toolkit-$TAG-universal.zip"
+curl -fLO "https://github.com/$REPO/releases/download/$TAG/SHA256SUMS.txt"
+grep "ZeroG-AGY-Toolkit-$TAG-universal.zip\$" SHA256SUMS.txt | shasum -a 256 -c -
+unzip -q "ZeroG-AGY-Toolkit-$TAG-universal.zip"
+"./ZeroG-AGY-Toolkit-$TAG/install.sh"
+```
+
+**Linux**:
+
+```sh
+REPO=swttttt/ZeroG-AGY-Toolkit
+TAG=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
+DIR=$(mktemp -d) && cd "$DIR"
+curl -fLO "https://github.com/$REPO/releases/download/$TAG/ZeroG-AGY-Toolkit-$TAG-universal.zip"
+curl -fLO "https://github.com/$REPO/releases/download/$TAG/SHA256SUMS.txt"
+grep "ZeroG-AGY-Toolkit-$TAG-universal.zip\$" SHA256SUMS.txt | sha256sum -c -
+unzip -q "ZeroG-AGY-Toolkit-$TAG-universal.zip"
+"./ZeroG-AGY-Toolkit-$TAG/install.sh"
+```
+
+**WSL2** — ZeroG phải được cài ở phía mà Antigravity đang chạy. Kiểm tra trước, rồi chọn:
+
+```sh
+./install.sh --doctor                 # trong thư mục đã giải nén: kiểm tra WSL và Antigravity ở cả hai phía
+./install.sh --target windows         # Antigravity chạy trên Windows (kể cả khi dự án của bạn nằm trong WSL)
+./install.sh --target linux           # Antigravity chạy bên trong bản phân phối WSL này (WSLg)
+```
+
+Nếu không có `--target`, khi Antigravity chỉ có trên Windows, trình cài đặt sẽ giải thích rồi dừng lại thay vì cài vào hệ thống tệp Linux; khi Antigravity có ở cả hai phía, nó sẽ yêu cầu bạn chọn.
+
+**Sau lần cài đặt đầu tiên, hãy bật plugin trong Antigravity** (ZeroG không bao giờ tự thay đổi cài đặt của Antigravity thay bạn): Antigravity → **Customizations** (hoặc mở `customization://orbitx`) → bật plugin **ZeroG-AGY-Toolkit** và sidecar của nó → mở ZeroG từ ngăn phụ.
+
+**Cài đè lên phiên bản hiện có** chính là cập nhật: cài đặt và bản ghi của ZeroG được giữ lại (trong `~/.gemini/antigravity/sidecar_data/orbitx`), các cuộc trò chuyện của Antigravity và các plugin khác không bị động đến, và phiên bản bị thay thế được sao lưu vào `~/.orbitx/backups`. Khi Antigravity đang chạy, phiên bản mới được cài bên cạnh phiên bản cũ và chỉ dịch vụ riêng của ZeroG khởi động lại — không cần khởi động lại Antigravity. Kiểm tra bản cài đặt bằng `-Doctor` / `--doctor`; khôi phục bản sao lưu mới nhất bằng `-Restore` / `--restore`. Chi tiết: [docs/INSTALL.md](docs/INSTALL.md).
+
+### Cập nhật và gỡ cài đặt
+
+**Cập nhật** (từ 0.4.0): khoảng 90 giây sau khi khởi động và sau đó cứ mỗi 6 giờ, ZeroG kiểm tra GitHub Releases chính thức. Khi có phiên bản mới, góc dưới bên phải của bảng hiện “Có phiên bản mới” cùng các nút **Cập nhật ngay**, **Nhắc lại sau** và **Xem nhật ký thay đổi**; bạn cũng có thể kiểm tra thủ công qua thanh bên → Cập nhật (Trung tâm cập nhật) hoặc Cài đặt → Cập nhật. Một lần cập nhật sẽ tải xuống → xác minh SHA-256 (và chữ ký) → sao lưu → cài bên cạnh phiên bản đang chạy → chỉ khởi động lại dịch vụ ZeroG. Nếu phiên bản mới không tải được, bị lỗi khi khởi động hoặc không vượt qua các bước kiểm tra của chính nó, phiên bản trước sẽ tự động quay lại. Hoàn nguyên thủ công trong Cài đặt → Cập nhật → Hoàn nguyên về v…, hoặc:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Rollback
+```
+
+```sh
+./install.sh --rollback
+```
+
+0.3.x không có trình cập nhật tích hợp: hãy cài 0.4.0 một lần như hướng dẫn ở trên. Cách cập nhật hoạt động, mọi cài đặt liên quan và điều gì xảy ra khi thất bại: [docs/UPDATE.md](docs/UPDATE.md).
+
+**Gỡ cài đặt** (chạy trong thư mục bản phát hành đã giải nén):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1               # Windows: giữ lại cài đặt và bản ghi của ZeroG
+powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData   # Windows: xóa luôn cả chúng
+```
+
+```sh
+./uninstall.sh                     # macOS / Linux: giữ lại cài đặt và bản ghi của ZeroG
+./uninstall.sh --remove-data       # macOS / Linux: xóa luôn cả chúng
+./uninstall.sh --target windows    # WSL2: gỡ bản đã cài ở phía Windows
+```
+
+Gỡ cài đặt sẽ chuyển thư mục plugin vào `~/.orbitx/backups` (khôi phục bằng `--restore`), khôi phục các lối tắt Antigravity mà ZeroG đã thay đổi (Windows), xóa trình khởi chạy do ZeroG tạo (macOS) và xóa thông tin đăng nhập đã lưu cho tính năng chuyển đổi một chạm (`zerog-agy:*` trong Windows Credential Manager). Nó **không bao giờ động đến** các cuộc trò chuyện của Antigravity, `config.json`, thông tin đăng nhập của chính Antigravity hay các plugin khác. Chi tiết: [docs/UNINSTALL.md](docs/UNINSTALL.md).
+
+## Tương thích
+
+| Hệ thống | Trạng thái | Ghi chú |
+|---|---|---|
+| Windows 11 x64 | **Đã kiểm chứng** | Nhóm bảo trì dùng hằng ngày với Antigravity 2.38.0; đã kiểm thử trong CI |
+| Windows 10 x64 | **CI** | Runner Windows Server 2022 |
+| macOS 11+ Apple Silicon | **CI** | Trình cài đặt, trình cập nhật và dịch vụ được kiểm thử trong CI; chưa chạy cùng Antigravity trên máy Mac |
+| macOS 11+ Intel | Thử nghiệm | CI không có runner Intel |
+| Ubuntu 22.04 / 24.04 x64 | **CI** | Chưa chạy cùng Antigravity cho Linux |
+| Linux khác, ARM | Thử nghiệm | |
+| WSL2 | Thử nghiệm | Đã triển khai nhận diện tình huống và `--target`, chưa kiểm thử trên máy WSL2 |
+
+**Đã kiểm chứng** = nhóm bảo trì dùng với Antigravity thật; **CI** = trình cài đặt, cập nhật trong ứng dụng (đầu cuối) và dịch vụ ZeroG được kiểm thử trên hệ thống đó trong GitHub Actions ở mỗi lần thay đổi; **Thử nghiệm** = đã triển khai, chưa kiểm thử. Chuyển đổi tài khoản một chạm hiện chỉ có trên Windows; chế độ nâng cao đã được triển khai nhưng chưa kiểm thử trên macOS, còn trên Linux phải tự khởi động Antigravity kèm cờ. Bảng đầy đủ theo tính năng và hệ thống: [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+
+## Cấu hình
+
+Mọi thứ nằm trên trang **Cài đặt** của ZeroG: tìm kiếm được trên mọi mục; khi nhập sẽ liệt kê những gì sẽ thay đổi; một bản sao được giữ lại trước khi ghi đè bất cứ thứ gì (10 bản gần nhất).
+
+| Cài đặt | Mặc định | |
+|---|---|---|
+| Giao diện | Theo hệ thống | Chủ đề, chuyển động, mật độ, ngôn ngữ giao diện |
+| Giao diện gốc (chế độ nâng cao) | Tắt | Cần khởi động Antigravity với `--remote-debugging-port=0`: khởi động lại một chạm, tham số của lối tắt (Windows), trình khởi chạy “Antigravity (ZeroG)” (macOS), hoặc thủ công; mỗi thành phần trong cửa sổ có công tắc riêng |
+| Quy tắc cho agent | Tắt | Báo cáo tiến độ, tìm kiếm và đọc hiệu quả |
+| Ước tính chi phí | Bảng giá chính thức tích hợp sẵn | Cơ sở giá, bảng giá của riêng bạn, 16 loại tiền tệ và tỷ giá (tự nhập, hoặc tỷ giá tham chiếu của ECB khi bạn yêu cầu) |
+| Quyền riêng tư và dữ liệu | Cục bộ | Chỉ mục tìm kiếm cục bộ, mức sử dụng trên nhiều thiết bị (tắt), thông báo hệ thống |
+| Cập nhật | Tự động, Ổn định, 6 giờ | Kênh (Ổn định / Beta), khoảng thời gian kiểm tra, hỏi trước khi tải xuống, cài đặt sau khi tải xuống (tắt), hoàn nguyên khi thất bại (bật), lịch sử cập nhật |
+| Chẩn đoán | — | Kiểm tra kết nối, tương thích, hiệu năng, xuất chẩn đoán (không có cuộc trò chuyện, prompt, địa chỉ e-mail hay thông tin xác thực) |
+
+Vị trí lưu trữ: plugin ở `~/.gemini/config/plugins/orbitx`; cài đặt và bản ghi của ZeroG ở `~/.gemini/antigravity/sidecar_data/orbitx`; bản sao lưu, tệp cập nhật đã tải và trạng thái chế độ nâng cao ở `~/.orbitx`. ID plugin vẫn là `orbitx` (tên cũ của dự án, OrbitX) để cài đặt và dữ liệu của các bản đã cài được giữ nguyên.
+
+## Kiến trúc
+
+```mermaid
+flowchart LR
+  subgraph AG["Google Antigravity"]
+    LS["Máy chủ ngôn ngữ<br>(Connect RPC)"]
+    WIN["Cửa sổ Antigravity"]
+    SC["Host sidecar"]
+  end
+  subgraph Z["Plugin ZeroG (orbitx)"]
+    BOOT["Trình nạp khởi động<br>sidecars/hub/main.mjs"]
+    APP["Phiên bản đang hoạt động<br>app/{version}/server.mjs"]
+    UI["Bảng ZeroG<br>React 19"]
+    NAT["Thành phần trong cửa sổ<br>(chế độ nâng cao)"]
+    UPD["Trình cập nhật"]
+  end
+  GH["GitHub Releases"]
+  SC -->|khởi chạy| BOOT -->|active.json| APP
+  APP -->|truy vấn chỉ đọc| LS
+  APP --> UI
+  APP -->|CDP, loopback| NAT --> WIN
+  UPD -->|SHA-256 / Ed25519| GH
+  UPD -->|slot phiên bản mới + khởi động lại sidecar| SC
+```
+
+- **Dịch vụ**: TypeScript trên Node.js 22.13+ (khởi chạy bằng runtime đi kèm Antigravity), chỉ lắng nghe trên `127.0.0.1`, mọi yêu cầu đều mang token của host; dữ liệu từ host được kiểm tra bằng các schema zod nới lỏng, thay đổi API được đánh dấu trên trang chẩn đoán.
+- **Giao diện**: React 19, Vite, biểu đồ SVG thuần, design token, 13 ngôn ngữ (bước kiểm tra kiểu giữ cho khóa của mọi ngôn ngữ giống hệt nhau).
+- **Chế độ nâng cao**: các thành phần được đặt vào thông qua cổng gỡ lỗi của chính Antigravity trong một isolated world; các selector cho giao diện Antigravity nằm trong `src/shared/host-anchors.ts`.
+- **Slot phiên bản**: mỗi phiên bản nằm trong `sidecars/hub/app/<version>/` và trình nạp khởi động sẽ chạy phiên bản được ghi trong `active.json`; phiên bản mới ở giai đoạn thử thách cho đến khi tự xác nhận, nếu không thì phiên bản trước sẽ quay lại.
+- **Bộ điều hợp nền tảng** (`src/platform/`): nhận diện hệ thống, đường dẫn, dung lượng trống và khởi động lại dịch vụ ZeroG ở cùng một chỗ.
+
+Bố cục: `src/host` (bộ điều hợp host) · `src/core` (mức sử dụng, ngữ cảnh, hạn mức, dự án) · `src/agents` (trung tâm tác vụ) · `src/native` (chế độ nâng cao) · `src/update` (trình cập nhật) · `src/platform` (bộ điều hợp nền tảng) · `src/installer` (trình cài đặt) · `src/server` (dịch vụ HTTP và lưu trữ) · `ui/src` (giao diện) · `tests` (vitest).
+
+## Quyền riêng tư và bảo mật
+
+- Chỉ chạy trên máy tính của bạn, **không telemetry**; không tải lên lịch sử trò chuyện, mã nguồn hay dữ liệu tài khoản.
+- Chỉ có hai loại truy cập mạng: kiểm tra cập nhật (danh sách bản phát hành công khai và tệp phát hành trên GitHub; có thể tắt), và `api.frankfurter.dev` khi bạn yêu cầu tỷ giá (chỉ gửi mã tiền tệ).
+- Bản cập nhật chỉ đến từ GitHub Releases của kho này: xác minh SHA-256 (và chữ ký Ed25519 khi bản phát hành được ký), từ chối hạ cấp, giải nén nghiêm ngặt (không path traversal, liên kết hay bom nén), cài vào thư mục phiên bản riêng, không bao giờ chạy script nào từ gói, tự động hoàn nguyên khi thất bại.
+- Dịch vụ riêng của ZeroG chỉ lắng nghe trên `127.0.0.1` và yêu cầu token của host cho mọi yêu cầu ở chế độ plugin; nhật ký được che thông tin nhạy cảm (token, khóa, địa chỉ e-mail); tệp được ghi nguyên tử với quyền 0600.
+- Mặc định chỉ đọc đối với Antigravity; chỉ ghi khi bạn xác nhận thao tác (dừng agent, gắn sao / lưu trữ / tạo nhánh, chèn prompt, chế độ nâng cao, chuyển đổi tài khoản, quy tắc cho agent). ZeroG không bao giờ phê duyệt bất cứ điều gì thay bạn.
+- Cổng gỡ lỗi của chế độ nâng cao chỉ lắng nghe cục bộ và trang web không thể kết nối tới, nhưng các chương trình khác trên máy tính thì có thể; chỉ bật nếu bạn tin tưởng phần mềm trên máy tính của mình.
+
+Báo cáo kiểm tra đầy đủ: [docs/security.md](docs/security.md). Báo cáo lỗ hổng: [SECURITY.md](SECURITY.md).
+
+## Câu hỏi thường gặp
+
+**ZeroG có phải là sản phẩm chính thức của Google không?**
+Không. ZeroG là dự án mã nguồn mở độc lập, không liên kết với Google và không được Google bảo trợ.
+
+**ZeroG có tải dữ liệu của tôi lên không?**
+Không. Không telemetry, không máy chủ. Các yêu cầu mạng duy nhất là kiểm tra cập nhật (có thể tắt) và tỷ giá khi bạn yêu cầu.
+
+**ZeroG có sửa đổi Antigravity không?**
+ZeroG không bao giờ thay đổi thư mục cài đặt của Antigravity, `config.json`, các cuộc trò chuyện hay thông tin đăng nhập. Các thành phần trong cửa sổ chỉ được thêm vào trang ở chế độ nâng cao và biến mất khi bị tắt.
+
+**Vì sao thư mục plugin lại tên là `orbitx`?**
+Đó là ID plugin từ tên cũ của dự án, OrbitX. Giữ nguyên ID này giúp người dùng đã cài đặt mang theo được cài đặt và dữ liệu của mình.
+
+**Cập nhật có khởi động lại Antigravity không?**
+Không. ZeroG chỉ yêu cầu Antigravity khởi động lại sidecar riêng của ZeroG; cửa sổ Antigravity và các agent đang chạy không bị ảnh hưởng.
+
+**Làm sao nâng cấp từ 0.3.x?**
+0.3.x không có trình cập nhật tích hợp: hãy cài 0.4.0 một lần bằng [dòng lệnh](#cách-2-dòng-lệnh); các phiên bản sau sẽ được đề xuất ngay trong ứng dụng.
+
+**ZeroG có chạy trên macOS và Linux không?**
+ZeroG cài đặt và chạy được trên đó, trình cài đặt và trình cập nhật được kiểm thử trong CI, nhưng chưa được dùng với Antigravity thật trên các hệ thống này. Xem [tương thích](docs/COMPATIBILITY.md) — rất hoan nghênh các báo cáo.
+
+**Vì sao chi phí được đánh dấu “Ước tính”?**
+Antigravity không báo cáo chi phí. ZeroG tính chi phí từ bảng giá công bố của các nhà cung cấp và số token thực tế, đồng thời ghi rõ nguồn giá và cơ sở tính.
+
+**Có sự cố — giờ phải làm gì?**
+Xem [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md), sau đó mở một [issue](https://github.com/swttttt/ZeroG-AGY-Toolkit/issues) theo mẫu phù hợp và đính kèm tệp từ Cài đặt → Chẩn đoán → Xuất chẩn đoán.
+
+## Lộ trình
+
+Tiếp theo: chạy cùng Antigravity trên macOS và Linux rồi đánh dấu là đã kiểm chứng, bản phát hành được ký theo mặc định, chuyển đổi tài khoản một chạm trên macOS, theo kịp các phiên bản Antigravity mới. Đang cân nhắc: trung tâm mạng, quy tắc tự động hóa, thêm preset giao diện. Toàn bộ: [ROADMAP.md](ROADMAP.md).
+
+## Đóng góp
+
+Rất hoan nghênh mọi đóng góp! Vui lòng đọc [CONTRIBUTING.md](CONTRIBUTING.md) và [quy tắc ứng xử](CODE_OF_CONDUCT.md) trước.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev      # API 127.0.0.1:47810 + giao diện 127.0.0.1:47811 (kết nối chỉ đọc tới Antigravity của bạn)
+pnpm check    # lint + kiểm tra kiểu + kiểm thử + build + smoke test
+pnpm e2e      # kiểm thử cập nhật đầu cuối
+```
+
+## Giấy phép
+
+[MIT](LICENSE) © Những người đóng góp cho ZeroG-AGY-Toolkit
+
+## Lời cảm ơn
+
+- [Google Antigravity](https://antigravity.google/) — thứ mà ZeroG nâng cấp. Google và Antigravity là nhãn hiệu của Google LLC; ZeroG không liên kết với Google.
+- [agy-powertools](https://github.com/WhiteBr1ck/agy-powertools) — cấu trúc của README này và phần cài đặt được lấy cảm hứng từ dự án đó (không dùng mã, lệnh hay tài nguyên nào của nó).
+- Các phụ thuộc mã nguồn mở: [React](https://react.dev/), [Vite](https://vite.dev/), [esbuild](https://esbuild.github.io/), [zod](https://zod.dev/), [Lucide](https://lucide.dev/), [Vitest](https://vitest.dev/), [TypeScript](https://www.typescriptlang.org/), [pnpm](https://pnpm.io/).
+- Huy hiệu từ [Shields.io](https://shields.io/); quy tắc ứng xử được lấy cảm hứng từ [Contributor Covenant](https://www.contributor-covenant.org/).

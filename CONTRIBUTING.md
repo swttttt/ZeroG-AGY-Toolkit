@@ -1,0 +1,68 @@
+# Contributing to ZeroG-AGY-Toolkit
+
+Thanks for helping. ZeroG is a local-first toolkit for **Google Antigravity only**; contributions that keep it fast, honest about its data and safe for people's machines are very welcome.
+
+## Before you start
+
+- **Bugs, installation, update and compatibility problems**: open an issue with the matching template and attach the diagnostics export (Settings → Diagnostics → Export) or the doctor output.
+- **Features**: open a feature request first, so we can agree on the approach before you write code.
+- **Security problems**: never in a public issue — see [SECURITY.md](SECURITY.md).
+
+## Development setup
+
+Requirements: Node.js 22.13+ (CI uses 22.13 and 24), pnpm (the version in `package.json` → `packageManager`; `corepack enable` sets it up), Git.
+
+```sh
+git clone https://github.com/swttttt/ZeroG-AGY-Toolkit.git
+cd ZeroG-AGY-Toolkit
+pnpm install --frozen-lockfile
+pnpm dev            # API on 127.0.0.1:47810 + UI with hot reload on 127.0.0.1:47811
+```
+
+`pnpm dev` connects read-only to the Antigravity running on your computer. To try the plugin inside Antigravity, `pnpm build` and run the installer from the repository (`./install.sh` or `install.ps1`); a development build never replaces itself through the in-app updater.
+
+## Checks
+
+Run all of them before opening a pull request — CI runs the same on Windows, macOS and Linux:
+
+```sh
+pnpm lint           # repository checks: control characters, secrets, shell scripts, JSON, links, README navigation
+pnpm typecheck
+pnpm test           # vitest
+pnpm build
+pnpm smoke          # starts the built service in a throw-away profile
+pnpm e2e            # end-to-end update test: real builds, loopback release feed, restarts, rollbacks
+```
+
+`pnpm check` runs lint, typecheck, test, build and smoke in one go.
+
+## Rules of the project
+
+- **Only Antigravity.** No integrations with other agents or model providers.
+- **No invented data.** Every number comes from Antigravity's own API or files, or is labelled as an estimate with its basis. No mock data in the product.
+- **Local first.** No telemetry, no uploads. A new network request needs a setting, a default of off unless it is essential, and an entry in [docs/security.md](docs/security.md).
+- **Never break Antigravity.** Window components must fail closed (switch themselves off), never block the window, and leave Antigravity's files, settings and conversations alone.
+- **Do not change the plugin ID** (`orbitx`): installed users depend on it.
+- **External programs** are started with argument arrays, never through a shell (`tests/security.test.ts` checks this).
+- **Every interface string** goes into all 13 locale files (`ui/src/i18n/locales/`); the type check fails when one is missing. Write the English and Simplified Chinese text yourself; for other languages a careful translation is fine, and native speakers are welcome to improve them.
+- **Platforms**: code that differs per system goes behind the platform adapter (`src/platform/`); say in the PR on which systems you tested.
+
+## Pull requests
+
+- One topic per pull request; keep unrelated formatting changes out.
+- Fill in the template: purpose, changes, test results, affected areas, related issue.
+- Add or update tests for behaviour changes; update the README / docs when behaviour visible to users changes; add a line under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md).
+- Commit messages: a short imperative summary line, details in the body.
+
+## Releases (maintainers)
+
+1. Move the `[Unreleased]` entries in `CHANGELOG.md` under `## [X.Y.Z] — YYYY-MM-DD`; set `version` in `package.json` (`X.Y.Z-beta.N` for a beta).
+2. Merge to `main`, wait for CI to pass.
+3. Tag the commit on `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+4. The release workflow checks the tag against the version, runs every test on three systems, builds the package, writes `SHA256SUMS.txt` (signed when the `ZEROG_SIGNING_KEY` secret is set), publishes the GitHub release and downloads it again to verify. Only then do installed copies see the update.
+
+Only versions that passed the full release workflow are published as stable; anything less is a beta (pre-release).
+
+## License
+
+By contributing you agree that your contribution is licensed under the [MIT License](LICENSE).

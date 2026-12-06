@@ -1,0 +1,37 @@
+name: Compatibility issue
+description: ZeroG does not work with a version of Antigravity or a system.
+title: "[Compat] "
+labels: [compatibility]
+body:
+  - type: input
+    id: antigravity
+    attributes:
+      label: Antigravity version
+      placeholder: "2.39.0"
+    validations:
+      required: true
+  - type: input
+    id: zerog
+    attributes:
+      label: ZeroG version
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: 'The "System" line of the doctor output, for example "Ubuntu 24.04 LTS · x64 — support: ci"'
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What does not work
+      description: Which page or window component, and since which Antigravity update.
+    validations:
+      required: true
+  - type: textarea
+    id: compat
+    attributes:
+      label: Compatibility report
+      description: Settings → Diagnostics → Compatibility (a screenshot or the exported diagnostics file).

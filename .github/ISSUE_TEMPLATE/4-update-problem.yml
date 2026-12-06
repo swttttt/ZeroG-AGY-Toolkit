@@ -1,0 +1,48 @@
+name: Update problem
+description: The in-app update failed, rolled back, or did not offer a new version.
+title: "[Update] "
+labels: [update]
+body:
+  - type: input
+    id: from
+    attributes:
+      label: Version before the update
+      placeholder: "0.4.0"
+    validations:
+      required: true
+  - type: input
+    id: to
+    attributes:
+      label: Version offered or installed
+      placeholder: "0.4.1"
+  - type: dropdown
+    id: os
+    attributes:
+      label: System
+      options: [Windows 11, Windows 10, macOS (Apple Silicon), macOS (Intel), Linux, WSL2, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: channel
+    attributes:
+      label: Channel
+      options: [Stable, Beta]
+  - type: dropdown
+    id: result
+    attributes:
+      label: What happened
+      options: [Failed with an error, Rolled back automatically, Stuck at a step, No update offered although one exists, Updated but something is broken, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: The step and message shown in the update center, and the entry from Settings → Updates → History.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Settings → Diagnostics → Export (attach the file).

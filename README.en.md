@@ -1,0 +1,347 @@
+[简体中文](README.md) | [繁體中文](README.zh-TW.md) | **English** | [Français](README.fr.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Deutsch](README.de.md) | [Español](README.es.md) | [Русский](README.ru.md) | [Tiếng Việt](README.vi.md) | [Português (BR)](README.pt-BR.md) | [Türkçe](README.tr.md) | [ไทย](README.th.md)
+
+<p align="center">
+  <img src="assets/Logo.svg" width="88" alt="ZeroG logo">
+</p>
+
+<p align="center">
+  <img src="assets/README-Banner.png" alt="ZeroG-AGY-Toolkit — Zero Gravity. Maximum Productivity.">
+</p>
+
+<h1 align="center">ZeroG-AGY-Toolkit</h1>
+
+<p align="center"><b>Zero Gravity. Maximum Productivity.</b></p>
+
+<p align="center">
+A premium, local-first enhancement toolkit for Google Antigravity.<br>
+Quota, token usage, context, sessions, native agent tasks, accounts and projects in one panel — and, if you like, right inside Antigravity's own window.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/swttttt/ZeroG-AGY-Toolkit?style=flat-square" alt="License"></a>
+  <a href="https://github.com/swttttt/ZeroG-AGY-Toolkit/releases/latest"><img src="https://img.shields.io/github/v/release/swttttt/ZeroG-AGY-Toolkit?sort=semver&style=flat-square" alt="Latest release"></a>
+  <a href="https://github.com/swttttt/ZeroG-AGY-Toolkit/stargazers"><img src="https://img.shields.io/github/stars/swttttt/ZeroG-AGY-Toolkit?style=flat-square" alt="Stars"></a>
+  <a href="https://github.com/swttttt/ZeroG-AGY-Toolkit/network/members"><img src="https://img.shields.io/github/forks/swttttt/ZeroG-AGY-Toolkit?style=flat-square" alt="Forks"></a>
+  <a href="https://github.com/swttttt/ZeroG-AGY-Toolkit/issues"><img src="https://img.shields.io/github/issues/swttttt/ZeroG-AGY-Toolkit?style=flat-square" alt="Issues"></a>
+  <a href="https://github.com/swttttt/ZeroG-AGY-Toolkit/pulls"><img src="https://img.shields.io/github/issues-pr/swttttt/ZeroG-AGY-Toolkit?style=flat-square" alt="Pull requests"></a>
+  <a href="https://github.com/swttttt/ZeroG-AGY-Toolkit/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/swttttt/ZeroG-AGY-Toolkit/ci.yml?branch=main&label=CI&style=flat-square" alt="CI"></a>
+  <a href="docs/COMPATIBILITY.md"><img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20WSL2-6d70f5?style=flat-square" alt="Platforms"></a>
+</p>
+
+---
+
+## Screenshots
+
+Every screenshot shows the real ZeroG with real Antigravity data; accounts, projects, conversation titles, paths and commit messages are blurred.
+
+![Control Center](screenshots/en/dashboard.png)
+
+| | |
+|---|---|
+| ![Usage](screenshots/en/usage.png)<br>**Usage**: tokens, cache, latency and cost estimates | ![Context](screenshots/en/context.png)<br>**Context**: window structure, growth and health |
+| ![Quota](screenshots/en/quota.png)<br>**Quota**: what is left, pace, run-out forecast | ![Sessions](screenshots/en/sessions.png)<br>**Sessions**: search, organise, branch and export |
+| ![Tasks](screenshots/en/tasks.png)<br>**Task center**: native agents, plans and tool calls | ![Accounts](screenshots/en/accounts.png)<br>**Accounts**: plan, health check, one-click switching |
+| ![Projects](screenshots/en/projects.png)<br>**Projects**: conversations, tokens, Git commit timeline | ![Prompts](screenshots/en/prompts.png)<br>**Prompts**: scenario templates and prompt history |
+| ![Appearance](screenshots/en/appearance.png)<br>**Appearance**: theme, motion, density, language | ![Native UI](screenshots/en/native-ui.png)<br>**Native UI**: components in Antigravity's window |
+
+## Features
+
+### The ZeroG panel (in Antigravity's auxiliary pane)
+
+| Page | What it shows |
+|---|---|
+| Control Center | Connection, account and plan, current model, running sessions, quota left and reset countdowns, tokens today and over 7/30 days, cache hit rate, first-token latency and output speed, usage trend, activity heatmap, model mix; cards can be reordered and hidden |
+| Usage | Input / output / reasoning / cache tokens, hourly to yearly; cross-filters by model, session, project and account; a per-call request list (retries, cache drops and compactions marked); cost estimates from built-in official prices in 16 currencies; CSV / JSON export; optional usage across devices |
+| Context | Window use, structure by Antigravity's own categories, growth curve, heaviest messages, health, turns left (with its basis) |
+| Quota | Every window of every quota group with time to reset, history, run-out forecast from recent pace, low-quota alerts |
+| Sessions | Antigravity's official search plus a local full-text index, filters, star / pin / archive, tags and groups, branch from any turn, Markdown / JSON export, bulk actions |
+| Task center | Native agents and subagents running, waiting for approval or idle; parallel timeline; the plan the agent wrote; tool-call timeline and failure reasons; MCP and background tasks; stop through the official API after confirmation |
+| Accounts | Current account, accounts seen before with their last quota reading, notes and groups, health check, **one-click account switching** (Windows) |
+| Projects | Per workspace: conversations, tokens, estimated cost, Git commits and line counts, activity timeline |
+| Prompts | 10 built-in scenario templates, your own templates, `{{variables}}`, per-project templates, prompt history; inserted into the input box, never sent for you |
+| Update center | Checks GitHub Releases for new versions, one-click update, progress, update history, rollback |
+| Settings | 13 interface languages, theme, motion, density, native UI, agent rules, prices and currencies, privacy, updates, diagnostics, settings import / export and copies |
+
+`Ctrl/⌘ + K` opens the command palette anywhere.
+
+### Inside Antigravity's window (enhanced mode)
+
+Every item has its own switch, turns itself off on errors and disappears when switched off:
+
+- **Input bar**: quota battery and quota card, context warnings; the **quota halo** draws the quota left along the input box's edge.
+- **Overview panel sections**: the current task, the plan and a step-by-step trail, context, subagent usage.
+- **Conversation stats**: Git branch and changes, turns / tokens / cost / speed of this conversation, a speed chart.
+- **Figures under every reply**: model, tokens, cache hits, estimated cost, the cache breakdown of each call.
+- **Sidebar run status** and **run animations**: timer, plan progress, waiting for approval, comet and particle-orb effects (three strengths, five palettes).
+- **In-window command palette** (`Ctrl/⌘ + Shift + K`), quota in the model menu, title-bar quick actions and today's usage, unread count in the window title.
+- **Conversation export** (Markdown / JSON, with tool calls and thinking if you like), **file context menu**, **long pastes saved as files**, local font picker, custom shortcuts, interface translation with a custom dictionary.
+
+### Agent rules (off by default)
+
+Two working habits for Antigravity's agents: "progress updates" and "efficient search and reading". Written, as Antigravity's documentation describes, into `rules/` in ZeroG's own plugin folder and deleted when switched off; Antigravity's requests and approvals are untouched.
+
+## Why ZeroG
+
+- **Antigravity only**: no other agents or model platforms; every figure comes from Antigravity's own API and local files.
+- **Data you can trust**: each number says where it comes from — **Official** (returned by the language server), **Log** (parsed from local logs), **Estimate** (with its basis and range). No invented tokens, quota, costs or progress.
+- **Local first, no telemetry**: no chat history, source code or account data leaves your computer.
+- **Never breaks the host**: window components switch themselves off on errors; Antigravity's install folder, `config.json`, conversations and sign-in are never modified.
+- **Safe automatic updates**: only the official GitHub Releases, SHA-256 verification (Ed25519 signatures when signed), installed next to the running version, automatic rollback on failure, never closes Antigravity or a running agent.
+- **Light**: the background service uses about 0.1 % of one core when idle and 60–90 MB of memory; window components render in about 1.6 ms ([measurements](docs/performance.md)).
+- **13 languages**: 简体中文, 繁體中文, English, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Italiano, Tiếng Việt, Türkçe.
+
+## Install and uninstall
+
+### Requirements
+
+> - **Antigravity** 2.38 or later, started at least once (verified with 2.38.0).
+> - **Windows** 10 / 11 (x64); **macOS** 11+ (Apple Silicon, Intel); **Linux**: Ubuntu 22.04 / 24.04 LTS tested in CI, other distributions experimental; **WSL2**: experimental, ZeroG goes on the side where Antigravity runs.
+> - **Node.js**: not needed for the release package — without Node.js 22.13+, the installer uses the runtime that ships with Antigravity (read only, never changed). Building from source needs Node.js 22.13+ and pnpm.
+> - **No** `npm install` (release package), **no** administrator / root rights.
+> - **Network**: only to download; ZeroG itself runs offline, and its update check contacts `api.github.com` (can be turned off).
+> - On Linux, `unzip` (or any archive tool) to unpack.
+>
+> How well each system is tested: [Compatibility](#compatibility).
+
+### Option 1: let your agent install it (recommended)
+
+Send this to Antigravity's agent (or any local coding agent you use):
+
+```text
+Install (or update) ZeroG-AGY-Toolkit, the Google Antigravity plugin, on this computer.
+Follow https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/main/docs/INSTALL_AGENT.md exactly:
+1. Read the ZeroG README and that guide first.
+2. Check the operating system, whether this is WSL, and whether Antigravity's profile folder exists.
+3. Check the dependencies (Node.js is optional, Linux needs unzip); do not install anything yourself.
+4. Get the latest stable release only from github.com/swttttt/ZeroG-AGY-Toolkit/releases.
+5. Verify the zip's SHA-256 against SHA256SUMS.txt; on a mismatch stop and tell me.
+6. Run the package's own installer with --doctor (-Doctor on Windows) first, then install.
+7. Keep my ZeroG settings, account records, conversation history and other plugins.
+8. Do not modify Antigravity's program files or settings; do not close or restart Antigravity or running agents.
+9. Never pipe a download into a shell; never use administrator rights.
+10. Run the doctor again afterwards to check the version and that the plugin loads.
+11. Report the installed version, the version it replaced, where the backup is, and anything I still need to do (enable the plugin in Customizations, or restart the ZeroG sidecar).
+```
+
+The full rules for the agent and the command for every step: [docs/INSTALL_AGENT.md](docs/INSTALL_AGENT.md).
+
+### Option 2: command line
+
+**Windows (PowerShell)** — download the latest stable release, verify its SHA-256, unpack and install:
+
+```powershell
+$ProgressPreference = 'SilentlyContinue'
+$repo = 'swttttt/ZeroG-AGY-Toolkit'
+$rel  = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest"
+$zip  = $rel.assets | Where-Object { $_.name -like 'ZeroG-AGY-Toolkit-v*-universal.zip' }
+$sums = $rel.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' }
+$dir  = Join-Path $env:TEMP "zerog-$($rel.tag_name)"
+New-Item -ItemType Directory -Force $dir | Out-Null
+Invoke-WebRequest $zip.browser_download_url -OutFile "$dir\$($zip.name)"
+Invoke-WebRequest $sums.browser_download_url -OutFile "$dir\SHA256SUMS.txt"
+$want = ((Get-Content "$dir\SHA256SUMS.txt") -match [regex]::Escape($zip.name) -split '\s+')[0]
+$have = (Get-FileHash "$dir\$($zip.name)" -Algorithm SHA256).Hash.ToLower()
+if ($want -ne $have) { throw "SHA-256 mismatch for $($zip.name): do not install it" }
+Expand-Archive "$dir\$($zip.name)" -DestinationPath $dir -Force
+powershell -NoProfile -ExecutionPolicy Bypass -File "$dir\ZeroG-AGY-Toolkit-$($rel.tag_name)\install.ps1"
+```
+
+`-ExecutionPolicy Bypass` applies to that one PowerShell process only; no system setting changes.
+
+**macOS**:
+
+```sh
+REPO=swttttt/ZeroG-AGY-Toolkit
+TAG=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
+DIR=$(mktemp -d) && cd "$DIR"
+curl -fLO "https://github.com/$REPO/releases/download/$TAG/ZeroG-AGY-Toolkit-$TAG-universal.zip"
+curl -fLO "https://github.com/$REPO/releases/download/$TAG/SHA256SUMS.txt"
+grep "ZeroG-AGY-Toolkit-$TAG-universal.zip\$" SHA256SUMS.txt | shasum -a 256 -c -
+unzip -q "ZeroG-AGY-Toolkit-$TAG-universal.zip"
+"./ZeroG-AGY-Toolkit-$TAG/install.sh"
+```
+
+**Linux**:
+
+```sh
+REPO=swttttt/ZeroG-AGY-Toolkit
+TAG=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
+DIR=$(mktemp -d) && cd "$DIR"
+curl -fLO "https://github.com/$REPO/releases/download/$TAG/ZeroG-AGY-Toolkit-$TAG-universal.zip"
+curl -fLO "https://github.com/$REPO/releases/download/$TAG/SHA256SUMS.txt"
+grep "ZeroG-AGY-Toolkit-$TAG-universal.zip\$" SHA256SUMS.txt | sha256sum -c -
+unzip -q "ZeroG-AGY-Toolkit-$TAG-universal.zip"
+"./ZeroG-AGY-Toolkit-$TAG/install.sh"
+```
+
+**WSL2** — ZeroG must be installed on the side where Antigravity runs. Check first, then choose:
+
+```sh
+./install.sh --doctor                 # in the unpacked folder: checks WSL and Antigravity on both sides
+./install.sh --target windows         # Antigravity runs on Windows (also when your projects live in WSL)
+./install.sh --target linux           # Antigravity runs inside this WSL distribution (WSLg)
+```
+
+Without `--target`, the installer explains and stops when Antigravity is only on Windows, instead of installing into the Linux file system; when it is on both sides, it asks you to choose.
+
+**After the first install, enable it in Antigravity** (ZeroG never changes Antigravity's settings for you): Antigravity → **Customizations** (or open `customization://orbitx`) → turn on the **ZeroG-AGY-Toolkit** plugin and its sidecar → open ZeroG from the auxiliary pane.
+
+**Installing over an existing version** is an update: ZeroG's settings and records are kept (in `~/.gemini/antigravity/sidecar_data/orbitx`), Antigravity's conversations and other plugins are not touched, and the replaced version is backed up to `~/.orbitx/backups`. While Antigravity runs, the new version is installed next to the old one and only ZeroG's own service restarts — no Antigravity restart needed. Check the installation with `-Doctor` / `--doctor`; put the newest backup back with `-Restore` / `--restore`. Details: [docs/INSTALL.md](docs/INSTALL.md).
+
+### Update and uninstall
+
+**Updates** (from 0.4.0): about 90 seconds after it starts and then every 6 hours, ZeroG checks the official GitHub Releases. A new version shows "New version" at the bottom right of the panel with **Update now**, **Remind me later** and **View changelog**; you can also check by hand in the sidebar → Update center or Settings → Updates. An update downloads → verifies SHA-256 (and the signature) → backs up → installs next to the running version → restarts only the ZeroG service. If the new version cannot load, crashes on startup or fails its own checks, the previous version comes back automatically. Roll back by hand in Settings → Updates → Roll back, or:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Rollback
+```
+
+```sh
+./install.sh --rollback
+```
+
+0.3.x has no built-in updater: install 0.4.0 once as above. How updates work, every setting and what happens on failure: [docs/UPDATE.md](docs/UPDATE.md).
+
+**Uninstall** (run in the unpacked release folder):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1               # Windows: keep ZeroG's settings and records
+powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData   # Windows: delete them too
+```
+
+```sh
+./uninstall.sh                     # macOS / Linux: keep ZeroG's settings and records
+./uninstall.sh --remove-data       # macOS / Linux: delete them too
+./uninstall.sh --target windows    # WSL2: remove the copy installed on the Windows side
+```
+
+Uninstalling moves the plugin folder to `~/.orbitx/backups` (bring it back with `--restore`), restores Antigravity shortcuts ZeroG changed (Windows), removes the launcher ZeroG created (macOS) and deletes the sign-ins saved for one-click switching (`zerog-agy:*` in the Windows Credential Manager). It **never touches** Antigravity's conversations, `config.json`, its own sign-in or other plugins. Details: [docs/UNINSTALL.md](docs/UNINSTALL.md).
+
+## Compatibility
+
+| System | Status | Notes |
+|---|---|---|
+| Windows 11 x64 | **Verified** | Used day to day by the maintainers with Antigravity 2.38.0; CI-tested |
+| Windows 10 x64 | **CI** | Windows Server 2022 runner |
+| macOS 11+ Apple Silicon | **CI** | Installer, updater and service tested in CI; not yet run with Antigravity on a Mac |
+| macOS 11+ Intel | Experimental | No Intel runner in CI |
+| Ubuntu 22.04 / 24.04 x64 | **CI** | Not yet run with Antigravity for Linux |
+| Other Linux, ARM | Experimental | |
+| WSL2 | Experimental | Scenario detection and `--target` implemented, not yet tested on a WSL2 machine |
+
+**Verified** = used by the maintainers with a real Antigravity; **CI** = the installer, in-app updates (end to end) and the ZeroG service are tested on that system in GitHub Actions on every change; **Experimental** = implemented, untested. One-click account switching is Windows only for now; enhanced mode is implemented but untested on macOS, and on Linux Antigravity has to be started with the flag by hand. The full feature-by-system table: [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+
+## Configuration
+
+Everything is on ZeroG's **Settings** page: searchable across sections; an import lists what it will change; a copy is kept before anything is overwritten (the last 10).
+
+| Setting | Default | |
+|---|---|---|
+| Appearance | Follow system | Theme, motion, density, interface language |
+| Native UI (enhanced mode) | Off | Needs Antigravity started with `--remote-debugging-port=0`: one-click restart, the shortcut parameter (Windows), an "Antigravity (ZeroG)" launcher (macOS), or by hand; one switch per window component |
+| Agent rules | Off | Progress updates, efficient search and reading |
+| Cost estimates | Built-in official prices | Price basis, your own price table, 16 currencies and rates (typed in, or ECB reference rates on request) |
+| Privacy and data | Local | Local search index, usage across devices (off), system notifications |
+| Updates | Automatic, Stable, 6 hours | Channel (Stable / Beta), interval, ask before downloading, install after download (off), roll back on failure (on), update history |
+| Diagnostics | — | Connection checks, compatibility, performance, diagnostics export (no conversations, prompts, e-mail addresses or credentials) |
+
+Where things live: the plugin in `~/.gemini/config/plugins/orbitx`; ZeroG's settings and records in `~/.gemini/antigravity/sidecar_data/orbitx`; backups, update downloads and enhanced-mode state in `~/.orbitx`. The plugin ID stays `orbitx` (the project's former name, OrbitX) so installed settings and data carry over.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph AG["Google Antigravity"]
+    LS["Language server<br>(Connect RPC)"]
+    WIN["Antigravity window"]
+    SC["Sidecar host"]
+  end
+  subgraph Z["ZeroG plugin (orbitx)"]
+    BOOT["Boot loader<br>sidecars/hub/main.mjs"]
+    APP["Active version<br>app/{version}/server.mjs"]
+    UI["ZeroG panel<br>React 19"]
+    NAT["Window components<br>(enhanced mode)"]
+    UPD["Updater"]
+  end
+  GH["GitHub Releases"]
+  SC -->|starts| BOOT -->|active.json| APP
+  APP -->|read-only queries| LS
+  APP --> UI
+  APP -->|CDP, loopback| NAT --> WIN
+  UPD -->|SHA-256 / Ed25519| GH
+  UPD -->|new version slot + sidecar restart| SC
+```
+
+- **Service**: TypeScript on Node.js 22.13+ (started with Antigravity's bundled runtime), listening on `127.0.0.1` only, every request carrying the host's token; host data checked with lenient zod schemas, with API changes flagged on the diagnostics page.
+- **Interface**: React 19, Vite, plain SVG charts, design tokens, 13 languages (the type check keeps every language's keys identical).
+- **Enhanced mode**: components placed through Antigravity's own debugging port in an isolated world; the selectors for Antigravity's interface live in `src/shared/host-anchors.ts`.
+- **Version slots**: each version lives in `sidecars/hub/app/<version>/` and the boot loader starts the one named in `active.json`; a new version is on probation until it confirms itself, otherwise the previous one comes back.
+- **Platform adapter** (`src/platform/`): system detection, paths, free space and restarting the ZeroG service in one place.
+
+Layout: `src/host` (host adapter) · `src/core` (usage, context, quota, projects) · `src/agents` (task center) · `src/native` (enhanced mode) · `src/update` (updater) · `src/platform` (platform adapter) · `src/installer` (installer) · `src/server` (HTTP service and storage) · `ui/src` (interface) · `tests` (vitest).
+
+## Privacy and security
+
+- Runs on your computer only, **no telemetry**; no chat history, source code or account data is uploaded.
+- Only two kinds of network access: update checks (GitHub's public release list and release files; can be turned off), and `api.frankfurter.dev` when you ask for exchange rates (currency codes only).
+- Updates come only from this repository's GitHub Releases: SHA-256 verified (and the Ed25519 signature when the release is signed), downgrades refused, unpacked strictly (no path traversal, links or compression bombs), installed into their own version folder, no script from a package ever run, automatic rollback on failure.
+- ZeroG's own service listens on `127.0.0.1` only and requires the host's token for every request in plugin mode; logs are redacted (tokens, keys, e-mail addresses); files are written atomically with mode 0600.
+- Read-only towards Antigravity by default; it writes only on actions you confirm (stop an agent, star / archive / branch, insert a prompt, enhanced mode, switch accounts, agent rules). ZeroG never approves anything on your behalf.
+- Enhanced mode's debugging port listens locally only and web pages cannot connect to it, but other programs on the computer can; turn it on only if you trust the software on your computer.
+
+The full audit: [docs/security.md](docs/security.md). Reporting a vulnerability: [SECURITY.md](SECURITY.md).
+
+## FAQ
+
+**Is ZeroG an official Google product?**
+No. ZeroG is an independent open-source project, not affiliated with or endorsed by Google.
+
+**Does it upload my data?**
+No. No telemetry, no servers. The only network requests are update checks (can be turned off) and exchange rates when you ask for them.
+
+**Does it modify Antigravity?**
+It never changes Antigravity's install folder, `config.json`, conversations or sign-in. Window components are added to the page only in enhanced mode and disappear when switched off.
+
+**Why is the plugin folder called `orbitx`?**
+It is the plugin ID from the project's former name, OrbitX. Keeping it lets installed users carry their settings and data over.
+
+**Does an update restart Antigravity?**
+No. ZeroG asks Antigravity to restart only ZeroG's own sidecar; Antigravity's window and running agents are not affected.
+
+**How do I upgrade from 0.3.x?**
+0.3.x has no built-in updater: install 0.4.0 once with the [command line](#option-2-command-line); later versions are offered in the app.
+
+**Does it work on macOS and Linux?**
+It installs and runs there, and the installer and updater are tested in CI, but it has not yet been used with a real Antigravity on those systems. See [compatibility](docs/COMPATIBILITY.md) — reports are welcome.
+
+**Why are costs marked "Estimate"?**
+Antigravity does not report costs. ZeroG computes them from the providers' published prices and the actual token counts, and names the price source and basis.
+
+**Something went wrong — what now?**
+Check [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md), then open an [issue](https://github.com/swttttt/ZeroG-AGY-Toolkit/issues) with the matching template and attach Settings → Diagnostics → Export.
+
+## Roadmap
+
+Next: run with Antigravity on macOS and Linux and mark them verified, signed releases by default, one-click account switching on macOS, keeping up with new Antigravity versions. Under consideration: a network center, automation rules, more appearance presets. Everything: [ROADMAP.md](ROADMAP.md).
+
+## Contributing
+
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md) first.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev      # API 127.0.0.1:47810 + interface 127.0.0.1:47811 (read-only connection to your Antigravity)
+pnpm check    # lint + type check + tests + build + smoke test
+pnpm e2e      # end-to-end update test
+```
+
+## License
+
+[MIT](LICENSE) © ZeroG-AGY-Toolkit contributors
+
+## Acknowledgements
+
+- [Google Antigravity](https://antigravity.google/) — what ZeroG enhances. Google and Antigravity are trademarks of Google LLC; ZeroG is not affiliated with Google.
+- [agy-powertools](https://github.com/WhiteBr1ck/agy-powertools) — the structure of this README and its installation section was inspired by it (none of its code, commands or assets are used).
+- Open-source dependencies: [React](https://react.dev/), [Vite](https://vite.dev/), [esbuild](https://esbuild.github.io/), [zod](https://zod.dev/), [Lucide](https://lucide.dev/), [Vitest](https://vitest.dev/), [TypeScript](https://www.typescriptlang.org/), [pnpm](https://pnpm.io/).
+- Badges by [Shields.io](https://shields.io/); the code of conduct is inspired by the [Contributor Covenant](https://www.contributor-covenant.org/).

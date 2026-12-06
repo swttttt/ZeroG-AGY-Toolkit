@@ -1,0 +1,678 @@
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import type { NativeEnhanceStats, NativeFeed, NativeStatus, NativeWindow, PromptInsertResult, Settings, SystemNotice, SystemNotifyResult } from '../shared/api.js';
+import { parseKeycap } from '../shared/shortcuts.js';
+import type { Logger } from '../server/logger.js';
+import { CdpSession } from './cdp.js';
+import { hostVersionOf } from '../shared/host-anchors.js';
+import { isHubPage, listTargets, portFileCandidates, probeEndpoint, readDevtoolsPort, safePath, type CdpTarget, type EndpointProbe } from './devtools.js';
+import { ENHANCE_BINDING, enhanceConfig, enhanceSource } from './enhance.js';
+import type { EnhanceConfig } from './enhance-runtime.js';
+import type { CustomDictionary } from './custom-dict.js';
+import { builtInTranslation, translationFor } from './i18n/index.js';
+import { nativeRuntime, type RuntimeConfig, type RuntimeStats } from './runtime.js';
+
+/** Name of the isolated JavaScript world ZeroG runs in inside Antigravity. */
+export const WORLD = 'orbitx';
+const POLL_MS = 5000;
+/** Components found gone from a window are put back at most this often. */
+const HEAL_EVERY_MS = 30_000;
+const MAX_BACKOFF_MS = 30_000;
+/** How often the in-window components get fresh data; a hidden window gets it less often. */
+const FEED_MS = 2000;
+const HIDDEN_FEED_MS = 15_000;
+const MAX_MESSAGE = 16 * 1024;
+const NAV_TTL_MS = 120_000;
+
+/**
+ * Runs in ZeroG's world inside Antigravity's window: shows a conversation the way
+ * clicking it in the window's own list does. With needRow it only acts when that
+ * list has the conversation, so the right window is picked when there are several.
+ */
+export function openInWindow(id: string, needRow: boolean): 'link' | 'route' | null {
+  const link = document.querySelector(`[data-testid="conversation-row-sidebar"][data-cascade-id="${id}"] a`);
+  if (link instanceof HTMLElement) {
+    link.click();
+    return 'link';
+  }
+  if (needRow) return null;
+  history.pushState(history.state, '', `/c/${id}`);
+  dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
+  return 'route';
+}
+
+/**
+ * What the in-window components ask of ZeroG. Implemented next to the HTTP
+ * routes so both share caches and checks; the bridge only carries messages.
+ */
+export interface NativeServices {
+  /** Data for one window; `conversationId` is the conversation it shows, if any. */
+  feed(conversationId: string | null): Promise<Omit<NativeFeed, 'at'>>;
+  /** Requests from the components: palette, markdown, export, mark, fork, density. */
+  call(op: string, args: Record<string, unknown>): Promise<unknown>;
+}
+
+interface Page {
+  id: string;
+  path: string;
+  session: CdpSession;
+  scriptId: string | null;
+  enhanceScriptId: string | null;
+  attachedAt: string;
+  stats: RuntimeStats | null;
+  enhanceStats: NativeEnhanceStats | null;
+  error: string | null;
+  /** Execution context the binding was added to; a reload makes a new one. */
+  bindingCtx: number | null;
+  conversationId: string | null;
+  hidden: boolean;
+  lastFeed: string;
+  feedAt: number;
+  feeding: boolean;
+  /** When the components were last put back after something removed them. */
+  healedAt: number;
+}
+
+export interface BridgeOptions {
+  version: string;
+  dataDir: string;
+  settings: () => Settings;
+  log: Logger;
+  env?: NodeJS.ProcessEnv;
+  /** Per-version record of which parts of Antigravity's window the components found. */
+  compat?: { observe(version: string): void; seen(version: string, ids: unknown[]): void };
+  /** The user's custom-i18n.json. */
+  custom?: Pick<CustomDictionary, 'entries' | 'revision'>;
+}
+
+interface BridgeConfig {
+  translate: RuntimeConfig | null;
+  enhance: EnhanceConfig | null;
+}
+
+/** Identifies the runtime code itself: a window keeps a runtime only while this matches. */
+const RUNTIME_HASH = createHash('sha256').update(nativeRuntime.toString()).digest('hex').slice(0, 10);
+
+/** The language's translation: built-in tables with the custom dictionary over them. */
+export function translationWith(lang: Settings['language'], custom?: Pick<CustomDictionary, 'entries' | 'revision'>) {
+  const extra = custom?.entries(lang);
+  return translationFor(lang, extra ? { dict: extra, revision: custom!.revision } : undefined);
+}
+
+/** The translation runtime config for the current settings, or null when it should not run. */
+export function runtimeConfig(settings: Settings, version: string, env: NodeJS.ProcessEnv = process.env, custom?: Pick<CustomDictionary, 'entries' | 'revision'>): RuntimeConfig | null {
+  if (!settings.nativeTranslate) return null;
+  const collect = env.ORBITX_NATIVE_MISSES === '1' || settings.nativeCollectMisses;
+  // Collecting for a language with no translation yet runs on an empty table: every text is a miss.
+  const translate = translationWith(settings.language, custom) ?? (collect ? { lang: settings.language, dict: {}, templates: [], units: {} } : null);
+  if (!translate) return null;
+  return { version: `${version}+${RUNTIME_HASH}`, translate, collectMisses: collect };
+}
+
+export function runtimeSource(config: RuntimeConfig): string {
+  // JSON is a valid JS expression; U+2028/2029 are escaped by JSON.stringify since ES2019.
+  return `(${nativeRuntime.toString()})(${JSON.stringify(config)})`;
+}
+
+/** ZeroG pages the components may open: a page name and simple query, nothing else. */
+export function validRoute(route: unknown): route is string {
+  return typeof route === 'string' && route.length <= 200 && /^[a-z-]*(\?[A-Za-z0-9=&_.%-]*)?$/.test(route);
+}
+
+/**
+ * Connects ZeroG to Antigravity's own window through the debugging port the
+ * user enabled, and keeps the injected runtimes in step with the settings:
+ * the translation and the in-window components. Any failure stays here and
+ * never reaches Antigravity.
+ */
+export class NativeBridge {
+  private readonly pages = new Map<string, Page>();
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private feedTimer: ReturnType<typeof setInterval> | null = null;
+  private failures = 0;
+  private running = false;
+  private ticking: Promise<void> | null = null;
+  private lastProbe: EndpointProbe = { state: 'missing' };
+  private lastError: string | null = null;
+  private appliedKey = '';
+  private services: NativeServices | null = null;
+  private readonly hostKeys = new Set<string>();
+  private nav: { seq: number; route: string; at: number } = { seq: 0, route: '', at: 0 };
+  private readonly navWaiters = new Set<() => void>();
+  private readonly env: NodeJS.ProcessEnv;
+
+  constructor(private readonly opts: BridgeOptions) {
+    this.env = opts.env ?? process.env;
+  }
+
+  /** Emergency switch: ORBITX_SAFE_MODE=1 or a `safe-mode` file in ZeroG's data folder. */
+  get safeMode(): boolean {
+    return this.env.ORBITX_SAFE_MODE === '1' || existsSync(join(this.opts.dataDir, 'safe-mode'));
+  }
+
+  /** The ZeroG language the translation follows. */
+  language(): Settings['language'] {
+    return this.opts.settings().language;
+  }
+
+  /** Whether the windows note untranslated texts (the setting, or ORBITX_NATIVE_MISSES=1 for development). */
+  collecting(): boolean {
+    const s = this.opts.settings();
+    return s.nativeTranslate && (s.nativeCollectMisses || this.env.ORBITX_NATIVE_MISSES === '1');
+  }
+
+  /** Connects the data and actions behind the in-window components. */
+  setServices(services: NativeServices): void {
+    this.services = services;
+  }
+
+  private config(): BridgeConfig | null {
+    if (this.safeMode) return null;
+    const settings = this.opts.settings();
+    const translate = runtimeConfig(settings, this.opts.version, this.env, this.opts.custom);
+    const enhance = enhanceConfig(settings, this.opts.version);
+    return translate || enhance ? { translate, enhance } : null;
+  }
+
+  /** Call after settings change: starts, reconfigures or stops the bridge. */
+  apply(): void {
+    const config = this.config();
+    if (!config) {
+      this.running = false;
+      if (this.timer) clearTimeout(this.timer);
+      this.timer = null;
+      this.stopFeed();
+      void this.detachAll();
+      return;
+    }
+    const key = JSON.stringify(config);
+    const changed = key !== this.appliedKey;
+    this.appliedKey = key;
+    if (changed) for (const page of this.pages.values()) void this.inject(page, config).catch(() => {});
+    if (config.enhance) this.startFeed();
+    else this.stopFeed();
+    if (!this.running) {
+      this.running = true;
+      this.failures = 0;
+      this.schedule(0);
+    }
+  }
+
+  private schedule(ms: number): void {
+    if (this.timer) clearTimeout(this.timer);
+    if (!this.running) return;
+    this.timer = setTimeout(() => {
+      this.ticking = this.tick().finally(() => {
+        this.ticking = null;
+        const delay = this.failures ? Math.min(MAX_BACKOFF_MS, POLL_MS * 2 ** Math.min(this.failures, 3)) : POLL_MS;
+        this.schedule(delay);
+      });
+    }, ms);
+    this.timer.unref?.();
+  }
+
+  private async tick(): Promise<void> {
+    const config = this.config();
+    if (!config) return;
+    try {
+      const probe = await this.probe();
+      if (probe.state !== 'ok' || !probe.port) {
+        this.failures++;
+        if (this.pages.size) await this.detachAll();
+        return;
+      }
+      const version = hostVersionOf(probe.browser);
+      if (version) this.opts.compat?.observe(version);
+      const targets = await listTargets(probe.port);
+      const hubs = targets.filter((t) => isHubPage(t, probe.port!));
+      const live = new Set(hubs.map((t) => t.id));
+      for (const [id, page] of this.pages) if (!live.has(id) || !page.session.isOpen) this.drop(id);
+      for (const target of hubs) if (!this.pages.has(target.id)) await this.attach(target, config);
+      // A reload gives the world a new context: the binding has to follow it.
+      if (config.enhance) for (const page of this.pages.values()) await this.bind(page).catch(() => {});
+      for (const page of this.pages.values()) await this.heal(page, config).catch(() => {});
+      this.failures = 0;
+    } catch (error) {
+      this.failures++;
+      this.note(`native bridge: ${(error as Error).message}`);
+    }
+  }
+
+  private async probe(): Promise<EndpointProbe> {
+    const port = await readDevtoolsPort(portFileCandidates(this.env));
+    this.lastProbe = await probeEndpoint(port);
+    return this.lastProbe;
+  }
+
+  private note(message: string): void {
+    if (message !== this.lastError) this.opts.log.warn('native', message);
+    this.lastError = message;
+  }
+
+  private async attach(target: CdpTarget, config: BridgeConfig): Promise<void> {
+    const session = await CdpSession.connect(target.webSocketDebuggerUrl!);
+    const page: Page = {
+      id: target.id,
+      path: safePath(target.url),
+      session,
+      scriptId: null,
+      enhanceScriptId: null,
+      attachedAt: new Date().toISOString(),
+      stats: null,
+      enhanceStats: null,
+      error: null,
+      bindingCtx: null,
+      conversationId: null,
+      hidden: false,
+      lastFeed: '',
+      feedAt: 0,
+      feeding: false,
+      healedAt: 0,
+    };
+    this.pages.set(target.id, page);
+    session.onClose(() => {
+      if (this.pages.get(target.id) === page) this.pages.delete(target.id);
+    });
+    session.on('Runtime.bindingCalled', (params) => this.onBinding(page, params as { name?: string; payload?: string; executionContextId?: number }));
+    session.on('Page.frameNavigated', (params) => {
+      const frame = (params as { frame?: { parentId?: string } }).frame;
+      if (frame && !frame.parentId) {
+        page.bindingCtx = null;
+        page.lastFeed = '';
+        // The page's own scripts run first; bind once the new document has a world.
+        setTimeout(() => void this.bind(page).catch(() => {}), 300).unref?.();
+      }
+    });
+    try {
+      await session.send('Page.enable');
+      await this.inject(page, config);
+      this.opts.log.info('native', `attached to Antigravity window ${page.path || '/'}`);
+    } catch (error) {
+      page.error = (error as Error).message;
+      this.note(`attach failed: ${page.error}`);
+      this.drop(target.id);
+    }
+  }
+
+  private async contextId(page: Page): Promise<number> {
+    const tree = await page.session.send<{ frameTree: { frame: { id: string } } }>('Page.getFrameTree');
+    // Same world name → same isolated world, so this is idempotent.
+    const world = await page.session.send<{ executionContextId: number }>('Page.createIsolatedWorld', { frameId: tree.frameTree.frame.id, worldName: WORLD, grantUniveralAccess: false });
+    return world.executionContextId;
+  }
+
+  private async evaluate<T>(page: Page, expression: string, timeoutMs = 5000): Promise<T> {
+    const contextId = await this.contextId(page);
+    const res = await page.session.send<{ result?: { value?: unknown }; exceptionDetails?: { exception?: { description?: string }; text?: string } }>(
+      'Runtime.evaluate',
+      { expression, contextId, returnByValue: true, awaitPromise: true },
+      timeoutMs,
+    );
+    if (res.exceptionDetails) throw new Error((res.exceptionDetails.exception?.description ?? res.exceptionDetails.text ?? 'exception').split('\n')[0]);
+    return res.result?.value as T;
+  }
+
+  /**
+   * Adds ZeroG's message binding to its own world only: Antigravity's scripts
+   * and web content in other worlds never see it.
+   */
+  private async bind(page: Page): Promise<void> {
+    if (!page.session.isOpen || !page.enhanceScriptId) return;
+    const ctx = await this.contextId(page);
+    if (ctx === page.bindingCtx) return;
+    await page.session.send('Runtime.addBinding', { name: ENHANCE_BINDING, executionContextId: ctx });
+    page.bindingCtx = ctx;
+    page.lastFeed = '';
+    // Where the window is now; the components also say so themselves on every route change.
+    const where = await this.evaluate<{ path: string; hidden: boolean }>(page, '({ path: location.pathname, hidden: document.hidden })', 2000).catch(() => null);
+    if (where) {
+      const m = /^\/c\/([0-9a-f-]{36})/i.exec(where.path);
+      page.conversationId = m ? m[1]!.toLowerCase() : null;
+      page.hidden = where.hidden;
+    }
+    // Messages queued before the binding existed go out on the next feed.
+    void this.pushFeed(page, true);
+  }
+
+  /**
+   * Puts the components back when they are gone from a window this bridge still
+   * runs in: another ZeroG copy that shared the window (a development server next
+   * to the installed plugin) removes them when it stops, and the window itself
+   * only runs them again after a reload. A tripped component keeps its global,
+   * so this never undoes the error breaker.
+   */
+  private async heal(page: Page, config: BridgeConfig): Promise<void> {
+    const want = { native: !!config.translate && !!page.scriptId, enhance: !!config.enhance && !!page.enhanceScriptId };
+    if (!page.session.isOpen || (!want.native && !want.enhance) || Date.now() - page.healedAt < HEAL_EVERY_MS) return;
+    const has = await this.evaluate<{ native: boolean; enhance: boolean } | null>(page, '({ native: !!globalThis.__orbitxNative, enhance: !!globalThis.__orbitxEnhance })', 2000);
+    if (!has || ((has.native || !want.native) && (has.enhance || !want.enhance))) return;
+    page.healedAt = Date.now();
+    page.bindingCtx = null;
+    this.opts.log.info('native', `components were removed from window ${page.path || '/'}; putting them back`);
+    await this.inject(page, config);
+  }
+
+  /** Registers one runtime for future reloads of the window and runs it in the current document. */
+  private async install(page: Page, which: 'scriptId' | 'enhanceScriptId', source: string | null, dispose: string): Promise<unknown> {
+    const old = page[which];
+    if (old) await page.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: old }).catch(() => {});
+    page[which] = null;
+    if (!source) {
+      if (old) await this.evaluate(page, `${dispose}, true`, 3000).catch(() => {});
+      return null;
+    }
+    const added = await page.session.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source, worldName: WORLD });
+    page[which] = added.identifier;
+    return this.evaluate(page, source, 10_000);
+  }
+
+  private async inject(page: Page, config: BridgeConfig): Promise<void> {
+    try {
+      page.stats = (await this.install(page, 'scriptId', config.translate ? runtimeSource(config.translate) : null, 'globalThis.__orbitxNative?.dispose()')) as RuntimeStats | null;
+      page.enhanceStats = (await this.install(page, 'enhanceScriptId', config.enhance ? enhanceSource(config.enhance) : null, 'globalThis.__orbitxEnhance?.dispose()')) as NativeEnhanceStats | null;
+      page.error = null;
+      if (config.enhance) await this.bind(page);
+      else page.bindingCtx = null;
+    } catch (error) {
+      page.error = (error as Error).message;
+      this.note(`inject failed: ${page.error}`);
+      throw error;
+    }
+  }
+
+  // ── messages from the components ──────────────────────────────────────
+  private onBinding(page: Page, params: { name?: string; payload?: string; executionContextId?: number }): void {
+    if (params.name !== ENHANCE_BINDING || typeof params.payload !== 'string' || params.payload.length > MAX_MESSAGE) return;
+    // Only ZeroG's own world has the binding; a stale context from before a reload is ignored.
+    if (page.bindingCtx !== null && params.executionContextId !== page.bindingCtx) return;
+    let msg: { op?: unknown; id?: unknown; args?: unknown; path?: unknown; hidden?: unknown; keys?: unknown; ids?: unknown };
+    try {
+      msg = JSON.parse(params.payload);
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg !== 'object' || typeof msg.op !== 'string') return;
+    if (typeof msg.id === 'number' && Number.isSafeInteger(msg.id)) {
+      void this.answer(page, msg.id, msg.op, msg.args && typeof msg.args === 'object' ? (msg.args as Record<string, unknown>) : {});
+      return;
+    }
+    switch (msg.op) {
+      case 'hello':
+      case 'route': {
+        const id = typeof msg.id === 'string' && /^[0-9a-f-]{36}$/.test(msg.id) ? msg.id : null;
+        page.conversationId = id;
+        if (typeof msg.path === 'string') page.path = safePath(`http://x${msg.path}`) || page.path;
+        if (typeof msg.hidden === 'boolean') page.hidden = msg.hidden;
+        void this.pushFeed(page, true);
+        break;
+      }
+      case 'visibility':
+        page.hidden = msg.hidden === true;
+        if (!page.hidden) void this.pushFeed(page, true);
+        break;
+      case 'anchors': {
+        const version = hostVersionOf(this.lastProbe.browser);
+        if (version && Array.isArray(msg.ids)) this.opts.compat?.seen(version, msg.ids.slice(0, 40));
+        break;
+      }
+      case 'hostKeys':
+        if (Array.isArray(msg.keys))
+          for (const k of msg.keys.slice(0, 50)) {
+            const parsed = typeof k === 'string' ? parseKeycap(k, process.platform === 'darwin') : null;
+            if (parsed && this.hostKeys.size < 100) this.hostKeys.add(parsed);
+          }
+        break;
+      default:
+        break;
+    }
+  }
+
+  private async answer(page: Page, id: number, op: string, args: Record<string, unknown>): Promise<void> {
+    let ok = true;
+    let data: unknown;
+    try {
+      if (op === 'openZeroG') {
+        if (!validRoute(args.route)) throw new Error('bad route');
+        this.navigate(args.route);
+        data = { ok: true };
+      } else {
+        if (!this.services) throw new Error('ZeroG is still starting');
+        data = await this.services.call(op, args);
+        // Marks and settings changed: the next feed shows it.
+        page.lastFeed = '';
+      }
+    } catch (error) {
+      ok = false;
+      data = String((error as Error)?.message ?? error).slice(0, 300);
+      // What failed and why, never what was asked: the arguments can hold the user's text.
+      this.note(`window request ${op.slice(0, 40)} failed: ${String(data).slice(0, 160)}`);
+    }
+    await this.evaluate(page, `globalThis.__orbitxEnhance?.reply(${id}, ${ok}, ${JSON.stringify(data ?? null)}), true`, 5000).catch((error) => this.note(`reply failed: ${(error as Error).message}`));
+  }
+
+  // ── data for the components ───────────────────────────────────────────
+  private startFeed(): void {
+    if (this.feedTimer) return;
+    this.feedTimer = setInterval(() => {
+      for (const page of this.pages.values()) void this.pushFeed(page, false);
+    }, FEED_MS);
+    this.feedTimer.unref?.();
+  }
+
+  private stopFeed(): void {
+    if (this.feedTimer) clearInterval(this.feedTimer);
+    this.feedTimer = null;
+  }
+
+  private async pushFeed(page: Page, now: boolean): Promise<void> {
+    if (!this.services || !page.enhanceScriptId || page.bindingCtx === null || page.feeding || !page.session.isOpen) return;
+    if (!now && page.hidden && Date.now() - page.feedAt < HIDDEN_FEED_MS) return;
+    page.feeding = true;
+    try {
+      const feed = await this.services.feed(page.conversationId);
+      const text = JSON.stringify(feed);
+      page.feedAt = Date.now();
+      if (text === page.lastFeed) return;
+      const full = JSON.stringify({ ...feed, at: new Date().toISOString() });
+      const delivered = await this.evaluate<boolean>(page, `(globalThis.__orbitxEnhance ? (globalThis.__orbitxEnhance.feed(${full}), true) : false)`, 5000);
+      if (delivered) page.lastFeed = text;
+    } catch (error) {
+      this.note(`feed: ${(error as Error).message}`);
+    } finally {
+      page.feeding = false;
+    }
+  }
+
+  // ── opening ZeroG pages from the window ───────────────────────────────
+  /** Asks every open ZeroG panel to show `route`. */
+  navigate(route: string): void {
+    // Time-based so numbers keep growing across restarts of ZeroG; panels remember the last one they saw.
+    const now = Date.now();
+    this.nav = { seq: Math.max(this.nav.seq + 1, now), route, at: now };
+    for (const wake of [...this.navWaiters]) wake();
+  }
+
+  /**
+   * Opens a conversation in Antigravity's window. Only possible while ZeroG is
+   * attached to one (enhanced mode); the caller has validated the id.
+   */
+  async openConversation(id: string): Promise<{ opened: boolean; via?: 'link' | 'route' }> {
+    const pages = [...this.pages.values()].filter((p) => p.session.isOpen).sort((a, b) => Number(a.hidden) - Number(b.hidden));
+    // First a window whose list shows the conversation; failing that, the frontmost window's router.
+    for (const needRow of [true, false]) {
+      for (const page of needRow ? pages : pages.slice(0, 1)) {
+        try {
+          const via = await this.evaluate<string | null>(page, `(${openInWindow.toString()})(${JSON.stringify(id)}, ${needRow})`);
+          if (via === 'link' || via === 'route') return { opened: true, via };
+        } catch (error) {
+          this.opts.log.warn('native', `opening a conversation failed: ${(error as Error).message}`);
+        }
+      }
+    }
+    return { opened: false };
+  }
+
+  /**
+   * Puts text into the input box of Antigravity's window, after anything
+   * already typed there. It is never sent: the user reviews it and presses
+   * Enter. Needs the in-window components (they do the inserting).
+   */
+  async insertText(text: string): Promise<PromptInsertResult> {
+    const pages = [...this.pages.values()].filter((p) => p.session.isOpen).sort((a, b) => Number(a.hidden) - Number(b.hidden));
+    if (!pages.length) return { inserted: false, reason: 'no-window' };
+    let reason: PromptInsertResult['reason'] = 'no-input';
+    for (const page of pages) {
+      try {
+        const r = await this.evaluate<string | null>(page, `globalThis.__orbitxEnhance?.insert ? globalThis.__orbitxEnhance.insert(${JSON.stringify(text)}) : 'off'`, 5000);
+        if (r === 'ok') return { inserted: true };
+        if (r === 'off') reason = 'off';
+        else if (r === 'failed') reason = 'failed';
+      } catch (error) {
+        this.opts.log.warn('native', `inserting a prompt failed: ${(error as Error).message}`);
+        reason = 'failed';
+      }
+    }
+    return { inserted: false, reason };
+  }
+
+  /**
+   * Shows system notifications through Antigravity's window, the way
+   * Antigravity shows its own: only while none of its windows has focus
+   * (`force` skips that check, for the test button). One window shows them.
+   */
+  async notify(notices: SystemNotice[], force = false): Promise<SystemNotifyResult> {
+    const open = [...this.pages.values()].filter((p) => p.session.isOpen);
+    if (!open.length) return 'no-window';
+    const pages = open.filter((p) => p.enhanceScriptId).sort((a, b) => Number(a.hidden) - Number(b.hidden));
+    if (!pages.length) return 'off';
+    if (!force) {
+      for (const page of pages) {
+        const focused = await this.evaluate<boolean>(page, 'document.hasFocus()', 3000).catch(() => false);
+        if (focused) return 'focused';
+      }
+    }
+    let result: SystemNotifyResult = 'off';
+    for (const page of pages) {
+      try {
+        const r = await this.evaluate<string | null>(page, `globalThis.__orbitxEnhance?.notify ? globalThis.__orbitxEnhance.notify(${JSON.stringify(notices)}) : 'off'`, 5000);
+        if (r === 'shown') return 'shown';
+        if (r === 'denied') result = 'denied';
+        else if (r === 'failed') result = 'failed';
+      } catch (error) {
+        this.opts.log.warn('native', `showing a notification failed: ${(error as Error).message}`);
+        result = 'failed';
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Long-poll for the ZeroG UI: answers as soon as a request newer than
+   * `after` exists (requests older than two minutes are dropped).
+   */
+  async nextNavigation(after: number, waitMs: number): Promise<{ seq: number; route: string | null }> {
+    const fresh = () => this.nav.seq > after && Date.now() - this.nav.at < NAV_TTL_MS;
+    if (!fresh()) {
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(timer);
+          this.navWaiters.delete(done);
+          resolve();
+        };
+        const timer = setTimeout(done, waitMs);
+        timer.unref?.();
+        this.navWaiters.add(done);
+      });
+    }
+    return fresh() ? { seq: this.nav.seq, route: this.nav.route } : { seq: this.nav.seq, route: null };
+  }
+
+  private drop(id: string): void {
+    const page = this.pages.get(id);
+    this.pages.delete(id);
+    page?.session.close();
+  }
+
+  /** Puts every window back the way it was and disconnects. */
+  private async detach(page: Page): Promise<void> {
+    try {
+      if (page.session.isOpen) {
+        await this.evaluate(page, 'globalThis.__orbitxNative?.dispose(), globalThis.__orbitxEnhance?.dispose(), true', 3000).catch(() => {});
+        for (const id of [page.scriptId, page.enhanceScriptId]) if (id) await page.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: id }, 2000).catch(() => {});
+      }
+    } finally {
+      this.drop(page.id);
+    }
+  }
+
+  private async detachAll(): Promise<void> {
+    const pages = [...this.pages.values()];
+    if (pages.length) this.opts.log.info('native', `restoring ${pages.length} Antigravity window(s)`);
+    await Promise.all(pages.map((p) => this.detach(p)));
+    this.appliedKey = '';
+  }
+
+  async shutdown(): Promise<void> {
+    this.running = false;
+    if (this.timer) clearTimeout(this.timer);
+    this.stopFeed();
+    for (const wake of [...this.navWaiters]) wake();
+    await this.detachAll();
+  }
+
+  /** Fresh status: re-probes the port and asks each attached window for its counters. */
+  async status(): Promise<Omit<NativeStatus, 'launch'>> {
+    if (this.ticking) await this.ticking.catch(() => {});
+    const probe = this.running && this.lastProbe.state !== 'missing' ? this.lastProbe : await this.probe();
+    const windows: NativeWindow[] = [];
+    for (const page of this.pages.values()) {
+      try {
+        // The window navigates between home, conversations and settings: read where it is now.
+        const now = await this.evaluate<{ stats: RuntimeStats | null; enhance: NativeEnhanceStats | null; href: string }>(
+          page,
+          '({ stats: globalThis.__orbitxNative?.stats() ?? null, enhance: globalThis.__orbitxEnhance?.stats() ?? null, href: location.href })',
+          2000,
+        );
+        if (now) {
+          page.stats = now.stats;
+          page.enhanceStats = now.enhance;
+          page.error = null;
+        }
+        if (now?.href) page.path = safePath(now.href) || page.path;
+      } catch (error) {
+        page.error = (error as Error).message;
+      }
+      windows.push({ path: page.path, attachedAt: page.attachedAt, stats: page.stats, enhance: page.enhanceStats, error: page.error });
+    }
+    const settings = this.opts.settings();
+    return {
+      safeMode: this.safeMode,
+      platform: process.platform,
+      translate: {
+        enabled: settings.nativeTranslate,
+        language: settings.language,
+        available: translationWith(settings.language, this.opts.custom) !== null,
+        builtIn: builtInTranslation(settings.language) !== null,
+        custom: Object.keys(this.opts.custom?.entries(settings.language) ?? {}).length,
+        collecting: this.collecting(),
+      },
+      enhance: { enabled: enhanceConfig(settings, this.opts.version) !== null, hostKeys: [...this.hostKeys].sort() },
+      active: this.running,
+      endpoint: { state: probe.state, port: probe.port ?? null, browser: probe.browser ?? null },
+      windows,
+      lastError: this.lastError,
+      checkedAt: new Date().toISOString(),
+    };
+  }
+
+  /** Untranslated UI strings seen in each window while collecting (the setting, or ORBITX_NATIVE_MISSES=1). */
+  async misses(): Promise<string[]> {
+    const all = new Set<string>();
+    for (const page of this.pages.values()) {
+      const list = await this.evaluate<string[] | null>(page, 'globalThis.__orbitxNative?.misses() ?? null').catch(() => null);
+      for (const m of list ?? []) all.add(m);
+    }
+    return [...all].sort();
+  }
+}

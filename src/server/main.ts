@@ -1,0 +1,250 @@
+import { AccountVault } from './account-vault.js';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { HostAdapter } from '../host/adapter.js';
+import { resolvePaths } from '../host/paths.js';
+import { TelemetryService } from '../core/telemetry-service.js';
+import { NativeBridge } from '../native/bridge.js';
+import { CustomDictionary } from '../native/custom-dict.js';
+import { AutoShortcuts } from '../native/auto.js';
+import { MacLauncher, ShortcutManager } from '../native/launch.js';
+import type { NativeAction } from '../shared/api.js';
+import { findHostPreload, startServer } from './http.js';
+import { createLogger } from './logger.js';
+import { createRoutes } from './routes.js';
+import { AccountBook } from './store/accounts.js';
+import { ActionLog } from './store/actions.js';
+import { QuotaHistory } from './store/quota-history.js';
+import { SessionIndex } from './store/session-index.js';
+import { SessionMeta } from './store/session-meta.js';
+import { PromptStore } from './store/prompts.js';
+import { listAll } from './explorer-routes.js';
+import { SettingsStore } from './store/settings.js';
+import { startFxAuto } from './fx.js';
+import { UsageShare } from './usage-share.js';
+import { accountTimeline } from '../core/usage-requests.js';
+import { CompatLog } from './store/compat.js';
+import { ProcessMeter } from './perf.js';
+import { AgentRules, resolvePluginDir, wantedRules } from './agent-rules.js';
+import { createPlatformAdapter } from '../platform/adapter.js';
+import { UpdateHistory } from '../update/history.js';
+import { UpdateManager } from '../update/manager.js';
+import { registerUpdateRoutes } from '../update/routes.js';
+import { isRepoSlug } from '../update/github.js';
+
+declare const __ORBITX_VERSION__: string;
+declare const __ZEROG_UPDATE_REPO__: string;
+declare const __ZEROG_UPDATE_PUBKEY__: string;
+
+const VERSION = typeof __ORBITX_VERSION__ === 'string' ? __ORBITX_VERSION__ : '0.0.0-dev';
+/** The official repository updates come from, fixed at build time (package.json "repository"). */
+const UPDATE_REPO = typeof __ZEROG_UPDATE_REPO__ === 'string' && isRepoSlug(__ZEROG_UPDATE_REPO__) ? __ZEROG_UPDATE_REPO__ : null;
+/** Ed25519 public key releases are signed with; empty when this build does not check signatures. */
+const UPDATE_PUBKEY = typeof __ZEROG_UPDATE_PUBKEY__ === 'string' && __ZEROG_UPDATE_PUBKEY__.includes('BEGIN PUBLIC KEY') ? __ZEROG_UPDATE_PUBKEY__ : null;
+/** Background quota readings while Antigravity runs, so pace and forecasts don't depend on the panel being open. */
+const INDEX_INTERVAL_MS = 10 * 60_000;
+const QUOTA_INTERVAL_MS = 5 * 60_000;
+
+async function main(): Promise<void> {
+  const env = process.env;
+  const log = createLogger(env.ORBITX_LOG_LEVEL === 'debug' ? 'debug' : 'info');
+  const paths = resolvePaths(env);
+  const hostPort = Number(env.ANTIGRAVITY_SIDECAR_WEB_PORT);
+  const port = Number.isInteger(hostPort) && hostPort > 0 ? hostPort : Number(env.ORBITX_PORT || 47810);
+  const here = dirname(fileURLToPath(import.meta.url));
+  const uiDir = env.ORBITX_UI_DIR || join(here, 'ui');
+  // Set by the boot loader (sidecars/hub/main.mjs): the folder Antigravity started ZeroG from.
+  const hubDir = env.ZEROG_HUB_DIR || null;
+  const mainUrl = hubDir ? pathToFileURL(join(hubDir, 'main.mjs')).href : import.meta.url;
+
+  const settings = new SettingsStore(paths.dataDir);
+  await settings.load();
+  const adapter = new HostAdapter(paths, log, env);
+  const telemetry = new TelemetryService(adapter, paths.appDataDir, paths.dataDir, log);
+  const actions = new ActionLog(paths.dataDir);
+  const quotaHistory = new QuotaHistory(paths.dataDir);
+  await quotaHistory.load().catch((error) => log.warn('quota', `history not loaded: ${(error as Error).message}`));
+  const accounts = new AccountBook(paths.dataDir);
+  await accounts.load().catch((error) => log.warn('accounts', `account book not loaded: ${(error as Error).message}`));
+  const sessionIndex = new SessionIndex(paths.dataDir, (id, offset) => adapter.steps(id, offset));
+  const sessionMeta = new SessionMeta(paths.dataDir);
+  const prompts = new PromptStore(paths.dataDir);
+  const compat = new CompatLog(paths.dataDir);
+  await compat.load().catch((error) => log.warn('compat', `record not loaded: ${(error as Error).message}`));
+  const meter = new ProcessMeter().start();
+  await Promise.all([
+    sessionIndex.load().catch((error) => log.warn('explorer', `index not loaded: ${(error as Error).message}`)),
+    sessionMeta.load().catch((error) => log.warn('explorer', `notes not loaded: ${(error as Error).message}`)),
+    prompts.load().catch((error) => log.warn('prompts', `templates not loaded: ${(error as Error).message}`)),
+  ]);
+  // Native-UI state lives outside the plugin folder so reinstalls and the uninstaller can find it.
+  const nativeStateDir = env.ORBITX_NATIVE_STATE_DIR || join(homedir(), '.orbitx', 'native');
+  // The user's own translations for Antigravity's UI, re-read whenever the file changes.
+  const customDict = new CustomDictionary(paths.dataDir, log);
+  await customDict.start().catch((error) => log.warn('native', `custom dictionary not loaded: ${(error as Error).message}`));
+  const bridge = new NativeBridge({ version: VERSION, dataDir: paths.dataDir, settings: () => settings.get(), log, env, compat, custom: customDict });
+  customDict.onChange(() => bridge.apply());
+  // Windows: Antigravity's shortcuts; macOS: a launcher in ~/Applications.
+  const shortcuts = process.platform === 'darwin' ? new MacLauncher() : new ShortcutManager(nativeStateDir);
+  const nativeActions = new ActionLog<NativeAction>(paths.dataDir, 'native-actions.json');
+  // Only the sidecar Antigravity started may set up its shortcuts; dev and standalone servers never do.
+  const auto = adapter.mode === 'sidecar' && env.ORBITX_NATIVE_AUTO_SHORTCUTS !== '0' ? new AutoShortcuts({ bridge, shortcuts, actions: nativeActions, settings: () => settings.get(), log }) : null;
+  settings.subscribe(() => {
+    bridge.apply();
+    if (auto?.wanted()) auto.schedule(1000);
+  });
+  // Optional agent rules, written into this plugin's own rules folder (installed copy only).
+  const agentRules = new AgentRules(
+    resolvePluginDir({ mainUrl, configDir: paths.configDir, sidecar: adapter.mode === 'sidecar', env }),
+    log,
+    () => adapter.pluginRules('orbitx'),
+  );
+  const syncRules = () => void agentRules.sync(wantedRules(settings.get())).catch((error) => log.warn('agent-rules', (error as Error).message));
+  if (agentRules.supported) syncRules();
+  settings.subscribe((next, prev) => {
+    if (next.agentRuleProgress !== prev.agentRuleProgress || next.agentRuleEfficientIO !== prev.agentRuleEfficientIO) syncRules();
+  });
+  // Multi-device usage: does nothing until the user picks a shared folder.
+  const share = new UsageShare({
+    dataDir: paths.dataDir,
+    settings,
+    log,
+    source: {
+      sessions: () => adapter.sessions(),
+      records: async (list) => (await telemetry.records(list)).records,
+      accountAt: () => accountTimeline([...accounts.history(1000)].reverse()).at,
+    },
+  });
+  const routes = createRoutes({
+    version: VERSION,
+    startedAt: new Date().toISOString(),
+    paths,
+    adapter,
+    telemetry,
+    settings,
+    actions,
+    log,
+    quotaHistory,
+    quotaIntervalMin: QUOTA_INTERVAL_MS / 60_000,
+    native: { bridge, shortcuts, stateDir: nativeStateDir, actions: nativeActions, custom: customDict },
+    explorer: { index: sessionIndex, meta: sessionMeta },
+    accounts,
+    vault: new AccountVault(),
+    prompts,
+    systemNotify: true,
+    compat,
+    meter,
+    share,
+    agentRules,
+  });
+
+  // In-app updates from the official GitHub releases, installed as a new version slot next to this one.
+  const platform = createPlatformAdapter({ env, hubDir: adapter.mode === 'sidecar' ? hubDir : null, dataDir: paths.dataDir, configDir: paths.configDir });
+  const installed = platform.getInstallPath();
+  // A loopback release feed for the end-to-end tests; anything else is ignored.
+  const testFeed = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(env.ZEROG_UPDATE_TEST_FEED ?? '') ? env.ZEROG_UPDATE_TEST_FEED : undefined;
+  const sameUpdates = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const updates = new UpdateManager({
+    version: VERSION,
+    repo: testFeed && isRepoSlug(env.ZEROG_UPDATE_TEST_REPO) ? env.ZEROG_UPDATE_TEST_REPO! : UPDATE_REPO,
+    publicKey: UPDATE_PUBKEY,
+    dataDir: paths.dataDir,
+    adapter: platform,
+    settings: () => settings.get().updates,
+    subscribe: (fn) =>
+      settings.subscribe((next, prev) => {
+        if (!sameUpdates(next.updates, prev.updates)) fn(next.updates, prev.updates);
+      }),
+    log,
+    hubDir: installed ? join(installed, 'sidecars', 'hub') : null,
+    history: new UpdateHistory(paths.dataDir),
+    ...(testFeed ? { apiBase: testFeed, allowLoopback: true, startupDelayMs: 2000 } : {}),
+    selfCheck: async () => {
+      const base = `http://127.0.0.1:${port}`;
+      const index = await fetch(`${base}/`, { signal: AbortSignal.timeout(5000) });
+      if (!index.ok || !(await index.text()).includes('<div id="root">')) throw new Error(`the panel answered HTTP ${index.status}`);
+      const token = env.ANTIGRAVITY_SIDECAR_UI_TOKEN;
+      const meta = await fetch(`${base}/api/meta`, { headers: token ? { 'X-Sidecar-Token': token } : {}, signal: AbortSignal.timeout(10_000) });
+      const body = meta.ok ? ((await meta.json()) as { version?: string }) : null;
+      if (body?.version !== VERSION) throw new Error(`the API answered HTTP ${meta.status} with version ${body?.version ?? 'none'}`);
+    },
+    // Shown by Antigravity's window while it is in the background; the panel shows its own card.
+    onAvailable: (release) => void bridge.notify([{ kind: 'update', version: release.version }]).catch(() => 'failed'),
+  });
+  await updates.load().catch((error) => log.warn('update', `state not loaded: ${(error as Error).message}`));
+  registerUpdateRoutes(routes, updates);
+
+  const server = await startServer({
+    port,
+    token: env.ANTIGRAVITY_SIDECAR_UI_TOKEN,
+    uiDir,
+    preloadPath: findHostPreload(homedir(), paths.appDataDir),
+    routes,
+    log,
+  });
+  log.info('server', `ZeroG-AGY-Toolkit ${VERSION} (${adapter.mode}) listening on 127.0.0.1:${port}`);
+  // Exchange rates go online only while the user has daily refresh turned on.
+  startFxAuto(settings, log);
+  share.start();
+  updates.start();
+
+  const connection = await adapter.connection();
+  log.info('host', connection.connected ? `connected via ${connection.source}` : `not connected (${connection.error})`);
+  bridge.apply();
+  // Off the startup path: PowerShell takes a second or two.
+  auto?.schedule(8000);
+
+  const readQuota = async () => {
+    try {
+      if (!(await adapter.connection()).connected) return;
+      const [quota, account, auth] = await Promise.all([adapter.quota(), adapter.account().catch(() => undefined), adapter.authStatus().catch(() => null)]);
+      quotaHistory.record(quota, account?.email);
+      // undefined: the account call failed, which says nothing about who is signed in.
+      if (account !== undefined) accounts.observe({ connected: true, account, auth, quota });
+    } catch (error) {
+      log.debug('quota', `reading skipped: ${(error as Error).message}`);
+    }
+  };
+  setTimeout(() => void readQuota(), 15_000).unref();
+  const quotaTimer = setInterval(() => void readQuota(), QUOTA_INTERVAL_MS);
+  quotaTimer.unref();
+
+  // The local search index catches up in the background while it is turned on.
+  const refreshIndex = async () => {
+    try {
+      if (!settings.get().sessionIndex || !(await adapter.connection()).connected) return;
+      const { all } = await listAll(await adapter.sessions(), adapter, log);
+      await sessionIndex.refresh(all);
+    } catch (error) {
+      log.debug('explorer', `index refresh skipped: ${(error as Error).message}`);
+    }
+  };
+  setTimeout(() => void refreshIndex(), 30_000).unref();
+  const indexTimer = setInterval(() => void refreshIndex(), INDEX_INTERVAL_MS);
+  indexTimer.unref();
+
+  const shutdown = (signal: string) => {
+    log.info('server', `${signal}: shutting down`);
+    setTimeout(() => process.exit(0), 2000).unref();
+    auto?.stop();
+    updates.stop();
+    customDict.stop();
+    clearInterval(quotaTimer);
+    clearInterval(indexTimer);
+    meter.stop();
+    void compat.flush().catch(() => {});
+    void quotaHistory.flush().catch(() => {});
+    void accounts.flush().catch(() => {});
+    void sessionIndex.close().catch(() => {});
+    // Put Antigravity's window back to English before leaving (best effort).
+    void bridge.shutdown().finally(() => server.close(() => process.exit(0)));
+  };
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+}
+
+main().catch((error) => {
+  console.error('[zerog] fatal:', error);
+  process.exit(1);
+});

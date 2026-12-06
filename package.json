@@ -1,0 +1,75 @@
+{
+  "name": "zerog-agy-toolkit",
+  "version": "0.4.0",
+  "private": true,
+  "description": "ZeroG-AGY-Toolkit — a premium, local-first enhancement toolkit for Google Antigravity. Zero Gravity. Maximum Productivity.",
+  "keywords": [
+    "antigravity",
+    "google-antigravity",
+    "antigravity-ide",
+    "antigravity-plugin",
+    "antigravity-plugins",
+    "antigravity-extension",
+    "antigravity-tools",
+    "antigravity-ai",
+    "antigravity-toolkit",
+    "antigravity-sidecar",
+    "antigravity-quota",
+    "antigravity-usage",
+    "google-antigravity-plugin",
+    "agy",
+    "agy-plugin",
+    "ai-ide",
+    "agentic-ide",
+    "gemini",
+    "local-first",
+    "developer-tools"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/swttttt/ZeroG-AGY-Toolkit#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/swttttt/ZeroG-AGY-Toolkit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/swttttt/ZeroG-AGY-Toolkit/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "packageManager": "pnpm@12.9.1",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "lint": "node scripts/lint.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm smoke",
+    "install:local": "node dist/installer/zerog-install.mjs install",
+    "uninstall:local": "node dist/installer/zerog-install.mjs uninstall",
+    "smoke": "node scripts/smoke.mjs",
+    "bench": "node scripts/bench.mjs",
+    "bench:soak": "node scripts/soak.mjs",
+    "release": "pnpm build && node scripts/release.mjs",
+    "doctor": "node dist/installer/zerog-install.mjs doctor",
+    "e2e": "node scripts/e2e-update.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^1.87.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "^0.28.2",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

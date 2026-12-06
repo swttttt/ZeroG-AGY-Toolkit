@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 32 32" fill="none">
+  <title>ZeroG-AGY-Toolkit (for dark backgrounds)</title>
+  <rect x="6" y="22.9" width="20" height="4.6" rx="1.1" fill="#ecedef"/>
+  <path d="M17.41 13.05H24.41L15.19 20.85H8.19Z" fill="#ecedef"/>
+  <rect x="6" y="6" width="20" height="4.6" rx="1.1" fill="#7d80f8" transform="translate(0.4 -0.2) rotate(-8 16 8.3)"/>
+</svg>
