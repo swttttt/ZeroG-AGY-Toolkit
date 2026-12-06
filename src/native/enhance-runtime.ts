@@ -2455,6 +2455,14 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
   const RAIL_MIN_HEIGHT = 160;
   /** A turn with at least this many edit calls is marked as a big change. */
   const RAIL_BIG_EDIT = 5;
+  /**
+   * Room kept free for the conversation's scrollbar. Antigravity draws its own (12 px wide, 2 px
+   * from the edge) over the viewport; a native one adds offsetWidth − clientWidth. A rail on top of
+   * it caught scrollbar drags and turned them into jumps back to a turn.
+   */
+  const RAIL_SCROLLBAR_ROOM = 16;
+  /** A press that moves further than this before the release is a drag, not a click on a turn. */
+  const RAIL_CLICK_SLOP = 4;
   /** Turns whose first message is on the page: [message, position in the rail]. */
   let railUsers: [Element, number][] = [];
   let railFrame = 0;
@@ -2482,8 +2490,10 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     }
     const top = `${vp.offsetTop + 8}px`;
     const height = `${vp.clientHeight - 16}px`;
+    const right = `${Math.max(0, vp.offsetWidth - vp.clientWidth) + RAIL_SCROLLBAR_ROOM}px`;
     if (rail.style.top !== top) rail.style.top = top;
     if (rail.style.height !== height) rail.style.height = height;
+    if (rail.style.right !== right) rail.style.right = right;
     const sums = conv.summaries;
     const sig = JSON.stringify([conv.id, sums.map((s) => [s.index, s.errors, s.tools.edit ?? 0])]);
     if (rail.getAttribute('data-sig') !== sig) {
@@ -2572,8 +2582,16 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
       cool();
       if (pop?.owner === 'rail' && !pop.pinned) closePop();
     });
+    let down: { x: number; y: number } | null = null;
+    rail.addEventListener('mousedown', (e) => {
+      down = { x: e.clientX, y: e.clientY };
+    });
     rail.addEventListener('click', (e) => {
       e.stopPropagation();
+      // A drag that started or ended on the rail (for example aimed at the scrollbar) never jumps.
+      const dragged = !down || Math.abs(e.clientX - down.x) > RAIL_CLICK_SLOP || Math.abs(e.clientY - down.y) > RAIL_CLICK_SLOP;
+      down = null;
+      if (dragged) return;
       const s = currentConv()?.summaries[pick(e)];
       if (!s) return;
       if (pop?.owner === 'rail') closePop();

@@ -4,6 +4,9 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- Scrolling down a conversation in Antigravity's window no longer jumps back up. The turn rail sat over Antigravity's own scrollbar, so grabbing the scrollbar landed on the rail and scrolled to a turn; the rail now keeps clear of the scrollbar, and a drag that ends on it no longer counts as a click.
+
 ## [0.4.0] — 2026-12-06 · Open-source release, in-app updates, Windows · macOS · Linux · WSL2
 
 ### Added

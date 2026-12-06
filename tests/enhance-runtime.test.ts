@@ -399,6 +399,8 @@ describe('in-window components', () => {
     await wait();
     const rail = zg('rail')[0] as HTMLElement;
     expect(rail.parentElement).toBe(view);
+    // Left of the conversation's scrollbar, never on top of it.
+    expect(rail.style.right).toBe('16px');
     const ticks = [...rail.querySelectorAll('i')];
     expect(ticks.map((i) => i.getAttribute('data-k'))).toEqual([null, 'err', 'edit', null]);
     // The newest turn's message is on screen.
@@ -418,7 +420,13 @@ describe('in-window components', () => {
     rail.dispatchEvent(new MouseEvent('mouseleave'));
     expect(document.querySelector('.zg-pop')).toBeNull();
 
+    // A drag that ends on the rail (aimed at the scrollbar) is not a click on a turn.
+    rail.dispatchEvent(new MouseEvent('mousedown', { clientY: 8 + 20, bubbles: true }));
     rail.dispatchEvent(new MouseEvent('click', { clientY: 8 + 95, bubbles: true }));
+    await wait(20);
+    expect(jumped).not.toHaveBeenCalled();
+    rail.dispatchEvent(new MouseEvent('mousedown', { clientY: 8 + 95, bubbles: true }));
+    rail.dispatchEvent(new MouseEvent('click', { clientY: 8 + 96, bubbles: true }));
     await wait(20);
     expect(jumped).toHaveBeenCalled();
 
