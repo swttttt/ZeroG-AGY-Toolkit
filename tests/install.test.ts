@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { install, InstallError, latestBackup, locations, rollback, uninstall, verifyInstalled } from '../src/installer/lib';
+import { doctor, install, InstallError, latestBackup, locations, rollback, uninstall, verifyInstalled } from '../src/installer/lib';
+import { legacyOf, retire } from '../src/installer/legacy';
 import { readPointer, writePointer } from '../src/update/slots';
 
 const silent = () => {};
@@ -150,6 +151,53 @@ describe('installer', () => {
     writeFileSync(join(other, 'plugin.json'), '{"name":"orbitx"}');
     await install({ source: fakeBuild('1.0.0'), loc, log: silent });
     expect(readFileSync(join(other, 'plugin.json'), 'utf8')).toBe('{"name":"orbitx"}');
+  });
+
+  function oldInstall(gemini: string): string {
+    const OLD = 'orbitx';
+    const dir = join(gemini, 'config', 'plugins', OLD);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'plugin.json'), JSON.stringify({ name: OLD, version: '0.3.1' }));
+    writeFileSync(join(dir, `${OLD}-manifest.json`), '{}');
+    return dir;
+  }
+
+  it('sets aside an earlier install Antigravity still runs, so the two never run side by side again', async () => {
+    const { gemini, loc } = profile();
+    const oldPlugin = oldInstall(gemini);
+    const problems = async () => (await doctor(loc)).problems.join(' ');
+    expect(await problems()).toMatch(/earlier ZeroG install is still in .*flicker/);
+
+    // Antigravity runs the earlier sidecar from its folder, so the folder cannot move.
+    const busy = async () => {
+      throw Object.assign(new Error('resource busy'), { code: 'EBUSY' });
+    };
+    const lines: string[] = [];
+    expect(await retire(loc, legacyOf(loc), (l) => lines.push(l), busy)).toBe('in-use');
+    // Antigravity finds no plugin.json there any more; the folder stays until it can move.
+    expect(existsSync(join(oldPlugin, 'plugin.json'))).toBe(false);
+    expect(existsSync(join(oldPlugin, 'plugin.json.retired'))).toBe(true);
+    expect(lines.join(' ')).toMatch(/does not load it again.*Restart Antigravity/);
+
+    // After a restart the next run still recognises it and moves it out of the way.
+    expect(await problems()).toMatch(/earlier ZeroG install/);
+    expect(await retire(loc, legacyOf(loc), silent)).toBe('moved');
+    expect(existsSync(oldPlugin)).toBe(false);
+    expect(await problems()).not.toMatch(/earlier ZeroG install/);
+  });
+
+  it.runIf(process.platform === 'win32')('sets aside the earlier plugin.json while a process runs from its folder', async () => {
+    const { gemini, loc } = profile();
+    const oldPlugin = oldInstall(gemini);
+    const holder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { cwd: oldPlugin, stdio: 'ignore' });
+    try {
+      await new Promise((r) => setTimeout(r, 300));
+      expect(await retire(loc, legacyOf(loc), silent)).toBe('in-use');
+      expect(existsSync(join(oldPlugin, 'plugin.json.retired'))).toBe(true);
+      expect(existsSync(join(oldPlugin, 'plugin.json'))).toBe(false);
+    } finally {
+      holder.kill();
+    }
   });
 
   it('leaves nothing installed when a first install does not start', async () => {

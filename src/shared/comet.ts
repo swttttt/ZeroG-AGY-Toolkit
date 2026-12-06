@@ -84,9 +84,15 @@ export function createCometEngine(): CometEngine {
     glow: Rgb;
     dark: boolean;
     d: number;
+    trace: Trace;
     last: number;
     drawn: boolean;
     breath: Animation | null;
+  }
+  /** Where a box's comet was and when the box was last lit; it outlives the box's layers. */
+  interface Trace {
+    d: number;
+    at: number;
   }
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -116,6 +122,15 @@ export function createCometEngine(): CometEngine {
   const FALLBACK_WARN: Rgb = [217, 119, 6];
 
   const layers = new Map<HTMLElement, Layer>();
+  /**
+   * A layer built again for a box that was lit a moment ago (the page re-rendered it, or the
+   * agent's state dropped out for one update) takes over where the light was. Starting over with a
+   * fade-in from nothing and the comet back at the corner reads as a flash, many times a second
+   * when it keeps happening.
+   */
+  const traces = new WeakMap<HTMLElement, Trace>();
+  const CARRY_MS = 1500;
+  const clock = () => (typeof performance === 'object' ? performance.now() : Date.now());
   let frame = 0;
   let still = false;
   let frames = 0;
@@ -222,6 +237,13 @@ export function createCometEngine(): CometEngine {
   }
 
   function build(layer: HTMLElement, host: HTMLElement, opts: CometOptions): Layer {
+    let trace = traces.get(host);
+    const lit = [...layers.values()].some((o) => o.host === host) || (!!trace && clock() - trace.at < CARRY_MS);
+    if (!trace) {
+      trace = { d: 0, at: 0 };
+      traces.set(host, trace);
+    }
+    trace.at = clock();
     layer.replaceChildren();
     const glowEl = document.createElement('i');
     glowEl.style.cssText = 'position:absolute;pointer-events:none;transition:box-shadow .4s ease,background .4s ease';
@@ -275,15 +297,16 @@ export function createCometEngine(): CometEngine {
       tail: FALLBACK_A,
       glow: FALLBACK_B,
       dark: false,
-      d: 0,
+      d: trace.d,
+      trace,
       last: 0,
       drawn: false,
       breath: null,
     };
     resizes?.observe(host);
     sights?.observe(host);
-    // Appears softly rather than switching on.
-    if (!reduced()) play(layer, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
+    // Appears softly rather than switching on; a box that is already lit just stays lit.
+    if (!reduced() && !lit) play(layer, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
     return L;
   }
 
@@ -388,6 +411,7 @@ export function createCometEngine(): CometEngine {
     L.drawn = true;
     const speed = Math.max(50, Math.min(200, L.opts.speed || 100)) / 100;
     L.d = (L.d + dt * BASE_SPEED * speed) % Math.max(1, L.per);
+    L.trace.d = L.d;
     const ring = L.opts.kind === 'ring';
     const len = Math.min(ring ? 150 : 60, L.per * 0.35);
     const n = Math.max(1, L.spec.comets);
@@ -450,6 +474,7 @@ export function createCometEngine(): CometEngine {
         forget(L);
         continue;
       }
+      L.trace.at = now;
       if (L.dirty || Math.abs(Math.max(1, Math.min(3, dpr)) - L.dpr) > 0.01) paint(L);
       const dt = L.last ? Math.min(0.1, Math.max(0, (now - L.last) / 1000)) : 0;
       L.last = now;
@@ -473,6 +498,7 @@ export function createCometEngine(): CometEngine {
   }
   function forget(L: Layer): void {
     layers.delete(L.layer);
+    L.trace.at = clock();
     L.breath?.cancel?.();
     if (![...layers.values()].some((o) => o.host === L.host)) {
       resizes?.unobserve(L.host);
@@ -490,6 +516,7 @@ export function createCometEngine(): CometEngine {
       }
       const sig = `${opts.kind}|${opts.level}|${opts.palette}|${opts.state}|${opts.theme}`;
       L.opts = opts;
+      L.trace.at = clock();
       if (sig !== L.sig) {
         L.sig = sig;
         L.dirty = true;

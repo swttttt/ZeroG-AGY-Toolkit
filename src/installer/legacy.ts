@@ -3,12 +3,17 @@
 // same Antigravity profile, copies its settings, records and enhanced-mode state
 // to the new places (never over anything that exists), and after a successful
 // install moves what is left into <.zerog>/legacy. Nothing is deleted.
+//
+// The earlier build must never keep running next to ZeroG: both would draw into the same window
+// components and keep rebuilding each other's, which shows as the running effects flashing.
 import { existsSync } from 'node:fs';
-import { cp, mkdir, readFile, rename, rm } from 'node:fs/promises';
+import { cp, mkdir, readFile, rename, rm, rmdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { Locations, Log } from './lib.js';
 
 const OLD = 'orbitx';
+/** The earlier build's plugin.json, renamed so Antigravity no longer loads it while its folder cannot move yet. */
+const RETIRED = 'plugin.json.retired';
 
 export interface Legacy {
   plugin: string;
@@ -22,12 +27,21 @@ export function legacyOf(loc: Locations): Legacy {
 
 /** Only the earlier ZeroG build: its plugin.json name and build manifest, nothing that merely shares the folder name. */
 async function isOldPlugin(dir: string): Promise<boolean> {
-  try {
-    const plugin = JSON.parse(await readFile(join(dir, 'plugin.json'), 'utf8')) as { name?: string };
-    return plugin.name === OLD && existsSync(join(dir, `${OLD}-manifest.json`));
-  } catch {
-    return false;
+  if (!existsSync(join(dir, `${OLD}-manifest.json`))) return false;
+  for (const file of ['plugin.json', RETIRED]) {
+    try {
+      const plugin = JSON.parse(await readFile(join(dir, file), 'utf8')) as { name?: string };
+      if (plugin.name === OLD) return true;
+    } catch {
+      // Not there, or not this build's: try the other name.
+    }
   }
+  return false;
+}
+
+/** The earlier plugin's folder while it is still in Antigravity's plugin folder, for the doctor. */
+export async function legacyLeft(old: Legacy): Promise<string | null> {
+  return (await isOldPlugin(old.plugin)) ? old.plugin : null;
 }
 
 /** Is there an install from before the rename in this Antigravity profile? (~/.orbitx alone does not count.) */
@@ -51,7 +65,7 @@ export async function carryOver(loc: Locations, old: Legacy, log: Log): Promise<
 
 const IN_USE = new Set(['EPERM', 'EBUSY', 'EACCES']);
 
-async function move(from: string, to: string): Promise<void> {
+export async function move(from: string, to: string): Promise<void> {
   try {
     await rename(from, to);
   } catch (error) {
@@ -63,18 +77,29 @@ async function move(from: string, to: string): Promise<void> {
 
 /**
  * After a successful install: moves the earlier plugin folder, its data and its backups into
- * <.zerog>/legacy/<time>. A plugin folder Antigravity is still running from is left in place
- * (with its data) and the user is told how to finish.
+ * <.zerog>/legacy/<time>. A plugin folder Antigravity is still running from cannot move: its
+ * plugin.json is renamed so Antigravity does not load it again, the folder and its data stay, and
+ * the user is told how to finish.
  */
-export async function retire(loc: Locations, old: Legacy, log: Log): Promise<'moved' | 'in-use'> {
+export async function retire(loc: Locations, old: Legacy, log: Log, mover: typeof move = move): Promise<'moved' | 'in-use'> {
   const dest = join(dirname(loc.backups), 'legacy', new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19));
   if (await isOldPlugin(old.plugin)) {
     await mkdir(dest, { recursive: true });
     try {
-      await move(old.plugin, join(dest, 'plugin'));
+      await mover(old.plugin, join(dest, 'plugin'));
     } catch (error) {
       if (!IN_USE.has((error as NodeJS.ErrnoException).code ?? '')) throw error;
-      log(`The earlier install is still running from ${old.plugin}. Turn its sidecar off in Antigravity → Customizations (or restart Antigravity), then run the installer again to move it out of the way.`);
+      await rmdir(dest).catch(() => {});
+      const manifest = join(old.plugin, 'plugin.json');
+      const parked = existsSync(manifest) ? await rename(manifest, join(old.plugin, RETIRED)).then(() => true, () => false) : existsSync(join(old.plugin, RETIRED));
+      log(
+        [
+          `The earlier install is still running from ${old.plugin}, so it could not be moved yet.`,
+          parked ? 'Its plugin.json was set aside, so Antigravity does not load it again on its next start.' : 'Turn its sidecar off in Antigravity → Customizations.',
+          'Until Antigravity restarts, both copies draw into its window and the running effects can flicker.',
+          'Restart Antigravity, then run the installer again to move it out of the way.',
+        ].join(' '),
+      );
       return 'in-use';
     }
   }

@@ -19,7 +19,7 @@ import { bootSidecar } from '../../scripts/boot.mjs';
 import { discoverLanguageServer } from '../host/discovery.js';
 import { hostRestartSidecar, SIDECAR_ID } from '../platform/adapter.js';
 import { detectPlatform } from '../platform/detect.js';
-import { carryOver, hasLegacy, legacyOf, retire } from './legacy.js';
+import { carryOver, hasLegacy, legacyLeft, legacyOf, retire } from './legacy.js';
 import { applyPackage, hubDirOf, rollbackSlot, runningSlot } from '../update/apply.js';
 import { BUILD_MANIFEST, parseManifest, PLUGIN_ID, type PluginPackage } from '../update/package.js';
 import { listSlots, readPointer } from '../update/slots.js';
@@ -552,6 +552,8 @@ export async function doctor(loc: Locations = locations()): Promise<DoctorReport
   } else if (existsSync(loc.target)) problems.push(`${loc.target} exists but is not ZeroG.`);
   const service = await serviceState(loc);
   if (installed && service.host && !service.running) problems.push(`The ZeroG sidecar is ${service.status ?? 'not listed'}: turn it on in Antigravity → Customizations.`);
+  const left = await legacyLeft(legacyOf(loc));
+  if (left) problems.push(`An earlier ZeroG install is still in ${left} and can run next to this one (the running effects then flicker): close Antigravity and run the installer again to move it out of the way.`);
   const backups = (await readdir(loc.backups).catch(() => [] as string[])).filter((n) => n.startsWith(`${PLUGIN_NAME}-`)).sort().reverse();
   return {
     product: PRODUCT,

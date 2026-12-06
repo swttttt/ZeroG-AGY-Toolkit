@@ -132,6 +132,63 @@ describe('comet engine', () => {
     expect(engine.stats().layers).toBe(0);
   });
 
+  it('takes over a lit box without fading in again or sending the comet back to the corner', async () => {
+    // Where the comet's head is drawn each frame, and every fade the engine starts.
+    const heads: Array<[number, number]> = [];
+    const grad = { addColorStop: () => {} };
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (o, k: string) =>
+        k in o ? o[k] : k.startsWith('create') ? () => grad : k === 'arc' ? (x: number, y: number) => heads.push([x, y]) : k === 'getImageData' ? () => ({ data: [0, 0, 0, 0] }) : () => {},
+      set: (o, k: string, v) => ((o[k] = v), true),
+    });
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => ctx) as never);
+    const fades: Array<[Element, unknown]> = [];
+    const had = Object.getOwnPropertyDescriptor(Element.prototype, 'animate');
+    Object.defineProperty(Element.prototype, 'animate', {
+      configurable: true,
+      writable: true,
+      value(this: Element, frames: Keyframe[]) {
+        fades.push([this, frames[0]?.opacity]);
+        return { finished: Promise.resolve(), cancel() {}, pause() {}, play() {} };
+      },
+    });
+    try {
+      engine = createCometEngine();
+      const { host, layer } = composer();
+      engine.sync(layer, host, RUNNING);
+      await wait(200);
+      const fadeIns = () => fades.filter(([, from]) => from === 0).length;
+      expect(fadeIns()).toBe(1);
+      const before = heads.at(-1)!;
+      // Well along the top edge by now, away from where a fresh comet starts (6 + 21, 6).
+      expect(before[0]).toBeGreaterThan(27 + 20);
+
+      // Someone threw the layer's insides away (the page re-rendered, or another copy drew into it).
+      let mark = heads.length;
+      layer.replaceChildren();
+      engine.sync(layer, host, RUNNING);
+      await wait(40);
+      expect(layer.querySelectorAll('canvas')).toHaveLength(1);
+      expect(Math.hypot(heads[mark]![0] - before[0], heads[mark]![1] - before[1])).toBeLessThan(2);
+
+      // The state dropped out for one update: the layer leaves and a new one comes for the same box.
+      const last = heads.at(-1)!;
+      mark = heads.length;
+      engine.leave(layer);
+      const next = document.createElement('span');
+      host.append(next);
+      engine.sync(next, host, RUNNING);
+      await wait(40);
+      expect(heads.length).toBeGreaterThan(mark);
+      expect(Math.hypot(heads.at(-1)![0] - last[0], heads.at(-1)![1] - last[1])).toBeLessThan(40);
+      expect(fadeIns()).toBe(1);
+    } finally {
+      canvas.mockRestore();
+      if (had) Object.defineProperty(Element.prototype, 'animate', had);
+      else delete (Element.prototype as { animate?: unknown }).animate;
+    }
+  });
+
   it('resolves palette colours, CSS variables included', () => {
     engine = createCometEngine();
     const { host } = composer();

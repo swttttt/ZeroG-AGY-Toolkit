@@ -190,6 +190,8 @@ describe('in-window services', () => {
       meta?: (id: string) => unknown;
       settings?: Partial<Settings>;
       reveal?: (path: string) => Promise<'ok' | 'missing'>;
+      failList?: () => boolean;
+      failSteps?: () => boolean;
     } = {},
   ) {
     const running = session({ id: OTHER, title: 'Busy', running: true, status: 'CASCADE_RUN_STATUS_RUNNING', stepCount: 3, lastUserInputAt: '2026-12-06T01:00:00.000Z' });
@@ -218,11 +220,19 @@ describe('in-window services', () => {
       adapter: { steps: vi.fn(async () => []) } as never,
       telemetry: { metadata: async (id: string) => (extra.meta?.(id) as never) ?? { metadata: { generatorMetadata: [] }, stepTimes: new Map() } } as never,
       settings: { get: () => settings, update: async (p: Partial<Settings>) => (settings = { ...settings, ...p }) } as never,
-      tracker: { steps: async () => extra.steps ?? [] } as never,
+      tracker: {
+        steps: async () => {
+          if (extra.failSteps?.()) throw new Error('steps: timed out');
+          return extra.steps ?? [];
+        },
+      } as never,
       log: quiet,
       routes,
       host: async () => ({ quota: [{ name: 'Gemini', description: 'Models within this group: Gemini 3.1 Pro, Gemini 3 Flash', buckets: [{ id: 'a', label: '5h', window: '5h', remainingFraction: 0.4, resetTime: extra.resetTime ?? '2026-12-06T05:00:00.000Z' }] }] }) as never,
-      sessions: async () => [running, idle, ...(extra.more ?? [])],
+      sessions: async () => {
+        if (extra.failList?.()) throw new Error('GetAllCascadeTrajectories: timed out');
+        return [running, idle, ...(extra.more ?? [])];
+      },
       workspacePath: (_l, raw) => raw,
       downloadsDir: data,
       quotaHistory: extra.quotaHistory as never,
@@ -336,6 +346,23 @@ describe('in-window services', () => {
     expect(long.trail).toHaveLength(MAX_TASK_TRAIL);
     expect(long.trail[0]!.step).toBe(8);
     expect(long.earlier).toBe(7);
+  });
+
+  it('keeps running rows through a session list or a steps read that failed', async () => {
+    let failList = false;
+    let failSteps = false;
+    const { services } = setup({ failList: () => failList, failSteps: () => failSteps, steps: [step(0, { type: 'USER_INPUT' }), step(1, { tool: 'run_command', kind: 'command', state: 'waiting' })] });
+    const first = await services.feed(SESSION_ID);
+    expect(first.rows[OTHER]).toMatchObject({ state: 'waiting' });
+    // The language server did not answer in time: the same rows, not an empty list for one update.
+    failList = true;
+    const busy = await services.feed(SESSION_ID);
+    expect(busy.rows).toEqual(first.rows);
+    expect(busy.conversation).toMatchObject({ id: SESSION_ID });
+    // Steps could not be read: the row keeps waiting rather than turning back to running for a moment.
+    failList = false;
+    failSteps = true;
+    expect((await services.feed(SESSION_ID)).rows[OTHER]).toMatchObject({ state: 'waiting' });
   });
 
   it('feeds the open conversation’s run with the rest of the conversation', async () => {

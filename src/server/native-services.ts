@@ -99,6 +99,8 @@ const ACCOUNTS_MS = 15_000;
 const UNREAD_RECHECK_MS = 5_000;
 /** The others, at most this often: marking one unread or unarchiving it does not change the conversation. */
 const READ_RECHECK_MS = 20_000;
+/** How long a session list that could not be refreshed still stands in for the window's feed. */
+const LIST_STALE_MS = 30_000;
 /** The longest export the window copies to the clipboard; a longer one is saved as a file. */
 const COPY_MAX_CHARS = 2_000_000;
 /** The longest paste saved as a file (a log, a dump); past this the window pastes it as usual. */
@@ -372,6 +374,9 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
     }));
   };
 
+  // The last rows sent: a running conversation whose steps could not be read this time keeps what
+  // it showed, rather than a guess that would turn a waiting row back to running for one update.
+  let lastRows: Record<string, NativeRowState> = {};
   const rowsFor = async (list: readonly SessionSummary[]): Promise<Record<string, NativeRowState>> => {
     const out: Record<string, NativeRowState> = {};
     const now = Date.now();
@@ -393,10 +398,11 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
           ...(kids(s.id) ? { subagents: kids(s.id) } : {}),
         };
       } catch (error) {
-        out[s.id] = { state: agentState(s), steps: s.stepCount, background: 0 };
+        out[s.id] = lastRows[s.id] ?? { state: agentState(s), steps: s.stepCount, background: 0 };
         log.debug('native', `row ${s.id.slice(0, 8)}: ${(error as Error).message}`);
       }
     }
+    lastRows = out;
     return out;
   };
 
@@ -703,9 +709,24 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
     return id;
   };
 
+  // The language server can be slow to answer while an agent works. A listing that failed is not
+  // "nothing is running": the last good one stands in for a while, so the window's running light,
+  // its sidebar rows and the phase orb do not switch off for one update and straight back on.
+  let lastList: { at: number; list: SessionSummary[] } | null = null;
+  const listing = async (): Promise<SessionSummary[]> => {
+    try {
+      const list = await deps.sessions();
+      lastList = { at: Date.now(), list };
+      return list;
+    } catch (error) {
+      log.debug('native', `session list: ${(error as Error).message}`);
+      return lastList && Date.now() - lastList.at < LIST_STALE_MS ? lastList.list : [];
+    }
+  };
+
   return {
     async feed(conversationId) {
-      const list = await deps.sessions().catch(() => [] as SessionSummary[]);
+      const list = await listing();
       const [q, rows, accounts, unread] = await Promise.all([
         quota(),
         rowsFor(list),
