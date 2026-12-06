@@ -4,6 +4,13 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.1] — 2026-12-07 · The running effects no longer flash
+
+### Fixed
+- **The running effects no longer flash while an agent works.** Upgrading from 0.3.x while Antigravity was open could leave the earlier install in place (Antigravity held its folder), and from the next start both copies ran in Antigravity's window. They drew into the same comet layers and kept rebuilding each other's, each time fading in from nothing with the comet back at the corner, many times a second. The installer now sets an earlier install it cannot move aside so that Antigravity does not load it again, moves it out on the next run, and `--doctor` reports one that is left. If the input box and sidebar still flash after this update, close Antigravity and run `install.ps1` / `./install.sh` from the release once.
+- A comet layer built again for the same input box or sidebar row (Antigravity re-rendered it, or the agent's state dropped out for one update) carries on where the light was instead of fading in again from the corner.
+- While Antigravity's language server is slow to answer during a run, the window no longer reads as "nothing is running" for one update: the last good conversation list stands in for up to 30 seconds, and a row whose steps could not be read keeps its state instead of turning from amber back to running.
+
 ## [0.4.0] — 2026-12-06 · Open-source release, in-app updates, Windows · macOS · Linux · WSL2
 
 ### Added
