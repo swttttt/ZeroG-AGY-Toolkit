@@ -4,12 +4,6 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
-### Added
-- README: a **Zero-G effects** section in all 13 languages, with recordings of the running effects — comet light, amber while waiting for approval, the phase orb's nine shapes, the five palettes and the quota halo — rendered by ZeroG's own in-window code.
-
-### Fixed
-- Scrolling down a conversation in Antigravity's window no longer jumps back up. The turn rail sat over Antigravity's own scrollbar, so grabbing the scrollbar landed on the rail and scrolled to a turn; the rail now keeps clear of the scrollbar, and a drag that ends on it no longer counts as a click.
-
 ## [0.4.0] — 2026-12-06 · Open-source release, in-app updates, Windows · macOS · Linux · WSL2
 
 ### Added
@@ -23,12 +17,16 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 - **Release package** `ZeroG-AGY-Toolkit-vX.Y.Z-universal.zip` with `SHA256SUMS.txt`, `release.json` and, when signed, `SHA256SUMS.txt.sig`.
 - **CI/CD**: every pull request runs lint, type check, tests, build, smoke test and an end-to-end update test (real builds, a loopback release feed, real restarts, checksum refusal, broken and crashing releases rolled back) on Ubuntu 22.04 / 24.04, Windows (latest and Server 2022) and macOS with Node.js 22.13 and 24, and installs, checks, restores and uninstalls the release package on each system. A version tag runs the release workflow: the tag must match `package.json` and be on `main`, every test runs again on three systems, then the release is built, checksummed, optionally signed, published with notes from this changelog and downloaded again to verify. Ordinary commits never create a release, so they never reach installed copies.
 - **Open-source documentation**: README in 13 languages, [INSTALL](docs/INSTALL.md), [INSTALL_AGENT](docs/INSTALL_AGENT.md) (for coding agents), [UPDATE](docs/UPDATE.md), [UNINSTALL](docs/UNINSTALL.md), [TROUBLESHOOTING](docs/TROUBLESHOOTING.md), [COMPATIBILITY](docs/COMPATIBILITY.md), contributing guide, code of conduct, security policy, roadmap, issue forms and pull request template.
+- README: a **Zero-G effects** section in all 13 languages, with recordings of the running effects — comet light, amber while waiting for approval, the phase orb's nine shapes, the five palettes and the quota halo — rendered by ZeroG's own in-window code.
 - `pnpm lint`: repository checks (stray control characters, secrets, shell script line endings and shebangs, JSON, focused tests, broken Markdown links, README language navigation).
 
 ### Changed
 - **Name**: ZeroG-AGY-Toolkit (short: ZeroG) — "Zero Gravity. Maximum Productivity." The plugin ID is now `zerog`: plugin folder `~/.gemini/config/plugins/zerog`, data in `sidecar_data/zerog` and `~/.zerog`, `ZEROG_*` environment variables. The installer moves the settings, records, backups and enhanced-mode state of an install made before this release over once, keeps the old plugin folder as a backup and removes it; enable ZeroG again in Customizations afterwards (ZeroG never edits Antigravity's settings).
 - The sidecar's entry point is now a small boot loader that starts the active version slot; `zerog-manifest.json` has layout 2.
 - Windows 10 now reports the support level "CI", Intel Macs and ARM systems "experimental": only Windows 11 x64 is run day to day with Antigravity.
+
+### Fixed
+- Scrolling down a conversation in Antigravity's window no longer jumps back up. The turn rail sat over Antigravity's own scrollbar, so grabbing the scrollbar landed on the rail and scrolled to a turn; the rail now keeps clear of the scrollbar, and a drag that ends on it no longer counts as a click.
 
 ### Security
 - Updates are accepted only from this repository's GitHub Releases over HTTPS (`github.com`, `api.github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`), never older than the running version, never a pre-release on the Stable channel. The zip is read by a strict reader that refuses absolute paths, `..`, links, duplicate names, encrypted entries and compression bombs. Nothing from a package is executed by the updater. See [docs/security.md](docs/security.md) §8.
