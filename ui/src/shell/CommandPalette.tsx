@@ -77,7 +77,7 @@ export function CommandPalette({ open, onClose, onToggleSidebar }: { open: boole
         keywords: 'csv export usage',
         run: async () => {
           try {
-            const name = await download('/api/usage/export?days=30&format=csv', 'orbitx-usage.csv');
+            const name = await download('/api/usage/export?days=30&format=csv', 'zerog-usage.csv');
             toast(t('usage.exported', { file: name }));
           } catch (error) {
             toast((error as Error).message, 'bad');

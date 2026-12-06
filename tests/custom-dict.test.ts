@@ -185,7 +185,7 @@ describe('custom dictionary: routes', () => {
     dir = await mkdtemp(join(tmpdir(), 'zerog-dict-routes-'));
     dict = new CustomDictionary(dir, quiet);
     await dict.load();
-    const env = { ORBITX_DEVTOOLS_PORT_FILE: join(dir, 'none'), APPDATA: join(dir, 'none'), ORBITX_ANTIGRAVITY_EXE: join(dir, 'Antigravity.exe') };
+    const env = { ZEROG_DEVTOOLS_PORT_FILE: join(dir, 'none'), APPDATA: join(dir, 'none'), ZEROG_ANTIGRAVITY_EXE: join(dir, 'Antigravity.exe') };
     const bridge = new NativeBridge({ version: 't', dataDir: dir, settings: () => settings, log: quiet, env, custom: dict });
     routes = new Map();
     registerNativeRoutes(routes, {

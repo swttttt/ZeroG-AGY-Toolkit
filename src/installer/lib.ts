@@ -19,6 +19,7 @@ import { bootSidecar } from '../../scripts/boot.mjs';
 import { discoverLanguageServer } from '../host/discovery.js';
 import { hostRestartSidecar, SIDECAR_ID } from '../platform/adapter.js';
 import { detectPlatform } from '../platform/detect.js';
+import { carryOver, hasLegacy, legacyOf, retire } from './legacy.js';
 import { applyPackage, hubDirOf, rollbackSlot, runningSlot } from '../update/apply.js';
 import { BUILD_MANIFEST, parseManifest, PLUGIN_ID, type PluginPackage } from '../update/package.js';
 import { listSlots, readPointer } from '../update/slots.js';
@@ -30,15 +31,16 @@ const KEEP_BACKUPS = 3;
 export type Log = (message: string) => void;
 
 export interface Locations {
+  home: string;
   geminiDir: string;
   configDir: string;
   pluginsDir: string;
   target: string;
   staging: string;
   backups: string;
-  /** ZeroG's data folder root (sidecar_data/orbitx). */
+  /** ZeroG's data folder root (sidecar_data/zerog). */
   data: string;
-  /** The sidecar's own data folder (sidecar_data/orbitx/hub/data). */
+  /** The sidecar's own data folder (sidecar_data/zerog/hub/data). */
   sidecarData: string;
   appData: string;
   native: string;
@@ -46,24 +48,25 @@ export interface Locations {
 }
 
 export function locations(env: NodeJS.ProcessEnv = process.env, home = homedir()): Locations {
-  const geminiDir = env.ORBITX_GEMINI_DIR || join(home, '.gemini');
+  const geminiDir = env.ZEROG_GEMINI_DIR || join(home, '.gemini');
   const configDir = join(geminiDir, 'config');
   const pluginsDir = join(configDir, 'plugins');
   const appData = join(geminiDir, 'antigravity');
   const data = join(appData, 'sidecar_data', PLUGIN_NAME);
   return {
+    home,
     geminiDir,
     configDir,
     pluginsDir,
     target: join(pluginsDir, PLUGIN_NAME),
     // Outside plugins/: Antigravity loads every folder in there as a plugin.
     staging: join(configDir, `.${PLUGIN_NAME}-staging-${process.pid}`),
-    backups: env.ORBITX_BACKUP_DIR || join(home, '.orbitx', 'backups'),
+    backups: env.ZEROG_BACKUP_DIR || join(home, '.zerog', 'backups'),
     data,
     sidecarData: join(data, 'hub', 'data'),
     appData,
     // Enhanced-mode shortcut manifest and its restore script (written by the sidecar).
-    native: env.ORBITX_NATIVE_STATE_DIR || join(home, '.orbitx', 'native'),
+    native: env.ZEROG_NATIVE_STATE_DIR || join(home, '.zerog', 'native'),
     // macOS: the enhanced-mode launcher app ZeroG creates when asked (src/native/launch.ts MacLauncher).
     launcher: join(home, 'Applications', 'Antigravity (ZeroG).app'),
   };
@@ -78,7 +81,7 @@ async function readJson<T = unknown>(file: string): Promise<T | undefined> {
 }
 
 /** True only for a folder that is unmistakably a ZeroG plugin. */
-export async function isOrbitxPlugin(dir: string): Promise<boolean> {
+export async function isZerogPlugin(dir: string): Promise<boolean> {
   return (await readJson<{ name?: string }>(join(dir, 'plugin.json')))?.name === PLUGIN_NAME;
 }
 
@@ -276,16 +279,20 @@ export async function install(opts: InstallOptions): Promise<InstallResult> {
   const loc = opts.loc ?? locations();
   const log = opts.log ?? console.log;
   if (!existsSync(loc.pluginsDir)) {
-    throw new InstallError('NOT_FOUND', `Antigravity plugin folder not found: ${loc.pluginsDir}\nStart Antigravity once, or set ORBITX_GEMINI_DIR if your profile lives elsewhere.`);
+    throw new InstallError('NOT_FOUND', `Antigravity plugin folder not found: ${loc.pluginsDir}\nStart Antigravity once, or set ZEROG_GEMINI_DIR if your profile lives elsewhere.`);
   }
   const manifest = await verifyBuild(opts.source).catch((error: Error) => {
     throw new InstallError('BAD_BUILD', error.message);
   });
 
-  if (existsSync(loc.target) && !(await isOrbitxPlugin(loc.target))) {
+  if (existsSync(loc.target) && !(await isZerogPlugin(loc.target))) {
     throw new InstallError('FOREIGN', `${loc.target} exists but is not a ${PRODUCT} plugin; refusing to touch it.`);
   }
   const existed = existsSync(loc.target);
+  // An install from before the plugin was renamed: its settings and records come along once.
+  const old = legacyOf(loc);
+  const legacy = await hasLegacy(old);
+  if (legacy && !existed) await carryOver(loc, old, log);
 
   // Stage a full copy first; only a complete copy is ever moved into place.
   await rm(loc.staging, { recursive: true, force: true });
@@ -301,7 +308,9 @@ export async function install(opts: InstallOptions): Promise<InstallResult> {
     await rm(loc.staging, { recursive: true, force: true });
     if (error instanceof InstallError && error.code === 'IN_USE' && (manifest.layout ?? 1) >= 2) {
       log('The installed copy is in use by Antigravity: installing the new version next to it instead.');
-      return installSlot({ ...opts, loc, log }, manifest.version);
+      const slot = await installSlot({ ...opts, loc, log }, manifest.version);
+      if (legacy) await retire(loc, old, log);
+      return slot;
     }
     throw error;
   }
@@ -335,6 +344,7 @@ export async function install(opts: InstallOptions): Promise<InstallResult> {
       log(restarted ? 'Asked Antigravity to restart the ZeroG service.' : 'Restart the ZeroG sidecar in Antigravity (Customizations) to load the new version.');
     }
   }
+  if (legacy) await retire(loc, old, log);
   return result;
 }
 
@@ -389,7 +399,7 @@ async function installSlot(opts: InstallOptions & { loc: Locations; log: Log }, 
 export async function rollback(opts: { loc?: Locations; log?: Log; restart?: (loc: Locations) => Promise<boolean> } = {}): Promise<string | null> {
   const loc = opts.loc ?? locations();
   const log = opts.log ?? console.log;
-  if (!(await isOrbitxPlugin(loc.target))) throw new InstallError('NOT_FOUND', `${PRODUCT} is not installed at ${loc.target}`);
+  if (!(await isZerogPlugin(loc.target))) throw new InstallError('NOT_FOUND', `${PRODUCT} is not installed at ${loc.target}`);
   const pointer = rollbackSlot(loc.target, 'manual', loc.sidecarData);
   if (!pointer) return null;
   log(`Switched back to ${pointer.version}.`);
@@ -474,7 +484,7 @@ export async function uninstall(opts: { loc?: Locations; removeData?: boolean; l
     log(`${PRODUCT} is not installed (${loc.target} does not exist).`);
     return { removed: false };
   }
-  if (!(await isOrbitxPlugin(loc.target))) {
+  if (!(await isZerogPlugin(loc.target))) {
     throw new InstallError('FOREIGN', `${loc.target} is not a ${PRODUCT} plugin; refusing to touch it.`);
   }
   const backup = await backupInstalled(loc, 'uninstalled');
@@ -502,7 +512,7 @@ export async function latestBackup(loc: Locations = locations()): Promise<string
   const last = entries.at(-1);
   if (!last) return undefined;
   const dir = join(loc.backups, last);
-  return (await stat(dir)).isDirectory() && (await isOrbitxPlugin(dir)) ? dir : undefined;
+  return (await stat(dir)).isDirectory() && (await isZerogPlugin(dir)) ? dir : undefined;
 }
 
 // ── doctor ────────────────────────────────────────────────────────────────
@@ -529,7 +539,7 @@ export async function doctor(loc: Locations = locations()): Promise<DoctorReport
   const [major = 0, minor = 0] = process.versions.node.split('.').map(Number);
   if (major < 22 || (major === 22 && minor < 13)) problems.push(`Node.js ${process.versions.node} is older than 22.13.`);
   let installed: DoctorReport['installed'] = null;
-  if (await isOrbitxPlugin(loc.target)) {
+  if (await isZerogPlugin(loc.target)) {
     const hub = hubDirOf(loc.target);
     const version = (await readJson<{ version?: string }>(join(loc.target, 'plugin.json')))?.version ?? null;
     installed = { version, slot: runningSlot(loc.target), slots: listSlots(hub), pointer: readPointer(hub) };
@@ -559,7 +569,7 @@ export async function doctor(loc: Locations = locations()): Promise<DoctorReport
 
 export const ENABLE_HINT = [
   'Next step — enable it in Antigravity (ZeroG never edits Antigravity settings for you):',
-  '  1. Open Antigravity → Customizations (or open customization://orbitx).',
+  '  1. Open Antigravity → Customizations (or open customization://zerog).',
   `  2. Turn on the ${PRODUCT} plugin, then its "${PRODUCT}" sidecar.`,
   '  3. Open the ZeroG panel from the auxiliary pane.',
 ].join('\n');

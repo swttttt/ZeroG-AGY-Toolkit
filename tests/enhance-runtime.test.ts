@@ -9,8 +9,8 @@ import { SESSION_ID } from './helpers';
 
 const OTHER = '99999999-2222-4333-8444-555555555555';
 const wait = (ms = 220) => new Promise((r) => setTimeout(r, ms));
-const g = globalThis as unknown as Record<string, unknown> & { __orbitxEnhance?: EnhanceApi };
-const api = () => g.__orbitxEnhance!;
+const g = globalThis as unknown as Record<string, unknown> & { __zerogEnhance?: EnhanceApi };
+const api = () => g.__zerogEnhance!;
 let sent: Array<Record<string, unknown>> = [];
 
 const PAGE = `
@@ -65,7 +65,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  g.__orbitxEnhance?.dispose();
+  g.__zerogEnhance?.dispose();
   delete g[ENHANCE_BINDING];
   document.body.innerHTML = '';
 });
@@ -792,7 +792,7 @@ body[data-agy-font="google-sans"]{--font-sans:"Google Sans Flex",sans-serif}`;
     api().dispose();
     expect(document.querySelectorAll('[data-zg]').length).toBe(0);
     expect(document.querySelectorAll('[data-zg-tall]').length).toBe(0);
-    expect(g.__orbitxEnhance).toBeUndefined();
+    expect(g.__zerogEnhance).toBeUndefined();
     expect(document.body.innerHTML.replace(/\s+/g, ' ')).toBe(PAGE.replace(/\s+/g, ' '));
   });
 

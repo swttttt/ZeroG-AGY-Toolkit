@@ -1064,7 +1064,7 @@ export const messages: Messages = {
     translateHint: 'Antigravity’nin kendi menülerini, ayarlarını ve düğmelerini çevirir. Konuşmalar, kod, dosya adları ve sizin yazdığınız başlıklar her zaman olduğu gibi kalır.',
     on: 'Açık',
     off: 'Kapalı',
-    safeMode: 'Güvenli mod açık; bu yüzden ZeroG Antigravity pencerelerine bağlanmaz. Kapatmak için veri klasöründeki güvenli mod dosyasını silin (veya ORBITX_SAFE_MODE değişkenini kaldırın) ve Antigravity’yi yeniden başlatın.',
+    safeMode: 'Güvenli mod açık; bu yüzden ZeroG Antigravity pencerelerine bağlanmaz. Kapatmak için veri klasöründeki güvenli mod dosyasını silin (veya ZEROG_SAFE_MODE değişkenini kaldırın) ve Antigravity’yi yeniden başlatın.',
     langUnavailable: 'Bu dil için henüz yerleşik arayüz çevirisi yok (yerleşik olanlar: Basitleştirilmiş ve Geleneksel Çince). Aşağıdaki özel sözlüğe kendi çevirinizi yazın veya Görünüm bölümünden dili Çince yapın.',
     dictTitle: 'Özel sözlük',
     dictIntro: 'Yerleşik çeviri yerine kendi ifadelerinizi kullanın veya çevirisi olmayan bir dil için çeviri yazın. Sözlük dosyasında her dil için “İngilizce metin”: “çeviri” biçiminde listeleyin; kaydettikten birkaç saniye sonra etkili olur, yeniden başlatma gerekmez.',

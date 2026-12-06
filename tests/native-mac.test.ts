@@ -37,7 +37,7 @@ describe('macOS: finding Antigravity.app', () => {
 
   it('prefers an explicit path, then the bundle it runs from, then the Applications folders', async () => {
     const none = () => false;
-    expect(await findAntigravityApp({ ORBITX_ANTIGRAVITY_APP: '/x/Y.app' }, '/Users/u', none, '/usr/bin/node')).toBe('/x/Y.app');
+    expect(await findAntigravityApp({ ZEROG_ANTIGRAVITY_APP: '/x/Y.app' }, '/Users/u', none, '/usr/bin/node')).toBe('/x/Y.app');
     expect(await findAntigravityApp({}, '/Users/u', none, '/Volumes/Apps/Antigravity.app/Contents/MacOS/Electron')).toBe('/Volumes/Apps/Antigravity.app');
     // Another app's bundle (an editor running the tests, say) is not Antigravity.
     expect(await findAntigravityApp({}, '/Users/u', none, '/Applications/Other.app/Contents/MacOS/Other')).toBeNull();
@@ -172,7 +172,7 @@ describe('macOS: the "Antigravity (ZeroG)" launcher', () => {
   });
 
   it('the uninstaller removes ZeroG’s launcher and leaves anyone else’s', async () => {
-    const loc = locations({ ORBITX_GEMINI_DIR: join(home, '.gemini') }, home);
+    const loc = locations({ ZEROG_GEMINI_DIR: join(home, '.gemini') }, home);
     expect(loc.launcher).toBe(target());
     const log = () => {};
     await launcher().apply();

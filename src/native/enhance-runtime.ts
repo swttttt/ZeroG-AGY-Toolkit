@@ -106,8 +106,8 @@ export interface EnhanceApi {
  * (see native/enhance) because neither may reference anything outside itself.
  */
 export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => CometEngine): EnhanceStats {
-  const g = globalThis as unknown as Record<string, unknown> & { __orbitxEnhance?: EnhanceApi };
-  const existing = g.__orbitxEnhance;
+  const g = globalThis as unknown as Record<string, unknown> & { __zerogEnhance?: EnhanceApi };
+  const existing = g.__zerogEnhance;
   if (existing && existing.version === initial.version) {
     existing.configure(initial);
     return existing.stats();
@@ -261,7 +261,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   /** Every ZeroG node: tagged for cleanup and kept away from the translation runtime. */
   function mark<T extends Element>(e: T, kind: string): T {
     e.setAttribute('data-zg', kind);
-    e.setAttribute('data-orbitx-keep', '');
+    e.setAttribute('data-zerog-keep', '');
     e.setAttribute('translate', 'no');
     return e;
   }
@@ -960,7 +960,7 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
   // ── opening things ────────────────────────────────────────────────────
   function zerogVisible(): boolean {
     for (const f of document.querySelectorAll('iframe[data-testid="sidecar-iframe"]')) {
-      if (!/^plugin:\/\/orbitx--/.test(f.getAttribute('src') ?? '')) continue;
+      if (!/^plugin:\/\/zerog--/.test(f.getAttribute('src') ?? '')) continue;
       const r = f.getBoundingClientRect();
       if (r.width > 40 && r.height > 40 && getComputedStyle(f).visibility !== 'hidden') return true;
     }
@@ -4348,7 +4348,7 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
       } catch {
         // ignore
       }
-      if (g.__orbitxEnhance === api) delete g.__orbitxEnhance;
+      if (g.__zerogEnhance === api) delete g.__zerogEnhance;
     },
     stats() {
       stats.active = active;
@@ -4360,7 +4360,7 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
       return { ...stats, mounted: [...stats.mounted], anchors: [...anchorSeen].sort(), nodes, ...(motion ? { fx: { frames: motion.frames, ms: motion.ms } } : {}) };
     },
   };
-  g.__orbitxEnhance = api;
+  g.__zerogEnhance = api;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => start(), { once: true });
   else start();
   return api.stats();

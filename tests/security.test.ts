@@ -33,7 +33,7 @@ describe('security invariants (static)', () => {
 
   it('gives PowerShell its input through an environment variable, not the script text', () => {
     const launch = files.find((f) => f.name.endsWith('launch.ts'))!.text;
-    expect(launch).toMatch(/ORBITX_PS_INPUT: JSON\.stringify\(input\)/);
+    expect(launch).toMatch(/ZEROG_PS_INPUT: JSON\.stringify\(input\)/);
     expect(launch).toMatch(/-EncodedCommand/);
   });
 

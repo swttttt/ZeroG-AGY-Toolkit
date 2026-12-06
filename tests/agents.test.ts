@@ -177,7 +177,7 @@ describe('stop route', () => {
       cancel: vi.fn(async () => {}),
       stopTree: vi.fn(async () => {}),
     };
-    const dir = mkdtempSync(join(tmpdir(), 'orbitx-actions-'));
+    const dir = mkdtempSync(join(tmpdir(), 'zerog-actions-'));
     const actions = new ActionLog(dir);
     const routes = createRoutes({ adapter, actions, log: quiet, telemetry: {}, settings: {}, paths: {}, version: 't', startedAt: iso(0) } as unknown as RouteDeps);
     const stop = (body: unknown) => routes.get('POST /api/agents/stop')!({ url: new URL('http://x/api/agents/stop'), method: 'POST', body: async () => body });

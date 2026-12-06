@@ -36,7 +36,7 @@ From **0.4.0** on, ZeroG updates itself from the project's official GitHub Relea
 | Prepare | Checks free disk space and that this copy can update itself (an installed plugin, not a development build). |
 | Download | The release zip, with progress, speed and time left; an interrupted download resumes; size limits apply. |
 | Verify | SHA-256 against the release's `SHA256SUMS.txt`; when the build carries a signing key, the Ed25519 signature `SHA256SUMS.txt.sig` too. The package's own manifest must name the expected version, and every file is checked against it. The zip is read strictly: absolute paths, `..`, links, duplicate names and compression bombs are refused. |
-| Back up | A full copy of the plugin folder and of ZeroG's data folder goes to `~/.orbitx/backups`. |
+| Back up | A full copy of the plugin folder and of ZeroG's data folder goes to `~/.zerog/backups`. |
 | Install | The new version is unpacked into its own folder **next to** the running one (`sidecars/hub/app/<version>/`), and the version pointer (`sidecars/hub/active.json`) names it as *pending*. The running version keeps running untouched. |
 | Validate | Every installed file is checked against the package manifest again; on any difference the pointer goes back at once. |
 | Restart | ZeroG asks Antigravity to restart **only the ZeroG service** (the same action as the restart button in Customizations). Antigravity, its window and running agents keep running. The new version checks its own panel and API, then confirms itself; the panel reloads when it answers. |

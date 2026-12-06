@@ -1062,7 +1062,7 @@ export const zhCN = {
     translateHint: '翻译 Antigravity 自身的菜单、设置和按钮。会话内容、代码、文件名和你起的标题始终保持原样。',
     on: '开启',
     off: '关闭',
-    safeMode: '安全模式已开启，ZeroG 不会连接 Antigravity 窗口。删除数据目录里的 safe-mode 文件（或去掉 ORBITX_SAFE_MODE 环境变量）并重启 Antigravity 后恢复。',
+    safeMode: '安全模式已开启，ZeroG 不会连接 Antigravity 窗口。删除数据目录里的 safe-mode 文件（或去掉 ZEROG_SAFE_MODE 环境变量）并重启 Antigravity 后恢复。',
     langUnavailable: '这个语言还没有内置的界面翻译（内置的是简体中文和繁體中文）。可以在下面的「自定义词典」里自己写一份，或在「外观」里把语言切换为中文。',
     dictTitle: '自定义词典',
     dictIntro: '用自己的译法覆盖内置翻译，或者为还没有内置翻译的语言写一份。在词典文件里按语言写「英文原文」: 「译文」，保存后几秒内自动生效，不用重启。',

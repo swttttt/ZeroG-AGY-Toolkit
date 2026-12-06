@@ -14,7 +14,7 @@ import { builtInTranslation, translationFor } from './i18n/index.js';
 import { nativeRuntime, type RuntimeConfig, type RuntimeStats } from './runtime.js';
 
 /** Name of the isolated JavaScript world ZeroG runs in inside Antigravity. */
-export const WORLD = 'orbitx';
+export const WORLD = 'zerog';
 const POLL_MS = 5000;
 /** Components found gone from a window are put back at most this often. */
 const HEAL_EVERY_MS = 30_000;
@@ -103,7 +103,7 @@ export function translationWith(lang: Settings['language'], custom?: Pick<Custom
 /** The translation runtime config for the current settings, or null when it should not run. */
 export function runtimeConfig(settings: Settings, version: string, env: NodeJS.ProcessEnv = process.env, custom?: Pick<CustomDictionary, 'entries' | 'revision'>): RuntimeConfig | null {
   if (!settings.nativeTranslate) return null;
-  const collect = env.ORBITX_NATIVE_MISSES === '1' || settings.nativeCollectMisses;
+  const collect = env.ZEROG_NATIVE_MISSES === '1' || settings.nativeCollectMisses;
   // Collecting for a language with no translation yet runs on an empty table: every text is a miss.
   const translate = translationWith(settings.language, custom) ?? (collect ? { lang: settings.language, dict: {}, templates: [], units: {} } : null);
   if (!translate) return null;
@@ -146,9 +146,9 @@ export class NativeBridge {
     this.env = opts.env ?? process.env;
   }
 
-  /** Emergency switch: ORBITX_SAFE_MODE=1 or a `safe-mode` file in ZeroG's data folder. */
+  /** Emergency switch: ZEROG_SAFE_MODE=1 or a `safe-mode` file in ZeroG's data folder. */
   get safeMode(): boolean {
-    return this.env.ORBITX_SAFE_MODE === '1' || existsSync(join(this.opts.dataDir, 'safe-mode'));
+    return this.env.ZEROG_SAFE_MODE === '1' || existsSync(join(this.opts.dataDir, 'safe-mode'));
   }
 
   /** The ZeroG language the translation follows. */
@@ -156,10 +156,10 @@ export class NativeBridge {
     return this.opts.settings().language;
   }
 
-  /** Whether the windows note untranslated texts (the setting, or ORBITX_NATIVE_MISSES=1 for development). */
+  /** Whether the windows note untranslated texts (the setting, or ZEROG_NATIVE_MISSES=1 for development). */
   collecting(): boolean {
     const s = this.opts.settings();
-    return s.nativeTranslate && (s.nativeCollectMisses || this.env.ORBITX_NATIVE_MISSES === '1');
+    return s.nativeTranslate && (s.nativeCollectMisses || this.env.ZEROG_NATIVE_MISSES === '1');
   }
 
   /** Connects the data and actions behind the in-window components. */
@@ -345,7 +345,7 @@ export class NativeBridge {
   private async heal(page: Page, config: BridgeConfig): Promise<void> {
     const want = { native: !!config.translate && !!page.scriptId, enhance: !!config.enhance && !!page.enhanceScriptId };
     if (!page.session.isOpen || (!want.native && !want.enhance) || Date.now() - page.healedAt < HEAL_EVERY_MS) return;
-    const has = await this.evaluate<{ native: boolean; enhance: boolean } | null>(page, '({ native: !!globalThis.__orbitxNative, enhance: !!globalThis.__orbitxEnhance })', 2000);
+    const has = await this.evaluate<{ native: boolean; enhance: boolean } | null>(page, '({ native: !!globalThis.__zerogNative, enhance: !!globalThis.__zerogEnhance })', 2000);
     if (!has || ((has.native || !want.native) && (has.enhance || !want.enhance))) return;
     page.healedAt = Date.now();
     page.bindingCtx = null;
@@ -369,8 +369,8 @@ export class NativeBridge {
 
   private async inject(page: Page, config: BridgeConfig): Promise<void> {
     try {
-      page.stats = (await this.install(page, 'scriptId', config.translate ? runtimeSource(config.translate) : null, 'globalThis.__orbitxNative?.dispose()')) as RuntimeStats | null;
-      page.enhanceStats = (await this.install(page, 'enhanceScriptId', config.enhance ? enhanceSource(config.enhance) : null, 'globalThis.__orbitxEnhance?.dispose()')) as NativeEnhanceStats | null;
+      page.stats = (await this.install(page, 'scriptId', config.translate ? runtimeSource(config.translate) : null, 'globalThis.__zerogNative?.dispose()')) as RuntimeStats | null;
+      page.enhanceStats = (await this.install(page, 'enhanceScriptId', config.enhance ? enhanceSource(config.enhance) : null, 'globalThis.__zerogEnhance?.dispose()')) as NativeEnhanceStats | null;
       page.error = null;
       if (config.enhance) await this.bind(page);
       else page.bindingCtx = null;
@@ -448,7 +448,7 @@ export class NativeBridge {
       // What failed and why, never what was asked: the arguments can hold the user's text.
       this.note(`window request ${op.slice(0, 40)} failed: ${String(data).slice(0, 160)}`);
     }
-    await this.evaluate(page, `globalThis.__orbitxEnhance?.reply(${id}, ${ok}, ${JSON.stringify(data ?? null)}), true`, 5000).catch((error) => this.note(`reply failed: ${(error as Error).message}`));
+    await this.evaluate(page, `globalThis.__zerogEnhance?.reply(${id}, ${ok}, ${JSON.stringify(data ?? null)}), true`, 5000).catch((error) => this.note(`reply failed: ${(error as Error).message}`));
   }
 
   // ── data for the components ───────────────────────────────────────────
@@ -475,7 +475,7 @@ export class NativeBridge {
       page.feedAt = Date.now();
       if (text === page.lastFeed) return;
       const full = JSON.stringify({ ...feed, at: new Date().toISOString() });
-      const delivered = await this.evaluate<boolean>(page, `(globalThis.__orbitxEnhance ? (globalThis.__orbitxEnhance.feed(${full}), true) : false)`, 5000);
+      const delivered = await this.evaluate<boolean>(page, `(globalThis.__zerogEnhance ? (globalThis.__zerogEnhance.feed(${full}), true) : false)`, 5000);
       if (delivered) page.lastFeed = text;
     } catch (error) {
       this.note(`feed: ${(error as Error).message}`);
@@ -524,7 +524,7 @@ export class NativeBridge {
     let reason: PromptInsertResult['reason'] = 'no-input';
     for (const page of pages) {
       try {
-        const r = await this.evaluate<string | null>(page, `globalThis.__orbitxEnhance?.insert ? globalThis.__orbitxEnhance.insert(${JSON.stringify(text)}) : 'off'`, 5000);
+        const r = await this.evaluate<string | null>(page, `globalThis.__zerogEnhance?.insert ? globalThis.__zerogEnhance.insert(${JSON.stringify(text)}) : 'off'`, 5000);
         if (r === 'ok') return { inserted: true };
         if (r === 'off') reason = 'off';
         else if (r === 'failed') reason = 'failed';
@@ -555,7 +555,7 @@ export class NativeBridge {
     let result: SystemNotifyResult = 'off';
     for (const page of pages) {
       try {
-        const r = await this.evaluate<string | null>(page, `globalThis.__orbitxEnhance?.notify ? globalThis.__orbitxEnhance.notify(${JSON.stringify(notices)}) : 'off'`, 5000);
+        const r = await this.evaluate<string | null>(page, `globalThis.__zerogEnhance?.notify ? globalThis.__zerogEnhance.notify(${JSON.stringify(notices)}) : 'off'`, 5000);
         if (r === 'shown') return 'shown';
         if (r === 'denied') result = 'denied';
         else if (r === 'failed') result = 'failed';
@@ -598,7 +598,7 @@ export class NativeBridge {
   private async detach(page: Page): Promise<void> {
     try {
       if (page.session.isOpen) {
-        await this.evaluate(page, 'globalThis.__orbitxNative?.dispose(), globalThis.__orbitxEnhance?.dispose(), true', 3000).catch(() => {});
+        await this.evaluate(page, 'globalThis.__zerogNative?.dispose(), globalThis.__zerogEnhance?.dispose(), true', 3000).catch(() => {});
         for (const id of [page.scriptId, page.enhanceScriptId]) if (id) await page.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: id }, 2000).catch(() => {});
       }
     } finally {
@@ -631,7 +631,7 @@ export class NativeBridge {
         // The window navigates between home, conversations and settings: read where it is now.
         const now = await this.evaluate<{ stats: RuntimeStats | null; enhance: NativeEnhanceStats | null; href: string }>(
           page,
-          '({ stats: globalThis.__orbitxNative?.stats() ?? null, enhance: globalThis.__orbitxEnhance?.stats() ?? null, href: location.href })',
+          '({ stats: globalThis.__zerogNative?.stats() ?? null, enhance: globalThis.__zerogEnhance?.stats() ?? null, href: location.href })',
           2000,
         );
         if (now) {
@@ -666,11 +666,11 @@ export class NativeBridge {
     };
   }
 
-  /** Untranslated UI strings seen in each window while collecting (the setting, or ORBITX_NATIVE_MISSES=1). */
+  /** Untranslated UI strings seen in each window while collecting (the setting, or ZEROG_NATIVE_MISSES=1). */
   async misses(): Promise<string[]> {
     const all = new Set<string>();
     for (const page of this.pages.values()) {
-      const list = await this.evaluate<string[] | null>(page, 'globalThis.__orbitxNative?.misses() ?? null').catch(() => null);
+      const list = await this.evaluate<string[] | null>(page, 'globalThis.__zerogNative?.misses() ?? null').catch(() => null);
       for (const m of list ?? []) all.add(m);
     }
     return [...all].sort();

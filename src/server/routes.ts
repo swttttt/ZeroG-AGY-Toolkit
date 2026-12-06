@@ -336,7 +336,7 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
     });
     const stamp = localDay(new Date());
     const scope = q.filters.session ? `session-${q.filters.session.slice(0, 8)}` : `usage-${url.searchParams.get('days') ? `${url.searchParams.get('days')}d` : q.range.range}`;
-    const base = `orbitx-${scope}-${stamp}`;
+    const base = `zerog-${scope}-${stamp}`;
     if (format === 'csv') {
       return { kind: 'file', contentType: 'text/csv; charset=utf-8', filename: `${base}.csv`, data: recordsToCsv(inRange, q.sessions, activePricing(settings.get()), q.devices) };
     }

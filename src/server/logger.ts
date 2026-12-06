@@ -36,7 +36,7 @@ export function createLogger(minLevel: Level = 'info', capacity = 400, sink = co
     const entry: LogEntry = { time: new Date().toISOString(), level, scope, message: redact(message) };
     ring.push(entry);
     if (ring.length > capacity) ring.shift();
-    const line = `[orbitx] ${entry.time} ${level.toUpperCase()} ${scope}: ${entry.message}`;
+    const line = `[zerog] ${entry.time} ${level.toUpperCase()} ${scope}: ${entry.message}`;
     if (level === 'error' || level === 'warn') sink.error(line);
     else sink.log(line);
   };

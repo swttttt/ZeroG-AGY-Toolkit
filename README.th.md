@@ -184,9 +184,9 @@ unzip -q "ZeroG-AGY-Toolkit-$TAG-universal.zip"
 
 หากไม่ระบุ `--target` และ Antigravity มีอยู่บน Windows เท่านั้น ตัวติดตั้งจะอธิบายสถานการณ์แล้วหยุด แทนที่จะติดตั้งลงในระบบไฟล์ Linux และหาก Antigravity มีอยู่ทั้งสองฝั่ง ตัวติดตั้งจะให้คุณเลือก
 
-**หลังติดตั้งครั้งแรก ให้เปิดใช้งานใน Antigravity** (ZeroG ไม่เปลี่ยนการตั้งค่าของ Antigravity แทนคุณ): Antigravity → **Customizations** (หรือเปิด `customization://orbitx`) → เปิดปลั๊กอิน **ZeroG-AGY-Toolkit** และ sidecar ของปลั๊กอิน → เปิด ZeroG จากแผงเสริม
+**หลังติดตั้งครั้งแรก ให้เปิดใช้งานใน Antigravity** (ZeroG ไม่เปลี่ยนการตั้งค่าของ Antigravity แทนคุณ): Antigravity → **Customizations** (หรือเปิด `customization://zerog`) → เปิดปลั๊กอิน **ZeroG-AGY-Toolkit** และ sidecar ของปลั๊กอิน → เปิด ZeroG จากแผงเสริม
 
-**การติดตั้งทับเวอร์ชันเดิม** คือการอัปเดต: การตั้งค่าและบันทึกของ ZeroG จะยังอยู่ (ใน `~/.gemini/antigravity/sidecar_data/orbitx`) บทสนทนาและปลั๊กอินอื่นของ Antigravity จะไม่ถูกแตะต้อง และเวอร์ชันที่ถูกแทนที่จะถูกสำรองไว้ที่ `~/.orbitx/backups` ระหว่างที่ Antigravity ทำงานอยู่ เวอร์ชันใหม่จะถูกติดตั้งไว้ข้างเวอร์ชันเดิม และมีเพียงเซอร์วิสของ ZeroG เองที่รีสตาร์ต — ไม่ต้องรีสตาร์ต Antigravity ตรวจสอบการติดตั้งด้วย `-Doctor` / `--doctor` และนำข้อมูลสำรองล่าสุดกลับมาด้วย `-Restore` / `--restore` รายละเอียด: [docs/INSTALL.md](docs/INSTALL.md)
+**การติดตั้งทับเวอร์ชันเดิม** คือการอัปเดต: การตั้งค่าและบันทึกของ ZeroG จะยังอยู่ (ใน `~/.gemini/antigravity/sidecar_data/zerog`) บทสนทนาและปลั๊กอินอื่นของ Antigravity จะไม่ถูกแตะต้อง และเวอร์ชันที่ถูกแทนที่จะถูกสำรองไว้ที่ `~/.zerog/backups` ระหว่างที่ Antigravity ทำงานอยู่ เวอร์ชันใหม่จะถูกติดตั้งไว้ข้างเวอร์ชันเดิม และมีเพียงเซอร์วิสของ ZeroG เองที่รีสตาร์ต — ไม่ต้องรีสตาร์ต Antigravity ตรวจสอบการติดตั้งด้วย `-Doctor` / `--doctor` และนำข้อมูลสำรองล่าสุดกลับมาด้วย `-Restore` / `--restore` รายละเอียด: [docs/INSTALL.md](docs/INSTALL.md)
 
 ### การอัปเดตและถอนการติดตั้ง
 
@@ -215,7 +215,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 ./uninstall.sh --target windows    # WSL2: ลบสำเนาที่ติดตั้งไว้ฝั่ง Windows
 ```
 
-การถอนการติดตั้งจะย้ายโฟลเดอร์ปลั๊กอินไปที่ `~/.orbitx/backups` (นำกลับมาได้ด้วย `--restore`) คืนค่าช็อตคัตของ Antigravity ที่ ZeroG เปลี่ยนไว้ (Windows) ลบตัวเปิดโปรแกรม (launcher) ที่ ZeroG สร้างไว้ (macOS) และลบข้อมูลลงชื่อเข้าใช้ที่บันทึกไว้สำหรับการสลับบัญชีในคลิกเดียว (`zerog-agy:*` ใน Windows Credential Manager) โดย**ไม่แตะต้องเลย**กับบทสนทนาของ Antigravity, `config.json`, การลงชื่อเข้าใช้ของ Antigravity เอง หรือปลั๊กอินอื่น รายละเอียด: [docs/UNINSTALL.md](docs/UNINSTALL.md)
+การถอนการติดตั้งจะย้ายโฟลเดอร์ปลั๊กอินไปที่ `~/.zerog/backups` (นำกลับมาได้ด้วย `--restore`) คืนค่าช็อตคัตของ Antigravity ที่ ZeroG เปลี่ยนไว้ (Windows) ลบตัวเปิดโปรแกรม (launcher) ที่ ZeroG สร้างไว้ (macOS) และลบข้อมูลลงชื่อเข้าใช้ที่บันทึกไว้สำหรับการสลับบัญชีในคลิกเดียว (`zerog-agy:*` ใน Windows Credential Manager) โดย**ไม่แตะต้องเลย**กับบทสนทนาของ Antigravity, `config.json`, การลงชื่อเข้าใช้ของ Antigravity เอง หรือปลั๊กอินอื่น รายละเอียด: [docs/UNINSTALL.md](docs/UNINSTALL.md)
 
 ## ความเข้ากันได้
 
@@ -245,7 +245,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 | Updates (การอัปเดต) | อัตโนมัติ, Stable, 6 ชั่วโมง | ช่องทาง (Stable / Beta), ระยะห่างการตรวจ, ถามก่อนดาวน์โหลด, ติดตั้งหลังดาวน์โหลด (ปิด), ย้อนกลับเมื่อล้มเหลว (เปิด), ประวัติการอัปเดต |
 | Diagnostics (การวินิจฉัย) | — | ตรวจการเชื่อมต่อ, ความเข้ากันได้, ประสิทธิภาพ, ส่งออกข้อมูลวินิจฉัย (ไม่รวมบทสนทนา พรอมต์ ที่อยู่อีเมล หรือข้อมูลรับรอง) |
 
-ตำแหน่งที่เก็บข้อมูล: ปลั๊กอินอยู่ที่ `~/.gemini/config/plugins/orbitx`; การตั้งค่าและบันทึกของ ZeroG อยู่ที่ `~/.gemini/antigravity/sidecar_data/orbitx`; ข้อมูลสำรอง ไฟล์อัปเดตที่ดาวน์โหลด และสถานะของ enhanced mode อยู่ที่ `~/.orbitx` ID ของปลั๊กอินยังคงเป็น `orbitx` (ชื่อเดิมของโปรเจกต์คือ OrbitX) เพื่อให้การตั้งค่าและข้อมูลของผู้ที่ติดตั้งไว้แล้วยังใช้ต่อได้
+ตำแหน่งที่เก็บข้อมูล: ปลั๊กอินอยู่ที่ `~/.gemini/config/plugins/zerog`; การตั้งค่าและบันทึกของ ZeroG อยู่ที่ `~/.gemini/antigravity/sidecar_data/zerog`; ข้อมูลสำรอง ไฟล์อัปเดตที่ดาวน์โหลด และสถานะของ enhanced mode อยู่ที่ `~/.zerog`
 
 ## สถาปัตยกรรม
 
@@ -256,7 +256,7 @@ flowchart LR
     WIN["หน้าต่าง Antigravity"]
     SC["โฮสต์ sidecar"]
   end
-  subgraph Z["ปลั๊กอิน ZeroG (orbitx)"]
+  subgraph Z["ปลั๊กอิน ZeroG (zerog)"]
     BOOT["ตัวโหลดบูต<br>sidecars/hub/main.mjs"]
     APP["เวอร์ชันที่ใช้งานอยู่<br>app/{version}/server.mjs"]
     UI["แผง ZeroG<br>React 19"]
@@ -301,9 +301,6 @@ flowchart LR
 
 **ZeroG แก้ไข Antigravity หรือไม่?**
 ไม่เคยเปลี่ยนโฟลเดอร์ติดตั้งของ Antigravity, `config.json`, บทสนทนา หรือการลงชื่อเข้าใช้ คอมโพเนนต์ในหน้าต่างจะถูกเพิ่มลงในหน้าเฉพาะใน enhanced mode และจะหายไปเมื่อปิดสวิตช์
-
-**ทำไมโฟลเดอร์ปลั๊กอินถึงชื่อ `orbitx`?**
-เป็น ID ปลั๊กอินจากชื่อเดิมของโปรเจกต์ คือ OrbitX การคงชื่อนี้ไว้ทำให้ผู้ที่ติดตั้งไว้แล้วย้ายการตั้งค่าและข้อมูลมาได้
 
 **การอัปเดตจะรีสตาร์ต Antigravity หรือไม่?**
 ไม่ ZeroG ขอให้ Antigravity รีสตาร์ตเฉพาะ sidecar ของ ZeroG เอง หน้าต่าง Antigravity และเอเจนต์ที่กำลังทำงานจะไม่ได้รับผลกระทบ

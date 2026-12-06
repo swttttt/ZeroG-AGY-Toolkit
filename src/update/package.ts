@@ -7,8 +7,8 @@ import { sha256 } from './verify.js';
 import { readZip, ZipError } from './zip.js';
 
 /** Name of the per-file checksum list every build carries (kept from the plugin's first versions). */
-export const BUILD_MANIFEST = 'orbitx-manifest.json';
-export const PLUGIN_ID = 'orbitx';
+export const BUILD_MANIFEST = 'zerog-manifest.json';
+export const PLUGIN_ID = 'zerog';
 
 export interface BuildManifest {
   name: string;
@@ -45,7 +45,7 @@ export function parseManifest(raw: unknown): BuildManifest {
 /** Reads the plugin out of a release zip held in memory. */
 export function readPluginPackage(zip: Buffer): PluginPackage {
   const entries = readZip(zip).filter((e) => !e.dir);
-  // Every release has one top folder (ZeroG-AGY-Toolkit-vX.Y.Z/); the plugin sits in dist/orbitx under it.
+  // Every release has one top folder (ZeroG-AGY-Toolkit-vX.Y.Z/); the plugin sits in dist/zerog under it.
   const tops = new Set(entries.map((e) => e.name.split('/')[0]));
   if (tops.size !== 1) throw new ZipError('unexpected package layout');
   const prefix = `${[...tops][0]}/dist/${PLUGIN_ID}/`;

@@ -13,13 +13,13 @@
 // downloadUpdate / verifyUpdate / applyUpdate / rollbackUpdate are the same on
 // every system and live in src/update (manager.ts); they call into here for
 // everything that differs.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { freeBytes } from '../update/apply.js';
 import { detectPlatform, type PlatformInfo } from './detect.js';
 
-export const SIDECAR_ID = 'orbitx/hub';
+export const SIDECAR_ID = 'zerog/hub';
 
 export interface RestartResult {
   /** host: Antigravity was asked through its own API; exit: the process ends and Antigravity starts it again. */
@@ -52,20 +52,31 @@ export interface AdapterOptions {
   exit?: (code: number) => void;
 }
 
-const same = (a: string, b: string, win: boolean) => (win ? a.toLowerCase() === b.toLowerCase() : a === b);
+// Compared through symlinks and short names: on macOS /var is /private/var, on Windows C:\Users\ADMINI~1 is C:\Users\Administrator.
+const real = (p: string) => {
+  try {
+    return realpathSync.native(p);
+  } catch {
+    return resolve(p);
+  }
+};
+const same = (a: string, b: string, win: boolean) => {
+  const [x, y] = [real(a), real(b)];
+  return win ? x.toLowerCase() === y.toLowerCase() : x === y;
+};
 
 /**
  * The installed plugin folder, only when this process is the sidecar Antigravity started from
  * <configDir>/plugins/<dir> and that folder is ZeroG's. Development and standalone servers get
- * null and never write into an installed copy. ORBITX_PLUGIN_DIR overrides it for tests.
+ * null and never write into an installed copy. ZEROG_PLUGIN_DIR overrides it for tests.
  */
 export function installedPluginDir(hubDir: string | null | undefined, configDir: string, env: NodeJS.ProcessEnv, win = process.platform === 'win32'): string | null {
-  if (env.ORBITX_PLUGIN_DIR) return resolve(env.ORBITX_PLUGIN_DIR);
+  if (env.ZEROG_PLUGIN_DIR) return resolve(env.ZEROG_PLUGIN_DIR);
   if (!hubDir) return null;
   const dir = resolve(hubDir, '..', '..');
   if (!same(dirname(dir), resolve(configDir, 'plugins'), win)) return null;
   try {
-    return (JSON.parse(readFileSync(join(dir, 'plugin.json'), 'utf8')) as { name?: string }).name === 'orbitx' ? dir : null;
+    return (JSON.parse(readFileSync(join(dir, 'plugin.json'), 'utf8')) as { name?: string }).name === 'zerog' ? dir : null;
   } catch {
     return null;
   }
@@ -96,14 +107,14 @@ export function createPlatformAdapter(opts: AdapterOptions): PlatformAdapter {
   const env = opts.env ?? process.env;
   const home = opts.home ?? homedir();
   const info = opts.info ?? detectPlatform({ env });
-  const zerogHome = join(home, '.orbitx');
+  const zerogHome = join(home, '.zerog');
   const plugin = installedPluginDir(opts.hubDir, opts.configDir, env, info.platform === 'win32');
   return {
     info,
     getInstallPath: () => plugin,
     getDataPath: () => opts.dataDir,
-    getBackupPath: () => env.ORBITX_BACKUP_DIR || join(zerogHome, 'backups'),
-    getUpdatePath: () => env.ORBITX_UPDATE_DIR || join(zerogHome, 'updates'),
+    getBackupPath: () => env.ZEROG_BACKUP_DIR || join(zerogHome, 'backups'),
+    getUpdatePath: () => env.ZEROG_UPDATE_DIR || join(zerogHome, 'updates'),
     freeBytes: (dir) => freeBytes(existsSync(dir) ? dir : home),
     async restartService() {
       const address = env.ANTIGRAVITY_LS_ADDRESS?.trim();

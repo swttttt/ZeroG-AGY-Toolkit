@@ -12,9 +12,9 @@
 #   --target linux     Antigravity runs inside this WSL distribution (WSLg): install into ~/.gemini here.
 # Without --target the installer decides from what it finds and stops when it cannot tell.
 #
-# Installs into ~/.gemini/config/plugins/orbitx. Needs no root rights. It never edits Antigravity's
+# Installs into ~/.gemini/config/plugins/zerog. Needs no root rights. It never edits Antigravity's
 # config.json or its install folder, never touches conversations or other plugins, and keeps a
-# backup of whatever it replaces in ~/.orbitx/backups.
+# backup of whatever it replaces in ~/.zerog/backups.
 set -eu
 cd "$(dirname "$0")"
 
@@ -44,7 +44,7 @@ while [ $# -gt 0 ]; do
 done
 
 BUILT=0
-if [ -f dist/orbitx/orbitx-manifest.json ] && [ -f dist/installer/zerog-install.mjs ]; then BUILT=1; fi
+if [ -f dist/zerog/zerog-manifest.json ] && [ -f dist/installer/zerog-install.mjs ]; then BUILT=1; fi
 
 # ── WSL: install where Antigravity runs ─────────────────────────────────────
 IS_WSL=0
@@ -92,7 +92,7 @@ if [ "$IS_WSL" = "1" ]; then
     mkdir -p "$STAGE/dist"
     trap 'rm -rf "$STAGE"' EXIT INT TERM
     # A plain copy on the Windows drive: PowerShell refuses or slows down on \\wsl$ paths.
-    cp -R dist/orbitx dist/installer "$STAGE/dist/"
+    cp -R dist/zerog dist/installer "$STAGE/dist/"
     cp install.ps1 uninstall.ps1 "$STAGE/"
     PS_ARGS=""
     if [ "$ACTION" = "doctor" ]; then PS_ARGS="-Doctor"; [ -n "$JSON" ] && PS_ARGS="-Doctor -Json"

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { discoverLanguageServer } from '../src/host/discovery';
 
 function appData() {
-  const dir = mkdtempSync(join(tmpdir(), 'orbitx-disc-'));
+  const dir = mkdtempSync(join(tmpdir(), 'zerog-disc-'));
   mkdirSync(join(dir, 'daemon'));
   return dir;
 }
@@ -40,6 +40,6 @@ describe('discoverLanguageServer', () => {
   });
 
   it('returns null when the daemon folder does not exist', () => {
-    expect(discoverLanguageServer(join(tmpdir(), 'orbitx-missing-dir'), {})).toBeNull();
+    expect(discoverLanguageServer(join(tmpdir(), 'zerog-missing-dir'), {})).toBeNull();
   });
 });

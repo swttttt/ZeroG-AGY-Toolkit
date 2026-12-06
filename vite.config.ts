@@ -13,10 +13,10 @@ export default defineConfig({
   base: './',
   publicDir: `${root}ui/public`,
   plugins: [react()],
-  define: { __ORBITX_VERSION__: JSON.stringify(version) },
+  define: { __ZEROG_VERSION__: JSON.stringify(version) },
   build: {
     // The UI belongs to this version's slot (scripts/build.mjs).
-    outDir: `${root}dist/orbitx/sidecars/hub/app/${version}/ui`,
+    outDir: `${root}dist/zerog/sidecars/hub/app/${version}/ui`,
     emptyOutDir: true,
     target: 'chrome120',
     sourcemap: false,
@@ -28,5 +28,7 @@ export default defineConfig({
     root,
     include: ['tests/**/*.test.ts'],
     environment: 'node',
+    // Hosted CI runners (windows-2022 especially) are several times slower than a desktop; PowerShell alone can take seconds to start.
+    testTimeout: 30_000,
   },
 });

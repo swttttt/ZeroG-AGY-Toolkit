@@ -3,7 +3,7 @@
 #   .\uninstall.ps1               remove ZeroG, keep its settings and data
 #   .\uninstall.ps1 -RemoveData   also delete ZeroG's own settings and data
 #
-# A backup copy of the plugin folder is always kept in %USERPROFILE%\.orbitx\backups.
+# A backup copy of the plugin folder is always kept in %USERPROFILE%\.zerog\backups.
 # Antigravity shortcuts ZeroG changed for enhanced mode are restored, and the sign-ins ZeroG
 # saved for account switching are removed from the Windows Credential Manager. Your Antigravity
 # conversations, settings, its own sign-in and other plugins are never touched.

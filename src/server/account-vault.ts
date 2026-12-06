@@ -151,7 +151,7 @@ function Use-ZgPacked($P) {
 }
 `;
 
-const OPS_SCRIPT = String.raw`$in = $env:ORBITX_PS_INPUT | ConvertFrom-Json
+const OPS_SCRIPT = String.raw`$in = $env:ZEROG_PS_INPUT | ConvertFrom-Json
 $Active = [string]$in.active; $Prefix = [string]$in.prefix; $Backup = [string]$in.backup; $ScopeFile = [string]$in.scopeFile
 ${VAULT_LIB}
 $out = $null
@@ -210,7 +210,7 @@ function Get-Running { @(Get-Process -Name $name -ErrorAction SilentlyContinue |
 function Get-Servers { @(Get-Process -Name 'language_server*' -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -and ([IO.Path]::GetFullPath($_.Path)).StartsWith($dir + '\', 'OrdinalIgnoreCase') } catch { $false } }) }
 function Start-Antigravity {
   if (-not $j.launch) { Write-Log 'launched (skipped)'; return }
-  foreach ($k in @(Get-ChildItem env: | Where-Object { $_.Name -like 'ELECTRON_*' -or $_.Name -like 'ANTIGRAVITY_*' -or $_.Name -like 'ORBITX_*' } | ForEach-Object { $_.Name })) { Remove-Item -LiteralPath "env:$k" -ErrorAction SilentlyContinue }
+  foreach ($k in @(Get-ChildItem env: | Where-Object { $_.Name -like 'ELECTRON_*' -or $_.Name -like 'ANTIGRAVITY_*' -or $_.Name -like 'ZEROG_*' } | ForEach-Object { $_.Name })) { Remove-Item -LiteralPath "env:$k" -ErrorAction SilentlyContinue }
   if ($j.flag) { Start-Process -FilePath $exePath -ArgumentList '--remote-debugging-port=0' -WorkingDirectory $dir } else { Start-Process -FilePath $exePath -WorkingDirectory $dir }
   Write-Log 'launched'
 }

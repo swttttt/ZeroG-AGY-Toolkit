@@ -1064,7 +1064,7 @@ export const messages: Messages = {
     translateHint: '翻譯 Antigravity 本身的選單、設定和按鈕。對話內容、程式碼、檔名和你取的標題一律保持原樣。',
     on: '開啟',
     off: '關閉',
-    safeMode: '安全模式已開啟，ZeroG 不會連接 Antigravity 視窗。刪除資料目錄中的 safe-mode 檔案（或移除 ORBITX_SAFE_MODE 環境變數）並重新啟動 Antigravity 後恢復。',
+    safeMode: '安全模式已開啟，ZeroG 不會連接 Antigravity 視窗。刪除資料目錄中的 safe-mode 檔案（或移除 ZEROG_SAFE_MODE 環境變數）並重新啟動 Antigravity 後恢復。',
     langUnavailable: '這個語言還沒有內建的介面翻譯（內建的是简体中文和繁體中文）。可以在下方的「自訂詞典」裡自己寫一份，或在「外觀」裡把語言切換為中文。',
     dictTitle: '自訂詞典',
     dictIntro: '用自己的譯法覆蓋內建翻譯，或為還沒有內建翻譯的語言寫一份。在詞典檔案裡按語言寫「英文原文」: 「譯文」，儲存後幾秒內自動生效，不用重新啟動。',

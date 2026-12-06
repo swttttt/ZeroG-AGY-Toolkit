@@ -1064,7 +1064,7 @@ export const messages: Messages = {
     translateHint: 'Antigravity 자체의 메뉴, 설정, 버튼을 번역합니다. 대화, 코드, 파일 이름, 직접 지은 제목은 항상 그대로 유지됩니다.',
     on: '켜기',
     off: '끄기',
-    safeMode: '안전 모드가 켜져 있어 ZeroG가 Antigravity 창에 연결하지 않습니다. 데이터 폴더의 safe-mode 파일을 삭제하거나 ORBITX_SAFE_MODE를 해제한 뒤 Antigravity를 다시 시작하면 해제됩니다.',
+    safeMode: '안전 모드가 켜져 있어 ZeroG가 Antigravity 창에 연결하지 않습니다. 데이터 폴더의 safe-mode 파일을 삭제하거나 ZEROG_SAFE_MODE를 해제한 뒤 Antigravity를 다시 시작하면 해제됩니다.',
     langUnavailable: '이 언어는 아직 기본 화면 번역이 없습니다(기본 제공: 중국어 간체·번체). 아래 "사용자 사전"에서 직접 작성하거나 "모양"에서 언어를 중국어로 바꾸세요.',
     dictTitle: '사용자 사전',
     dictIntro: '기본 번역을 내 번역으로 덮어쓰거나, 기본 번역이 없는 언어의 번역을 직접 쓸 수 있습니다. 사전 파일에 언어별로 "영어 원문": "번역"을 적고 저장하면 몇 초 안에 적용되며, 다시 시작할 필요가 없습니다.',

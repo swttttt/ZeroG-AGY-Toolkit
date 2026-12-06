@@ -184,9 +184,9 @@ unzip -q "ZeroG-AGY-Toolkit-$TAG-universal.zip"
 
 `--target` verilmezse ve Antigravity yalnızca Windows’taysa, yükleyici Linux dosya sistemine kurmak yerine durumu açıklar ve durur; Antigravity iki tarafta da varsa sizden seçim yapmanızı ister.
 
-**İlk kurulumdan sonra Antigravity’de etkinleştirin** (ZeroG, Antigravity’nin ayarlarını sizin yerinize asla değiştirmez): Antigravity → **Customizations** (veya `customization://orbitx` adresini açın) → **ZeroG-AGY-Toolkit** eklentisini ve sidecar’ını açın → ZeroG’yi yardımcı bölmeden açın.
+**İlk kurulumdan sonra Antigravity’de etkinleştirin** (ZeroG, Antigravity’nin ayarlarını sizin yerinize asla değiştirmez): Antigravity → **Customizations** (veya `customization://zerog` adresini açın) → **ZeroG-AGY-Toolkit** eklentisini ve sidecar’ını açın → ZeroG’yi yardımcı bölmeden açın.
 
-**Mevcut bir sürümün üzerine kurmak** bir güncellemedir: ZeroG’nin ayarları ve kayıtları korunur (`~/.gemini/antigravity/sidecar_data/orbitx` içinde), Antigravity’nin konuşmalarına ve diğer eklentilere dokunulmaz, değiştirilen sürüm `~/.orbitx/backups` klasörüne yedeklenir. Antigravity çalışırken yeni sürüm eskisinin yanına kurulur ve yalnızca ZeroG’nin kendi hizmeti yeniden başlar — Antigravity’yi yeniden başlatmak gerekmez. Kurulumu `-Doctor` / `--doctor` ile denetleyin; en yeni yedeği `-Restore` / `--restore` ile geri yükleyin. Ayrıntılar: [docs/INSTALL.md](docs/INSTALL.md).
+**Mevcut bir sürümün üzerine kurmak** bir güncellemedir: ZeroG’nin ayarları ve kayıtları korunur (`~/.gemini/antigravity/sidecar_data/zerog` içinde), Antigravity’nin konuşmalarına ve diğer eklentilere dokunulmaz, değiştirilen sürüm `~/.zerog/backups` klasörüne yedeklenir. Antigravity çalışırken yeni sürüm eskisinin yanına kurulur ve yalnızca ZeroG’nin kendi hizmeti yeniden başlar — Antigravity’yi yeniden başlatmak gerekmez. Kurulumu `-Doctor` / `--doctor` ile denetleyin; en yeni yedeği `-Restore` / `--restore` ile geri yükleyin. Ayrıntılar: [docs/INSTALL.md](docs/INSTALL.md).
 
 ### Güncelleme ve kaldırma
 
@@ -215,7 +215,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 ./uninstall.sh --target windows    # WSL2: Windows tarafına kurulan kopyayı kaldırır
 ```
 
-Kaldırma işlemi eklenti klasörünü `~/.orbitx/backups` klasörüne taşır (`--restore` ile geri getirebilirsiniz), ZeroG’nin değiştirdiği Antigravity kısayollarını eski hâline getirir (Windows), ZeroG’nin oluşturduğu başlatıcıyı kaldırır (macOS) ve tek tıkla geçiş için kaydedilen oturum açma bilgilerini siler (Windows Kimlik Bilgileri Yöneticisi’ndeki `zerog-agy:*`). Antigravity’nin konuşmalarına, `config.json` dosyasına, Antigravity’nin kendi oturum açma bilgilerine veya diğer eklentilere **asla dokunmaz**. Ayrıntılar: [docs/UNINSTALL.md](docs/UNINSTALL.md).
+Kaldırma işlemi eklenti klasörünü `~/.zerog/backups` klasörüne taşır (`--restore` ile geri getirebilirsiniz), ZeroG’nin değiştirdiği Antigravity kısayollarını eski hâline getirir (Windows), ZeroG’nin oluşturduğu başlatıcıyı kaldırır (macOS) ve tek tıkla geçiş için kaydedilen oturum açma bilgilerini siler (Windows Kimlik Bilgileri Yöneticisi’ndeki `zerog-agy:*`). Antigravity’nin konuşmalarına, `config.json` dosyasına, Antigravity’nin kendi oturum açma bilgilerine veya diğer eklentilere **asla dokunmaz**. Ayrıntılar: [docs/UNINSTALL.md](docs/UNINSTALL.md).
 
 ## Uyumluluk
 
@@ -245,7 +245,7 @@ Her şey ZeroG’nin **Ayarlar** sayfasındadır: bölümler arasında aranabili
 | Güncellemeler | Otomatik, Kararlı, 6 saat | Kanal (Kararlı / Beta), aralık, indirmeden önce sor, indirdikten sonra kur (kapalı), hata olursa geri al (açık), güncelleme geçmişi |
 | Tanılama | — | Bağlantı denetimleri, uyumluluk, performans, tanılama dışa aktarma (konuşmalar, istemler, e-posta adresleri veya kimlik bilgileri içermez) |
 
-Dosyaların yeri: eklenti `~/.gemini/config/plugins/orbitx` içinde; ZeroG’nin ayarları ve kayıtları `~/.gemini/antigravity/sidecar_data/orbitx` içinde; yedekler, güncelleme indirmeleri ve gelişmiş mod durumu `~/.orbitx` içinde. Eklenti kimliği `orbitx` olarak kalır (projenin eski adı OrbitX’ten gelir); böylece kurulu ayarlar ve veriler aktarılır.
+Dosyaların yeri: eklenti `~/.gemini/config/plugins/zerog` içinde; ZeroG’nin ayarları ve kayıtları `~/.gemini/antigravity/sidecar_data/zerog` içinde; yedekler, güncelleme indirmeleri ve gelişmiş mod durumu `~/.zerog` içinde.
 
 ## Mimari
 
@@ -256,7 +256,7 @@ flowchart LR
     WIN["Antigravity penceresi"]
     SC["Sidecar barındırıcısı"]
   end
-  subgraph Z["ZeroG eklentisi (orbitx)"]
+  subgraph Z["ZeroG eklentisi (zerog)"]
     BOOT["Önyükleyici<br>sidecars/hub/main.mjs"]
     APP["Etkin sürüm<br>app/{sürüm}/server.mjs"]
     UI["ZeroG paneli<br>React 19"]
@@ -301,9 +301,6 @@ Hayır. Telemetri yok, sunucu yok. Tek ağ istekleri güncelleme denetimleri (ka
 
 **Antigravity’yi değiştiriyor mu?**
 Antigravity’nin kurulum klasörünü, `config.json` dosyasını, konuşmalarını veya oturum açma bilgilerini asla değiştirmez. Pencere bileşenleri sayfaya yalnızca gelişmiş modda eklenir ve kapatıldığında kaybolur.
-
-**Eklenti klasörünün adı neden `orbitx`?**
-Bu, projenin eski adı OrbitX’ten kalan eklenti kimliğidir. Korunması, mevcut kullanıcıların ayarlarını ve verilerini taşıyabilmesini sağlar.
 
 **Bir güncelleme Antigravity’yi yeniden başlatır mı?**
 Hayır. ZeroG, Antigravity’den yalnızca ZeroG’nin kendi sidecar’ını yeniden başlatmasını ister; Antigravity’nin penceresi ve çalışan ajanlar etkilenmez.

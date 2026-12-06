@@ -1,6 +1,6 @@
 // Reproducible performance benchmark of the ZeroG sidecar.
 //
-//   pnpm bench                      boots dist/orbitx (run "pnpm build" first) with an empty
+//   pnpm bench                      boots dist/zerog (run "pnpm build" first) with an empty
 //                                   Antigravity profile: startup, request latency, memory
 //                                   before/after load, idle CPU. Same steps every run.
 //   pnpm bench -- --url http://127.0.0.1:47810 [--token T]

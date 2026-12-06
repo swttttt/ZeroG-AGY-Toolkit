@@ -184,9 +184,9 @@ unzip -q "ZeroG-AGY-Toolkit-$TAG-universal.zip"
 
 `--target` を指定しないと、Antigravity が Windows 側にしかない場合、インストーラーは Linux のファイルシステムにはインストールせず、理由を説明して停止します。両側にある場合は、どちらにするか選ぶよう求めます。
 
-**初回インストール後、Antigravity で有効にする**（ZeroG が Antigravity の設定を勝手に変えることはありません）：Antigravity → **Customizations**（または `customization://orbitx` を開く）→ **ZeroG-AGY-Toolkit** プラグインとその sidecar をオンにする → 補助ペインから ZeroG を開く。
+**初回インストール後、Antigravity で有効にする**（ZeroG が Antigravity の設定を勝手に変えることはありません）：Antigravity → **Customizations**（または `customization://zerog` を開く）→ **ZeroG-AGY-Toolkit** プラグインとその sidecar をオンにする → 補助ペインから ZeroG を開く。
 
-**既存のバージョンへの上書きインストール**はアップデートとして扱われます。ZeroG の設定と記録は保持され（`~/.gemini/antigravity/sidecar_data/orbitx`）、Antigravity の会話やほかのプラグインには触れず、置き換えられたバージョンは `~/.orbitx/backups` にバックアップされます。Antigravity の実行中は、新しいバージョンが古いバージョンの隣にインストールされ、ZeroG 自身のサービスだけが再起動します。Antigravity の再起動は不要です。インストールの確認は `-Doctor` / `--doctor`、最新のバックアップへの復元は `-Restore` / `--restore` で行います。詳細：[docs/INSTALL.md](docs/INSTALL.md)。
+**既存のバージョンへの上書きインストール**はアップデートとして扱われます。ZeroG の設定と記録は保持され（`~/.gemini/antigravity/sidecar_data/zerog`）、Antigravity の会話やほかのプラグインには触れず、置き換えられたバージョンは `~/.zerog/backups` にバックアップされます。Antigravity の実行中は、新しいバージョンが古いバージョンの隣にインストールされ、ZeroG 自身のサービスだけが再起動します。Antigravity の再起動は不要です。インストールの確認は `-Doctor` / `--doctor`、最新のバックアップへの復元は `-Restore` / `--restore` で行います。詳細：[docs/INSTALL.md](docs/INSTALL.md)。
 
 ### アップデートとアンインストール
 
@@ -215,7 +215,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 ./uninstall.sh --target windows    # WSL2：Windows 側にインストールしたものを削除する
 ```
 
-アンインストールすると、プラグインフォルダーを `~/.orbitx/backups` に移動し（`--restore` で元に戻せます）、ZeroG が変更した Antigravity のショートカットを元に戻し（Windows）、ZeroG が作成したランチャーを削除し（macOS）、ワンクリック切り替え用に保存したサインイン情報（Windows 資格情報マネージャーの `zerog-agy:*`）を削除します。Antigravity の会話、`config.json`、Antigravity 自身のサインイン情報、ほかのプラグインには**一切触れません**。詳細：[docs/UNINSTALL.md](docs/UNINSTALL.md)。
+アンインストールすると、プラグインフォルダーを `~/.zerog/backups` に移動し（`--restore` で元に戻せます）、ZeroG が変更した Antigravity のショートカットを元に戻し（Windows）、ZeroG が作成したランチャーを削除し（macOS）、ワンクリック切り替え用に保存したサインイン情報（Windows 資格情報マネージャーの `zerog-agy:*`）を削除します。Antigravity の会話、`config.json`、Antigravity 自身のサインイン情報、ほかのプラグインには**一切触れません**。詳細：[docs/UNINSTALL.md](docs/UNINSTALL.md)。
 
 ## 互換性
 
@@ -245,7 +245,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 | アップデート | 自動、安定版、6 時間 | チャンネル（安定版 / ベータ版）、間隔、ダウンロード前に確認する、ダウンロード後に自動でインストール（オフ）、失敗時に自動でロールバック（オン）、更新履歴 |
 | 診断 | — | 接続チェック、互換性、パフォーマンス、診断情報の書き出し（会話、プロンプト、メールアドレス、認証情報は含まない） |
 
-保存場所：プラグインは `~/.gemini/config/plugins/orbitx`、ZeroG の設定と記録は `~/.gemini/antigravity/sidecar_data/orbitx`、バックアップ・アップデートのダウンロード・拡張モードの状態は `~/.orbitx` にあります。プラグイン ID は `orbitx`（プロジェクトの旧名 OrbitX）のままなので、インストール済みの設定とデータはそのまま引き継がれます。
+保存場所：プラグインは `~/.gemini/config/plugins/zerog`、ZeroG の設定と記録は `~/.gemini/antigravity/sidecar_data/zerog`、バックアップ・アップデートのダウンロード・拡張モードの状態は `~/.zerog` にあります。
 
 ## アーキテクチャ
 
@@ -256,7 +256,7 @@ flowchart LR
     WIN["Antigravity ウィンドウ"]
     SC["Sidecar ホスト"]
   end
-  subgraph Z["ZeroG プラグイン (orbitx)"]
+  subgraph Z["ZeroG プラグイン (zerog)"]
     BOOT["ブートローダー<br>sidecars/hub/main.mjs"]
     APP["アクティブなバージョン<br>app/{version}/server.mjs"]
     UI["ZeroG パネル<br>React 19"]
@@ -301,9 +301,6 @@ flowchart LR
 
 **Antigravity を変更しますか？**
 Antigravity のインストールフォルダー、`config.json`、会話、サインイン情報を変更することはありません。ウィンドウ内コンポーネントは拡張モードのときだけページに追加され、オフにすると消えます。
-
-**プラグインフォルダーの名前が `orbitx` なのはなぜですか？**
-プロジェクトの旧名 OrbitX に由来するプラグイン ID です。これを維持することで、インストール済みのユーザーは設定とデータを引き継げます。
 
 **アップデートで Antigravity は再起動しますか？**
 いいえ。ZeroG は Antigravity に、ZeroG 自身の sidecar の再起動だけを依頼します。Antigravity のウィンドウや実行中のエージェントには影響しません。

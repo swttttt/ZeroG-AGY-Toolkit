@@ -49,9 +49,9 @@ jobs:
         os: [ubuntu-24.04, ubuntu-22.04, windows-latest, windows-2022, macos-latest]
     env:
       # A throw-away Antigravity profile: the runner's own home is never touched.
-      ORBITX_GEMINI_DIR: ${{ github.workspace }}/../profile/.gemini
-      ORBITX_BACKUP_DIR: ${{ github.workspace }}/../profile/backups
-      ORBITX_NATIVE_STATE_DIR: ${{ github.workspace }}/../profile/native
+      ZEROG_GEMINI_DIR: ${{ github.workspace }}/../profile/.gemini
+      ZEROG_BACKUP_DIR: ${{ github.workspace }}/../profile/backups
+      ZEROG_NATIVE_STATE_DIR: ${{ github.workspace }}/../profile/native
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -65,7 +65,7 @@ jobs:
       - name: Unpack the release like a user would
         shell: bash
         run: |
-          mkdir -p ../unpacked "$ORBITX_GEMINI_DIR/config/plugins" "$ORBITX_GEMINI_DIR/antigravity"
+          mkdir -p ../unpacked "$ZEROG_GEMINI_DIR/config/plugins" "$ZEROG_GEMINI_DIR/antigravity"
           node -e "
             const { readFileSync, mkdirSync, writeFileSync, chmodSync } = require('node:fs');
             const { join, dirname } = require('node:path');
@@ -98,8 +98,8 @@ jobs:
           ./install.sh                       # same version again: kept, verified
           ./install.sh --restore
           ./uninstall.sh
-          test ! -e "$ORBITX_GEMINI_DIR/config/plugins/orbitx"
-          ls "$ORBITX_BACKUP_DIR"
+          test ! -e "$ZEROG_GEMINI_DIR/config/plugins/zerog"
+          ls "$ZEROG_BACKUP_DIR"
       - name: Install, check, reinstall, uninstall (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -111,7 +111,7 @@ jobs:
           ./install.ps1;            if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./install.ps1 -Restore;   if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./uninstall.ps1;          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          if (Test-Path "$env:ORBITX_GEMINI_DIR/config/plugins/orbitx") { throw 'plugin folder still there' }
+          if (Test-Path "$env:ZEROG_GEMINI_DIR/config/plugins/zerog") { throw 'plugin folder still there' }
       - name: Shell scripts pass shellcheck
         if: runner.os == 'Linux'
         run: shellcheck -S warning -s sh install.sh uninstall.sh scripts/node.sh

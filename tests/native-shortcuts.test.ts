@@ -16,11 +16,11 @@ describe.runIf(process.platform === 'win32')('enhanced-mode shortcuts (Windows)'
   let menu: string;
   let manager: ShortcutManager;
 
-  const args = async (path: string) => JSON.parse(await runPowerShell("$in = $env:ORBITX_PS_INPUT | ConvertFrom-Json; ConvertTo-Json ([string](New-Object -ComObject WScript.Shell).CreateShortcut($in).Arguments)", path)) as string;
+  const args = async (path: string) => JSON.parse(await runPowerShell("$in = $env:ZEROG_PS_INPUT | ConvertFrom-Json; ConvertTo-Json ([string](New-Object -ComObject WScript.Shell).CreateShortcut($in).Arguments)", path)) as string;
 
   beforeAll(async () => {
     // Long form: PowerShell reports full user-folder names, tmpdir() may give the 8.3 form.
-    dir = await realpath(await mkdtemp(join(tmpdir(), 'orbitx-lnk-')));
+    dir = await realpath(await mkdtemp(join(tmpdir(), 'zerog-lnk-')));
     desk = join(dir, 'Desktop');
     menu = join(dir, 'Programs');
     await mkdir(desk);
@@ -30,7 +30,7 @@ describe.runIf(process.platform === 'win32')('enhanced-mode shortcuts (Windows)'
     await writeFile(exe, '');
     await writeFile(join(dir, 'app', 'Other.exe'), '');
     await runPowerShell(
-      `$in = $env:ORBITX_PS_INPUT | ConvertFrom-Json
+      `$in = $env:ZEROG_PS_INPUT | ConvertFrom-Json
 $sh = New-Object -ComObject WScript.Shell
 foreach ($x in $in) { $l = $sh.CreateShortcut($x.path); $l.TargetPath = $x.target; $l.Arguments = $x.args; $l.Save() }
 '[]'`,
@@ -86,7 +86,7 @@ foreach ($x in $in) { $l = $sh.CreateShortcut($x.path); $l.TargetPath = $x.targe
   it('restore leaves a shortcut alone when the user already removed the flag', async () => {
     await manager.apply();
     await runPowerShell(
-      "$in = $env:ORBITX_PS_INPUT | ConvertFrom-Json; $l = (New-Object -ComObject WScript.Shell).CreateShortcut($in); $l.Arguments = '--profile home'; $l.Save(); '[]'",
+      "$in = $env:ZEROG_PS_INPUT | ConvertFrom-Json; $l = (New-Object -ComObject WScript.Shell).CreateShortcut($in); $l.Arguments = '--profile home'; $l.Save(); '[]'",
       join(menu, 'Google', 'Antigravity.lnk'),
     );
     const restored = await manager.restore();
@@ -103,7 +103,7 @@ foreach ($x in $in) { $l = $sh.CreateShortcut($x.path); $l.TargetPath = $x.targe
     expect((await manager.apply()).filter((r) => r.changed)).toHaveLength(2);
     expect(await manager.declined()).toBe(false);
     // An Antigravity update recreates a shortcut without the flag: upkeep puts it back.
-    await runPowerShell("$in = $env:ORBITX_PS_INPUT | ConvertFrom-Json; $l = (New-Object -ComObject WScript.Shell).CreateShortcut($in); $l.Arguments = ''; $l.Save(); '[]'", join(desk, 'Antigravity.lnk'));
+    await runPowerShell("$in = $env:ZEROG_PS_INPUT | ConvertFrom-Json; $l = (New-Object -ComObject WScript.Shell).CreateShortcut($in); $l.Arguments = ''; $l.Save(); '[]'", join(desk, 'Antigravity.lnk'));
     expect((await manager.ensure()).filter((r) => r.changed).map((r) => r.path)).toEqual([join(desk, 'Antigravity.lnk')]);
     expect(await args(join(desk, 'Antigravity.lnk'))).toBe('--remote-debugging-port=0');
     await manager.restore();

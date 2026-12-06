@@ -247,17 +247,17 @@ describe('zip', () => {
 function buildPackage(version: string, tweak?: (files: { path: string; data: Buffer }[], manifest: Record<string, string>) => void) {
   const top = `ZeroG-AGY-Toolkit-v${version}`;
   const plugin: Record<string, string> = {
-    'plugin.json': JSON.stringify({ name: 'orbitx', version }),
+    'plugin.json': JSON.stringify({ name: 'zerog', version }),
     'sidecars/hub/main.mjs': '// loader',
     [`sidecars/hub/app/${version}/server.mjs`]: `// ${version}`,
   };
   const manifest: Record<string, string> = {};
   const files = Object.entries(plugin).map(([rel, body]) => {
     manifest[rel] = sha256(body);
-    return { path: `${top}/dist/orbitx/${rel}`, data: Buffer.from(body) };
+    return { path: `${top}/dist/zerog/${rel}`, data: Buffer.from(body) };
   });
   tweak?.(files, manifest);
-  files.push({ path: `${top}/dist/orbitx/orbitx-manifest.json`, data: Buffer.from(JSON.stringify({ name: 'orbitx', version, layout: 2, files: manifest })) });
+  files.push({ path: `${top}/dist/zerog/zerog-manifest.json`, data: Buffer.from(JSON.stringify({ name: 'zerog', version, layout: 2, files: manifest })) });
   files.push({ path: `${top}/install.sh`, data: Buffer.from('#!/bin/sh') });
   return writeZip(files);
 }
@@ -266,12 +266,12 @@ describe('release package', () => {
   it('returns the plugin with every file checked against the build manifest', () => {
     const pkg = readPluginPackage(buildPackage('1.2.0'));
     expect(pkg.version).toBe('1.2.0');
-    expect([...pkg.files.keys()].sort()).toEqual(['orbitx-manifest.json', 'plugin.json', 'sidecars/hub/app/1.2.0/server.mjs', 'sidecars/hub/main.mjs']);
+    expect([...pkg.files.keys()].sort()).toEqual(['plugin.json', 'sidecars/hub/app/1.2.0/server.mjs', 'sidecars/hub/main.mjs', 'zerog-manifest.json']);
   });
 
   it('refuses tampered, extra or missing files', () => {
     expect(() => readPluginPackage(buildPackage('1.2.0', (files) => (files[1]!.data = Buffer.from('// evil'))))).toThrow(/checksum mismatch/);
-    expect(() => readPluginPackage(buildPackage('1.2.0', (files) => files.push({ path: 'ZeroG-AGY-Toolkit-v1.2.0/dist/orbitx/extra.js', data: Buffer.from('x') })))).toThrow(/not listed/);
+    expect(() => readPluginPackage(buildPackage('1.2.0', (files) => files.push({ path: 'ZeroG-AGY-Toolkit-v1.2.0/dist/zerog/extra.js', data: Buffer.from('x') })))).toThrow(/not listed/);
     expect(() => readPluginPackage(buildPackage('1.2.0', (_f, m) => (m['missing.js'] = sha256('x'))))).toThrow(/missing/);
     expect(() => readPluginPackage(buildPackage('1.2.0', (_f, m) => (m['../escape.js'] = sha256('x'))))).toThrow(/bad manifest entry/);
     expect(() => readPluginPackage(writeZip([{ path: 'a/x', data: Buffer.from('1') }, { path: 'b/y', data: Buffer.from('2') }]))).toThrow(/layout/);

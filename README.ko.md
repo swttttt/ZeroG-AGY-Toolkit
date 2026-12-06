@@ -184,9 +184,9 @@ unzip -q "ZeroG-AGY-Toolkit-$TAG-universal.zip"
 
 `--target`을 지정하지 않으면, Antigravity가 Windows에만 있을 때 설치 프로그램은 Linux 파일 시스템에 설치하는 대신 이유를 설명하고 멈춥니다. 양쪽에 모두 있으면 어느 쪽에 설치할지 선택하도록 묻습니다.
 
-**처음 설치한 뒤 Antigravity에서 활성화하기**(ZeroG는 Antigravity 설정을 대신 바꾸지 않습니다): Antigravity → **Customizations**(또는 `customization://orbitx` 열기) → **ZeroG-AGY-Toolkit** 플러그인과 그 sidecar 켜기 → 보조 패널에서 ZeroG 열기.
+**처음 설치한 뒤 Antigravity에서 활성화하기**(ZeroG는 Antigravity 설정을 대신 바꾸지 않습니다): Antigravity → **Customizations**(또는 `customization://zerog` 열기) → **ZeroG-AGY-Toolkit** 플러그인과 그 sidecar 켜기 → 보조 패널에서 ZeroG 열기.
 
-**기존 버전 위에 설치**하면 업데이트가 됩니다. ZeroG 설정과 기록은 유지되고(`~/.gemini/antigravity/sidecar_data/orbitx`), Antigravity의 대화와 다른 플러그인은 건드리지 않으며, 교체된 버전은 `~/.orbitx/backups`에 백업됩니다. Antigravity가 실행 중이면 새 버전이 기존 버전 옆에 설치되고 ZeroG 자체 서비스만 다시 시작되므로, Antigravity를 다시 시작할 필요가 없습니다. 설치 상태는 `-Doctor` / `--doctor`로 확인하고, 가장 최근 백업은 `-Restore` / `--restore`로 되돌립니다. 자세한 내용: [docs/INSTALL.md](docs/INSTALL.md).
+**기존 버전 위에 설치**하면 업데이트가 됩니다. ZeroG 설정과 기록은 유지되고(`~/.gemini/antigravity/sidecar_data/zerog`), Antigravity의 대화와 다른 플러그인은 건드리지 않으며, 교체된 버전은 `~/.zerog/backups`에 백업됩니다. Antigravity가 실행 중이면 새 버전이 기존 버전 옆에 설치되고 ZeroG 자체 서비스만 다시 시작되므로, Antigravity를 다시 시작할 필요가 없습니다. 설치 상태는 `-Doctor` / `--doctor`로 확인하고, 가장 최근 백업은 `-Restore` / `--restore`로 되돌립니다. 자세한 내용: [docs/INSTALL.md](docs/INSTALL.md).
 
 ### 업데이트와 제거
 
@@ -215,7 +215,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 ./uninstall.sh --target windows    # WSL2: Windows 쪽에 설치된 사본 제거
 ```
 
-제거하면 플러그인 폴더를 `~/.orbitx/backups`로 옮기고(`--restore`로 되돌릴 수 있음), ZeroG가 변경한 Antigravity 바로 가기를 복원하며(Windows), ZeroG가 만든 실행기를 삭제하고(macOS), 원클릭 전환용으로 저장된 로그인 정보(Windows 자격 증명 관리자의 `zerog-agy:*`)를 삭제합니다. Antigravity의 대화, `config.json`, Antigravity 자체 로그인, 다른 플러그인은 **절대 건드리지 않습니다**. 자세한 내용: [docs/UNINSTALL.md](docs/UNINSTALL.md).
+제거하면 플러그인 폴더를 `~/.zerog/backups`로 옮기고(`--restore`로 되돌릴 수 있음), ZeroG가 변경한 Antigravity 바로 가기를 복원하며(Windows), ZeroG가 만든 실행기를 삭제하고(macOS), 원클릭 전환용으로 저장된 로그인 정보(Windows 자격 증명 관리자의 `zerog-agy:*`)를 삭제합니다. Antigravity의 대화, `config.json`, Antigravity 자체 로그인, 다른 플러그인은 **절대 건드리지 않습니다**. 자세한 내용: [docs/UNINSTALL.md](docs/UNINSTALL.md).
 
 ## 호환성
 
@@ -245,7 +245,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 | 업데이트 | 자동, 안정, 6시간 | 채널(안정 / 베타), 간격, 다운로드 전에 묻기, 다운로드 후 자동 설치(꺼짐), 실패 시 자동 롤백(켜짐), 업데이트 기록 |
 | 진단 | — | 연결 검사, 호환성, 성능, 진단 정보 내보내기(대화, 프롬프트, 이메일 주소, 자격 증명 제외) |
 
-저장 위치: 플러그인은 `~/.gemini/config/plugins/orbitx`, ZeroG 설정과 기록은 `~/.gemini/antigravity/sidecar_data/orbitx`, 백업·업데이트 다운로드·확장 모드 상태는 `~/.orbitx`에 있습니다. 플러그인 ID는 `orbitx`(프로젝트의 이전 이름 OrbitX)로 유지되므로 설치된 설정과 데이터가 그대로 이어집니다.
+저장 위치: 플러그인은 `~/.gemini/config/plugins/zerog`, ZeroG 설정과 기록은 `~/.gemini/antigravity/sidecar_data/zerog`, 백업·업데이트 다운로드·확장 모드 상태는 `~/.zerog`에 있습니다.
 
 ## 아키텍처
 
@@ -256,7 +256,7 @@ flowchart LR
     WIN["Antigravity 창"]
     SC["Sidecar 호스트"]
   end
-  subgraph Z["ZeroG 플러그인 (orbitx)"]
+  subgraph Z["ZeroG 플러그인 (zerog)"]
     BOOT["부트 로더<br>sidecars/hub/main.mjs"]
     APP["활성 버전<br>app/{version}/server.mjs"]
     UI["ZeroG 패널<br>React 19"]
@@ -301,9 +301,6 @@ flowchart LR
 
 **Antigravity를 수정하나요?**
 Antigravity의 설치 폴더, `config.json`, 대화, 로그인 정보는 절대 변경하지 않습니다. 창 내 구성 요소는 확장 모드에서만 페이지에 추가되며, 끄면 사라집니다.
-
-**플러그인 폴더 이름이 왜 `orbitx`인가요?**
-프로젝트의 이전 이름인 OrbitX에서 온 플러그인 ID입니다. 이를 유지해야 기존 사용자가 설정과 데이터를 그대로 이어서 쓸 수 있습니다.
 
 **업데이트하면 Antigravity가 다시 시작되나요?**
 아니요. ZeroG는 Antigravity에 ZeroG 자체 sidecar만 다시 시작하도록 요청합니다. Antigravity 창과 실행 중인 에이전트는 영향을 받지 않습니다.

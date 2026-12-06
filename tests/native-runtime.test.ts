@@ -5,7 +5,7 @@ import { translationFor } from '../src/native/i18n';
 import type { NativeRuntimeApi, RuntimeConfig, RuntimeStats } from '../src/native/runtime';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
-const api = () => (globalThis as unknown as { __orbitxNative?: NativeRuntimeApi }).__orbitxNative;
+const api = () => (globalThis as unknown as { __zerogNative?: NativeRuntimeApi }).__zerogNative;
 
 const config = (over: Partial<RuntimeConfig['translate']> = {}, version = 't1'): RuntimeConfig => ({
   version,

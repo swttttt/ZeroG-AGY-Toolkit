@@ -184,9 +184,9 @@ unzip -q "ZeroG-AGY-Toolkit-$TAG-universal.zip"
 
 Without `--target`, the installer explains and stops when Antigravity is only on Windows, instead of installing into the Linux file system; when it is on both sides, it asks you to choose.
 
-**After the first install, enable it in Antigravity** (ZeroG never changes Antigravity's settings for you): Antigravity → **Customizations** (or open `customization://orbitx`) → turn on the **ZeroG-AGY-Toolkit** plugin and its sidecar → open ZeroG from the auxiliary pane.
+**After the first install, enable it in Antigravity** (ZeroG never changes Antigravity's settings for you): Antigravity → **Customizations** (or open `customization://zerog`) → turn on the **ZeroG-AGY-Toolkit** plugin and its sidecar → open ZeroG from the auxiliary pane.
 
-**Installing over an existing version** is an update: ZeroG's settings and records are kept (in `~/.gemini/antigravity/sidecar_data/orbitx`), Antigravity's conversations and other plugins are not touched, and the replaced version is backed up to `~/.orbitx/backups`. While Antigravity runs, the new version is installed next to the old one and only ZeroG's own service restarts — no Antigravity restart needed. Check the installation with `-Doctor` / `--doctor`; put the newest backup back with `-Restore` / `--restore`. Details: [docs/INSTALL.md](docs/INSTALL.md).
+**Installing over an existing version** is an update: ZeroG's settings and records are kept (in `~/.gemini/antigravity/sidecar_data/zerog`), Antigravity's conversations and other plugins are not touched, and the replaced version is backed up to `~/.zerog/backups`. While Antigravity runs, the new version is installed next to the old one and only ZeroG's own service restarts — no Antigravity restart needed. Check the installation with `-Doctor` / `--doctor`; put the newest backup back with `-Restore` / `--restore`. Details: [docs/INSTALL.md](docs/INSTALL.md).
 
 ### Update and uninstall
 
@@ -215,7 +215,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 ./uninstall.sh --target windows    # WSL2: remove the copy installed on the Windows side
 ```
 
-Uninstalling moves the plugin folder to `~/.orbitx/backups` (bring it back with `--restore`), restores Antigravity shortcuts ZeroG changed (Windows), removes the launcher ZeroG created (macOS) and deletes the sign-ins saved for one-click switching (`zerog-agy:*` in the Windows Credential Manager). It **never touches** Antigravity's conversations, `config.json`, its own sign-in or other plugins. Details: [docs/UNINSTALL.md](docs/UNINSTALL.md).
+Uninstalling moves the plugin folder to `~/.zerog/backups` (bring it back with `--restore`), restores Antigravity shortcuts ZeroG changed (Windows), removes the launcher ZeroG created (macOS) and deletes the sign-ins saved for one-click switching (`zerog-agy:*` in the Windows Credential Manager). It **never touches** Antigravity's conversations, `config.json`, its own sign-in or other plugins. Details: [docs/UNINSTALL.md](docs/UNINSTALL.md).
 
 ## Compatibility
 
@@ -245,7 +245,7 @@ Everything is on ZeroG's **Settings** page: searchable across sections; an impor
 | Updates | Automatic, Stable, 6 hours | Channel (Stable / Beta), interval, ask before downloading, install after download (off), roll back on failure (on), update history |
 | Diagnostics | — | Connection checks, compatibility, performance, diagnostics export (no conversations, prompts, e-mail addresses or credentials) |
 
-Where things live: the plugin in `~/.gemini/config/plugins/orbitx`; ZeroG's settings and records in `~/.gemini/antigravity/sidecar_data/orbitx`; backups, update downloads and enhanced-mode state in `~/.orbitx`. The plugin ID stays `orbitx` (the project's former name, OrbitX) so installed settings and data carry over.
+Where things live: the plugin in `~/.gemini/config/plugins/zerog`; ZeroG's settings and records in `~/.gemini/antigravity/sidecar_data/zerog`; backups, update downloads and enhanced-mode state in `~/.zerog`.
 
 ## Architecture
 
@@ -256,7 +256,7 @@ flowchart LR
     WIN["Antigravity window"]
     SC["Sidecar host"]
   end
-  subgraph Z["ZeroG plugin (orbitx)"]
+  subgraph Z["ZeroG plugin (zerog)"]
     BOOT["Boot loader<br>sidecars/hub/main.mjs"]
     APP["Active version<br>app/{version}/server.mjs"]
     UI["ZeroG panel<br>React 19"]
@@ -301,9 +301,6 @@ No. No telemetry, no servers. The only network requests are update checks (can b
 
 **Does it modify Antigravity?**
 It never changes Antigravity's install folder, `config.json`, conversations or sign-in. Window components are added to the page only in enhanced mode and disappear when switched off.
-
-**Why is the plugin folder called `orbitx`?**
-It is the plugin ID from the project's former name, OrbitX. Keeping it lets installed users carry their settings and data over.
 
 **Does an update restart Antigravity?**
 No. ZeroG asks Antigravity to restart only ZeroG's own sidecar; Antigravity's window and running agents are not affected.

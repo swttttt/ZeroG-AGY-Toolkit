@@ -1064,7 +1064,7 @@ export const messages: Messages = {
     translateHint: "Translates Antigravity's own menus, settings and buttons. Conversations, code, file names and titles you wrote always stay as they are.",
     on: 'On',
     off: 'Off',
-    safeMode: 'Safe mode is on, so ZeroG does not connect to Antigravity windows. Delete the safe-mode file in the data folder (or unset ORBITX_SAFE_MODE) and restart Antigravity to turn it off.',
+    safeMode: 'Safe mode is on, so ZeroG does not connect to Antigravity windows. Delete the safe-mode file in the data folder (or unset ZEROG_SAFE_MODE) and restart Antigravity to turn it off.',
     langUnavailable: 'This language has no built-in UI translation yet (built in: Simplified and Traditional Chinese). Write your own in the custom dictionary below, or switch the language to Chinese under Appearance.',
     dictTitle: 'Custom dictionary',
     dictIntro: 'Use your own wording over the built-in translation, or write one for a language that has none. In the dictionary file, list "English text": "translation" per language; it takes effect a few seconds after you save, no restart needed.',

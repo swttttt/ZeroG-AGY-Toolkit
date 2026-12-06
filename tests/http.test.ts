@@ -36,7 +36,7 @@ const routes = new Map<string, Handler>([
 const quiet = createLogger('error', 50, { ...console, log: () => {}, error: () => {}, warn: () => {}, info: () => {}, debug: () => {} });
 
 function uiDir() {
-  const dir = mkdtempSync(join(tmpdir(), 'orbitx-ui-'));
+  const dir = mkdtempSync(join(tmpdir(), 'zerog-ui-'));
   mkdirSync(join(dir, 'assets'));
   writeFileSync(join(dir, 'index.html'), '<!doctype html><title>x</title>');
   writeFileSync(join(dir, 'assets', 'app.js'), 'console.log(1)');

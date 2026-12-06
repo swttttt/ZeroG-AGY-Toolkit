@@ -33,11 +33,11 @@ import { UpdateManager } from '../update/manager.js';
 import { registerUpdateRoutes } from '../update/routes.js';
 import { isRepoSlug } from '../update/github.js';
 
-declare const __ORBITX_VERSION__: string;
+declare const __ZEROG_VERSION__: string;
 declare const __ZEROG_UPDATE_REPO__: string;
 declare const __ZEROG_UPDATE_PUBKEY__: string;
 
-const VERSION = typeof __ORBITX_VERSION__ === 'string' ? __ORBITX_VERSION__ : '0.0.0-dev';
+const VERSION = typeof __ZEROG_VERSION__ === 'string' ? __ZEROG_VERSION__ : '0.0.0-dev';
 /** The official repository updates come from, fixed at build time (package.json "repository"). */
 const UPDATE_REPO = typeof __ZEROG_UPDATE_REPO__ === 'string' && isRepoSlug(__ZEROG_UPDATE_REPO__) ? __ZEROG_UPDATE_REPO__ : null;
 /** Ed25519 public key releases are signed with; empty when this build does not check signatures. */
@@ -48,12 +48,12 @@ const QUOTA_INTERVAL_MS = 5 * 60_000;
 
 async function main(): Promise<void> {
   const env = process.env;
-  const log = createLogger(env.ORBITX_LOG_LEVEL === 'debug' ? 'debug' : 'info');
+  const log = createLogger(env.ZEROG_LOG_LEVEL === 'debug' ? 'debug' : 'info');
   const paths = resolvePaths(env);
   const hostPort = Number(env.ANTIGRAVITY_SIDECAR_WEB_PORT);
-  const port = Number.isInteger(hostPort) && hostPort > 0 ? hostPort : Number(env.ORBITX_PORT || 47810);
+  const port = Number.isInteger(hostPort) && hostPort > 0 ? hostPort : Number(env.ZEROG_PORT || 47810);
   const here = dirname(fileURLToPath(import.meta.url));
-  const uiDir = env.ORBITX_UI_DIR || join(here, 'ui');
+  const uiDir = env.ZEROG_UI_DIR || join(here, 'ui');
   // Set by the boot loader (sidecars/hub/main.mjs): the folder Antigravity started ZeroG from.
   const hubDir = env.ZEROG_HUB_DIR || null;
   const mainUrl = hubDir ? pathToFileURL(join(hubDir, 'main.mjs')).href : import.meta.url;
@@ -79,7 +79,7 @@ async function main(): Promise<void> {
     prompts.load().catch((error) => log.warn('prompts', `templates not loaded: ${(error as Error).message}`)),
   ]);
   // Native-UI state lives outside the plugin folder so reinstalls and the uninstaller can find it.
-  const nativeStateDir = env.ORBITX_NATIVE_STATE_DIR || join(homedir(), '.orbitx', 'native');
+  const nativeStateDir = env.ZEROG_NATIVE_STATE_DIR || join(homedir(), '.zerog', 'native');
   // The user's own translations for Antigravity's UI, re-read whenever the file changes.
   const customDict = new CustomDictionary(paths.dataDir, log);
   await customDict.start().catch((error) => log.warn('native', `custom dictionary not loaded: ${(error as Error).message}`));
@@ -89,7 +89,7 @@ async function main(): Promise<void> {
   const shortcuts = process.platform === 'darwin' ? new MacLauncher() : new ShortcutManager(nativeStateDir);
   const nativeActions = new ActionLog<NativeAction>(paths.dataDir, 'native-actions.json');
   // Only the sidecar Antigravity started may set up its shortcuts; dev and standalone servers never do.
-  const auto = adapter.mode === 'sidecar' && env.ORBITX_NATIVE_AUTO_SHORTCUTS !== '0' ? new AutoShortcuts({ bridge, shortcuts, actions: nativeActions, settings: () => settings.get(), log }) : null;
+  const auto = adapter.mode === 'sidecar' && env.ZEROG_NATIVE_AUTO_SHORTCUTS !== '0' ? new AutoShortcuts({ bridge, shortcuts, actions: nativeActions, settings: () => settings.get(), log }) : null;
   settings.subscribe(() => {
     bridge.apply();
     if (auto?.wanted()) auto.schedule(1000);
@@ -98,7 +98,7 @@ async function main(): Promise<void> {
   const agentRules = new AgentRules(
     resolvePluginDir({ mainUrl, configDir: paths.configDir, sidecar: adapter.mode === 'sidecar', env }),
     log,
-    () => adapter.pluginRules('orbitx'),
+    () => adapter.pluginRules('zerog'),
   );
   const syncRules = () => void agentRules.sync(wantedRules(settings.get())).catch((error) => log.warn('agent-rules', (error as Error).message));
   if (agentRules.supported) syncRules();

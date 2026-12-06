@@ -2,7 +2,7 @@
 // in-app updater and the installer. Node built-ins only: the loader bundles
 // this file and must start even when everything else is broken.
 //
-//   plugins/orbitx/sidecars/hub/
+//   plugins/zerog/sidecars/hub/
 //     main.mjs          boot loader (this logic): picks a slot and imports it
 //     active.json       the pointer: which slot runs, and the one to fall back to
 //     app/<version>/    one complete build per slot: server.mjs + ui/

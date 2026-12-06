@@ -19,7 +19,7 @@ Inside ZeroG, **Settings → Diagnostics** checks the connection to Antigravity 
 | `Antigravity plugin folder not found` | Start Antigravity once on this account (it creates `~/.gemini/config/plugins`). In WSL, see [WSL](#wsl). |
 | `Node.js 22.13 or newer is required` | The release package can use Antigravity's runtime: make sure Antigravity is installed in its usual place (Windows `%APPDATA%\Antigravity\bin\agy-node.cmd` exists after Antigravity has started once; macOS `/Applications/Antigravity.app`; Linux the `antigravity` launcher). Otherwise install Node.js 22.13+ from nodejs.org. |
 | Windows: `running scripts is disabled on this system` | Start the script with `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1` (affects only that process). |
-| `… exists but is not a ZeroG-AGY-Toolkit plugin; refusing to touch it` | Another plugin uses the folder name `orbitx`. ZeroG will not overwrite it; move it away yourself if it is yours. |
+| `… exists but is not a ZeroG-AGY-Toolkit plugin; refusing to touch it` | Another plugin uses the folder name `zerog`. ZeroG will not overwrite it; move it away yourself if it is yours. |
 | `… did not start after installing` / `did not start in a test run` | The new version could not start here; the previous version was left or put back. Export diagnostics (or run the doctor) and open an issue. |
 | Installed, but nothing in Antigravity | First install: Antigravity → Customizations → turn on the ZeroG-AGY-Toolkit plugin **and** its sidecar, then open ZeroG from the auxiliary pane. |
 | `The ZeroG service has not confirmed the new version yet` | Antigravity has not restarted the ZeroG service. Customizations → ZeroG-AGY-Toolkit sidecar → restart, or restart Antigravity when convenient. |

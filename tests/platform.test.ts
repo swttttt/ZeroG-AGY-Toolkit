@@ -1,6 +1,6 @@
 // Platform detection and the platform adapter: which system, how well it is
 // supported (honestly), where things go, and how the ZeroG service restarts.
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -58,10 +58,10 @@ describe('platform detection', () => {
 });
 
 describe('platform adapter', () => {
-  function plugin(name = 'orbitx') {
+  function plugin(name = 'zerog') {
     const home = mkdtempSync(join(tmpdir(), 'zerog-adapter-'));
     const config = join(home, '.gemini', 'config');
-    const dir = join(config, 'plugins', 'orbitx');
+    const dir = join(config, 'plugins', 'zerog');
     mkdirSync(join(dir, 'sidecars', 'hub'), { recursive: true });
     writeFileSync(join(dir, 'plugin.json'), JSON.stringify({ name }));
     return { home, config, dir, hub: join(dir, 'sidecars', 'hub') };
@@ -76,14 +76,14 @@ describe('platform adapter', () => {
     expect(installedPluginDir(other.hub, other.config, {})).toBeNull();
   });
 
-  it('keeps backups and downloads in ~/.orbitx unless told otherwise', () => {
+  it('keeps backups and downloads in ~/.zerog unless told otherwise', () => {
     const p = plugin();
     const a = createPlatformAdapter({ home: p.home, env: {}, hubDir: p.hub, configDir: p.config, dataDir: join(p.home, 'data') });
     expect(a.getInstallPath()).toBe(p.dir);
-    expect(a.getBackupPath()).toBe(join(p.home, '.orbitx', 'backups'));
-    expect(a.getUpdatePath()).toBe(join(p.home, '.orbitx', 'updates'));
+    expect(a.getBackupPath()).toBe(join(p.home, '.zerog', 'backups'));
+    expect(a.getUpdatePath()).toBe(join(p.home, '.zerog', 'updates'));
     expect(a.getDataPath()).toBe(join(p.home, 'data'));
-    const b = createPlatformAdapter({ home: p.home, env: { ORBITX_BACKUP_DIR: '/b', ORBITX_UPDATE_DIR: '/u' }, hubDir: p.hub, configDir: p.config, dataDir: 'd' });
+    const b = createPlatformAdapter({ home: p.home, env: { ZEROG_BACKUP_DIR: '/b', ZEROG_UPDATE_DIR: '/u' }, hubDir: p.hub, configDir: p.config, dataDir: 'd' });
     expect([b.getBackupPath(), b.getUpdatePath()]).toEqual(['/b', '/u']);
   });
 
@@ -94,7 +94,7 @@ describe('platform adapter', () => {
       return new Response('{}', { status: 200 });
     }) as unknown as typeof fetch;
     expect(await hostRestartSidecar({ address: '127.0.0.1:5000', csrfToken: 't' }, fetchImpl)).toEqual({ via: 'host', ok: true });
-    expect(calls[0]).toEqual({ url: 'http://127.0.0.1:5000/exa.language_server_pb.LanguageServerService/ManageSidecar', body: '{"sidecarId":"orbitx/hub","action":"SIDECAR_ACTION_RESTART"}', csrf: 't' });
+    expect(calls[0]).toEqual({ url: 'http://127.0.0.1:5000/exa.language_server_pb.LanguageServerService/ManageSidecar', body: '{"sidecarId":"zerog/hub","action":"SIDECAR_ACTION_RESTART"}', csrf: 't' });
     const refused = (async () => new Response('denied', { status: 403 })) as unknown as typeof fetch;
     expect(await hostRestartSidecar({ address: '127.0.0.1:5000', csrfToken: 't' }, refused)).toMatchObject({ ok: false, error: expect.stringMatching(/403/) });
   });

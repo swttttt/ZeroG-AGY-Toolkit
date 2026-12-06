@@ -219,7 +219,7 @@ describe('installing an update', () => {
     expect(entry).toMatchObject({ from: '1.0.0', to: '1.1.0', source: 'github', result: 'pending', checksum: 'ok', signature: 'unsigned' });
     // The running version's files are untouched and a full backup exists.
     expect(readFileSync(join(env.p.hub, 'app', '1.0.0', 'server.mjs'), 'utf8')).toBe('// server 1.0.0');
-    expect(readdirSync(env.p.backups).some((n) => n.startsWith('orbitx-'))).toBe(true);
+    expect(readdirSync(env.p.backups).some((n) => n.startsWith('zerog-'))).toBe(true);
 
     expect(await env.m.reload()).toEqual({ via: 'host', ok: true });
     expect(env.restarts).toEqual(['1.1.0']);

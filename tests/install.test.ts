@@ -22,9 +22,9 @@ createServer((req, res) => {
 `;
 
 function fakeBuild(version: string, main = `// v${version}`) {
-  const dir = mkdtempSync(join(tmpdir(), 'orbitx-build-'));
+  const dir = mkdtempSync(join(tmpdir(), 'zerog-build-'));
   const files: Record<string, string> = {
-    'plugin.json': JSON.stringify({ name: 'orbitx', version }),
+    'plugin.json': JSON.stringify({ name: 'zerog', version }),
     'sidecars/hub/main.mjs': main,
     'sidecars/hub/sidecar.json': '{}',
   };
@@ -34,15 +34,15 @@ function fakeBuild(version: string, main = `// v${version}`) {
     writeFileSync(join(dir, rel), body);
     manifest[rel] = createHash('sha256').update(body).digest('hex');
   }
-  writeFileSync(join(dir, 'orbitx-manifest.json'), JSON.stringify({ name: 'orbitx', version, files: manifest }));
+  writeFileSync(join(dir, 'zerog-manifest.json'), JSON.stringify({ name: 'zerog', version, files: manifest }));
   return dir;
 }
 
 /** A build with the version-slot layout (0.4+): loader, app/<version>/server.mjs, manifest layout 2. */
 function fakeSlotBuild(version: string, server = `// server ${version}`) {
-  const dir = mkdtempSync(join(tmpdir(), 'orbitx-build-'));
+  const dir = mkdtempSync(join(tmpdir(), 'zerog-build-'));
   const files: Record<string, string> = {
-    'plugin.json': JSON.stringify({ name: 'orbitx', version }),
+    'plugin.json': JSON.stringify({ name: 'zerog', version }),
     'sidecars/hub/main.mjs': '// loader',
     'sidecars/hub/sidecar.json': '{}',
     [`sidecars/hub/app/${version}/server.mjs`]: server,
@@ -54,7 +54,7 @@ function fakeSlotBuild(version: string, server = `// server ${version}`) {
     writeFileSync(join(dir, rel), body);
     manifest[rel] = createHash('sha256').update(body).digest('hex');
   }
-  writeFileSync(join(dir, 'orbitx-manifest.json'), JSON.stringify({ name: 'orbitx', version, layout: 2, files: manifest }));
+  writeFileSync(join(dir, 'zerog-manifest.json'), JSON.stringify({ name: 'zerog', version, layout: 2, files: manifest }));
   return dir;
 }
 
@@ -66,14 +66,14 @@ const version = (dir: string) => JSON.parse(readFileSync(join(dir, 'plugin.json'
 const hub = (target: string) => join(target, 'sidecars', 'hub');
 
 function profile() {
-  const home = mkdtempSync(join(tmpdir(), 'orbitx-home-'));
+  const home = mkdtempSync(join(tmpdir(), 'zerog-home-'));
   const gemini = join(home, '.gemini');
   mkdirSync(join(gemini, 'config', 'plugins', 'other-plugin'), { recursive: true });
   writeFileSync(join(gemini, 'config', 'plugins', 'other-plugin', 'plugin.json'), '{"name":"other-plugin"}');
   writeFileSync(join(gemini, 'config', 'config.json'), '{"plugins":{}}');
   mkdirSync(join(gemini, 'antigravity', 'conversations'), { recursive: true });
   writeFileSync(join(gemini, 'antigravity', 'conversations', 'c.pb'), 'chat');
-  const loc = locations({ ORBITX_GEMINI_DIR: gemini, ORBITX_BACKUP_DIR: join(home, 'backups') }, home);
+  const loc = locations({ ZEROG_GEMINI_DIR: gemini, ZEROG_BACKUP_DIR: join(home, 'backups') }, home);
   return { home, gemini, loc };
 }
 
@@ -109,6 +109,47 @@ describe('installer', () => {
     // The failed copy is gone and is never offered by --restore.
     expect(readdirSync(loc.backups).some((n) => n.includes('2.0.0'))).toBe(false);
     expect(JSON.parse(readFileSync(join((await latestBackup(loc)) ?? loc.target, 'plugin.json'), 'utf8')).version).not.toBe('2.0.0');
+  });
+
+  it('carries an install from before the rename over once and moves the rest out of the way', async () => {
+    const { home, gemini, loc } = profile();
+    const OLD = 'orbitx';
+    const oldPlugin = join(gemini, 'config', 'plugins', OLD);
+    mkdirSync(oldPlugin, { recursive: true });
+    writeFileSync(join(oldPlugin, 'plugin.json'), JSON.stringify({ name: OLD, version: '0.3.2' }));
+    writeFileSync(join(oldPlugin, `${OLD}-manifest.json`), '{}');
+    const oldData = join(gemini, 'antigravity', 'sidecar_data', OLD, 'hub', 'data');
+    mkdirSync(oldData, { recursive: true });
+    writeFileSync(join(oldData, 'settings.json'), '{"language":"zh-CN"}');
+    mkdirSync(join(home, `.${OLD}`, 'native'), { recursive: true });
+    writeFileSync(join(home, `.${OLD}`, 'native', 'shortcuts.json'), '{"entries":[1]}');
+
+    const lines: string[] = [];
+    await install({ source: fakeBuild('1.0.0'), loc, log: (l) => lines.push(l) });
+    expect(readFileSync(join(loc.sidecarData, 'settings.json'), 'utf8')).toBe('{"language":"zh-CN"}');
+    expect(readFileSync(join(loc.native, 'shortcuts.json'), 'utf8')).toBe('{"entries":[1]}');
+    // Nothing of the earlier install is left in Antigravity's folders or the home folder, and nothing was deleted.
+    expect(existsSync(oldPlugin)).toBe(false);
+    expect(existsSync(join(gemini, 'antigravity', 'sidecar_data', OLD))).toBe(false);
+    expect(existsSync(join(home, `.${OLD}`))).toBe(false);
+    const [moved] = readdirSync(join(home, 'legacy'));
+    expect(readdirSync(join(home, 'legacy', moved!)).sort()).toEqual(['data', 'home', 'plugin']);
+    expect(existsSync(join(gemini, 'config', 'plugins', 'other-plugin', 'plugin.json'))).toBe(true);
+    expect(lines.join('\n')).toMatch(/carried over/);
+
+    // A second install finds nothing more to move.
+    const again: string[] = [];
+    await install({ source: fakeBuild('1.0.1'), loc, log: (l) => again.push(l) });
+    expect(again.join('\n')).not.toMatch(/earlier install/);
+  });
+
+  it('leaves a folder that only shares the old name alone', async () => {
+    const { gemini, loc } = profile();
+    const other = join(gemini, 'config', 'plugins', 'orbitx');
+    mkdirSync(other, { recursive: true });
+    writeFileSync(join(other, 'plugin.json'), '{"name":"orbitx"}');
+    await install({ source: fakeBuild('1.0.0'), loc, log: silent });
+    expect(readFileSync(join(other, 'plugin.json'), 'utf8')).toBe('{"name":"orbitx"}');
   });
 
   it('leaves nothing installed when a first install does not start', async () => {
@@ -156,8 +197,8 @@ describe('installer', () => {
   });
 
   it('fails clearly when Antigravity has never run', async () => {
-    const home = mkdtempSync(join(tmpdir(), 'orbitx-empty-'));
-    const loc = locations({ ORBITX_GEMINI_DIR: join(home, '.gemini') }, home);
+    const home = mkdtempSync(join(tmpdir(), 'zerog-empty-'));
+    const loc = locations({ ZEROG_GEMINI_DIR: join(home, '.gemini') }, home);
     await expect(install({ source: fakeBuild('1.0.0'), loc, log: silent })).rejects.toThrow(/plugin folder not found/);
   });
 });

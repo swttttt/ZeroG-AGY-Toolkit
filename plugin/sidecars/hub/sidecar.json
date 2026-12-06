@@ -3,7 +3,7 @@
   "args": ["main.mjs"],
   "env": {
     "NODE_USE_ENV_PROXY": "0",
-    "ORBITX_LOG_LEVEL": "info"
+    "ZEROG_LOG_LEVEL": "info"
   },
   "restart_policy": "always",
   "display_name": "ZeroG-AGY-Toolkit",

@@ -12,7 +12,7 @@ import { chooseSlot, LEGACY, readPointer, revertPointer, SLOT_ENTRY, SLOTS_DIR }
 
 const hubDir = dirname(fileURLToPath(import.meta.url));
 const pluginDir = join(hubDir, '..', '..');
-const dataDir = process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR || process.env.ORBITX_DATA_DIR || '';
+const dataDir = process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR || process.env.ZEROG_DATA_DIR || '';
 const opts = { pluginDir, ...(dataDir ? { dataDir } : {}) };
 
 const entry = (version: string) =>

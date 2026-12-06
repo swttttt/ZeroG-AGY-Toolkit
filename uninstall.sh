@@ -5,7 +5,7 @@
 #   ./uninstall.sh --remove-data       also delete ZeroG's own settings and data
 #   ./uninstall.sh --target windows    (WSL) remove the copy installed on the Windows side
 #
-# A backup copy of the plugin folder is always kept in ~/.orbitx/backups, and the
+# A backup copy of the plugin folder is always kept in ~/.zerog/backups, and the
 # "Antigravity (ZeroG)" launcher is removed on macOS if ZeroG created it.
 # Your Antigravity conversations, settings, sign-in and other plugins are never touched.
 set -eu

@@ -78,13 +78,13 @@ function variant(ver, serverSource) {
   const out = [];
   const oldTop = `${PRODUCT}-v${next}/`;
   const newTop = `${PRODUCT}-v${ver}/`;
-  const pluginPrefix = `${newTop}dist/orbitx/`;
+  const pluginPrefix = `${newTop}dist/zerog/`;
   let manifest = null;
   for (const e of readZip(nextZip)) {
     if (e.dir) continue;
     let name = e.name.replace(oldTop, newTop).replace(`/app/${next}/`, `/app/${ver}/`);
     let data = e.read();
-    if (name === `${pluginPrefix}orbitx-manifest.json`) {
+    if (name === `${pluginPrefix}zerog-manifest.json`) {
       manifest = JSON.parse(data.toString());
       continue;
     }
@@ -94,7 +94,7 @@ function variant(ver, serverSource) {
   }
   const files = {};
   for (const f of out) if (f.path.startsWith(pluginPrefix)) files[f.path.slice(pluginPrefix.length)] = sha(f.data);
-  out.push({ path: `${pluginPrefix}orbitx-manifest.json`, data: Buffer.from(JSON.stringify({ ...manifest, version: ver, files }, null, 2)) });
+  out.push({ path: `${pluginPrefix}zerog-manifest.json`, data: Buffer.from(JSON.stringify({ ...manifest, version: ver, files }, null, 2)) });
   return writeZip(out);
 }
 
@@ -161,13 +161,13 @@ await new Promise((r) => feed.listen(feedPort, '127.0.0.1', r));
 const home = join(work, 'home');
 const gemini = join(home, '.gemini');
 const pluginsDir = join(gemini, 'config', 'plugins');
-const plugin = join(pluginsDir, 'orbitx');
+const plugin = join(pluginsDir, 'zerog');
 const hub = join(plugin, 'sidecars', 'hub');
 const appData = join(gemini, 'antigravity');
-const dataDir = join(appData, 'sidecar_data', 'orbitx', 'hub', 'data');
+const dataDir = join(appData, 'sidecar_data', 'zerog', 'hub', 'data');
 mkdirSync(join(pluginsDir, 'someone-else'), { recursive: true });
 writeFileSync(join(pluginsDir, 'someone-else', 'plugin.json'), '{"name":"someone-else"}');
-writeFileSync(join(gemini, 'config', 'config.json'), '{"plugins":{"orbitx":{"enabled":true}}}');
+writeFileSync(join(gemini, 'config', 'config.json'), '{"plugins":{"zerog":{"enabled":true}}}');
 mkdirSync(join(appData, 'conversations'), { recursive: true });
 writeFileSync(join(appData, 'conversations', 'chat.pb'), 'a conversation');
 const untouchable = () => [join(pluginsDir, 'someone-else', 'plugin.json'), join(gemini, 'config', 'config.json'), join(appData, 'conversations', 'chat.pb')].map((f) => sha(readFileSync(f))).join();
@@ -205,8 +205,8 @@ function startSidecar() {
       ANTIGRAVITY_EXECUTABLE_DATA_DIR: dataDir,
       ANTIGRAVITY_LS_ADDRESS: `127.0.0.1:${lsPort}`,
       ANTIGRAVITY_CSRF_TOKEN: csrf,
-      ORBITX_NATIVE_AUTO_SHORTCUTS: '0',
-      ORBITX_NATIVE_STATE_DIR: join(home, '.orbitx', 'native'),
+      ZEROG_NATIVE_AUTO_SHORTCUTS: '0',
+      ZEROG_NATIVE_STATE_DIR: join(home, '.zerog', 'native'),
       ZEROG_UPDATE_TEST_FEED: feedBase,
       ZEROG_UPDATE_TEST_REPO: REPO,
     },
@@ -228,7 +228,7 @@ const ls = createServer((req, res) => {
       return res.end();
     }
     const call = JSON.parse(body || '{}');
-    if (call.sidecarId !== 'orbitx/hub' || call.action !== 'SIDECAR_ACTION_RESTART') {
+    if (call.sidecarId !== 'zerog/hub' || call.action !== 'SIDECAR_ACTION_RESTART') {
       res.writeHead(400);
       return res.end('{}');
     }
@@ -309,7 +309,7 @@ try {
   assert(st.steps.every((s) => s.state === 'done'), `steps: ${JSON.stringify(st.steps)}`);
   assert(pointer().version === next && pointer().state === 'pending', `pointer: ${JSON.stringify(pointer())}`);
   assert(existsSync(join(hub, 'app', current, 'server.mjs')), 'the running version was removed');
-  assert(readdirSync(join(home, '.orbitx', 'backups')).some((n) => n.startsWith('orbitx-')), 'no plugin backup');
+  assert(readdirSync(join(home, '.zerog', 'backups')).some((n) => n.startsWith('zerog-')), 'no plugin backup');
   say(`${next} installed next to ${current}; restarting the ZeroG service through the host`);
   const reload = await api('POST', '/api/update/reload');
   assert(reload.restart.via === 'host' && reload.restart.ok, `restart: ${JSON.stringify(reload.restart)}`);
@@ -346,7 +346,7 @@ try {
   await api('POST', '/api/update/start');
   st = await settledStatus();
   assert(st.phase === 'failed' && st.error?.code === 'checksum', `expected a checksum failure: ${JSON.stringify(st.error)}`);
-  assert(!existsSync(join(home, '.orbitx', 'updates', next, `${PRODUCT}-v${next}-universal.zip`)), 'the damaged download was kept');
+  assert(!existsSync(join(home, '.zerog', 'updates', next, `${PRODUCT}-v${next}-universal.zip`)), 'the damaged download was kept');
   assert(pointer().version === current, 'switched despite a bad checksum');
   await api('POST', '/api/update/ack', { id: 'none' });
   unpublish(next);

@@ -9,8 +9,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { doctor, ENABLE_HINT, install, InstallError, latestBackup, locations, PRODUCT, rollback, tilde, uninstall, verifyInstalled } from './lib.js';
 
-declare const __ORBITX_VERSION__: string;
-const VERSION = typeof __ORBITX_VERSION__ === 'string' ? __ORBITX_VERSION__ : '0.0.0-dev';
+declare const __ZEROG_VERSION__: string;
+const VERSION = typeof __ZEROG_VERSION__ === 'string' ? __ZEROG_VERSION__ : '0.0.0-dev';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const [command = 'help', ...rest] = process.argv.slice(2);
@@ -24,7 +24,7 @@ async function main(): Promise<number> {
   const loc = locations();
   switch (command) {
     case 'install': {
-      let source = option('--source') ? resolve(option('--source')!) : join(root, 'dist', 'orbitx');
+      let source = option('--source') ? resolve(option('--source')!) : join(root, 'dist', 'zerog');
       if (flags.has('--restore')) {
         const backup = await latestBackup(loc);
         if (!backup) throw new InstallError('NO_BACKUP', `no backup found in ${loc.backups}`);

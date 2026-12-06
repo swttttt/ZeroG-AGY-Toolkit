@@ -14,7 +14,7 @@ const SETTING = { progressUpdates: 'agentRuleProgress', efficientIO: 'agentRuleE
 
 type Tone = 'ok' | 'wait' | 'warn' | 'off';
 
-/** The end of a long path is the part that tells folders apart: …/plugins/orbitx/rules. */
+/** The end of a long path is the part that tells folders apart: …/plugins/zerog/rules. */
 function tail(path: string, keep = 3): string {
   const sep = path.includes('\\') ? '\\' : '/';
   const parts = path.split(/[\\/]+/).filter(Boolean);

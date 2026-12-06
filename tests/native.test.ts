@@ -23,11 +23,11 @@ describe('devtools discovery', () => {
     expect(portFileCandidates({ APPDATA: 'C:\\Users\\u\\AppData\\Roaming' }, 'win32', 'C:\\Users\\u')[0]).toBe(join('C:\\Users\\u\\AppData\\Roaming', 'Antigravity', 'DevToolsActivePort'));
     expect(portFileCandidates({}, 'darwin', '/Users/u')[0]).toBe(join('/Users/u', 'Library', 'Application Support', 'Antigravity', 'DevToolsActivePort'));
     expect(portFileCandidates({ XDG_CONFIG_HOME: '/x' }, 'linux', '/home/u')[0]).toBe(join('/x', 'Antigravity', 'DevToolsActivePort'));
-    expect(portFileCandidates({ ORBITX_DEVTOOLS_PORT_FILE: '/o/p' }, 'linux', '/home/u')[0]).toBe('/o/p');
+    expect(portFileCandidates({ ZEROG_DEVTOOLS_PORT_FILE: '/o/p' }, 'linux', '/home/u')[0]).toBe('/o/p');
   });
 
   it('reads the port from the first line and rejects junk', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'orbitx-port-'));
+    const dir = await mkdtemp(join(tmpdir(), 'zerog-port-'));
     try {
       const good = join(dir, 'good');
       const bad = join(dir, 'bad');
@@ -46,7 +46,7 @@ describe('devtools discovery', () => {
     expect(isHubPage(t({}), 4878)).toBe(true);
     expect(isHubPage(t({ url: 'https://127.0.0.1:4881/c/abc' }), 4878)).toBe(true);
     expect(isHubPage(t({ type: 'iframe' }), 4878)).toBe(false);
-    expect(isHubPage(t({ url: 'plugin://orbitx--hub-1/?token=x' }), 4878)).toBe(false);
+    expect(isHubPage(t({ url: 'plugin://zerog--hub-1/?token=x' }), 4878)).toBe(false);
     expect(isHubPage(t({ url: 'https://evil.example/' }), 4878)).toBe(false);
     expect(isHubPage(t({ webSocketDebuggerUrl: 'ws://10.0.0.2:4878/devtools/page/1' }), 4878)).toBe(false);
     expect(isHubPage(t({ webSocketDebuggerUrl: 'ws://127.0.0.1:9999/devtools/page/1' }), 4878)).toBe(false);
@@ -127,7 +127,7 @@ describe('native settings and config', () => {
   it('translation is on by default (Antigravity opens in Chinese) and can be switched off', async () => {
     expect(DEFAULT_SETTINGS.nativeTranslate).toBe(true);
     expect(DEFAULT_SETTINGS.language).toBe('zh-CN');
-    const dir = await mkdtemp(join(tmpdir(), 'orbitx-native-settings-'));
+    const dir = await mkdtemp(join(tmpdir(), 'zerog-native-settings-'));
     try {
       const store = new SettingsStore(dir);
       await store.load();
@@ -149,7 +149,7 @@ describe('native settings and config', () => {
     const cfg = runtimeConfig(s({ nativeTranslate: true, language: 'zh-CN' }), 'v', {})!;
     expect(cfg.translate?.lang).toBe('zh-CN');
     expect(cfg.collectMisses).toBe(false);
-    expect(runtimeConfig(s({ nativeTranslate: true, language: 'zh-TW' }), 'v', { ORBITX_NATIVE_MISSES: '1' })!.collectMisses).toBe(true);
+    expect(runtimeConfig(s({ nativeTranslate: true, language: 'zh-TW' }), 'v', { ZEROG_NATIVE_MISSES: '1' })!.collectMisses).toBe(true);
   });
 });
 
@@ -160,14 +160,15 @@ describe('native routes', () => {
   const call = (key: string, body: unknown = {}) => routes.get(key)!({ url: new URL('http://x/'), method: 'POST', body: async () => body });
 
   beforeAll(async () => {
-    dir = await mkdtemp(join(tmpdir(), 'orbitx-native-routes-'));
+    dir = await mkdtemp(join(tmpdir(), 'zerog-native-routes-'));
     // No port file: the bridge must report "missing" and never connect anywhere.
-    const env = { ORBITX_DEVTOOLS_PORT_FILE: join(dir, 'none'), APPDATA: join(dir, 'none'), ORBITX_ANTIGRAVITY_EXE: join(dir, 'Antigravity.exe') };
+    const env = { ZEROG_DEVTOOLS_PORT_FILE: join(dir, 'none'), APPDATA: join(dir, 'none'), ZEROG_ANTIGRAVITY_EXE: join(dir, 'Antigravity.exe') };
     const bridge = new NativeBridge({ version: 't', dataDir: dir, settings: () => settings, log: quiet, env });
     routes = new Map();
     registerNativeRoutes(routes, {
       bridge,
-      shortcuts: new ShortcutManager(join(dir, 'state')),
+      // An empty folder instead of this machine's Desktop and Start menu: the test must not depend on what is installed.
+      shortcuts: new ShortcutManager(join(dir, 'state'), [{ kind: 'desktop', path: join(dir, 'desktop') }]),
       stateDir: join(dir, 'state'),
       actions: new ActionLog<NativeAction>(dir, 'native-actions.json'),
       sessions: async () => [{ id: 'a', running: true } as never],

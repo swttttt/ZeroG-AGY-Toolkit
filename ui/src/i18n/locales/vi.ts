@@ -1064,7 +1064,7 @@ export const messages: Messages = {
     translateHint: 'Dịch các menu, cài đặt và nút của chính Antigravity. Cuộc trò chuyện, mã, tên tệp và tiêu đề do bạn viết luôn được giữ nguyên.',
     on: 'Bật',
     off: 'Tắt',
-    safeMode: 'Chế độ an toàn đang bật nên ZeroG không kết nối với các cửa sổ Antigravity. Hãy xóa tệp chế độ an toàn trong thư mục dữ liệu (hoặc bỏ đặt ORBITX_SAFE_MODE) rồi khởi động lại Antigravity để tắt.',
+    safeMode: 'Chế độ an toàn đang bật nên ZeroG không kết nối với các cửa sổ Antigravity. Hãy xóa tệp chế độ an toàn trong thư mục dữ liệu (hoặc bỏ đặt ZEROG_SAFE_MODE) rồi khởi động lại Antigravity để tắt.',
     langUnavailable: 'Ngôn ngữ này chưa có bản dịch giao diện tích hợp (hiện có: tiếng Trung giản thể và phồn thể). Hãy tự viết trong từ điển tùy chỉnh bên dưới, hoặc chuyển ngôn ngữ sang tiếng Trung trong mục Giao diện.',
     dictTitle: 'Từ điển tùy chỉnh',
     dictIntro: 'Dùng cách diễn đạt của riêng bạn thay cho bản dịch có sẵn, hoặc viết bản dịch cho ngôn ngữ chưa có. Trong tệp từ điển, liệt kê “văn bản tiếng Anh”: “bản dịch” theo từng ngôn ngữ; thay đổi có hiệu lực vài giây sau khi bạn lưu, không cần khởi động lại.',

@@ -7,7 +7,7 @@ import { navigate } from '../lib/router';
 import { useToast } from '../lib/toast';
 
 const KEY = '/api/accounts';
-const SEEN_KEY = 'orbitx.accounts.seen';
+const SEEN_KEY = 'zerog.accounts.seen';
 const POLL_MS = 60_000;
 
 function readSeen(): string | null {

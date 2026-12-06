@@ -6,8 +6,8 @@ import * as esbuild from 'esbuild';
 import { createServer } from 'vite';
 import { root, serverBuildOptions } from './lib.mjs';
 
-const API_PORT = Number(process.env.ORBITX_PORT || 47810);
-const UI_PORT = Number(process.env.ORBITX_UI_PORT || 47811);
+const API_PORT = Number(process.env.ZEROG_PORT || 47810);
+const UI_PORT = Number(process.env.ZEROG_UI_PORT || 47811);
 const outfile = join(root, '.dev', 'server.mjs');
 
 let child;
@@ -15,7 +15,7 @@ const restart = () => {
   child?.kill();
   child = spawn(process.execPath, [outfile], {
     stdio: ['ignore', 'inherit', 'inherit'],
-    env: { ...process.env, ORBITX_PORT: String(API_PORT), ORBITX_DATA_DIR: join(root, '.dev', 'data'), ORBITX_UI_DIR: join(root, '.dev', 'no-ui') },
+    env: { ...process.env, ZEROG_PORT: String(API_PORT), ZEROG_DATA_DIR: join(root, '.dev', 'data'), ZEROG_UI_DIR: join(root, '.dev', 'no-ui') },
   });
 };
 

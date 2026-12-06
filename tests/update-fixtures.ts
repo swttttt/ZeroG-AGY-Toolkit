@@ -1,5 +1,5 @@
 // Shared by the updater tests: an installed plugin folder and release packages
-// built exactly like the real ones (top folder, dist/orbitx, build manifest).
+// built exactly like the real ones (top folder, dist/zerog, build manifest).
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,9 +9,9 @@ import { writeZip, type ZipInput } from '../src/update/zip';
 /** An installed plugin folder with the slot layout, as the installer leaves it, plus a data folder. */
 export function installed(version: string, extra: Record<string, string> = {}) {
   const home = mkdtempSync(join(tmpdir(), 'zerog-update-'));
-  const plugin = join(home, 'plugins', 'orbitx');
+  const plugin = join(home, 'plugins', 'zerog');
   const files: Record<string, string> = {
-    'plugin.json': JSON.stringify({ name: 'orbitx', version }),
+    'plugin.json': JSON.stringify({ name: 'zerog', version }),
     'sidecars/hub/sidecar.json': '{"v":1}',
     'sidecars/hub/main.mjs': '// loader 1',
     [`sidecars/hub/app/${version}/server.mjs`]: `// server ${version}`,
@@ -23,7 +23,7 @@ export function installed(version: string, extra: Record<string, string> = {}) {
     writeFileSync(join(plugin, rel), body);
     manifest[rel] = sha256(body);
   }
-  writeFileSync(join(plugin, 'orbitx-manifest.json'), JSON.stringify({ name: 'orbitx', version, layout: 2, files: manifest }));
+  writeFileSync(join(plugin, 'zerog-manifest.json'), JSON.stringify({ name: 'zerog', version, layout: 2, files: manifest }));
   const data = join(home, 'data');
   mkdirSync(data, { recursive: true });
   writeFileSync(join(data, 'settings.json'), '{"theme":"dark"}');
@@ -43,7 +43,7 @@ export function releaseZip(version: string, opts: ReleaseZipOptions = {}): Buffe
   const top = `ZeroG-AGY-Toolkit-v${version}`;
   const v = opts.manifestVersion ?? version;
   const plugin: Record<string, string> = {
-    'plugin.json': JSON.stringify({ name: 'orbitx', version: v }),
+    'plugin.json': JSON.stringify({ name: 'zerog', version: v }),
     'sidecars/hub/sidecar.json': '{"v":1}',
     'sidecars/hub/main.mjs': opts.loader ?? '// loader 2',
     [`sidecars/hub/app/${v}/server.mjs`]: `// server ${v}`,
@@ -53,9 +53,9 @@ export function releaseZip(version: string, opts: ReleaseZipOptions = {}): Buffe
   const manifest: Record<string, string> = {};
   const files: ZipInput[] = Object.entries(plugin).map(([rel, body]) => {
     manifest[rel] = sha256(body);
-    return { path: `${top}/dist/orbitx/${rel}`, data: Buffer.from(body) };
+    return { path: `${top}/dist/zerog/${rel}`, data: Buffer.from(body) };
   });
-  files.push({ path: `${top}/dist/orbitx/orbitx-manifest.json`, data: Buffer.from(JSON.stringify({ name: 'orbitx', version: v, layout: opts.layout ?? 2, files: manifest })) });
+  files.push({ path: `${top}/dist/zerog/zerog-manifest.json`, data: Buffer.from(JSON.stringify({ name: 'zerog', version: v, layout: opts.layout ?? 2, files: manifest })) });
   files.push({ path: `${top}/install.sh`, data: Buffer.from('#!/bin/sh\n'), exec: true });
   return writeZip(files);
 }

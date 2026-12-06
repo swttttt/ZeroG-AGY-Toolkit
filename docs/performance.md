@@ -8,7 +8,7 @@
 
 | 命令 | 测什么 |
 |---|---|
-| `pnpm build && pnpm bench` | 启动打包好的插件（`dist/orbitx`），用空的 Antigravity 配置目录（临时 `APPDATA`），所以只测 ZeroG 自身：启动时间、每个接口 200 次请求的延迟、加载前后内存、20 秒空闲 CPU |
+| `pnpm build && pnpm bench` | 启动打包好的插件（`dist/zerog`），用空的 Antigravity 配置目录（临时 `APPDATA`），所以只测 ZeroG 自身：启动时间、每个接口 200 次请求的延迟、加载前后内存、20 秒空闲 CPU |
 | `pnpm bench -- --url http://127.0.0.1:47810` | 测一个已经在跑、连着真实 Antigravity 的服务（开发服务或已安装的插件），只发只读 GET 请求 |
 | `… --soak 300` | 再追加 300 秒持续请求（每秒 5 个，轮流请求所有接口），每 10 秒记一次内存，比较前三分之一和后三分之一 |
 | `pnpm bench:soak` | 窗口内增强组件的长时间运行测试：在 happy-dom 里反复切换页面、隐藏/显示、推送数据，默认 5000 轮（`ZEROG_SOAK_CYCLES` 可调） |

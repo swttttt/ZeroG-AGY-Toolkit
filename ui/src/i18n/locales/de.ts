@@ -1064,7 +1064,7 @@ export const messages: Messages = {
     translateHint: 'Übersetzt die Menüs, Einstellungen und Schaltflächen von Antigravity selbst. Gespräche, Code, Dateinamen und von dir vergebene Titel bleiben unverändert.',
     on: 'Ein',
     off: 'Aus',
-    safeMode: 'Der abgesicherte Modus ist aktiv, daher verbindet sich ZeroG nicht mit Antigravity-Fenstern. Lösche die Datei safe-mode im Datenordner (oder entferne ORBITX_SAFE_MODE) und starte Antigravity neu, um ihn zu beenden.',
+    safeMode: 'Der abgesicherte Modus ist aktiv, daher verbindet sich ZeroG nicht mit Antigravity-Fenstern. Lösche die Datei safe-mode im Datenordner (oder entferne ZEROG_SAFE_MODE) und starte Antigravity neu, um ihn zu beenden.',
     langUnavailable: 'Für diese Sprache gibt es noch keine eingebaute Übersetzung der Oberfläche (eingebaut: vereinfachtes und traditionelles Chinesisch). Schreiben Sie eine eigene im Wörterbuch unten oder stellen Sie unter Darstellung Chinesisch ein.',
     dictTitle: 'Eigenes Wörterbuch',
     dictIntro: 'Ersetzen Sie die eingebaute Übersetzung durch eigene Formulierungen oder schreiben Sie eine für eine Sprache, die keine hat. Tragen Sie in der Wörterbuchdatei je Sprache "englischer Text": "Übersetzung" ein; sie wirkt wenige Sekunden nach dem Speichern, ohne Neustart.',

@@ -12,7 +12,7 @@ import { SESSION_ID } from './helpers';
 
 const OTHER = '99999999-2222-4333-8444-555555555555';
 const THIRD = '77777777-2222-4333-8444-555555555555';
-const g = globalThis as unknown as Record<string, unknown> & { __orbitxEnhance?: EnhanceApi };
+const g = globalThis as unknown as Record<string, unknown> & { __zerogEnhance?: EnhanceApi };
 const CYCLES = Number(process.env.ZEROG_SOAK_CYCLES) || 300;
 
 const rows = (n: number) =>
@@ -61,7 +61,7 @@ function feed(i: number): NativeFeed {
 }
 
 afterEach(() => {
-  g.__orbitxEnhance?.dispose();
+  g.__zerogEnhance?.dispose();
   delete g[ENHANCE_BINDING];
   document.body.innerHTML = '';
   vi.useRealTimers();
@@ -91,7 +91,7 @@ describe('long-run stability of the in-window components', () => {
     history.pushState({}, '', `/c/${SESSION_ID}`);
     document.body.innerHTML = PAGE;
     (0, eval)(enhanceSource(enhanceConfig(DEFAULT_SETTINGS, 't', 'win32')!));
-    const api = g.__orbitxEnhance!;
+    const api = g.__zerogEnhance!;
 
     const cycle = (i: number) => {
       api.feed(feed(i));

@@ -203,7 +203,7 @@ describe.runIf(process.platform === 'win32')('saved sign-ins in the Windows Cred
   /** Puts a fake sign-in where the test's "Antigravity" keeps it. */
   const signIn = (email: string | null, scope: string | null) =>
     runPowerShell(
-      `$in = $env:ORBITX_PS_INPUT | ConvertFrom-Json
+      `$in = $env:ZEROG_PS_INPUT | ConvertFrom-Json
 $Active = $in.active; $Prefix = $in.prefix; $Backup = $in.backup; $ScopeFile = $in.scopeFile
 ${VAULT_LIB}
 if ($in.blob) { [ZgVault]::Write($Active, 'antigravity', [Text.Encoding]::UTF8.GetBytes([string]$in.blob), 2, $null) } else { [void][ZgVault]::Delete($Active) }

@@ -4,7 +4,7 @@ import { DEFAULT_UPDATE_SETTINGS } from '../../../src/shared/update';
 import { guessLocale, isLocale } from '../i18n';
 import { postJson, request } from './api';
 
-const LOCAL_KEY = 'orbitx.prefs.v1';
+const LOCAL_KEY = 'zerog.prefs.v1';
 
 const FALLBACK: Settings = {
   language: 'zh-CN',

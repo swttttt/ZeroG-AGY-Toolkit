@@ -41,9 +41,9 @@ const { readPluginPackage, writeZip, readZip } = await import(pathToFileURL(join
 rmSync(tools, { recursive: true, force: true });
 
 const plugin = join(root, 'dist', PLUGIN_DIR_NAME);
-const manifest = JSON.parse(readFileSync(join(plugin, 'orbitx-manifest.json'), 'utf8'));
-if (manifest.version !== version) throw new Error(`dist/orbitx is version ${manifest.version}, expected ${version}: run "pnpm build"`);
-if (manifest.layout !== 2) throw new Error('dist/orbitx has no version slot: run "pnpm build"');
+const manifest = JSON.parse(readFileSync(join(plugin, 'zerog-manifest.json'), 'utf8'));
+if (manifest.version !== version) throw new Error(`dist/zerog is version ${manifest.version}, expected ${version}: run "pnpm build"`);
+if (manifest.layout !== 2) throw new Error('dist/zerog has no version slot: run "pnpm build"');
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
 const posix = (p) => p.split(sep).join('/');
@@ -112,7 +112,7 @@ try {
     writeFileSync(dest, e.read());
   }
   const unpacked = join(check, top, 'dist', PLUGIN_DIR_NAME);
-  const m = JSON.parse(readFileSync(join(unpacked, 'orbitx-manifest.json'), 'utf8'));
+  const m = JSON.parse(readFileSync(join(unpacked, 'zerog-manifest.json'), 'utf8'));
   for (const [rel, hash] of Object.entries(m.files)) {
     if (sha(readFileSync(join(unpacked, ...rel.split('/')))) !== hash) throw new Error(`${rel}: checksum mismatch after unpacking`);
   }

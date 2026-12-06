@@ -31,7 +31,7 @@ export function updatePublicKey() {
 
 export function defines() {
   return {
-    __ORBITX_VERSION__: JSON.stringify(version),
+    __ZEROG_VERSION__: JSON.stringify(version),
     __ZEROG_UPDATE_REPO__: JSON.stringify(updateRepo),
     __ZEROG_UPDATE_PUBKEY__: JSON.stringify(updatePublicKey()),
   };
@@ -65,6 +65,6 @@ export function installerBuildOptions(outfile) {
   return { ...node('src/installer/cli.ts', outfile), minifySyntax: true, banner: { js: "import { createRequire as __zgRequire } from 'node:module'; const require = __zgRequire(import.meta.url);" } };
 }
 
-export const PLUGIN_DIR_NAME = 'orbitx';
+export const PLUGIN_DIR_NAME = 'zerog';
 export const SIDECAR_ID = 'hub';
 export const PRODUCT = 'ZeroG-AGY-Toolkit';

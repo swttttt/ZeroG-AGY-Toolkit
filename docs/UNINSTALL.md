@@ -31,8 +31,8 @@ Antigravity can stay open. If it still lists ZeroG in Customizations afterwards,
 
 | | Removed | Kept |
 |---|---|---|
-| Plugin folder `~/.gemini/config/plugins/orbitx` | moved out | a full copy in `~/.orbitx/backups` (newest 3) |
-| ZeroG's settings and records `~/.gemini/antigravity/sidecar_data/orbitx` | only with `-RemoveData` / `--remove-data` | otherwise kept, so a reinstall continues where you left off |
+| Plugin folder `~/.gemini/config/plugins/zerog` | moved out | a full copy in `~/.zerog/backups` (newest 3) |
+| ZeroG's settings and records `~/.gemini/antigravity/sidecar_data/zerog` | only with `-RemoveData` / `--remove-data` | otherwise kept, so a reinstall continues where you left off |
 | Windows: Antigravity shortcuts ZeroG added `--remote-debugging-port=0` to (enhanced mode) | restored to their original state | |
 | macOS: the "Antigravity (ZeroG)" launcher in `~/Applications` | removed, only if ZeroG created it | |
 | Windows: sign-ins saved for one-click account switching (`zerog-agy:*` in Credential Manager) | removed | Antigravity's own sign-in (`gemini:antigravity`) |
@@ -40,14 +40,14 @@ Antigravity can stay open. If it still lists ZeroG in Customizations afterwards,
 
 **Never touched**: Antigravity's conversations and `brain/`, its `config.json` and install folder, its sign-in, other plugins.
 
-`~/.orbitx` (backups and enhanced-mode state) stays after an uninstall so it can be undone. Delete it yourself when you no longer need the backups:
+`~/.zerog` (backups and enhanced-mode state) stays after an uninstall so it can be undone. Delete it yourself when you no longer need the backups:
 
 ```powershell
-Remove-Item -Recurse -Force "$HOME\.orbitx"
+Remove-Item -Recurse -Force "$HOME\.zerog"
 ```
 
 ```sh
-rm -rf ~/.orbitx
+rm -rf ~/.zerog
 ```
 
 ## Undoing an uninstall

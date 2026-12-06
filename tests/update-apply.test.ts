@@ -15,9 +15,9 @@ const T0 = new Date('2026-12-01T10:00:00Z');
 /** An installed plugin folder with the slot layout, as the installer leaves it. */
 function installed(version: string, extra: Record<string, string> = {}) {
   const home = mkdtempSync(join(tmpdir(), 'zerog-apply-'));
-  const plugin = join(home, 'plugins', 'orbitx');
+  const plugin = join(home, 'plugins', 'zerog');
   const files: Record<string, string> = {
-    'plugin.json': JSON.stringify({ name: 'orbitx', version }),
+    'plugin.json': JSON.stringify({ name: 'zerog', version }),
     'sidecars/hub/sidecar.json': '{"v":1}',
     'sidecars/hub/main.mjs': '// loader 1',
     [`sidecars/hub/app/${version}/server.mjs`]: `// server ${version}`,
@@ -29,7 +29,7 @@ function installed(version: string, extra: Record<string, string> = {}) {
     writeFileSync(join(plugin, rel), body);
     manifest[rel] = sha256(body);
   }
-  writeFileSync(join(plugin, 'orbitx-manifest.json'), JSON.stringify({ name: 'orbitx', version, layout: 2, files: manifest }));
+  writeFileSync(join(plugin, 'zerog-manifest.json'), JSON.stringify({ name: 'zerog', version, layout: 2, files: manifest }));
   const data = join(home, 'data');
   mkdirSync(data, { recursive: true });
   writeFileSync(join(data, 'settings.json'), '{"theme":"dark"}');
@@ -40,7 +40,7 @@ function installed(version: string, extra: Record<string, string> = {}) {
 function release(version: string, opts: { layout?: number; loader?: string; extra?: Record<string, string> } = {}): PluginPackage {
   const top = `ZeroG-AGY-Toolkit-v${version}`;
   const plugin: Record<string, string> = {
-    'plugin.json': JSON.stringify({ name: 'orbitx', version }),
+    'plugin.json': JSON.stringify({ name: 'zerog', version }),
     'sidecars/hub/sidecar.json': '{"v":1}',
     'sidecars/hub/main.mjs': opts.loader ?? '// loader 2',
     [`sidecars/hub/app/${version}/server.mjs`]: `// server ${version}`,
@@ -50,9 +50,9 @@ function release(version: string, opts: { layout?: number; loader?: string; extr
   const manifest: Record<string, string> = {};
   const files = Object.entries(plugin).map(([rel, body]) => {
     manifest[rel] = sha256(body);
-    return { path: `${top}/dist/orbitx/${rel}`, data: Buffer.from(body) };
+    return { path: `${top}/dist/zerog/${rel}`, data: Buffer.from(body) };
   });
-  files.push({ path: `${top}/dist/orbitx/orbitx-manifest.json`, data: Buffer.from(JSON.stringify({ name: 'orbitx', version, layout: opts.layout ?? 2, files: manifest })) });
+  files.push({ path: `${top}/dist/zerog/zerog-manifest.json`, data: Buffer.from(JSON.stringify({ name: 'zerog', version, layout: opts.layout ?? 2, files: manifest })) });
   return readPluginPackage(writeZip(files));
 }
 
@@ -72,7 +72,7 @@ describe('applying an update', () => {
     // Files outside the slot replaced, the old ones kept.
     expect(read(p.plugin, 'sidecars/hub/main.mjs')).toBe('// loader 2');
     expect(read(res.rootBackup!, 'sidecars/hub/main.mjs')).toBe('// loader 1');
-    expect(res.replaced.sort()).toEqual(['assets/new.txt', 'orbitx-manifest.json', 'plugin.json', 'sidecars/hub/main.mjs']);
+    expect(res.replaced.sort()).toEqual(['assets/new.txt', 'plugin.json', 'sidecars/hub/main.mjs', 'zerog-manifest.json']);
     // Full backups of the plugin and of ZeroG's data.
     expect(read(res.pluginBackup, 'sidecars/hub/app/1.0.0/server.mjs')).toBe('// server 1.0.0');
     expect(read(res.dataBackup!, 'settings.json')).toBe('{"theme":"dark"}');

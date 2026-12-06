@@ -1064,7 +1064,7 @@ export const messages: Messages = {
     translateHint: 'Antigravity 自体のメニュー、設定、ボタンを翻訳します。会話、コード、ファイル名、あなたが付けたタイトルはそのまま残ります。',
     on: 'オン',
     off: 'オフ',
-    safeMode: 'セーフモードが有効なため、ZeroG は Antigravity ウィンドウに接続しません。データフォルダーの safe-mode ファイルを削除（または ORBITX_SAFE_MODE を解除）して Antigravity を再起動すると解除されます。',
+    safeMode: 'セーフモードが有効なため、ZeroG は Antigravity ウィンドウに接続しません。データフォルダーの safe-mode ファイルを削除（または ZEROG_SAFE_MODE を解除）して Antigravity を再起動すると解除されます。',
     langUnavailable: 'この言語には組み込みの画面翻訳がまだありません（組み込みは簡体字・繁体字中国語）。下の「カスタム辞書」で自分で書くか、「外観」で言語を中国語に切り替えてください。',
     dictTitle: 'カスタム辞書',
     dictIntro: '組み込みの翻訳を自分の訳で上書きしたり、組み込みの翻訳がない言語の訳を書いたりできます。辞書ファイルに言語ごとに「英語の原文」: 「訳文」を書き、保存すると数秒で反映されます。再起動は不要です。',

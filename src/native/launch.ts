@@ -63,7 +63,7 @@ export function runPowerShell(script: string, input: unknown = null, timeoutMs =
     const prelude = "$ErrorActionPreference = 'Stop'\n[Console]::OutputEncoding = [Text.Encoding]::UTF8\n";
     const encoded = Buffer.from(prelude + script, 'utf16le').toString('base64');
     const child = spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], {
-      env: { ...process.env, ORBITX_PS_INPUT: JSON.stringify(input) },
+      env: { ...process.env, ZEROG_PS_INPUT: JSON.stringify(input) },
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -103,7 +103,7 @@ let exeCache: { at: number; value: string | null } | undefined;
  * process list is asked.
  */
 export async function findAntigravityExe(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): Promise<string | null> {
-  if (env.ORBITX_ANTIGRAVITY_EXE) return env.ORBITX_ANTIGRAVITY_EXE;
+  if (env.ZEROG_ANTIGRAVITY_EXE) return env.ZEROG_ANTIGRAVITY_EXE;
   // On macOS what gets started is the app bundle, not the binary inside it.
   if (platform === 'darwin') return findAntigravityApp(env);
   if (/^antigravity(\.exe)?$/i.test(basename(process.execPath))) return process.execPath;
@@ -145,7 +145,7 @@ Write-Log ("asked {0} window(s) to close" -f $windows.Count)
 $deadline = (Get-Date).AddSeconds(120)
 while ((Get-Running).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
 if ((Get-Running).Count -gt 0) { Write-Log "aborted: Antigravity is still running (a save or quit prompt may be open)"; exit 2 }
-foreach ($k in @(Get-ChildItem env: | Where-Object { $_.Name -eq 'ELECTRON_RUN_AS_NODE' -or $_.Name -like 'ELECTRON_*' -or $_.Name -like 'ANTIGRAVITY_*' -or $_.Name -like 'ORBITX_*' } | ForEach-Object { $_.Name })) { Remove-Item -LiteralPath "env:$k" -ErrorAction SilentlyContinue }
+foreach ($k in @(Get-ChildItem env: | Where-Object { $_.Name -eq 'ELECTRON_RUN_AS_NODE' -or $_.Name -like 'ELECTRON_*' -or $_.Name -like 'ANTIGRAVITY_*' -or $_.Name -like 'ZEROG_*' } | ForEach-Object { $_.Name })) { Remove-Item -LiteralPath "env:$k" -ErrorAction SilentlyContinue }
 Start-Process -FilePath $exePath -ArgumentList '${DEBUG_FLAG}' -WorkingDirectory (Split-Path -Parent $exePath)
 Write-Log "launched"
 `;
@@ -185,7 +185,7 @@ export async function startDetachedScript(stateDir: string, name: string, script
     .join(' ');
   const args = `-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "${script}" ${named} -Lnk "${lnk}"`;
   await runPowerShell(
-    `$in = $env:ORBITX_PS_INPUT | ConvertFrom-Json
+    `$in = $env:ZEROG_PS_INPUT | ConvertFrom-Json
 $sh = New-Object -ComObject WScript.Shell
 $l = $sh.CreateShortcut($in.lnk)
 $l.TargetPath = $in.target
@@ -209,7 +209,7 @@ export async function lastRelaunch(stateDir: string): Promise<RelaunchRecord | n
 
 // ── Shortcuts ─────────────────────────────────────────────────────────
 
-const LIST_SCRIPT = String.raw`$in = $env:ORBITX_PS_INPUT | ConvertFrom-Json
+const LIST_SCRIPT = String.raw`$in = $env:ZEROG_PS_INPUT | ConvertFrom-Json
 $sh = New-Object -ComObject WScript.Shell
 if ($in -and $in.roots) {
   $dirs = @($in.roots | ForEach-Object { @{ kind = $_.kind; path = $_.path } })
@@ -236,7 +236,7 @@ foreach ($d in $dirs) {
 }
 ConvertTo-Json -InputObject @($out) -Compress`;
 
-const APPLY_SCRIPT = String.raw`$in = $env:ORBITX_PS_INPUT | ConvertFrom-Json
+const APPLY_SCRIPT = String.raw`$in = $env:ZEROG_PS_INPUT | ConvertFrom-Json
 $sh = New-Object -ComObject WScript.Shell
 New-Item -ItemType Directory -Force -Path $in.backupDir | Out-Null
 $results = New-Object System.Collections.ArrayList
@@ -422,7 +422,7 @@ export function macAppBundle(path: string): string | null {
 
 /** Antigravity.app: the bundle this sidecar runs from, else the usual Applications folders. */
 export async function findAntigravityApp(env: NodeJS.ProcessEnv = process.env, home = homedir(), exists: (p: string) => boolean = existsSync, execPath = process.execPath): Promise<string | null> {
-  if (env.ORBITX_ANTIGRAVITY_APP) return env.ORBITX_ANTIGRAVITY_APP;
+  if (env.ZEROG_ANTIGRAVITY_APP) return env.ZEROG_ANTIGRAVITY_APP;
   const own = macAppBundle(execPath);
   if (own && /antigravity/i.test(basename(own))) return own;
   for (const p of ['/Applications/Antigravity.app', join(home, 'Applications', 'Antigravity.app')]) if (exists(p)) return p;
@@ -466,7 +466,7 @@ if /usr/bin/open -a "$APP" --args "$FLAG"; then log launched; else log "aborted:
 /** The environment for a helper that outlives Antigravity: nothing of Antigravity's or ZeroG's own. */
 function cleanEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = {};
-  for (const [k, v] of Object.entries(env)) if (!/^(ELECTRON_|ANTIGRAVITY_|ORBITX_|VSCODE_)/i.test(k)) out[k] = v;
+  for (const [k, v] of Object.entries(env)) if (!/^(ELECTRON_|ANTIGRAVITY_|ZEROG_|VSCODE_)/i.test(k)) out[k] = v;
   return out;
 }
 

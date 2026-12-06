@@ -7,7 +7,7 @@ import { useI18n } from '../i18n';
 import { usePrefs } from '../lib/prefs';
 import { useResource } from '../lib/resource';
 
-const DISMISS_KEY = 'orbitx.restartBanner.dismissed';
+const DISMISS_KEY = 'zerog.restartBanner.dismissed';
 
 function dismissed(): boolean {
   try {

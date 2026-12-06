@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to ZeroG-AGY Toolkit (formerly OrbitX) are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
@@ -8,7 +8,7 @@ All notable changes to ZeroG-AGY Toolkit (formerly OrbitX) are documented here. 
 
 ### Added
 - **In-app updates from GitHub Releases.** ZeroG checks the project's official releases about 90 seconds after it starts and then every 6 hours (1 hour to 7 days in settings), with ETag caching and backoff; GitHub's rate limit is waited out. **Stable** and **Beta** channels (Beta adds pre-releases). A new version shows a card in the panel — 发现新版本 / New version, "ZeroG vX.Y.Z is now available." with **Update now**, **Remind me later** and **View changelog** — once per version and session, a badge on the new **Update center** in the sidebar, the status in Settings → Updates and Settings → About, and a short notification in Antigravity's window while the panel is in the background. **Skip this version** hides a release until a newer one appears.
-- **Update now**: download with progress, speed and time left (interrupted downloads resume) → SHA-256 against the release's `SHA256SUMS.txt`, plus the Ed25519 signature `SHA256SUMS.txt.sig` when the build carries a signing key → every file checked against the package manifest → full backup of the plugin and ZeroG's data to `~/.orbitx/backups` → the new version installed **next to** the running one (`sidecars/hub/app/<version>/`) → checked again → Antigravity asked to restart **only the ZeroG service** (its own sidecar restart). Antigravity, its window and running agents keep running; the panel reloads when the new version answers.
+- **Update now**: download with progress, speed and time left (interrupted downloads resume) → SHA-256 against the release's `SHA256SUMS.txt`, plus the Ed25519 signature `SHA256SUMS.txt.sig` when the build carries a signing key → every file checked against the package manifest → full backup of the plugin and ZeroG's data to `~/.zerog/backups` → the new version installed **next to** the running one (`sidecars/hub/app/<version>/`) → checked again → Antigravity asked to restart **only the ZeroG service** (its own sidecar restart). Antigravity, its window and running agents keep running; the panel reloads when the new version answers.
 - **Automatic rollback.** A new version that cannot be loaded is switched back in the same start; one that crashes on startup gets two more starts; one that fails its own panel and API check goes back and gets its data backup restored. A rolled-back version is never installed automatically again. Manual rollback in Settings → Updates or with `install.ps1 -Rollback` / `./install.sh --rollback`.
 - **Update settings** (Settings → Updates): check automatically (on), channel (Stable), interval (6 hours), ask before downloading (on), install after download (off), roll back on failure (on); **update history** with versions, source, checksum and signature results and failure reasons.
 - **Installer for every system.** `install.ps1` (Windows PowerShell 5.1 and PowerShell 7) and `install.sh` (macOS, Linux, WSL) with `--doctor` (system, support level, runtime, installed version and slot, service state, backups; `--json` for machines), `--restore` and `--rollback`. Installing over a running copy installs next to it and restarts the ZeroG service instead of stopping at "in use". Without Node.js the installers use Antigravity's own runtime (Windows `agy-node.cmd`, the macOS app bundle, the Linux `antigravity` launcher).
@@ -20,8 +20,8 @@ All notable changes to ZeroG-AGY Toolkit (formerly OrbitX) are documented here. 
 - `pnpm lint`: repository checks (stray control characters, secrets, shell script line endings and shebangs, JSON, focused tests, broken Markdown links, README language navigation).
 
 ### Changed
-- **Name**: ZeroG-AGY-Toolkit (short: ZeroG) — "Zero Gravity. Maximum Productivity." The plugin ID stays `orbitx`, so installed settings and data carry over, and the folder and data paths are unchanged.
-- The sidecar's entry point is now a small boot loader that starts the active version slot; `orbitx-manifest.json` has layout 2.
+- **Name**: ZeroG-AGY-Toolkit (short: ZeroG) — "Zero Gravity. Maximum Productivity." The plugin ID is now `zerog`: plugin folder `~/.gemini/config/plugins/zerog`, data in `sidecar_data/zerog` and `~/.zerog`, `ZEROG_*` environment variables. The installer moves the settings, records, backups and enhanced-mode state of an install made before this release over once, keeps the old plugin folder as a backup and removes it; enable ZeroG again in Customizations afterwards (ZeroG never edits Antigravity's settings).
+- The sidecar's entry point is now a small boot loader that starts the active version slot; `zerog-manifest.json` has layout 2.
 - Windows 10 now reports the support level "CI", Intel Macs and ARM systems "experimental": only Windows 11 x64 is run day to day with Antigravity.
 
 ### Security
@@ -92,7 +92,7 @@ All notable changes to ZeroG-AGY Toolkit (formerly OrbitX) are documented here. 
 ## [0.3.0] — 2026-12-06 · Phases 3–5: native experience, accounts, release engineering
 
 ### Changed
-- Renamed from **OrbitX** to **ZeroG-AGY Toolkit** (short: ZeroG). The plugin ID, data folders (`~/.orbitx`, `sidecar_data/orbitx`) and `ORBITX_*` environment variables keep their old names, so existing installs, settings and backups carry over unchanged.
+- Renamed to **ZeroG-AGY Toolkit** (short: ZeroG).
 - Costs are shown in US dollars by default; a price table can be set per model pattern with a source note.
 - The quota card and context card follow Claude's layout: one line per window (name, reset time, remaining, bar); the context breakdown uses Antigravity's own categories only.
 
@@ -123,19 +123,19 @@ All notable changes to ZeroG-AGY Toolkit (formerly OrbitX) are documented here. 
 ## [0.2.0] — 2026-12-06 · Phase 3: Native Task Center
 
 ### Changed
-- OrbitX now targets Antigravity only. The planned Codex / Claude Code bridge and multi-model “AI assistant” are dropped; the assistant module becomes **Prompt Studio** (local templates, no external model calls). The Agents page becomes the **Task Center**.
+- The project now targets Antigravity only. The planned Codex / Claude Code bridge and multi-model “AI assistant” are dropped; the assistant module becomes **Prompt Studio** (local templates, no external model calls). The Agents page becomes the **Task Center**.
 
 ### Added
 - Task Center (`#/tasks`) built only from Antigravity's own data: running / waiting-for-approval / idle state per conversation, parallel activity timeline, current step, the agent's own plan (`update_steps`, never an inferred percentage), tool-call timeline with kind filter, exit codes and durations, runs grouped by execution, failure causes, root / subagent / background-task relations, MCP server status, background tasks.
 - Stop an agent (or its whole tree) through `CancelCascadeInvocation` / `ForceStopCascadeTree`, only after a confirmation dialog; every attempt is recorded in `actions.json` and listed on the page.
-- Task notices while OrbitX is open: an agent starts waiting for approval, stops running, or a background task ends (Settings → Notifications: all / approvals only / off). Notices come from real state changes between two polls; the first poll is a baseline.
+- Task notices while ZeroG is open: an agent starts waiting for approval, stops running, or a background task ends (Settings → Notifications: all / approvals only / off). Notices come from real state changes between two polls; the first poll is a baseline.
 - Step history is read incrementally from the first unfinished step and kept only as compact, content-free records (60 conversations, LRU).
 - `ConfirmDialog` on native `<dialog>`; toasts gained a warning kind and an action button.
 - Tests for step parsing, the tracker (spans, runs, waiting state, incremental reads, rewinds), the stop endpoint and task notices.
 
 ### Fixed
 - Timeline hour labels no longer overlap in a narrow Aux Pane.
-- Installer: when Antigravity is using the installed plugin (Windows refuses to move the folder), the installer now says so, leaves the installed version untouched and removes its staging copy instead of leaving `.orbitx-staging-*` in Antigravity's config folder.
+- Installer: when Antigravity is using the installed plugin (Windows refuses to move the folder), the installer now says so, leaves the installed version untouched and removes its staging copy instead of leaving a staging folder in Antigravity's config folder.
 
 ## [0.1.0] — 2026-12-06 · Phase 0 + Phase 1
 

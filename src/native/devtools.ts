@@ -10,7 +10,7 @@ import { join } from 'node:path';
  */
 export function portFileCandidates(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform, home = homedir()): string[] {
   const out: string[] = [];
-  if (env.ORBITX_DEVTOOLS_PORT_FILE) out.push(env.ORBITX_DEVTOOLS_PORT_FILE);
+  if (env.ZEROG_DEVTOOLS_PORT_FILE) out.push(env.ZEROG_DEVTOOLS_PORT_FILE);
   if (platform === 'win32') {
     out.push(join(env.APPDATA || join(home, 'AppData', 'Roaming'), 'Antigravity', 'DevToolsActivePort'));
   } else if (platform === 'darwin') {

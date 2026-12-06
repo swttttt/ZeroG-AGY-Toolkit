@@ -5,9 +5,9 @@
 #   .\install.ps1 -Rollback    go back to the version that ran before the last update
 #   .\install.ps1 -Doctor      check this system and the installation, change nothing
 #
-# Installs into %USERPROFILE%\.gemini\config\plugins\orbitx. Needs no administrator rights.
+# Installs into %USERPROFILE%\.gemini\config\plugins\zerog. Needs no administrator rights.
 # It never edits Antigravity's config.json or its install folder, never touches conversations or
-# other plugins, and keeps a backup of whatever it replaces in %USERPROFILE%\.orbitx\backups.
+# other plugins, and keeps a backup of whatever it replaces in %USERPROFILE%\.zerog\backups.
 # If Antigravity is running, the new version is installed next to the running one and the ZeroG
 # service is restarted through Antigravity; Antigravity itself keeps running.
 param([switch]$Restore, [switch]$Rollback, [switch]$Doctor, [switch]$SkipBuild, [switch]$Json)
@@ -15,7 +15,7 @@ $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 
 $installer = Join-Path $PSScriptRoot 'dist\installer\zerog-install.mjs'
-$plugin = Join-Path $PSScriptRoot 'dist\orbitx\orbitx-manifest.json'
+$plugin = Join-Path $PSScriptRoot 'dist\zerog\zerog-manifest.json'
 $built = (Test-Path -LiteralPath $installer) -and (Test-Path -LiteralPath $plugin)
 
 function Test-NodeVersion([string]$exe) {

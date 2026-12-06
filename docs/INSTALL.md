@@ -1,6 +1,6 @@
 # Installing ZeroG-AGY-Toolkit
 
-ZeroG is a plugin for **Google Antigravity**. It is installed into Antigravity's plugin folder (`~/.gemini/config/plugins/orbitx`) and runs as an Antigravity *sidecar*. The plugin ID stays `orbitx` (the project's former name), so settings and data from earlier versions carry over.
+ZeroG is a plugin for **Google Antigravity**. It is installed into Antigravity's plugin folder (`~/.gemini/config/plugins/zerog`) and runs as an Antigravity *sidecar*. The plugin ID stays `zerog` (the project's former name), so settings and data from earlier versions carry over.
 
 - Letting your coding agent do it: [INSTALL_AGENT.md](INSTALL_AGENT.md)
 - Updating: [UPDATE.md](UPDATE.md) · Removing: [UNINSTALL.md](UNINSTALL.md) · Problems: [TROUBLESHOOTING.md](TROUBLESHOOTING.md) · What is tested where: [COMPATIBILITY.md](COMPATIBILITY.md)
@@ -21,13 +21,13 @@ ZeroG is a plugin for **Google Antigravity**. It is installed into Antigravity's
 
 ## What the installer does
 
-1. Checks every file of the package against its SHA-256 manifest (`orbitx-manifest.json`).
-2. Copies the package next to Antigravity's plugin folder (never inside it), checks it again, and only then moves it into `plugins/orbitx`.
-3. Keeps a full copy of the version it replaces in `~/.orbitx/backups` (the newest 3).
+1. Checks every file of the package against its SHA-256 manifest (`zerog-manifest.json`).
+2. Copies the package next to Antigravity's plugin folder (never inside it), checks it again, and only then moves it into `plugins/zerog`.
+3. Keeps a full copy of the version it replaces in `~/.zerog/backups` (the newest 3).
 4. Starts the new version once in a throw-away profile and checks that it answers; if it does not, the previous version is put back.
 5. If Antigravity is running and has the plugin folder open, the new version is installed **next to** the running one (`sidecars/hub/app/<version>/`) and Antigravity is asked to restart only the ZeroG service. Antigravity and its agents keep running. A version that fails to start is switched back automatically.
 
-It never edits Antigravity's `config.json` or install folder and never touches conversations, Antigravity's own sign-in or other plugins. A folder named `orbitx` that is not ZeroG is left alone (the installer stops).
+It never edits Antigravity's `config.json` or install folder and never touches conversations, Antigravity's own sign-in or other plugins. A folder named `zerog` that is not ZeroG is left alone (the installer stops).
 
 ## Windows (PowerShell)
 
@@ -110,7 +110,7 @@ Check before installing: `./install.sh --doctor` (Linux side) or `./install.sh -
 
 ZeroG never changes Antigravity's settings for you. After the first install:
 
-1. Open Antigravity → **Customizations** (or open `customization://orbitx`).
+1. Open Antigravity → **Customizations** (or open `customization://zerog`).
 2. Turn on the **ZeroG-AGY-Toolkit** plugin, then its **ZeroG-AGY-Toolkit** sidecar.
 3. Open the ZeroG panel from the auxiliary pane.
 
@@ -132,9 +132,9 @@ The report lists the system and its support level, the runtime, the installed ve
 
 Running the installer again (same or newer version) is an update:
 
-- ZeroG's settings and records are kept (they live in `~/.gemini/antigravity/sidecar_data/orbitx`, not in the plugin folder).
+- ZeroG's settings and records are kept (they live in `~/.gemini/antigravity/sidecar_data/zerog`, not in the plugin folder).
 - Antigravity's conversations, settings and other plugins are not touched.
-- The replaced version is kept in `~/.orbitx/backups`; `-Restore` / `--restore` puts the newest backup back, `-Rollback` / `--rollback` switches back to the version that ran before the last update.
+- The replaced version is kept in `~/.zerog/backups`; `-Restore` / `--restore` puts the newest backup back, `-Rollback` / `--rollback` switches back to the version that ran before the last update.
 - A downgrade through the in-app updater is refused; reinstalling an older package with the installer is allowed (it is what `-Restore` does).
 - Antigravity does not need a restart: the ZeroG service is restarted through Antigravity. If that is not possible, the installer says so, and the new version starts the next time Antigravity starts the service.
 
@@ -158,6 +158,6 @@ Mainly for testing; normal installs need none.
 
 | Variable | Effect |
 |---|---|
-| `ORBITX_GEMINI_DIR` | Antigravity profile folder instead of `~/.gemini` |
-| `ORBITX_BACKUP_DIR` | Backup folder instead of `~/.orbitx/backups` |
-| `ORBITX_NATIVE_STATE_DIR` | Enhanced-mode state folder instead of `~/.orbitx/native` |
+| `ZEROG_GEMINI_DIR` | Antigravity profile folder instead of `~/.gemini` |
+| `ZEROG_BACKUP_DIR` | Backup folder instead of `~/.zerog/backups` |
+| `ZEROG_NATIVE_STATE_DIR` | Enhanced-mode state folder instead of `~/.zerog/native` |

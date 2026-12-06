@@ -110,7 +110,7 @@ export interface ApplyOptions {
   updateId: string;
   /** ZeroG's data folder; copied before the switch. */
   dataDir?: string;
-  /** Where full copies go (~/.orbitx/backups). */
+  /** Where full copies go (~/.zerog/backups). */
   backupRoot: string;
   /** Allow putting the same version in again (the installer's repair); never an older one. */
   allowSame?: boolean;

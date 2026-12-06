@@ -13,7 +13,7 @@ export interface HostPaths {
 /**
  * Resolves the host and ZeroG directories. Inside Antigravity the host tells
  * us the data dir (ANTIGRAVITY_EXECUTABLE_DATA_DIR); standalone runs must pass
- * ORBITX_DATA_DIR so dev data never mixes with an installed copy.
+ * ZEROG_DATA_DIR so dev data never mixes with an installed copy.
  */
 export function resolvePaths(env: NodeJS.ProcessEnv = process.env, home = homedir()): HostPaths {
   const gemini = join(home, '.gemini');
@@ -22,8 +22,8 @@ export function resolvePaths(env: NodeJS.ProcessEnv = process.env, home = homedi
   const configDir = join(gemini, 'config');
   const dataDir =
     env.ANTIGRAVITY_EXECUTABLE_DATA_DIR ||
-    env.ORBITX_DATA_DIR ||
-    join(appDataDir, 'sidecar_data', 'orbitx', 'standalone', 'data');
+    env.ZEROG_DATA_DIR ||
+    join(appDataDir, 'sidecar_data', 'zerog', 'standalone', 'data');
   return { appDataDir, configDir, dataDir };
 }
 

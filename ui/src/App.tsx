@@ -23,7 +23,7 @@ import { TaskWatcher } from './shell/TaskWatcher';
 import { AccountWatcher } from './shell/AccountWatcher';
 import { NavigateWatcher } from './shell/NavigateWatcher';
 
-const COLLAPSE_KEY = 'orbitx.sidebar.collapsed';
+const COLLAPSE_KEY = 'zerog.sidebar.collapsed';
 const NARROW = 900;
 
 function readCollapsed(): boolean {

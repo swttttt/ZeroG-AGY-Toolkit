@@ -45,18 +45,18 @@ describe('agent rules: the files', () => {
 describe('agent rules: where they go', () => {
   it('only the installed sidecar under ~/.gemini/config/plugins with ZeroG’s plugin.json qualifies', async () => {
     const config = join(root, 'config');
-    const plugin = join(config, 'plugins', 'orbitx');
+    const plugin = join(config, 'plugins', 'zerog');
     await mkdir(join(plugin, 'sidecars', 'hub'), { recursive: true });
-    await writeFile(join(plugin, 'plugin.json'), JSON.stringify({ name: 'orbitx' }));
+    await writeFile(join(plugin, 'plugin.json'), JSON.stringify({ name: 'zerog' }));
     const mainUrl = pathToFileURL(join(plugin, 'sidecars', 'hub', 'main.mjs')).href;
     expect(resolvePluginDir({ mainUrl, configDir: config, sidecar: true })).toBe(plugin);
     expect(resolvePluginDir({ mainUrl, configDir: config, sidecar: false })).toBeNull();
     // A build somewhere else (the dev server, a release folder) never qualifies.
-    const elsewhere = pathToFileURL(join(root, 'repo', 'dist', 'orbitx', 'sidecars', 'hub', 'main.mjs')).href;
+    const elsewhere = pathToFileURL(join(root, 'repo', 'dist', 'zerog', 'sidecars', 'hub', 'main.mjs')).href;
     expect(resolvePluginDir({ mainUrl: elsewhere, configDir: config, sidecar: true })).toBeNull();
     await writeFile(join(plugin, 'plugin.json'), JSON.stringify({ name: 'someone-else' }));
     expect(resolvePluginDir({ mainUrl, configDir: config, sidecar: true })).toBeNull();
-    expect(resolvePluginDir({ mainUrl, configDir: config, sidecar: false, env: { ORBITX_PLUGIN_DIR: plugin } })).toBe(plugin);
+    expect(resolvePluginDir({ mainUrl, configDir: config, sidecar: false, env: { ZEROG_PLUGIN_DIR: plugin } })).toBe(plugin);
   });
 });
 
@@ -176,22 +176,22 @@ describe('agent rules: settings, routes and the host reply', () => {
       plugins: [
         { name: 'swarm', path: 'file:///c:/x/swarm' },
         {
-          name: 'orbitx',
-          path: 'file:///C:/Users/u/.gemini/config/plugins/orbitx',
+          name: 'zerog',
+          path: 'file:///C:/Users/u/.gemini/config/plugins/zerog',
           rules: [
-            { memoryId: 'C:/Users/u/.gemini/config/plugins/orbitx/rules/zerog-progress-updates.md', scope: { projectScope: { absoluteFilePath: 'file:///C:/Users/u/.gemini/config/plugins/orbitx/rules/zerog-progress-updates.md', trigger: 'CORTEX_MEMORY_TRIGGER_ALWAYS_ON' } } },
-            { memoryId: 'C:/Users/u/.gemini/config/plugins/orbitx/rules/other.md' },
+            { memoryId: 'C:/Users/u/.gemini/config/plugins/zerog/rules/zerog-progress-updates.md', scope: { projectScope: { absoluteFilePath: 'file:///C:/Users/u/.gemini/config/plugins/zerog/rules/zerog-progress-updates.md', trigger: 'CORTEX_MEMORY_TRIGGER_ALWAYS_ON' } } },
+            { memoryId: 'C:/Users/u/.gemini/config/plugins/zerog/rules/other.md' },
             {},
           ],
         },
       ],
     };
-    expect(pluginRulesFrom(res, 'orbitx')).toEqual([
-      { path: 'C:/Users/u/.gemini/config/plugins/orbitx/rules/zerog-progress-updates.md', trigger: 'always_on' },
-      { path: 'C:/Users/u/.gemini/config/plugins/orbitx/rules/other.md' },
+    expect(pluginRulesFrom(res, 'zerog')).toEqual([
+      { path: 'C:/Users/u/.gemini/config/plugins/zerog/rules/zerog-progress-updates.md', trigger: 'always_on' },
+      { path: 'C:/Users/u/.gemini/config/plugins/zerog/rules/other.md' },
     ]);
     expect(pluginRulesFrom(res, 'swarm')).toEqual([]);
     expect(pluginRulesFrom(res, 'missing')).toBeNull();
-    expect(pluginRulesFrom({}, 'orbitx')).toBeNull();
+    expect(pluginRulesFrom({}, 'zerog')).toBeNull();
   });
 });

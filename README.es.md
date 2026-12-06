@@ -184,9 +184,9 @@ unzip -q "ZeroG-AGY-Toolkit-$TAG-universal.zip"
 
 Sin `--target`, el instalador explica la situación y se detiene cuando Antigravity solo está en Windows, en lugar de instalar en el sistema de archivos de Linux; cuando está en ambos lados, te pide que elijas.
 
-**Tras la primera instalación, actívalo en Antigravity** (ZeroG nunca cambia los ajustes de Antigravity por ti): Antigravity → **Customizations** (o abre `customization://orbitx`) → activa el plugin **ZeroG-AGY-Toolkit** y su sidecar → abre ZeroG desde el panel auxiliar.
+**Tras la primera instalación, actívalo en Antigravity** (ZeroG nunca cambia los ajustes de Antigravity por ti): Antigravity → **Customizations** (o abre `customization://zerog`) → activa el plugin **ZeroG-AGY-Toolkit** y su sidecar → abre ZeroG desde el panel auxiliar.
 
-**Instalar sobre una versión existente** es una actualización: los ajustes y datos de ZeroG se conservan (en `~/.gemini/antigravity/sidecar_data/orbitx`), las conversaciones y los demás plugins de Antigravity no se tocan, y se guarda una copia de seguridad de la versión sustituida en `~/.orbitx/backups`. Mientras Antigravity se ejecuta, la nueva versión se instala junto a la anterior y solo se reinicia el propio servicio de ZeroG; no hace falta reiniciar Antigravity. Comprueba la instalación con `-Doctor` / `--doctor`; recupera la copia de seguridad más reciente con `-Restore` / `--restore`. Detalles: [docs/INSTALL.md](docs/INSTALL.md).
+**Instalar sobre una versión existente** es una actualización: los ajustes y datos de ZeroG se conservan (en `~/.gemini/antigravity/sidecar_data/zerog`), las conversaciones y los demás plugins de Antigravity no se tocan, y se guarda una copia de seguridad de la versión sustituida en `~/.zerog/backups`. Mientras Antigravity se ejecuta, la nueva versión se instala junto a la anterior y solo se reinicia el propio servicio de ZeroG; no hace falta reiniciar Antigravity. Comprueba la instalación con `-Doctor` / `--doctor`; recupera la copia de seguridad más reciente con `-Restore` / `--restore`. Detalles: [docs/INSTALL.md](docs/INSTALL.md).
 
 ### Actualización y desinstalación
 
@@ -215,7 +215,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 ./uninstall.sh --target windows    # WSL2: quita la copia instalada en el lado de Windows
 ```
 
-La desinstalación mueve la carpeta del plugin a `~/.orbitx/backups` (se recupera con `--restore`), restaura los accesos directos de Antigravity que cambió ZeroG (Windows), elimina el lanzador que creó ZeroG (macOS) y borra los inicios de sesión guardados para el cambio de cuenta con un clic (`zerog-agy:*` en el Administrador de credenciales de Windows). **Nunca toca** las conversaciones de Antigravity, `config.json`, el inicio de sesión del propio Antigravity ni otros plugins. Detalles: [docs/UNINSTALL.md](docs/UNINSTALL.md).
+La desinstalación mueve la carpeta del plugin a `~/.zerog/backups` (se recupera con `--restore`), restaura los accesos directos de Antigravity que cambió ZeroG (Windows), elimina el lanzador que creó ZeroG (macOS) y borra los inicios de sesión guardados para el cambio de cuenta con un clic (`zerog-agy:*` en el Administrador de credenciales de Windows). **Nunca toca** las conversaciones de Antigravity, `config.json`, el inicio de sesión del propio Antigravity ni otros plugins. Detalles: [docs/UNINSTALL.md](docs/UNINSTALL.md).
 
 ## Compatibilidad
 
@@ -245,7 +245,7 @@ Todo está en la página **Ajustes** de ZeroG: se puede buscar en todas las secc
 | Actualizaciones | Automáticas, Estable, 6 horas | Canal (Estable / Beta), intervalo, preguntar antes de descargar, instalar tras la descarga (desactivado), revertir si falla (activado), historial de actualizaciones |
 | Diagnóstico | — | Comprobaciones de conexión, compatibilidad, rendimiento, exportación de diagnóstico (sin conversaciones, prompts, direcciones de correo electrónico ni credenciales) |
 
-Dónde se guarda cada cosa: el plugin en `~/.gemini/config/plugins/orbitx`; los ajustes y datos de ZeroG en `~/.gemini/antigravity/sidecar_data/orbitx`; las copias de seguridad, las descargas de actualizaciones y el estado del modo avanzado en `~/.orbitx`. El ID del plugin sigue siendo `orbitx` (el nombre anterior del proyecto, OrbitX) para que los ajustes y datos ya instalados se conserven.
+Dónde se guarda cada cosa: el plugin en `~/.gemini/config/plugins/zerog`; los ajustes y datos de ZeroG en `~/.gemini/antigravity/sidecar_data/zerog`; las copias de seguridad, las descargas de actualizaciones y el estado del modo avanzado en `~/.zerog`.
 
 ## Arquitectura
 
@@ -256,7 +256,7 @@ flowchart LR
     WIN["Ventana de Antigravity"]
     SC["Host de Sidecar"]
   end
-  subgraph Z["Plugin de ZeroG (orbitx)"]
+  subgraph Z["Plugin de ZeroG (zerog)"]
     BOOT["Cargador de arranque<br>sidecars/hub/main.mjs"]
     APP["Versión activa<br>app/{versión}/server.mjs"]
     UI["Panel de ZeroG<br>React 19"]
@@ -301,9 +301,6 @@ No. Sin telemetría, sin servidores. Las únicas solicitudes de red son las comp
 
 **¿Modifica Antigravity?**
 Nunca cambia la carpeta de instalación de Antigravity, `config.json`, las conversaciones ni el inicio de sesión. Los componentes de ventana solo se añaden a la página en modo avanzado y desaparecen al desactivarlos.
-
-**¿Por qué la carpeta del plugin se llama `orbitx`?**
-Es el ID del plugin heredado del nombre anterior del proyecto, OrbitX. Mantenerlo permite que quienes ya lo tenían instalado conserven sus ajustes y datos.
 
 **¿Una actualización reinicia Antigravity?**
 No. ZeroG pide a Antigravity que reinicie solo el sidecar de ZeroG; la ventana de Antigravity y los agentes en ejecución no se ven afectados.

@@ -1,7 +1,7 @@
 /**
  * The code ZeroG runs inside Antigravity's window.
  *
- * It is injected into an isolated JavaScript world named "orbitx": it shares
+ * It is injected into an isolated JavaScript world named "zerog": it shares
  * the DOM with Antigravity but none of its globals, so the host's scripts can
  * neither see nor break it, and it cannot touch theirs. Everything it changes
  * is recorded and put back by `dispose()`.
@@ -56,8 +56,8 @@ export interface NativeRuntimeApi {
 }
 
 export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
-  const g = globalThis as unknown as { __orbitxNative?: NativeRuntimeApi };
-  const existing = g.__orbitxNative;
+  const g = globalThis as unknown as { __zerogNative?: NativeRuntimeApi };
+  const existing = g.__zerogNative;
   if (existing && existing.version === initial.version) {
     existing.configure(initial);
     return existing.stats();
@@ -71,7 +71,7 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
   const FORM_FIELDS = ['[contenteditable]:not([contenteditable="false"])', 'textarea', 'input', 'select'];
   const CONTENT = [
     '[translate="no"]',
-    '[data-orbitx-keep]',
+    '[data-zerog-keep]',
     'pre',
     'code',
     'kbd',
@@ -482,12 +482,12 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
     },
     dispose() {
       stop();
-      if (g.__orbitxNative === api) delete g.__orbitxNative;
+      if (g.__zerogNative === api) delete g.__zerogNative;
     },
     stats: syncStats,
     misses: () => [...missSet],
   };
-  g.__orbitxNative = api;
+  g.__zerogNative = api;
   load(initial);
   start();
   return syncStats();

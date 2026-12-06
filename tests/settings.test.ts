@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, SettingsStore } from '../src/server/store/settings';
 
-const dir = () => mkdtempSync(join(tmpdir(), 'orbitx-settings-'));
+const dir = () => mkdtempSync(join(tmpdir(), 'zerog-settings-'));
 
 describe('SettingsStore', () => {
   it('defaults to Simplified Chinese, system theme and no prices', async () => {

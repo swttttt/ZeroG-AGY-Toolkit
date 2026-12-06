@@ -53,8 +53,8 @@ export async function bootSidecar(sidecarDir, { timeoutMs = 8000, entry = 'main.
       USERPROFILE: appData,
       APPDATA: join(appData, 'Roaming'),
       // A throw-away profile: no enhanced-mode shortcuts are set up from here.
-      ORBITX_NATIVE_AUTO_SHORTCUTS: '0',
-      ORBITX_NATIVE_STATE_DIR: join(appData, 'native'),
+      ZEROG_NATIVE_AUTO_SHORTCUTS: '0',
+      ZEROG_NATIVE_STATE_DIR: join(appData, 'native'),
       ...extraEnv,
     },
   });

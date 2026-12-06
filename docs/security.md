@@ -38,7 +38,7 @@
 | 调用 | 方式 |
 |---|---|
 | `git`（项目页、工作区） | `execFile` + 参数数组；`-c core.fsmonitor=false -c diff.external= --no-pager`；`GIT_TERMINAL_PROMPT=0`；超时 |
-| PowerShell（快捷方式、重启、账号切换） | `spawn` + 参数数组，脚本用 `-EncodedCommand` 传入；**所有输入走环境变量 `ORBITX_PS_INPUT` 里的 JSON**，不拼进脚本文字 |
+| PowerShell（快捷方式、重启、账号切换） | `spawn` + 参数数组，脚本用 `-EncodedCommand` 传入；**所有输入走环境变量 `ZEROG_PS_INPUT` 里的 JSON**，不拼进脚本文字 |
 | 分离运行的脚本（重启、切换账号） | 脚本写到 ZeroG 状态目录，经 Explorer 启动；参数值拒绝引号、换行和**结尾反斜杠**（结尾反斜杠会转义右引号，本次审计新增） |
 | `cmdkey.exe`（卸载时清理保存的登录） | `execFile` + 参数数组；目标名只取严格匹配 `zerog-agy:acct:<12 位十六进制>` / `zerog-agy:backup` 的条目 |
 | `explorer.exe` | 参数数组，只打开 ZeroG 自己写的 `.lnk` |
@@ -69,7 +69,7 @@
 - 多设备汇总（默认关闭）：只写用户选定文件夹下 `ZeroG-usage/<随机设备号>.json` 这一个文件（原子写入），内容见 README；设备号是随机生成的，和电脑无关。读其他设备的文件时逐个校验（格式、版本、≤ 64 MB、文件名和设备号一致、数字范围），不合格只跳过并在设置里标出，不影响本机数据；同一会话在本机已有时不重复计入。删除只删本机自己那一个文件，从不碰其他设备的文件。共享文件夹必须是已存在、可写的绝对路径。
 - 联网：汇率（见下）和应用内更新（见第 8 节），没有别的。汇率：用户点「立即获取」或打开每天自动更新（默认关闭）时，服务端请求 `https://api.frankfurter.dev/v1/latest?base=USD&symbols=<币种代码>`，10 秒超时；回复按结构校验（基准币必须是 USD、日期格式、汇率为正且 ≤ 10⁶），不合格就整次作废、原汇率不动（有测试）。请求里没有用量、账号或设备信息。
 
-- 智能体规则（默认关闭）：只写 ZeroG 插件自己目录下的 `rules/zerog-progress-updates.md`、`rules/zerog-efficient-io.md`（原子写入）。插件目录只在 Antigravity 启动的那个 sidecar 里、且 `~/.gemini/config/plugins/<目录>/plugin.json` 的 name 是 `orbitx` 时才认；开发版和独立运行的服务从不写。文件头带 `zerog: <规则>` 标记，只改写或删除带标记的文件；同名的其他文件保持原样并在设置里提示。规则文字固定在代码里，不含任何用户数据，并写明不替代、不跳过 Antigravity 的任何审批。
+- 智能体规则（默认关闭）：只写 ZeroG 插件自己目录下的 `rules/zerog-progress-updates.md`、`rules/zerog-efficient-io.md`（原子写入）。插件目录只在 Antigravity 启动的那个 sidecar 里、且 `~/.gemini/config/plugins/<目录>/plugin.json` 的 name 是 `zerog` 时才认；开发版和独立运行的服务从不写。文件头带 `zerog: <规则>` 标记，只改写或删除带标记的文件；同名的其他文件保持原样并在设置里提示。规则文字固定在代码里，不含任何用户数据，并写明不替代、不跳过 Antigravity 的任何审批。
 
 ## 6. 第三方依赖
 
@@ -93,12 +93,12 @@
 | 频率 | 启动约 90 秒后，再按间隔（默认 6 小时）；ETag 缓存；失败指数退避（5 分钟起、最长 6 小时）；遵守 GitHub 限流的重置时间 | `manager.ts` |
 | 请求内容 | 只有 GitHub 公开接口需要的请求头（`User-Agent: ZeroG-AGY-Toolkit-Updater`、`Accept`、`If-None-Match`）；不带账号、设备、用量 | `github.ts` |
 | 版本 | SemVer 2.0 比较；只装更新的版本（防降级）；稳定版渠道不收预发布版；包内清单的版本必须等于发布版本 | `semver.ts`、`select.ts`、`package.ts` |
-| 完整性 | `SHA256SUMS.txt` 校验压缩包；构建里有公钥时，`SHA256SUMS.txt.sig`（Ed25519）必须验证通过，缺失或不符都拒绝；包内每个文件再对照 `orbitx-manifest.json` 的 SHA-256 | `verify.ts`、`package.ts` |
+| 完整性 | `SHA256SUMS.txt` 校验压缩包；构建里有公钥时，`SHA256SUMS.txt.sig`（Ed25519）必须验证通过，缺失或不符都拒绝；包内每个文件再对照 `zerog-manifest.json` 的 SHA-256 | `verify.ts`、`package.ts` |
 | 解压 | 自己的严格 ZIP 读取器：拒绝绝对路径、`..`、反斜杠、盘符、符号链接、重复文件名、加密条目、超大或压缩比异常的条目（压缩炸弹），总量有上限 | `zip.ts`（有测试） |
-| 写入 | 新版本写到独立目录 `sidecars/hub/app/<版本>/`，不覆盖正在运行的版本；版本指针 `active.json` 原子写入；更新前完整备份插件目录和数据目录到 `~/.orbitx/backups` | `apply.ts`、`slots.ts` |
+| 写入 | 新版本写到独立目录 `sidecars/hub/app/<版本>/`，不覆盖正在运行的版本；版本指针 `active.json` 原子写入；更新前完整备份插件目录和数据目录到 `~/.zerog/backups` | `apply.ts`、`slots.ts` |
 | 失败恢复 | 写入后逐文件复核；新版本加载失败当场退回；启动后崩溃给两次机会再退回；自检（面板和接口）失败自动回滚并恢复数据备份；回滚过的版本不再自动安装 | `main.mjs` 引导、`manager.ts` |
 | 执行 | 不执行包里的任何脚本；只请 Antigravity 重启 ZeroG 自己的 sidecar（`ManageSidecar` / `SIDECAR_ACTION_RESTART`，带宿主下发的 CSRF 令牌）；从不结束 Antigravity 或智能体 | `src/platform/adapter.ts` |
-| 临时文件 | 下载放在 `~/.orbitx/updates/<版本>/`，校验失败、安装完成或取消时删除 | `manager.ts` |
+| 临时文件 | 下载放在 `~/.zerog/updates/<版本>/`，校验失败、安装完成或取消时删除 | `manager.ts` |
 | 日志 | 更新日志同样经过脱敏；更新历史只在本机 | `logger.ts`、`history.ts` |
 
 发布侧（`.github/workflows/release.yml`）：只有 `v*` 标签触发；标签必须等于 `package.json` 版本、提交必须在 `main` 上、`package.json` 里的仓库必须是正在发布的仓库；三个系统上跑完全部测试后才打包；同名发布已存在时拒绝覆盖；发布后重新下载并核对 SHA-256。普通提交不会产生发布，也就不会通知任何用户。

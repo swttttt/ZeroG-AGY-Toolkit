@@ -184,9 +184,9 @@ unzip -q "ZeroG-AGY-Toolkit-$TAG-universal.zip"
 
 Nếu không có `--target`, khi Antigravity chỉ có trên Windows, trình cài đặt sẽ giải thích rồi dừng lại thay vì cài vào hệ thống tệp Linux; khi Antigravity có ở cả hai phía, nó sẽ yêu cầu bạn chọn.
 
-**Sau lần cài đặt đầu tiên, hãy bật plugin trong Antigravity** (ZeroG không bao giờ tự thay đổi cài đặt của Antigravity thay bạn): Antigravity → **Customizations** (hoặc mở `customization://orbitx`) → bật plugin **ZeroG-AGY-Toolkit** và sidecar của nó → mở ZeroG từ ngăn phụ.
+**Sau lần cài đặt đầu tiên, hãy bật plugin trong Antigravity** (ZeroG không bao giờ tự thay đổi cài đặt của Antigravity thay bạn): Antigravity → **Customizations** (hoặc mở `customization://zerog`) → bật plugin **ZeroG-AGY-Toolkit** và sidecar của nó → mở ZeroG từ ngăn phụ.
 
-**Cài đè lên phiên bản hiện có** chính là cập nhật: cài đặt và bản ghi của ZeroG được giữ lại (trong `~/.gemini/antigravity/sidecar_data/orbitx`), các cuộc trò chuyện của Antigravity và các plugin khác không bị động đến, và phiên bản bị thay thế được sao lưu vào `~/.orbitx/backups`. Khi Antigravity đang chạy, phiên bản mới được cài bên cạnh phiên bản cũ và chỉ dịch vụ riêng của ZeroG khởi động lại — không cần khởi động lại Antigravity. Kiểm tra bản cài đặt bằng `-Doctor` / `--doctor`; khôi phục bản sao lưu mới nhất bằng `-Restore` / `--restore`. Chi tiết: [docs/INSTALL.md](docs/INSTALL.md).
+**Cài đè lên phiên bản hiện có** chính là cập nhật: cài đặt và bản ghi của ZeroG được giữ lại (trong `~/.gemini/antigravity/sidecar_data/zerog`), các cuộc trò chuyện của Antigravity và các plugin khác không bị động đến, và phiên bản bị thay thế được sao lưu vào `~/.zerog/backups`. Khi Antigravity đang chạy, phiên bản mới được cài bên cạnh phiên bản cũ và chỉ dịch vụ riêng của ZeroG khởi động lại — không cần khởi động lại Antigravity. Kiểm tra bản cài đặt bằng `-Doctor` / `--doctor`; khôi phục bản sao lưu mới nhất bằng `-Restore` / `--restore`. Chi tiết: [docs/INSTALL.md](docs/INSTALL.md).
 
 ### Cập nhật và gỡ cài đặt
 
@@ -215,7 +215,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 ./uninstall.sh --target windows    # WSL2: gỡ bản đã cài ở phía Windows
 ```
 
-Gỡ cài đặt sẽ chuyển thư mục plugin vào `~/.orbitx/backups` (khôi phục bằng `--restore`), khôi phục các lối tắt Antigravity mà ZeroG đã thay đổi (Windows), xóa trình khởi chạy do ZeroG tạo (macOS) và xóa thông tin đăng nhập đã lưu cho tính năng chuyển đổi một chạm (`zerog-agy:*` trong Windows Credential Manager). Nó **không bao giờ động đến** các cuộc trò chuyện của Antigravity, `config.json`, thông tin đăng nhập của chính Antigravity hay các plugin khác. Chi tiết: [docs/UNINSTALL.md](docs/UNINSTALL.md).
+Gỡ cài đặt sẽ chuyển thư mục plugin vào `~/.zerog/backups` (khôi phục bằng `--restore`), khôi phục các lối tắt Antigravity mà ZeroG đã thay đổi (Windows), xóa trình khởi chạy do ZeroG tạo (macOS) và xóa thông tin đăng nhập đã lưu cho tính năng chuyển đổi một chạm (`zerog-agy:*` trong Windows Credential Manager). Nó **không bao giờ động đến** các cuộc trò chuyện của Antigravity, `config.json`, thông tin đăng nhập của chính Antigravity hay các plugin khác. Chi tiết: [docs/UNINSTALL.md](docs/UNINSTALL.md).
 
 ## Tương thích
 
@@ -245,7 +245,7 @@ Mọi thứ nằm trên trang **Cài đặt** của ZeroG: tìm kiếm được 
 | Cập nhật | Tự động, Ổn định, 6 giờ | Kênh (Ổn định / Beta), khoảng thời gian kiểm tra, hỏi trước khi tải xuống, cài đặt sau khi tải xuống (tắt), hoàn nguyên khi thất bại (bật), lịch sử cập nhật |
 | Chẩn đoán | — | Kiểm tra kết nối, tương thích, hiệu năng, xuất chẩn đoán (không có cuộc trò chuyện, prompt, địa chỉ e-mail hay thông tin xác thực) |
 
-Vị trí lưu trữ: plugin ở `~/.gemini/config/plugins/orbitx`; cài đặt và bản ghi của ZeroG ở `~/.gemini/antigravity/sidecar_data/orbitx`; bản sao lưu, tệp cập nhật đã tải và trạng thái chế độ nâng cao ở `~/.orbitx`. ID plugin vẫn là `orbitx` (tên cũ của dự án, OrbitX) để cài đặt và dữ liệu của các bản đã cài được giữ nguyên.
+Vị trí lưu trữ: plugin ở `~/.gemini/config/plugins/zerog`; cài đặt và bản ghi của ZeroG ở `~/.gemini/antigravity/sidecar_data/zerog`; bản sao lưu, tệp cập nhật đã tải và trạng thái chế độ nâng cao ở `~/.zerog`.
 
 ## Kiến trúc
 
@@ -256,7 +256,7 @@ flowchart LR
     WIN["Cửa sổ Antigravity"]
     SC["Host sidecar"]
   end
-  subgraph Z["Plugin ZeroG (orbitx)"]
+  subgraph Z["Plugin ZeroG (zerog)"]
     BOOT["Trình nạp khởi động<br>sidecars/hub/main.mjs"]
     APP["Phiên bản đang hoạt động<br>app/{version}/server.mjs"]
     UI["Bảng ZeroG<br>React 19"]
@@ -301,9 +301,6 @@ Không. Không telemetry, không máy chủ. Các yêu cầu mạng duy nhất l
 
 **ZeroG có sửa đổi Antigravity không?**
 ZeroG không bao giờ thay đổi thư mục cài đặt của Antigravity, `config.json`, các cuộc trò chuyện hay thông tin đăng nhập. Các thành phần trong cửa sổ chỉ được thêm vào trang ở chế độ nâng cao và biến mất khi bị tắt.
-
-**Vì sao thư mục plugin lại tên là `orbitx`?**
-Đó là ID plugin từ tên cũ của dự án, OrbitX. Giữ nguyên ID này giúp người dùng đã cài đặt mang theo được cài đặt và dữ liệu của mình.
 
 **Cập nhật có khởi động lại Antigravity không?**
 Không. ZeroG chỉ yêu cầu Antigravity khởi động lại sidecar riêng của ZeroG; cửa sổ Antigravity và các agent đang chạy không bị ảnh hưởng.

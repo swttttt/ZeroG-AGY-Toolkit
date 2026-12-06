@@ -184,9 +184,9 @@ unzip -q "ZeroG-AGY-Toolkit-$TAG-universal.zip"
 
 不带 `--target` 时，安装器发现 Antigravity 只在 Windows 上会说明原因并停止，不会装进 Linux 文件系统；两侧都有时请你选择。
 
-**首次安装后在 Antigravity 里启用**（ZeroG 不会替你改 Antigravity 的设置）：打开 Antigravity → **Customizations**（或打开 `customization://orbitx`）→ 开启 **ZeroG-AGY-Toolkit** 插件及其 Sidecar → 在辅助面板里打开 ZeroG。
+**首次安装后在 Antigravity 里启用**（ZeroG 不会替你改 Antigravity 的设置）：打开 Antigravity → **Customizations**（或打开 `customization://zerog`）→ 开启 **ZeroG-AGY-Toolkit** 插件及其 Sidecar → 在辅助面板里打开 ZeroG。
 
-**覆盖安装**：再次运行安装器即为更新——ZeroG 的设置和记录保留（在 `~/.gemini/antigravity/sidecar_data/orbitx`）、Antigravity 的会话和其他插件不受影响、被替换的版本备份到 `~/.orbitx/backups`；Antigravity 正在运行时，新版本装在旧版本旁边，只重启 ZeroG 自己的服务，不需要重启 Antigravity。用 `-Doctor` / `--doctor` 验证安装，用 `-Restore` / `--restore` 恢复最近的备份。详见 [docs/INSTALL.md](docs/INSTALL.md)。
+**覆盖安装**：再次运行安装器即为更新——ZeroG 的设置和记录保留（在 `~/.gemini/antigravity/sidecar_data/zerog`）、Antigravity 的会话和其他插件不受影响、被替换的版本备份到 `~/.zerog/backups`；Antigravity 正在运行时，新版本装在旧版本旁边，只重启 ZeroG 自己的服务，不需要重启 Antigravity。用 `-Doctor` / `--doctor` 验证安装，用 `-Restore` / `--restore` 恢复最近的备份。详见 [docs/INSTALL.md](docs/INSTALL.md)。
 
 ### 更新与卸载
 
@@ -215,7 +215,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 ./uninstall.sh --target windows    # WSL2：卸载装在 Windows 一侧的 ZeroG
 ```
 
-卸载会把插件目录移到 `~/.orbitx/backups`（可用 `--restore` 恢复）、恢复 ZeroG 改过的 Antigravity 快捷方式（Windows）、删除 ZeroG 创建的启动器（macOS）、删除一键切换保存的登录（Windows 凭据管理器里的 `zerog-agy:*`）。**不会触碰** Antigravity 的会话、`config.json`、它自己的登录或其他插件。详见 [docs/UNINSTALL.md](docs/UNINSTALL.md)。
+卸载会把插件目录移到 `~/.zerog/backups`（可用 `--restore` 恢复）、恢复 ZeroG 改过的 Antigravity 快捷方式（Windows）、删除 ZeroG 创建的启动器（macOS）、删除一键切换保存的登录（Windows 凭据管理器里的 `zerog-agy:*`）。**不会触碰** Antigravity 的会话、`config.json`、它自己的登录或其他插件。详见 [docs/UNINSTALL.md](docs/UNINSTALL.md)。
 
 ## 系统兼容性
 
@@ -245,7 +245,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 | 更新 | 自动检查、稳定版、6 小时 | 渠道（稳定版 / 测试版）、间隔、下载前提醒、下载后自动安装（关闭）、失败自动回滚（开启）、更新历史 |
 | 诊断 | — | 连接检查、兼容性、性能、导出诊断包（不含对话、提示词、邮箱和凭据） |
 
-数据位置：插件 `~/.gemini/config/plugins/orbitx`；ZeroG 的设置与记录 `~/.gemini/antigravity/sidecar_data/orbitx`；备份、更新下载与增强模式状态 `~/.orbitx`。插件 ID 仍为 `orbitx`（项目原名 OrbitX），以保证已安装的设置与数据不受影响。
+数据位置：插件 `~/.gemini/config/plugins/zerog`；ZeroG 的设置与记录 `~/.gemini/antigravity/sidecar_data/zerog`；备份、更新下载与增强模式状态 `~/.zerog`。
 
 ## 技术架构
 
@@ -256,7 +256,7 @@ flowchart LR
     WIN["Antigravity 窗口"]
     SC["Sidecar 宿主"]
   end
-  subgraph Z["ZeroG 插件 (orbitx)"]
+  subgraph Z["ZeroG 插件 (zerog)"]
     BOOT["引导程序<br>sidecars/hub/main.mjs"]
     APP["当前版本<br>app/{版本}/server.mjs"]
     UI["ZeroG 面板<br>React 19"]
@@ -301,9 +301,6 @@ flowchart LR
 
 **会修改 Antigravity 吗？**
 不修改它的安装目录、`config.json`、会话或登录。窗口组件只在增强模式下注入页面，关掉即还原。
-
-**为什么插件目录叫 `orbitx`？**
-那是项目原名 OrbitX 留下的插件 ID。保持不变，已安装用户的设置和数据才能无缝延续。
 
 **更新时需要重启 Antigravity 吗？**
 不需要。ZeroG 只请 Antigravity 重启 ZeroG 自己的 Sidecar；Antigravity 窗口和正在运行的 Agent 不受影响。

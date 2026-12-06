@@ -1,12 +1,12 @@
-// Production build → dist/orbitx, a self-contained Antigravity plugin folder
+// Production build → dist/zerog, a self-contained Antigravity plugin folder
 // with no node_modules, plus dist/installer/zerog-install.mjs.
 //
-//   dist/orbitx/
+//   dist/zerog/
 //     plugin.json · assets/ · README.md · CHANGELOG.md · LICENSE
 //     sidecars/hub/sidecar.json
 //     sidecars/hub/main.mjs              boot loader: picks the version slot
 //     sidecars/hub/app/<version>/        this version: server.mjs + ui/
-//     orbitx-manifest.json               SHA-256 of every file (layout 2)
+//     zerog-manifest.json               SHA-256 of every file (layout 2)
 //
 // The version slot lets an installed copy update itself in place: a new
 // version is written next to the running one and switched to atomically.
@@ -40,7 +40,7 @@ plugin.version = version;
 await writeFile(join(out, 'plugin.json'), `${JSON.stringify(plugin, null, 2)}\n`);
 
 const sidecar = JSON.parse(await readFile(join(root, 'plugin', 'sidecars', SIDECAR_ID, 'sidecar.json'), 'utf8'));
-sidecar.env = { ...sidecar.env, ORBITX_VERSION: version };
+sidecar.env = { ...sidecar.env, ZEROG_VERSION: version };
 await writeFile(join(sidecarDir, 'sidecar.json'), `${JSON.stringify(sidecar, null, 2)}\n`);
 
 await cp(join(root, 'plugin', 'assets'), join(out, 'assets'), { recursive: true });
@@ -66,7 +66,7 @@ for (const file of files) {
   bytes += (await stat(file)).size;
   entries[relative(out, file).split(sep).join('/')] = createHash('sha256').update(data).digest('hex');
 }
-await writeFile(join(out, 'orbitx-manifest.json'), `${JSON.stringify({ name: 'orbitx', version, layout: 2, builtAt: new Date().toISOString(), files: entries }, null, 2)}\n`);
+await writeFile(join(out, 'zerog-manifest.json'), `${JSON.stringify({ name: 'zerog', version, layout: 2, builtAt: new Date().toISOString(), files: entries }, null, 2)}\n`);
 
 // 6. Installer
 await mkdir(join(root, 'dist', 'installer'), { recursive: true });

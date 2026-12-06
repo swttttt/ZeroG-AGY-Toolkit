@@ -12,7 +12,7 @@ Official source: **https://github.com/swttttt/ZeroG-AGY-Toolkit** — releases o
 4. Use only the package's own installer (`install.ps1` on Windows, `install.sh` on macOS, Linux and WSL). Do not copy files into Antigravity's folders by hand.
 5. Do not close, kill or restart Antigravity, its language server or any running agent. The installer restarts only the ZeroG service, through Antigravity. If something needs a restart of Antigravity, tell the person at the end and let them do it.
 6. Do not edit Antigravity's `config.json`, its install folder, its conversations (`~/.gemini/antigravity/brain`, `conversations`), its sign-in, or other plugins.
-7. Do not delete `~/.orbitx` or `~/.gemini/antigravity/sidecar_data/orbitx`: they hold ZeroG's backups, settings and records.
+7. Do not delete `~/.zerog` or `~/.gemini/antigravity/sidecar_data/zerog`: they hold ZeroG's backups, settings and records.
 8. Do not use administrator / root rights. Nothing here needs them.
 9. Do not change system settings (execution policy, PATH, shell profiles). On Windows, `-ExecutionPolicy Bypass` on the one `powershell` command line is enough.
 10. Do not print, copy or upload tokens, sign-in data or files from `~/.gemini`.
@@ -41,7 +41,7 @@ Read the project's README and this page. If the person asked for a specific vers
 
 ### 3. Check what is installed now
 
-If `~/.gemini/config/plugins/orbitx` exists, note its version (in `orbitx-manifest.json`, field `version`). Running the installer over it is an update; settings, records and conversations are kept. If the folder exists but is not ZeroG, the installer refuses to touch it — report that and stop.
+If `~/.gemini/config/plugins/zerog` exists, note its version (in `zerog-manifest.json`, field `version`). Running the installer over it is an update; settings, records and conversations are kept. If the folder exists but is not ZeroG, the installer refuses to touch it — report that and stop.
 
 ### 4. Download and verify the latest release
 
@@ -108,15 +108,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$pkg\install.ps1" -Doctor
 "./ZeroG-AGY-Toolkit-$TAG/install.sh" --doctor
 ```
 
-Expected: `Installed <version>`, and once Antigravity has started the service, `Service` reports it. `orbitx-manifest.json` in the plugin folder carries the new version.
+Expected: `Installed <version>`, and once Antigravity has started the service, `Service` reports it. `zerog-manifest.json` in the plugin folder carries the new version.
 
 ### 7. Report and hand over
 
 Tell the person:
 
-- the version installed and the version it replaced (if any), and where the backup is (`~/.orbitx/backups`);
+- the version installed and the version it replaced (if any), and where the backup is (`~/.zerog/backups`);
 - the doctor result;
-- on a **first install**, the step only they can do: Antigravity → **Customizations** (or `customization://orbitx`) → turn on the **ZeroG-AGY-Toolkit** plugin and its sidecar → open ZeroG from the auxiliary pane;
+- on a **first install**, the step only they can do: Antigravity → **Customizations** (or `customization://zerog`) → turn on the **ZeroG-AGY-Toolkit** plugin and its sidecar → open ZeroG from the auxiliary pane;
 - if the installer said the new version starts "the next time Antigravity starts the service", that restarting the ZeroG sidecar in Customizations (or restarting Antigravity when convenient) finishes the update.
 
 Delete the downloaded files in the temporary folder afterwards if the person wants.

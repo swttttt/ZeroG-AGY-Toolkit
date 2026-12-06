@@ -71,10 +71,10 @@ export function isOwnRule(content: string, id: AgentRuleId): boolean {
  * The folder of the installed ZeroG plugin, or null. Only the sidecar Antigravity
  * started from ~/.gemini/config/plugins/<dir> qualifies, and only when that folder's
  * plugin.json is ZeroG's: a dev or standalone server never writes into the real
- * plugin folder. ORBITX_PLUGIN_DIR overrides this for tests.
+ * plugin folder. ZEROG_PLUGIN_DIR overrides this for tests.
  */
 export function resolvePluginDir(opts: { mainUrl: string; configDir: string; sidecar: boolean; env?: NodeJS.ProcessEnv }): string | null {
-  const override = opts.env?.ORBITX_PLUGIN_DIR;
+  const override = opts.env?.ZEROG_PLUGIN_DIR;
   if (override) return resolve(override);
   if (!opts.sidecar) return null;
   const dir = resolve(dirname(fileURLToPath(opts.mainUrl)), '..', '..');
@@ -82,7 +82,7 @@ export function resolvePluginDir(opts: { mainUrl: string; configDir: string; sid
   if (!same(dirname(dir), resolve(opts.configDir, 'plugins'))) return null;
   try {
     const manifest = JSON.parse(readFileSync(join(dir, 'plugin.json'), 'utf8')) as { name?: unknown };
-    return manifest.name === 'orbitx' ? dir : null;
+    return manifest.name === 'zerog' ? dir : null;
   } catch {
     return null;
   }
