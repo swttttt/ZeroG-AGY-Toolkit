@@ -35,6 +35,14 @@ try {
   const assets = [...html.matchAll(/(?:src|href)="\.?\/?(assets\/[^"]+)"/g)].map((m) => m[1]);
   check('index references bundled assets', assets.length >= 2, html);
   for (const a of assets) check(`asset ${a}`, (await fetch(`${base}/${a}`)).status === 200);
+  // Antigravity's gateway turns away any request of the page that carries an Origin header (vite.config.ts).
+  check('UI loads without CORS requests (no module script, crossorigin or modulepreload)', !/type="module"|crossorigin|modulepreload/.test(html), html);
+  const script = assets.find((a) => a.endsWith('.js'));
+  const code = script ? await fetch(`${base}/${script}`).then((r) => r.text()) : '';
+  check('UI script is a classic script that imports nothing', /^\(function\(\)\{/.test(code) && !/\bimport\(|\bimport\.meta\b/.test(code), code.slice(0, 120));
+  const en = await fetch(`${base}/locales/en.json`);
+  const enMessages = en.status === 200 ? await en.json() : null;
+  check('UI languages are JSON files next to the page', en.headers.get('content-type')?.startsWith('application/json') && typeof enMessages?.common?.refresh === 'string', `${en.status}`);
 
   check('API refuses requests without the token', (await fetch(`${base}/api/meta`)).status === 401);
   const h = { 'X-Sidecar-Token': token };

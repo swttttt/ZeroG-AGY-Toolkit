@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { LOCALES, type Locale } from '../../../src/shared/api';
+import { request } from '../lib/api';
 import { zhCN } from './locales/zh-CN';
 
 /** Same shape as the base dictionary, any string values. */
@@ -31,20 +32,12 @@ export const LOCALE_NAMES: Record<Locale, string> = {
   tr: 'Türkçe',
 };
 
-const loaders: Record<Exclude<Locale, 'zh-CN'>, () => Promise<{ messages: Messages }>> = {
-  'zh-TW': () => import('./locales/zh-TW'),
-  en: () => import('./locales/en'),
-  ja: () => import('./locales/ja'),
-  ko: () => import('./locales/ko'),
-  es: () => import('./locales/es'),
-  fr: () => import('./locales/fr'),
-  de: () => import('./locales/de'),
-  'pt-BR': () => import('./locales/pt-BR'),
-  ru: () => import('./locales/ru'),
-  it: () => import('./locales/it'),
-  vi: () => import('./locales/vi'),
-  tr: () => import('./locales/tr'),
-};
+/**
+ * The other languages are JSON files next to the page (locales/<locale>.json,
+ * written from ./locales by vite.config.ts), fetched like the API: an import()
+ * would be turned away by Antigravity's gateway (see vite.config.ts).
+ */
+const loadLocale = (locale: Exclude<Locale, 'zh-CN'>): Promise<Messages> => request<Messages>(`./locales/${locale}.json`);
 
 const cache = new Map<Locale, Messages>([['zh-CN', zhCN]]);
 
@@ -130,10 +123,10 @@ export function I18nProvider({ locale, children }: { locale: Locale; children: R
     if (cached) {
       setDict({ locale, messages: cached });
     } else if (locale !== 'zh-CN') {
-      loaders[locale]()
-        .then((mod) => {
-          cache.set(locale, mod.messages);
-          if (!cancelled) setDict({ locale, messages: mod.messages });
+      loadLocale(locale)
+        .then((messages) => {
+          cache.set(locale, messages);
+          if (!cancelled) setDict({ locale, messages });
         })
         .catch(() => {
           if (!cancelled) setDict({ locale: DEFAULT_LOCALE, messages: zhCN });

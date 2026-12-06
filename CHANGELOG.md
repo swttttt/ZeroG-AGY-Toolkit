@@ -4,6 +4,9 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **The ZeroG panel shows again instead of staying black.** Antigravity now serves a plugin's panel through a gateway in front of its service. The gateway trades the panel's token for a cookie, and Antigravity sends that cookie only with requests that carry no Origin header. A module script, a `crossorigin` stylesheet and a language loaded with `import()` all carry one, so the panel's script and styles were turned away (401) and it stayed black. The panel is now one classic script and a plain stylesheet, and the languages other than Simplified Chinese are JSON files next to it, fetched when you switch to one. The smoke test fails if the panel would load anything with an Origin header again.
+
 ## [0.4.2] — 2026-12-07 · An earlier install is stopped without reinstalling
 
 ### Fixed
