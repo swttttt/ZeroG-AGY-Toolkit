@@ -44,6 +44,29 @@ Alle Screenshots zeigen das echte ZeroG mit echten Antigravity-Daten; Konten, Pr
 | ![Projekte](screenshots/en/projects.png)<br>**Projekte**: Konversationen, Tokens, Zeitleiste der Git-Commits | ![Prompts](screenshots/en/prompts.png)<br>**Prompts**: Szenario-Vorlagen und Prompt-Verlauf |
 | ![Darstellung](screenshots/en/appearance.png)<br>**Darstellung**: Design, Animationen, Dichte, Sprache | ![Native Oberfläche](screenshots/en/native-ui.png)<br>**Native Oberfläche**: Komponenten im Fenster von Antigravity |
 
+## Zero-G-Effekte
+
+Gut auszusehen ist nur ein Nebeneffekt: Jedes Licht behält den Agenten für Sie im Blick. Kein Zurückwechseln ins Protokoll – ein Blick auf das Eingabefeld und die Seitenleiste zeigt, was er gerade tut und ob er auf Sie wartet.
+
+![Während der Agent arbeitet, läuft ein Komet um das Eingabefeld und seine Zeile in der Seitenleiste, die Kugel unter dem Eingabefeld wechselt mit jedem Schritt die Form, und alles wird bernsteinfarben, wenn er auf eine Freigabe wartet](assets/showcase/en/running.gif)
+
+- **Kometenlicht**: Während der Agent arbeitet, läuft ein Komet am Rand des Eingabefelds entlang, und die Zeile der Unterhaltung in der Seitenleiste leuchtet mit – samt Laufzeit und Planfortschritt. Das Licht bleibt auf dem Rand und knapp außerhalb, nie über dem, was Sie tippen.
+- **Bernstein heißt: Sie sind dran**: Hält der Agent an einem Schritt, der Ihre Freigabe braucht, werden Licht und Timer bernsteinfarben, und der Rand atmet langsam. Laufen mehrere Unterhaltungen, sehen Sie sofort, welche auf Sie wartet.
+- **Phasenkugel**: Neun Partikel unter dem Eingabefeld, die für jede Art von Schritt eine andere Form annehmen; daneben steht die Datei, die gerade gelesen, oder der Befehl, der gerade ausgeführt wird.
+
+<p align="center">
+  <img src="assets/showcase/en/phase-orb.gif" width="600" alt="Die neun Formen der Phasenkugel: Denken, Lesen, Suchen, Bearbeiten, Befehl ausführen, Browsen, MCP aufrufen, Plan aktualisieren, Warten auf Sie">
+</p>
+<p align="center"><sub>Die neun Formen in 6-facher Größe; die kleine Kugel darunter zeigt die echte Größe unter dem Eingabefeld (16 px).</sub></p>
+
+| ![Fünf Paletten](assets/showcase/en/palettes.gif) | ![Kontingent-Halo](assets/showcase/en/quota-halo.gif) |
+|---|---|
+| **Fünf Paletten, drei Stärken**: Orbit, Morgenrot, Lagune, Tusche oder die Themenfarbe von Antigravity; Leicht, Standard oder Kräftig, mit 50–200 % Tempo. | **Kontingent-Halo**: Die feine Linie am Eingabefeld zeigt, was vom Kontingent des gewählten Modells übrig ist (während der Agent arbeitet, überlässt sie den Rand dem Kometen). Sie schrumpft von der Mitte oben zu beiden Seiten, wird unter der Hälfte warm und rot, wenn fast nichts mehr übrig ist. Auf Wunsch zeigt sie zwei Ringe: innen das kürzere Kontingentfenster, außen das längere. |
+
+Diese Effekte gehören zum erweiterten Modus: Ist er eingeschaltet, sind alle aktiv, und jeder lässt sich einzeln unter Einstellungen → Native Oberfläche abschalten. Ist im System „Bewegung reduzieren“ aktiv, steht der Komet still und der Rand behält eine ruhige Färbung; ist das Antigravity-Fenster minimiert, pausiert die Animation.
+
+<sub>Die GIFs sind Aufnahmen von ZeroGs eigenem Code im Fenster, live gerendert; das Antigravity-Fenster drumherum ist eine vereinfachte Nachbildung, Titel der Unterhaltungen, Dateien und Befehle sind Beispiele.</sub>
+
 ## Funktionen
 
 ### Das ZeroG-Panel (im Zusatzbereich von Antigravity)

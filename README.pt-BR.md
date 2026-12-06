@@ -44,6 +44,29 @@ Todas as capturas mostram o ZeroG real com dados reais do Antigravity; contas, p
 | ![Projetos](screenshots/en/projects.png)<br>**Projetos**: conversas, tokens, linha do tempo de commits do Git | ![Prompts](screenshots/en/prompts.png)<br>**Prompts**: modelos por cenário e histórico de prompts |
 | ![Aparência](screenshots/en/appearance.png)<br>**Aparência**: tema, animações, densidade, idioma | ![Interface nativa](screenshots/en/native-ui.png)<br>**Interface nativa**: componentes na janela do Antigravity |
 
+## Efeitos Zero-G
+
+Ficar bonito é só um bônus: cada luz fica de olho no agente por você. Nada de voltar para ler o log; uma olhada na caixa de entrada e na barra lateral basta para saber o que ele está fazendo e se está esperando por você.
+
+![Enquanto o agente trabalha, um cometa percorre a caixa de entrada e a linha da conversa na barra lateral, o orbe sob a caixa muda de forma a cada passo, e tudo fica âmbar quando ele espera uma aprovação](assets/showcase/en/running.gif)
+
+- **Luz de cometa**: Enquanto o agente trabalha, um cometa percorre a borda da caixa de entrada e a linha da conversa na barra lateral acende junto, com o tempo de execução e o progresso do plano. A luz fica na borda e logo fora dela, nunca sobre o que você digita.
+- **Âmbar quer dizer que é a sua vez**: Quando o agente para em um passo que precisa da sua aprovação, a luz e o cronômetro ficam âmbar e a borda respira devagar. Com várias conversas rodando, a que está esperando por você aparece num relance.
+- **Orbe de fase**: Nove partículas sob a caixa de entrada que assumem uma forma diferente para cada tipo de passo, ao lado do arquivo sendo lido ou do comando sendo executado.
+
+<p align="center">
+  <img src="assets/showcase/en/phase-orb.gif" width="600" alt="As nove formas do orbe de fase: pensando, lendo, buscando, editando, executando um comando, navegando, chamando MCP, atualizando o plano, esperando por você">
+</p>
+<p align="center"><sub>As nove formas ampliadas 6 vezes; o orbe pequeno de cada célula é o tamanho real dele sob a caixa de entrada (16 px).</sub></p>
+
+| ![Cinco paletas](assets/showcase/en/palettes.gif) | ![Halo de cota](assets/showcase/en/quota-halo.gif) |
+|---|---|
+| **Cinco paletas, três intensidades**: Órbita, Aurora, Laguna, Nanquim ou a cor do tema do Antigravity; Leve, Padrão ou Forte, com velocidade de 50 a 200%. | **Halo de cota**: A linha fina ao longo da caixa de entrada é o que resta da cota do modelo selecionado (ela cede a borda ao cometa enquanto o agente trabalha). Ela encolhe do centro do topo para os dois lados, fica quente abaixo da metade e vermelha quando está quase no fim. Também pode mostrar dois anéis: a janela de cota mais curta por dentro e a mais longa por fora. |
+
+Esses efeitos fazem parte do modo avançado: com o modo avançado ligado, todos ficam ativos, e cada um pode ser desligado separadamente em Ajustes → Interface nativa. Se o sistema estiver configurado para reduzir movimento, o cometa para e a borda mantém uma cor fixa; enquanto a janela do Antigravity está minimizada, a animação fica pausada.
+
+<sub>Os GIFs são gravações do próprio código do ZeroG dentro da janela, renderizado ao vivo; a janela do Antigravity em volta é uma reprodução simplificada, e os títulos de conversa, arquivos e comandos são exemplos.</sub>
+
 ## Recursos
 
 ### O painel do ZeroG (no painel auxiliar do Antigravity)

@@ -44,6 +44,29 @@ Every screenshot shows the real ZeroG with real Antigravity data; accounts, proj
 | ![Projects](screenshots/en/projects.png)<br>**Projects**: conversations, tokens, Git commit timeline | ![Prompts](screenshots/en/prompts.png)<br>**Prompts**: scenario templates and prompt history |
 | ![Appearance](screenshots/en/appearance.png)<br>**Appearance**: theme, motion, density, language | ![Native UI](screenshots/en/native-ui.png)<br>**Native UI**: components in Antigravity's window |
 
+## Zero-G effects
+
+Looking good is a side effect: every light is there to watch the agent for you. No switching back to read the log; one glance at the input box and the sidebar tells you what it is doing and whether it is waiting for you.
+
+![While the agent works, a comet runs around the input box and its sidebar row, the orb under the input box changes shape with each step, and everything turns amber when it waits for approval](assets/showcase/en/running.gif)
+
+- **Comet light**: While the agent works, a comet travels along the input box’s border and the conversation’s row in the sidebar lights up with it, showing how long the run has taken and how far through its plan it is. The light stays on and just outside the border, never over what you type.
+- **Amber means it’s your turn**: When the agent stops at a step that needs your approval, the light and the timer turn amber and the border slowly breathes. With several conversations running, the one waiting for you stands out at a glance.
+- **Phase orb**: Nine particles under the input box that take a different shape for each kind of step, next to the file being read or the command being run.
+
+<p align="center">
+  <img src="assets/showcase/en/phase-orb.gif" width="600" alt="The phase orb’s nine shapes: thinking, reading, searching, editing, running a command, browsing, calling MCP, updating the plan, waiting for you">
+</p>
+<p align="center"><sub>The nine shapes at 6× size; the small orb under each is its real size under the input box (16 px).</sub></p>
+
+| ![Five palettes](assets/showcase/en/palettes.gif) | ![Quota halo](assets/showcase/en/quota-halo.gif) |
+|---|---|
+| **Five palettes, three strengths**: Orbit, Dawn, Lagoon, Ink, or Antigravity’s own theme accent; Light, Standard or Bold, at 50–200% speed. | **Quota halo**: The thin line along the input box is what is left of the selected model’s quota (it steps aside for the comet while the agent works). It shrinks from the top centre down both sides, turns warm below half and red when nearly gone. It can also show two rings: the shorter quota window inside, the longer one outside. |
+
+These effects are part of enhanced mode: once enhanced mode is on they are all on, and each one can be turned off on its own in Settings → Native UI. With reduced motion set in your system, the comet stops and the border keeps a still tint; while Antigravity’s window is minimised the animation pauses.
+
+<sub>The GIFs are recordings of ZeroG’s own in-window code rendering live; the Antigravity window around it is a simplified stand-in, and the conversation titles, files and commands are examples.</sub>
+
 ## Features
 
 ### The ZeroG panel (in Antigravity's auxiliary pane)

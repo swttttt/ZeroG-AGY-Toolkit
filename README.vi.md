@@ -44,6 +44,29 @@ Mọi ảnh chụp màn hình đều là ZeroG thật với dữ liệu Antigrav
 | ![Dự án](screenshots/en/projects.png)<br>**Dự án**: cuộc trò chuyện, token, dòng thời gian commit Git | ![Prompt](screenshots/en/prompts.png)<br>**Prompt**: mẫu theo tình huống và lịch sử prompt |
 | ![Giao diện](screenshots/en/appearance.png)<br>**Giao diện**: chủ đề, chuyển động, mật độ, ngôn ngữ | ![Giao diện gốc](screenshots/en/native-ui.png)<br>**Giao diện gốc**: các thành phần trong cửa sổ Antigravity |
 
+## Hiệu ứng Zero-G
+
+Đẹp chỉ là phụ: mỗi vệt sáng đều đang trông chừng agent giúp bạn. Không cần quay lại đọc nhật ký; chỉ cần liếc qua ô nhập và thanh bên là biết nó đang làm gì và có đang chờ bạn hay không.
+
+![Khi agent đang làm việc, một sao chổi chạy quanh ô nhập và dòng của cuộc trò chuyện trên thanh bên, quả cầu dưới ô nhập đổi hình theo từng bước, và mọi thứ chuyển sang màu hổ phách khi nó chờ phê duyệt](assets/showcase/en/running.gif)
+
+- **Ánh sao chổi**: Khi agent làm việc, một sao chổi chạy dọc viền ô nhập và dòng của cuộc trò chuyện trên thanh bên cũng sáng theo, kèm thời gian đã chạy và tiến độ kế hoạch. Ánh sáng chỉ nằm trên viền và ngay bên ngoài, không bao giờ che chữ bạn đang gõ.
+- **Màu hổ phách là đến lượt bạn**: Khi agent dừng ở một bước cần bạn phê duyệt, ánh sáng và bộ hẹn giờ chuyển sang màu hổ phách và viền chậm rãi “thở”. Dù nhiều cuộc trò chuyện đang chạy cùng lúc, cuộc nào đang chờ bạn cũng thấy ngay.
+- **Quả cầu giai đoạn**: Chín hạt dưới ô nhập, đổi hình theo từng loại bước, bên cạnh là tệp đang được đọc hoặc lệnh đang chạy.
+
+<p align="center">
+  <img src="assets/showcase/en/phase-orb.gif" width="600" alt="Chín hình dạng của quả cầu giai đoạn: suy luận, đọc, tìm kiếm, chỉnh sửa, chạy lệnh, duyệt web, gọi MCP, cập nhật kế hoạch, chờ bạn">
+</p>
+<p align="center"><sub>Chín hình dạng phóng to 6 lần; quả cầu nhỏ bên dưới mỗi ô là kích thước thật của nó dưới ô nhập (16 px).</sub></p>
+
+| ![Năm bảng màu](assets/showcase/en/palettes.gif) | ![Vầng sáng hạn mức](assets/showcase/en/quota-halo.gif) |
+|---|---|
+| **Năm bảng màu, ba mức cường độ**: Quỹ đạo, Bình minh, Đầm phá, Mực hoặc màu nhấn của chủ đề Antigravity; Nhẹ, Chuẩn hoặc Đậm, tốc độ từ 50 đến 200%. | **Vầng sáng hạn mức**: Đường mảnh dọc ô nhập chính là phần hạn mức còn lại của mô hình đang chọn (khi agent làm việc, nó nhường viền cho sao chổi). Nó ngắn dần từ giữa cạnh trên xuống hai bên, chuyển sang màu ấm khi còn dưới một nửa và sang đỏ khi gần hết. Cũng có thể hiện hai vòng: vòng trong là cửa sổ hạn mức ngắn hơn, vòng ngoài là cửa sổ dài hơn. |
+
+Các hiệu ứng này thuộc chế độ nâng cao: khi bật chế độ nâng cao, tất cả đều bật, và có thể tắt riêng từng cái trong Cài đặt → Giao diện gốc. Nếu hệ thống bật giảm chuyển động, sao chổi đứng yên và viền chỉ giữ một màu tĩnh; khi cửa sổ Antigravity được thu nhỏ, hoạt ảnh tạm dừng.
+
+<sub>Các ảnh GIF được ghi lại từ chính mã chạy trong cửa sổ của ZeroG, kết xuất trực tiếp; cửa sổ Antigravity xung quanh là bản mô phỏng giản lược, còn tiêu đề cuộc trò chuyện, tệp và lệnh đều là ví dụ.</sub>
+
 ## Tính năng
 
 ### Bảng ZeroG (trong ngăn phụ của Antigravity)

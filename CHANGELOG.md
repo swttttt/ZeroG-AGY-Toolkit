@@ -4,6 +4,9 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- README: a **Zero-G effects** section in all 13 languages, with recordings of the running effects — comet light, amber while waiting for approval, the phase orb's nine shapes, the five palettes and the quota halo — rendered by ZeroG's own in-window code.
+
 ### Fixed
 - Scrolling down a conversation in Antigravity's window no longer jumps back up. The turn rail sat over Antigravity's own scrollbar, so grabbing the scrollbar landed on the rail and scrolled to a turn; the rail now keeps clear of the scrollbar, and a drag that ends on it no longer counts as a click.
 

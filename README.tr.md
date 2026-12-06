@@ -44,6 +44,29 @@ Tüm ekran görüntüleri, gerçek Antigravity verileriyle çalışan gerçek Ze
 | ![Projeler](screenshots/en/projects.png)<br>**Projeler**: konuşmalar, tokenlar, Git commit zaman çizelgesi | ![İstemler](screenshots/en/prompts.png)<br>**İstemler**: senaryo şablonları ve istem geçmişi |
 | ![Görünüm](screenshots/en/appearance.png)<br>**Görünüm**: tema, hareket, yoğunluk, dil | ![Yerel arayüz](screenshots/en/native-ui.png)<br>**Yerel arayüz**: Antigravity penceresindeki bileşenler |
 
+## Zero-G efektleri
+
+Güzel görünmeleri işin yan etkisi: her ışık ajanı sizin yerinize gözetliyor. Günlüğü okumak için geri dönmenize gerek yok; giriş kutusuna ve kenar çubuğuna bir bakış, ne yaptığını ve sizi bekleyip beklemediğini söyler.
+
+![Ajan çalışırken bir kuyruklu yıldız giriş kutusunun ve kenar çubuğundaki konuşma satırının çevresinde döner, giriş kutusunun altındaki küre her adımda biçim değiştirir ve onay beklediğinde her şey kehribar rengine döner](assets/showcase/en/running.gif)
+
+- **Kuyruklu yıldız ışığı**: Ajan çalışırken bir kuyruklu yıldız giriş kutusunun kenarı boyunca ilerler, kenar çubuğundaki konuşma satırı da onunla birlikte yanar ve çalışma süresini ve plan ilerlemesini gösterir. Işık kenarın üzerinde ve hemen dışında kalır, yazdıklarınızın üstüne asla gelmez.
+- **Kehribar, sıra sizde demek**: Ajan onayınızı gerektiren bir adımda durduğunda ışık ve zamanlayıcı kehribar rengine döner, kenar yavaşça nefes alır. Birden fazla konuşma aynı anda çalışırken sizi bekleyeni hemen görürsünüz.
+- **Aşama küresi**: Giriş kutusunun altında, her adım türü için farklı bir biçim alan dokuz parçacık; yanında okunan dosya ya da çalışan komut yazar.
+
+<p align="center">
+  <img src="assets/showcase/en/phase-orb.gif" width="600" alt="Aşama küresinin dokuz biçimi: düşünüyor, okuyor, arıyor, düzenliyor, komut çalıştırıyor, web’de geziniyor, MCP çağırıyor, planı güncelliyor, sizi bekliyor">
+</p>
+<p align="center"><sub>Dokuz biçim 6 kat büyütülmüş hâliyle; her hücrenin altındaki küçük küre, giriş kutusunun altındaki gerçek boyutudur (16 px).</sub></p>
+
+| ![Beş palet](assets/showcase/en/palettes.gif) | ![Kota halesi](assets/showcase/en/quota-halo.gif) |
+|---|---|
+| **Beş palet, üç yoğunluk**: Yörünge, Şafak, Lagün, Mürekkep ya da Antigravity’nin tema vurgusu; Hafif, Standart veya Güçlü, %50–200 hızda. | **Kota halesi**: Giriş kutusu boyunca uzanan ince çizgi, seçili modelin kalan kotasıdır (ajan çalışırken kenarı kuyruklu yıldıza bırakır). Üst kenarın ortasından iki yana doğru kısalır, yarının altına inince sıcak bir renge, neredeyse bitince kırmızıya döner. İki halka da gösterebilir: içte kısa kota penceresi, dışta uzun olanı. |
+
+Bu efektler gelişmiş modun parçasıdır: gelişmiş mod açıldığında hepsi açık gelir ve her biri Ayarlar → Yerel arayüz bölümünden ayrı ayrı kapatılabilir. Sisteminizde hareketi azaltma açıksa kuyruklu yıldız durur ve kenarda sabit bir renk kalır; Antigravity penceresi simge durumundayken animasyon duraklar.
+
+<sub>GIF’ler, ZeroG’nin pencere içi kodunun canlı olarak çizdiği görüntülerin kaydıdır; çevredeki Antigravity penceresi sadeleştirilmiş bir canlandırmadır, konuşma başlıkları, dosyalar ve komutlar örnektir.</sub>
+
 ## Özellikler
 
 ### ZeroG paneli (Antigravity’nin yardımcı bölmesinde)

@@ -44,6 +44,29 @@ Chaque capture montre le vrai ZeroG avec de vraies données Antigravity ; les co
 | ![Projets](screenshots/en/projects.png)<br>**Projets** : conversations, tokens, chronologie des commits Git | ![Prompts](screenshots/en/prompts.png)<br>**Prompts** : modèles par scénario et historique des prompts |
 | ![Apparence](screenshots/en/appearance.png)<br>**Apparence** : thème, animations, densité, langue | ![Interface native](screenshots/en/native-ui.png)<br>**Interface native** : composants dans la fenêtre d’Antigravity |
 
+## Effets Zero-G
+
+Le côté joli n’est qu’un bonus : chaque lumière surveille l’agent à votre place. Inutile de revenir lire le journal ; un coup d’œil au champ de saisie et à la barre latérale suffit pour savoir ce qu’il fait et s’il vous attend.
+
+![Pendant que l’agent travaille, une comète fait le tour du champ de saisie et de sa ligne dans la barre latérale, l’orbe sous le champ change de forme à chaque étape, et tout passe à l’ambre quand il attend une approbation](assets/showcase/en/running.gif)
+
+- **Lumière de comète** : Pendant que l’agent travaille, une comète longe le bord du champ de saisie et la ligne de la conversation dans la barre latérale s’allume avec elle, avec la durée d’exécution et l’avancement du plan. La lumière reste sur le bord et juste à l’extérieur, jamais sur ce que vous tapez.
+- **L’ambre, c’est votre tour** : Quand l’agent s’arrête sur une étape qui demande votre approbation, la lumière et le minuteur passent à l’ambre et le bord respire lentement. Avec plusieurs conversations en cours, celle qui vous attend se repère d’un coup d’œil.
+- **Orbe de phase** : Neuf particules sous le champ de saisie, qui prennent une forme différente pour chaque type d’étape, à côté du fichier lu ou de la commande lancée.
+
+<p align="center">
+  <img src="assets/showcase/en/phase-orb.gif" width="600" alt="Les neuf formes de l’orbe de phase : réflexion, lecture, recherche, modification, exécution d’une commande, navigation, appel MCP, mise à jour du plan, en attente de vous">
+</p>
+<p align="center"><sub>Les neuf formes agrandies 6 fois ; le petit orbe sous chacune est sa taille réelle sous le champ de saisie (16 px).</sub></p>
+
+| ![Cinq palettes](assets/showcase/en/palettes.gif) | ![Halo de quota](assets/showcase/en/quota-halo.gif) |
+|---|---|
+| **Cinq palettes, trois intensités** : Orbite, Aurore, Lagon, Encre ou la couleur du thème d’Antigravity ; Léger, Standard ou Marqué, à une vitesse de 50 à 200 %. | **Halo de quota** : Le fin trait le long du champ de saisie indique ce qui reste du quota du modèle choisi (il laisse la place à la comète pendant que l’agent travaille). Il raccourcit depuis le milieu du bord supérieur vers les deux côtés, se réchauffe sous la moitié et vire au rouge quand il ne reste presque plus rien. Il peut aussi afficher deux anneaux : la fenêtre de quota la plus courte à l’intérieur, la plus longue à l’extérieur. |
+
+Ces effets font partie du mode avancé : une fois le mode avancé activé, ils sont tous actifs, et chacun se désactive séparément dans Réglages → Interface native. Si votre système demande de réduire les animations, la comète s’arrête et le bord garde une teinte fixe ; quand la fenêtre d’Antigravity est réduite, l’animation se met en pause.
+
+<sub>Les GIF sont des enregistrements du code de ZeroG qui tourne dans la fenêtre, rendu en direct ; la fenêtre d’Antigravity autour est une reconstitution simplifiée, et les titres de conversation, fichiers et commandes sont des exemples.</sub>
+
 ## Fonctionnalités
 
 ### Le panneau ZeroG (dans le volet auxiliaire d’Antigravity)
