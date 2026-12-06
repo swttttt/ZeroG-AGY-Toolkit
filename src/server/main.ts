@@ -32,6 +32,7 @@ import { UpdateHistory } from '../update/history.js';
 import { UpdateManager } from '../update/manager.js';
 import { registerUpdateRoutes } from '../update/routes.js';
 import { isRepoSlug } from '../update/github.js';
+import { legacyWindow, retireAtStart } from '../installer/legacy.js';
 
 declare const __ZEROG_VERSION__: string;
 declare const __ZEROG_UPDATE_REPO__: string;
@@ -142,6 +143,11 @@ async function main(): Promise<void> {
   // In-app updates from the official GitHub releases, installed as a new version slot next to this one.
   const platform = createPlatformAdapter({ env, hubDir: adapter.mode === 'sidecar' ? hubDir : null, dataDir: paths.dataDir, configDir: paths.configDir });
   const installed = platform.getInstallPath();
+  // An install from before the plugin was renamed is retired as the installer would; while its
+  // sidecar may still run in this Antigravity session, its components are kept out of the window.
+  if (installed && (await retireAtStart(installed, paths.appDataDir, platform.getBackupPath(), (line) => log.info('legacy', line)).catch(() => false))) {
+    bridge.standDownEarlier(legacyWindow());
+  }
   // A loopback release feed for the end-to-end tests; anything else is ignored.
   const testFeed = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(env.ZEROG_UPDATE_TEST_FEED ?? '') ? env.ZEROG_UPDATE_TEST_FEED : undefined;
   const sameUpdates = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

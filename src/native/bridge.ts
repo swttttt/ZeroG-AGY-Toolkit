@@ -141,9 +141,18 @@ export class NativeBridge {
   private nav: { seq: number; route: string; at: number } = { seq: 0, route: '', at: 0 };
   private readonly navWaiters = new Set<() => void>();
   private readonly env: NodeJS.ProcessEnv;
+  private earlier: { world: string; script: string } | null = null;
 
   constructor(private readonly opts: BridgeOptions) {
     this.env = opts.env ?? process.env;
+  }
+
+  /**
+   * An earlier ZeroG install whose sidecar may still run in this Antigravity session: the isolated
+   * world its components run in, and the script that stands them down there.
+   */
+  standDownEarlier(earlier: { world: string; script: string } | null): void {
+    this.earlier = earlier;
   }
 
   /** Emergency switch: ZEROG_SAFE_MODE=1 or a `safe-mode` file in ZeroG's data folder. */
@@ -232,6 +241,7 @@ export class NativeBridge {
       // A reload gives the world a new context: the binding has to follow it.
       if (config.enhance) for (const page of this.pages.values()) await this.bind(page).catch(() => {});
       for (const page of this.pages.values()) await this.heal(page, config).catch(() => {});
+      for (const page of this.pages.values()) await this.keepOutEarlier(page, config).catch(() => {});
       this.failures = 0;
     } catch (error) {
       this.failures++;
@@ -282,6 +292,9 @@ export class NativeBridge {
         page.lastFeed = '';
         // The page's own scripts run first; bind once the new document has a world.
         setTimeout(() => void this.bind(page).catch(() => {}), 300).unref?.();
+        // An earlier install's sidecar runs its components again in the new document.
+        const config = this.config();
+        if (this.earlier && config) setTimeout(() => void this.keepOutEarlier(page, config).catch(() => {}), 800).unref?.();
       }
     });
     try {
@@ -350,6 +363,25 @@ export class NativeBridge {
     page.healedAt = Date.now();
     page.bindingCtx = null;
     this.opts.log.info('native', `components were removed from window ${page.path || '/'}; putting them back`);
+    await this.inject(page, config);
+  }
+
+  /**
+   * An earlier ZeroG install that Antigravity still runs draws into the same window components as
+   * this one, and the two keep rebuilding each other's: the running effects flash. Its components
+   * are stood down in their own world (worlds are shared by name within a page), which takes this
+   * copy's components with it, so they are put back at once.
+   */
+  private async keepOutEarlier(page: Page, config: BridgeConfig): Promise<void> {
+    const earlier = this.earlier;
+    if (!earlier || !page.session.isOpen) return;
+    const tree = await page.session.send<{ frameTree: { frame: { id: string } } }>('Page.getFrameTree');
+    const world = await page.session.send<{ executionContextId: number }>('Page.createIsolatedWorld', { frameId: tree.frameTree.frame.id, worldName: earlier.world, grantUniveralAccess: false });
+    const res = await page.session.send<{ result?: { value?: unknown } }>('Runtime.evaluate', { expression: earlier.script, contextId: world.executionContextId, returnByValue: true }, 3000);
+    const done = Array.isArray(res.result?.value) ? res.result.value.length : 0;
+    if (!done) return;
+    this.opts.log.info('native', `an earlier ZeroG install ran its components in window ${page.path || '/'}; stood them down`);
+    page.bindingCtx = null;
     await this.inject(page, config);
   }
 

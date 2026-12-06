@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { doctor, install, InstallError, latestBackup, locations, rollback, uninstall, verifyInstalled } from '../src/installer/lib';
-import { legacyOf, retire } from '../src/installer/legacy';
+import { legacyOf, legacyWindow, retire, retireAtStart } from '../src/installer/legacy';
 import { readPointer, writePointer } from '../src/update/slots';
 
 const silent = () => {};
@@ -200,6 +200,19 @@ describe('installer', () => {
     }
   });
 
+  it('retires an earlier install when the sidecar starts, and says whether its sidecar may still run', async () => {
+    const { home, gemini, loc } = profile();
+    const lines: string[] = [];
+    const log = (l: string) => lines.push(l);
+    // Nothing earlier: nothing to keep out of the window.
+    expect(await retireAtStart(loc.target, loc.appData, loc.backups, log, home)).toBe(false);
+    const oldPlugin = oldInstall(gemini);
+    expect(await retireAtStart(loc.target, loc.appData, loc.backups, log, home)).toBe(true);
+    expect(existsSync(oldPlugin)).toBe(false);
+    expect(lines.join(' ')).toMatch(/was moved to/);
+    expect(await retireAtStart(loc.target, loc.appData, loc.backups, log, home)).toBe(false);
+  });
+
   it('leaves nothing installed when a first install does not start', async () => {
     const { loc } = profile();
     await expect(install({ source: fakeBuild('1.0.0'), loc, log: silent, verify: async () => Promise.reject(new Error('no answer')) })).rejects.toMatchObject({ code: 'VERIFY_FAILED' });
@@ -374,5 +387,55 @@ describe('uninstaller', () => {
     writeFileSync(join(loc.target, 'plugin.json'), '{"name":"x"}');
     await expect(uninstall({ loc, log: silent })).rejects.toThrow(/not a ZeroG-AGY-Toolkit plugin/);
     expect(existsSync(loc.target)).toBe(true);
+  });
+});
+
+describe('an earlier install running in the same window', () => {
+  /** The earlier build's components as its sidecar injects them: the same version found is only reconfigured. */
+  function inject(g: Record<string, unknown>, name: string, version: string, log: string[]) {
+    const existing = g[name] as { version?: string; configure?: (c: unknown) => void; stats?: () => unknown } | undefined;
+    if (existing && existing.version === version) {
+      existing.configure?.({});
+      return existing.stats?.();
+    }
+    const api = {
+      version,
+      configure: () => log.push(`${name} configure`),
+      feed: () => log.push(`${name} feed`),
+      stats: () => ({ active: true, renders: 7 }),
+      dispose: () => {
+        log.push(`${name} dispose`);
+        if (g[name] === api) delete g[name];
+      },
+    };
+    g[name] = api;
+    log.push(`${name} start`);
+    return api.stats();
+  }
+
+  it('stands its components down and keeps them down when its sidecar puts them back', () => {
+    const { script } = legacyWindow();
+    const g = globalThis as unknown as Record<string, unknown>;
+    const names = [...script.matchAll(/__\w+(?:Enhance|Native)/g)].map((m) => m[0]);
+    expect(names).toHaveLength(2);
+    const log: string[] = [];
+    try {
+      for (const n of names) inject(g, n, '0.3.1', log);
+      expect((0, eval)(script)).toEqual(names);
+      expect(log.filter((l) => l.endsWith('dispose'))).toHaveLength(2);
+      // Its sidecar checks for the global, feeds it, and injects the same version again: nothing starts.
+      log.length = 0;
+      for (const n of names) {
+        expect(!!g[n]).toBe(true);
+        (g[n] as { feed(x: unknown): void }).feed({});
+        expect(inject(g, n, '0.3.1', log)).toMatchObject({ active: false, renders: 7, tripped: expect.stringMatching(/stood down/) });
+      }
+      expect(log).toEqual([]);
+      // The stand-in is never a thenable, and a second pass finds nothing left to do.
+      expect((g[names[0]!] as { then?: unknown }).then).toBeUndefined();
+      expect((0, eval)(script)).toEqual([]);
+    } finally {
+      for (const n of names) delete g[n];
+    }
   });
 });

@@ -553,7 +553,7 @@ export async function doctor(loc: Locations = locations()): Promise<DoctorReport
   const service = await serviceState(loc);
   if (installed && service.host && !service.running) problems.push(`The ZeroG sidecar is ${service.status ?? 'not listed'}: turn it on in Antigravity → Customizations.`);
   const left = await legacyLeft(legacyOf(loc));
-  if (left) problems.push(`An earlier ZeroG install is still in ${left} and can run next to this one (the running effects then flicker): close Antigravity and run the installer again to move it out of the way.`);
+  if (left) problems.push(`An earlier ZeroG install is still in ${left}; while Antigravity runs it next to this one, the running effects flicker. Restart Antigravity (ZeroG moves it out of the way when it starts), or close Antigravity and run the installer again.`);
   const backups = (await readdir(loc.backups).catch(() => [] as string[])).filter((n) => n.startsWith(`${PLUGIN_NAME}-`)).sort().reverse();
   return {
     product: PRODUCT,

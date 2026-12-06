@@ -130,6 +130,54 @@ describe('components removed from a window', () => {
   });
 });
 
+describe('an earlier install in the same window', () => {
+  function setup(found: string[]) {
+    const lines: string[] = [];
+    const log = createLogger('info', 50, { ...console, log: (l: string) => lines.push(l), error: () => {}, warn: () => {}, info: (l: string) => lines.push(l), debug: () => {} });
+    const bridge = new NativeBridge({ version: 't', dataDir: mkdtempSync(join(tmpdir(), 'zerog-earlier-')), settings: () => DEFAULT_SETTINGS, log, env: {} });
+    const b = bridge as unknown as { keepOutEarlier(page: unknown, config: unknown): Promise<void>; inject: ReturnType<typeof vi.fn> };
+    b.inject = vi.fn(async () => {});
+    const sent: Array<[string, Record<string, unknown>]> = [];
+    const session = {
+      isOpen: true,
+      send: vi.fn(async (method: string, params: Record<string, unknown> = {}) => {
+        sent.push([method, params]);
+        if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'F' } } };
+        if (method === 'Page.createIsolatedWorld') return { executionContextId: 42 };
+        if (method === 'Runtime.evaluate') return { result: { value: found } };
+        return {};
+      }),
+    };
+    const page = { session, path: '/', bindingCtx: 5 };
+    return { bridge, b, sent, page, lines };
+  }
+
+  it('does nothing until told an earlier install may run', async () => {
+    const { b, sent, page } = setup(['__oldEnhance']);
+    await b.keepOutEarlier(page, {});
+    expect(sent).toEqual([]);
+  });
+
+  it('runs the stand-down in that install’s world and puts its own components back', async () => {
+    const { bridge, b, sent, page, lines } = setup(['__oldEnhance']);
+    bridge.standDownEarlier({ world: 'old', script: 'STAND_DOWN' });
+    await b.keepOutEarlier(page, { enhance: {} });
+    expect(sent.find(([m]) => m === 'Page.createIsolatedWorld')![1]).toMatchObject({ frameId: 'F', worldName: 'old' });
+    expect(sent.find(([m]) => m === 'Runtime.evaluate')![1]).toMatchObject({ expression: 'STAND_DOWN', contextId: 42 });
+    expect(b.inject).toHaveBeenCalledTimes(1);
+    expect(page.bindingCtx).toBeNull();
+    expect(lines.join(' ')).toMatch(/stood them down/);
+  });
+
+  it('leaves its own components alone when nothing was there to stand down', async () => {
+    const { bridge, b, page } = setup([]);
+    bridge.standDownEarlier({ world: 'old', script: 'STAND_DOWN' });
+    await b.keepOutEarlier(page, { enhance: {} });
+    expect(b.inject).not.toHaveBeenCalled();
+    expect(page.bindingCtx).toBe(5);
+  });
+});
+
 describe('diagnostics', () => {
   function routes(extra: Partial<RouteDeps> = {}) {
     const adapter = {

@@ -4,6 +4,9 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **An earlier install left running next to ZeroG is stopped without reinstalling.** Updating in the app did not touch an install from before 0.4.0 that Antigravity still ran, so the running effects kept flashing until the installer was run by hand. ZeroG now does this itself when it starts: it moves the earlier install out of the way, or, while Antigravity still runs it, sets its plugin.json aside so it does not load again. Until Antigravity restarts, ZeroG stands that copy's components down in Antigravity's window (and again after the window reloads), so the two no longer draw over each other.
+
 ## [0.4.1] — 2026-12-07 · The running effects no longer flash
 
 ### Fixed

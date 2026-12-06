@@ -5,9 +5,12 @@
 // install moves what is left into <.zerog>/legacy. Nothing is deleted.
 //
 // The earlier build must never keep running next to ZeroG: both would draw into the same window
-// components and keep rebuilding each other's, which shows as the running effects flashing.
+// components and keep rebuilding each other's, which shows as the running effects flashing. The
+// sidecar uses this file too: at its start it retires an earlier install the installer could not
+// move, and while that one's sidecar may still run, the bridge stands its components down.
 import { existsSync } from 'node:fs';
 import { cp, mkdir, readFile, rename, rm, rmdir } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Locations, Log } from './lib.js';
 
@@ -21,7 +24,7 @@ export interface Legacy {
   home: string;
 }
 
-export function legacyOf(loc: Locations): Legacy {
+export function legacyOf(loc: Pick<Locations, 'pluginsDir' | 'appData' | 'home'>): Legacy {
   return { plugin: join(loc.pluginsDir, OLD), data: join(loc.appData, 'sidecar_data', OLD), home: join(loc.home, `.${OLD}`) };
 }
 
@@ -81,7 +84,7 @@ export async function move(from: string, to: string): Promise<void> {
  * plugin.json is renamed so Antigravity does not load it again, the folder and its data stay, and
  * the user is told how to finish.
  */
-export async function retire(loc: Locations, old: Legacy, log: Log, mover: typeof move = move): Promise<'moved' | 'in-use'> {
+export async function retire(loc: Pick<Locations, 'backups'>, old: Legacy, log: Log, mover: typeof move = move): Promise<'moved' | 'in-use'> {
   const dest = join(dirname(loc.backups), 'legacy', new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19));
   if (await isOldPlugin(old.plugin)) {
     await mkdir(dest, { recursive: true });
@@ -96,8 +99,7 @@ export async function retire(loc: Locations, old: Legacy, log: Log, mover: typeo
         [
           `The earlier install is still running from ${old.plugin}, so it could not be moved yet.`,
           parked ? 'Its plugin.json was set aside, so Antigravity does not load it again on its next start.' : 'Turn its sidecar off in Antigravity → Customizations.',
-          'Until Antigravity restarts, both copies draw into its window and the running effects can flicker.',
-          'Restart Antigravity, then run the installer again to move it out of the way.',
+          "Until then ZeroG keeps its components out of Antigravity's window. Restart Antigravity: ZeroG moves it out of the way when it starts (so does the installer).",
         ].join(' '),
       );
       return 'in-use';
@@ -113,4 +115,63 @@ export async function retire(loc: Locations, old: Legacy, log: Log, mover: typeo
   }
   log(`The earlier install (plugin, data and backups) was moved to ${dest}; delete that folder once ZeroG runs as you expect.`);
   return 'moved';
+}
+
+/**
+ * At the sidecar's start, from ZeroG's own installed plugin folder: an earlier install still in
+ * Antigravity's plugin folder is retired as the installer would. True when there was one: its
+ * sidecar may still be running in this Antigravity session, even when its folder could move.
+ */
+export async function retireAtStart(pluginDir: string, appDataDir: string, backups: string, log: Log, home = homedir()): Promise<boolean> {
+  const old = legacyOf({ pluginsDir: dirname(pluginDir), appData: appDataDir, home });
+  if (!(await legacyLeft(old))) return false;
+  try {
+    await retire({ backups }, old, log);
+  } catch (error) {
+    log(`The earlier install in ${old.plugin} could not be retired: ${(error as Error).message}`);
+  }
+  return true;
+}
+
+/**
+ * The earlier build's components in Antigravity's window: the isolated world they run in, and a
+ * script for that world which stops them (see standIn). The bridge runs it there.
+ */
+export function legacyWindow(): { world: string; script: string } {
+  return { world: OLD, script: `(${standIn.toString()})(${JSON.stringify([`__${OLD}Enhance`, `__${OLD}Native`])})` };
+}
+
+/**
+ * Runs in the earlier build's world: disposes each component found under `names` and leaves a
+ * stand-in of the same version there. Its sidecar puts components back only when their global is
+ * gone, and injecting the same version again only reconfigures what it finds, so the stand-in
+ * keeps it out until Antigravity restarts. Every other call on it does nothing. Returns the names
+ * stood down this time. Serialised with toString(): it must stay self-contained.
+ */
+export function standIn(names: string[]): string[] {
+  const g = globalThis as unknown as Record<string, unknown>;
+  const done: string[] = [];
+  for (const name of names) {
+    const old = g[name] as { zgStandIn?: boolean; version?: unknown; stats?: () => unknown; dispose?: () => void } | undefined;
+    if (!old || typeof old !== 'object' || old.zgStandIn) continue;
+    let last: unknown = null;
+    try {
+      last = old.stats?.() ?? null;
+    } catch {
+      // Its figures only label the stand-in.
+    }
+    try {
+      old.dispose?.();
+    } catch {
+      // Gone or half gone: the stand-in takes its place either way.
+    }
+    const stats = { ...(last && typeof last === 'object' ? last : {}), active: false, tripped: 'stood down: a newer ZeroG runs in this window' };
+    const base: Record<string, unknown> = { zgStandIn: true, version: old.version, stats: () => stats, insert: () => ({ ok: false }) };
+    g[name] = new Proxy(base, {
+      // Never a thenable: something awaiting it must not wait forever.
+      get: (t, k) => (typeof k !== 'string' ? undefined : k in t ? t[k] : k === 'then' || k === 'toJSON' ? undefined : () => undefined),
+    });
+    done.push(name);
+  }
+  return done;
 }
