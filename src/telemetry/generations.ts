@@ -34,6 +34,39 @@ export interface GenerationRecord {
 
 const round = (n: number | undefined) => (n === undefined ? undefined : Math.round(n));
 
+/** The host's own model id (MODEL_PLACEHOLDER_M535, MODEL_…), which the generator metadata gives when it has no response model. */
+const HOST_MODEL_ID = /^MODEL_[A-Z0-9_]+$/;
+
+/**
+ * Calls the host recorded under its own model id get the model name other
+ * calls with the same display name were recorded under, so they are priced
+ * by the same rule and counted as the same model. An id no other call names
+ * stays as it is. Returns `records` itself when nothing changes.
+ */
+export function unifyModelIds(records: GenerationRecord[]): GenerationRecord[] {
+  if (!records.some((r) => HOST_MODEL_ID.test(r.model))) return records;
+  const named = new Map<string, Map<string, number>>();
+  for (const r of records) {
+    if (!r.modelLabel || HOST_MODEL_ID.test(r.model)) continue;
+    const counts = named.get(r.modelLabel) ?? new Map<string, number>();
+    counts.set(r.model, (counts.get(r.model) ?? 0) + 1);
+    named.set(r.modelLabel, counts);
+  }
+  const nameFor = (label: string): string | undefined => {
+    let best: [string, number] | undefined;
+    for (const entry of named.get(label) ?? []) if (!best || entry[1] > best[1]) best = entry;
+    return best?.[0];
+  };
+  let changed = false;
+  const out = records.map((r) => {
+    const name = HOST_MODEL_ID.test(r.model) && r.modelLabel ? nameFor(r.modelLabel) : undefined;
+    if (!name) return r;
+    changed = true;
+    return { ...r, model: name };
+  });
+  return changed ? out : records;
+}
+
 export function normaliseGenerations(
   sessionId: string,
   metadata: GeneratorMetadata,
@@ -65,5 +98,5 @@ export function normaliseGenerations(
       retries: Math.max(0, (cm.retryInfos?.length ?? 1) - 1),
     });
   });
-  return out;
+  return unifyModelIds(out);
 }

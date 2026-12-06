@@ -4,6 +4,9 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **No more "1 model has no price" for a model that has one.** Antigravity sometimes records a call under its own model id (such as `MODEL_PLACEHOLDER_M535`) instead of the model's name, typically a call that ended without using any tokens. Such calls could not match a price rule, so the estimated cost warned about an unpriced model and the model was listed twice under the same name. Calls under the host's id now take the name other calls with the same display name were recorded under, and a call without tokens costs nothing whether a price is set or not. The estimated total does not change.
+
 ## [0.4.3] — 2026-12-07 · The panel shows again
 
 ### Fixed

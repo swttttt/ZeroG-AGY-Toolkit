@@ -57,8 +57,9 @@ export function findPrice(model: string, rules: readonly PriceRule[]): PriceRule
   return rules.find((r) => r.pattern.trim() && globToRegExp(r.pattern).test(model));
 }
 
-/** USD for one record, or undefined when no price rule matches the model. */
+/** USD for one record, or undefined when no price rule matches the model. A call without tokens costs nothing, priced or not. */
 export function estimateCost(r: Pick<GenerationRecord, 'model' | 'input' | 'output' | 'cacheRead'>, rules: readonly PriceRule[]): number | undefined {
+  if (r.input + r.output + r.cacheRead === 0) return 0;
   const rule = findPrice(r.model, rules);
   if (!rule) return undefined;
   // A long prompt moves the whole call to the higher tier, as the providers bill it.

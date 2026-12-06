@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { aggregateUsage, estimateCost, findPrice, outputTps, percentile, recordsToCsv } from '../src/core/usage';
+import { GeneratorMetadataResponse } from '../src/host/schemas';
 import type { PriceRule } from '../src/shared/api';
-import type { GenerationRecord } from '../src/telemetry/generations';
+import { normaliseGenerations, unifyModelIds, type GenerationRecord } from '../src/telemetry/generations';
 import { SESSION_ID, session } from './helpers';
 
 function rec(o: Partial<GenerationRecord>): GenerationRecord {
@@ -34,6 +35,67 @@ describe('pricing', () => {
   it('estimates USD per million tokens and returns undefined without a rule', () => {
     expect(estimateCost({ model: 'gemini-x-pro', input: 1_000_000, output: 100_000, cacheRead: 2_000_000 }, rules)).toBeCloseTo(2 + 1 + 1);
     expect(estimateCost({ model: 'other', input: 1, output: 1, cacheRead: 1 }, rules)).toBeUndefined();
+  });
+  it('prices a call without tokens at nothing, with or without a rule', () => {
+    expect(estimateCost({ model: 'MODEL_PLACEHOLDER_M535', input: 0, output: 0, cacheRead: 0 }, rules)).toBe(0);
+    expect(estimateCost({ model: 'gemini-x-pro', input: 0, output: 0, cacheRead: 0 }, rules)).toBe(0);
+  });
+});
+
+describe("calls recorded under the host's model id", () => {
+  const label = 'Gemini Test Pro (High)';
+  const rules: PriceRule[] = [{ pattern: 'gemini-test-pro', inputPerMTok: 2, outputPerMTok: 10, cacheReadPerMTok: 0.5 }];
+  // Seen live: calls of the same model, some named by their response model, some only by the host's id and without tokens.
+  const live = [
+    rec({ time: at(6, 9), input: 1_000_000, output: 100_000, modelLabel: label }),
+    rec({ time: at(6, 10), model: 'MODEL_PLACEHOLDER_M535', modelLabel: label }),
+    rec({ time: at(6, 11), model: 'MODEL_PLACEHOLDER_M535', modelLabel: label, input: 500_000 }),
+  ];
+
+  it('take the name other calls with the same display name were recorded under', () => {
+    const out = unifyModelIds(live);
+    expect(out.map((r) => r.model)).toEqual(['gemini-test-pro', 'gemini-test-pro', 'gemini-test-pro']);
+    expect(live[1]!.model).toBe('MODEL_PLACEHOLDER_M535'); // the cached records are left as they were
+  });
+
+  it('take the most common name, and keep the id when no other call names the model', () => {
+    const out = unifyModelIds([
+      rec({ model: 'gemini-test-pro-preview', modelLabel: label }),
+      rec({ modelLabel: label }),
+      rec({ modelLabel: label }),
+      rec({ model: 'MODEL_PLACEHOLDER_M1', modelLabel: label }),
+      rec({ model: 'MODEL_PLACEHOLDER_M2', modelLabel: 'Something Else' }),
+      rec({ model: 'MODEL_PLACEHOLDER_M3' }),
+    ]);
+    expect(out.slice(3).map((r) => r.model)).toEqual(['gemini-test-pro', 'MODEL_PLACEHOLDER_M2', 'MODEL_PLACEHOLDER_M3']);
+  });
+
+  it('leave a list without host ids as it is', () => {
+    const plain = [rec({ modelLabel: label })];
+    expect(unifyModelIds(plain)).toBe(plain);
+  });
+
+  it('are priced and counted with their model, so no model reads as unpriced', () => {
+    const r = aggregateUsage(unifyModelIds(live), sessions, { ...opts, pricing: rules });
+    expect(r.unpricedModels).toEqual([]);
+    expect(r.byModel.map((m) => [m.key, m.calls])).toEqual([['gemini-test-pro', 3]]);
+    expect(r.estimatedCostUsd).toBeCloseTo(2 + 1 + 1);
+  });
+
+  it('without tokens never read as unpriced, even when nothing names their model', () => {
+    const r = aggregateUsage([rec({ time: at(6, 9), input: 1_000_000, modelLabel: label }), rec({ time: at(6, 10), model: 'MODEL_PLACEHOLDER_M9', modelLabel: 'Other' })], sessions, { ...opts, pricing: rules });
+    expect(r.unpricedModels).toEqual([]);
+    expect(r.estimatedCostUsd).toBeCloseTo(2);
+  });
+
+  it('are unified within one conversation as it is read', () => {
+    const md = GeneratorMetadataResponse.parse({
+      generatorMetadata: [
+        { stepIndices: [2], chatModel: { usage: { inputTokens: 100, outputTokens: 5, model: 'MODEL_PLACEHOLDER_M535' }, responseModel: 'gemini-test-pro', modelDisplayName: label } },
+        { stepIndices: [], chatModel: { usage: { model: 'MODEL_PLACEHOLDER_M535' }, modelDisplayName: label } },
+      ],
+    });
+    expect(normaliseGenerations('s', md, new Map()).map((r) => r.model)).toEqual(['gemini-test-pro', 'gemini-test-pro']);
   });
 });
 

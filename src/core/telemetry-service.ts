@@ -5,7 +5,7 @@ import type { GeneratorMetadata } from '../host/schemas.js';
 import type { SessionSummary } from '../shared/api.js';
 import type { Logger } from '../server/logger.js';
 import { readJson, writeFileAtomic } from '../server/store/atomic.js';
-import { normaliseGenerations, type GenerationRecord } from '../telemetry/generations.js';
+import { normaliseGenerations, unifyModelIds, type GenerationRecord } from '../telemetry/generations.js';
 import { readTranscript } from '../telemetry/transcript.js';
 
 const CACHE_VERSION = 1;
@@ -105,6 +105,7 @@ export class TelemetryService {
       }
     });
     await this.persist();
-    return { records: lists.flat(), scanned: sessions.length, failed };
+    // Across conversations too: one may only have calls under the host's model id.
+    return { records: unifyModelIds(lists.flat()), scanned: sessions.length, failed };
   }
 }

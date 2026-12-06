@@ -11,7 +11,7 @@ import { compactStep } from '../agents/steps.js';
 import { buildContextReport } from '../core/context.js';
 import { contextRunway } from '../core/runway.js';
 import { extractTurns } from '../core/session-extract.js';
-import { normaliseGenerations } from '../telemetry/generations.js';
+import { normaliseGenerations, unifyModelIds } from '../telemetry/generations.js';
 import { aggregateUsage, localDay, recordTime, recordsToCsv } from '../core/usage.js';
 import { quotaCycles, resolveUsageRange, UsageRangeError, type ResolvedUsageRange } from '../core/usage-range.js';
 import { accountTimeline, buildRequests, hasFlag, matchesFilters, sortRequests, usageFacets } from '../core/usage-requests.js';
@@ -254,7 +254,7 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
       : null;
     const localDevice = share ? await share.deviceId() : undefined;
     const devices = share && localDevice ? { local: localDevice, name: (id: string) => (id === localDevice ? share.deviceName() : (remote?.names.get(id) ?? id)) } : undefined;
-    const records = remote?.records.length ? local.records.concat(remote.records) : local.records;
+    const records = remote?.records.length ? unifyModelIds(local.records.concat(remote.records)) : local.records;
     const sessions = new Map([...list, ...(remote?.sessions ?? [])].map((s) => [s.id, s]));
     if (all) {
       let first = Infinity;
