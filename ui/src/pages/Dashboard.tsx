@@ -73,13 +73,28 @@ function QuotaCard({ host, className, compact }: { host: ReturnType<typeof useRe
   const { t } = useI18n();
   const fmt = useFmt();
   const now = useNow(30_000);
-  const groups = host.data?.quota;
+  const { settings, update } = usePrefs();
+  const allGroups = host.data?.quota;
+  const dualOnly = settings.quotaView === 'gemini-dual';
+  const groups = useMemo(() => {
+    if (!allGroups?.length || !dualOnly) return allGroups;
+    const gem = allGroups.filter((g) => /gemini/i.test(g.name));
+    return gem.length ? gem : allGroups;
+  }, [allGroups, dualOnly]);
   return (
     <Card
       title={t('dashboard.quota')}
       icon={Gauge}
       actions={
         <>
+          <button
+            type="button"
+            className={`btn btn--ghost btn--sm ${dualOnly ? 'is-active' : ''}`}
+            onClick={() => void update({ quotaView: dualOnly ? 'all' : 'gemini-dual' }).catch(() => {})}
+            title={t('quota.viewMode')}
+          >
+            {t(dualOnly ? 'quota.viewGeminiDual' : 'quota.viewAll')}
+          </button>
           <TierTag tier="official" />
           <a className="btn btn--ghost btn--sm" href={href('quota')}>
             {t('common.viewAll')}
@@ -94,7 +109,7 @@ function QuotaCard({ host, className, compact }: { host: ReturnType<typeof useRe
       ) : !groups?.length ? (
         host.error ? <ErrorState error={host.error} onRetry={host.reload} compact /> : <EmptyState icon={Gauge} title={t('dashboard.quotaUnavailable')} />
       ) : (
-        <div className="quota-groups">
+        <div className={`quota-groups ${dualOnly ? 'quota-groups--dual' : ''}`}>
           {groups.map((g) => (
             <div className="quota-group" key={g.name}>
               <div className="quota-group__name truncate" title={g.description}>
@@ -103,17 +118,32 @@ function QuotaCard({ host, className, compact }: { host: ReturnType<typeof useRe
               <div className="quota-group__rings">
                 {[...g.buckets]
                   .sort((a, b) => (a.window === '5h' ? -1 : b.window === '5h' ? 1 : 0))
-                  .map((b) => (
-                    <div className="quota" key={b.id}>
-                      <Ring value={b.remainingFraction} tone={quotaTone(b.remainingFraction)} size={compact ? 44 : 58} stroke={compact ? 4 : 5}>
-                        {fmt.pct(b.remainingFraction, 0)}
-                      </Ring>
-                      <div className="quota__text">
-                        <span className="quota__window">{windowLabel(b, t)}</span>
-                        <span className="quota__reset">{b.resetTime ? t('common.resetIn', { time: fmt.until(b.resetTime, now) }) : t('common.noReset')}</span>
+                  .map((b) => {
+                    const resetMs = Date.parse(b.resetTime ?? '');
+                    const expRem = b.window === 'weekly' && Number.isFinite(resetMs) ? Math.max(0, Math.min(1, (resetMs - now) / (168 * 3_600_000))) : null;
+                    return (
+                      <div className="quota" key={b.id}>
+                        <Ring value={b.remainingFraction} tone={quotaTone(b.remainingFraction)} size={compact ? 44 : 58} stroke={compact ? 4 : 5}>
+                          {fmt.pct(b.remainingFraction, 0)}
+                        </Ring>
+                        <div className="quota__text">
+                          <span className="quota__window">{windowLabel(b, t)}</span>
+                          <span className="quota__reset">{b.resetTime ? t('common.resetIn', { time: fmt.until(b.resetTime, now) }) : t('common.noReset')}</span>
+                          {expRem !== null && (
+                            <div className="qpace__bar qpace__bar--mini" title={t('quota.weeklyPaceDelta', { exp: fmt.pct(expRem, 0), diff: `${b.remainingFraction - expRem >= 0 ? '+' : '−'}${fmt.pct(Math.abs(b.remainingFraction - expRem), 0)}` })}>
+                              <i className={`qpace__fill qpace__fill--${quotaTone(b.remainingFraction)}`} style={{ width: `${Math.round(b.remainingFraction * 100)}%` }} />
+                              <div className="qpace__ticks" aria-hidden="true">
+                                {Array.from({ length: 7 }, (_, i) => (
+                                  <span key={i} />
+                                ))}
+                              </div>
+                              <div className="qpace__ref" style={{ left: `${Math.round(expRem * 100)}%` }} />
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
               </div>
             </div>
           ))}

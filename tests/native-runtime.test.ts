@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
-import { runtimeSource } from '../src/native/bridge';
+import { CONFLICT_PROBE, runtimeSource } from '../src/native/bridge';
 import { translationFor } from '../src/native/i18n';
 import type { NativeRuntimeApi, RuntimeConfig, RuntimeStats } from '../src/native/runtime';
 
@@ -291,5 +291,115 @@ describe('native runtime with a custom dictionary', () => {
     document.body.innerHTML = '<nav><button>Agent Manager</button><span>Planning mode</span><span>x</span></nav>';
     inject({ version: 't', translate: { lang: 'ko', dict: {}, templates: [], units: {} }, collectMisses: true });
     expect(api()!.misses().sort()).toEqual(['Agent Manager', 'Planning mode']);
+  });
+});
+
+describe('coexistence with other window plugins and mutation loop breakers', () => {
+  it('skips ZeroG and third-party plugin DOM roots and externally owned attributes', () => {
+    document.body.innerHTML = [
+      '<div data-zg="bar"><span id="zg">Settings</span><button id="zg-btn" title="Search">New chat</button></div>',
+      '<div data-agy-powertools-root><span id="pt">Settings</span><button id="pt-btn" title="Search">New chat</button></div>',
+      '<div data-agy-beta-root><span id="beta">Settings</span></div>',
+      '<button id="owned" title="Search" data-agy-original-title="Search">New chat</button>',
+      '<span id="host">Settings</span>',
+    ].join('');
+    inject(config());
+    expect(document.getElementById('zg')!.textContent).toBe('Settings');
+    expect(document.getElementById('zg-btn')!.getAttribute('title')).toBe('Search');
+    expect(document.getElementById('pt')!.textContent).toBe('Settings');
+    expect(document.getElementById('pt-btn')!.getAttribute('title')).toBe('Search');
+    expect(document.getElementById('beta')!.textContent).toBe('Settings');
+    expect(document.getElementById('owned')!.getAttribute('title')).toBe('Search');
+    expect(document.getElementById('owned')!.textContent).toBe('新建聊天');
+    expect(document.getElementById('host')!.textContent).toBe('设置');
+  });
+
+  it('yields a text node when another observer keeps rewriting it back, without freezing or stopping other nodes', async () => {
+    document.body.innerHTML = '<span id="fight">Settings</span><span id="ok">New chat</span>';
+    const fight = document.getElementById('fight')!;
+    let reverts = 0;
+    const other = new MutationObserver(() => {
+      if (fight.firstChild && fight.firstChild.nodeValue !== 'Settings' && reverts < 200) {
+        reverts++;
+        fight.firstChild.nodeValue = 'Settings';
+      }
+    });
+    other.observe(fight, { characterData: true, childList: true, subtree: true });
+    try {
+      inject(config());
+      await flush();
+      expect(reverts).toBeLessThanOrEqual(10);
+      expect(fight.textContent).toBe('Settings');
+      expect(api()!.stats().active).toBe(true);
+      expect(api()!.stats().tripped).toBeNull();
+      // Other unrelated UI nodes still translate normally.
+      const extra = document.createElement('button');
+      extra.textContent = 'Search';
+      document.body.append(extra);
+      await flush();
+      expect(extra.textContent).toBe('搜索');
+    } finally {
+      other.disconnect();
+    }
+  });
+
+  it('yields an attribute when another observer keeps reverting it, without freezing', async () => {
+    document.body.innerHTML = '<button id="b" title="Search">x</button>';
+    const btn = document.getElementById('b')!;
+    let reverts = 0;
+    const other = new MutationObserver(() => {
+      if (btn.getAttribute('title') !== 'Search' && reverts < 200) {
+        reverts++;
+        btn.setAttribute('title', 'Search');
+      }
+    });
+    other.observe(btn, { attributes: true, attributeFilter: ['title'] });
+    try {
+      inject(config());
+      await flush();
+      expect(reverts).toBeLessThanOrEqual(10);
+      expect(btn.getAttribute('title')).toBe('Search');
+      expect(api()!.stats().active).toBe(true);
+    } finally {
+      other.disconnect();
+    }
+  });
+
+  it('trips and pauses translation on a mutation-driven node replacement storm', async () => {
+    document.body.innerHTML = '<div id="box"><span>Settings</span></div>';
+    const box = document.getElementById('box')!;
+    let cycles = 0;
+    const storm = new MutationObserver(() => {
+      if (cycles < 200 && box.textContent === '设置') {
+        cycles++;
+        const next = document.createElement('span');
+        next.textContent = 'Settings';
+        box.replaceChildren(next);
+      }
+    });
+    storm.observe(box, { characterData: true, childList: true, subtree: true });
+    try {
+      inject(config());
+      await flush();
+      expect(cycles).toBeLessThan(40);
+      expect(api()!.stats().active).toBe(false);
+      expect(api()!.stats().tripped).toContain('translation paused');
+    } finally {
+      storm.disconnect();
+    }
+  });
+
+  it('CONFLICT_PROBE detects third-party window globals and DOM markers without mutating the page', () => {
+    const g = globalThis as unknown as Record<string, unknown>;
+    expect((0, eval)(CONFLICT_PROBE)).toBeNull();
+    g.__agyPowertools = {};
+    try {
+      expect((0, eval)(CONFLICT_PROBE)).toBe('agy-powertools');
+    } finally {
+      delete g.__agyPowertools;
+    }
+    expect((0, eval)(CONFLICT_PROBE)).toBeNull();
+    document.body.innerHTML = '<div data-agy-powertools-root></div>';
+    expect((0, eval)(CONFLICT_PROBE)).toBe('agy-powertools');
   });
 });

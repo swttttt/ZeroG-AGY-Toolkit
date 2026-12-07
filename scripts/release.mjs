@@ -198,7 +198,7 @@ async function buildZip() {
   const files = [];
   for (const file of walk(plugin).sort()) files.push({ path: `${top}/dist/${PLUGIN_DIR_NAME}/${posix(relative(plugin, file))}`, data: readFileSync(file) });
   files.push({ path: `${top}/dist/installer/zerog-install.mjs`, data: readFileSync(join(root, 'dist', 'installer', 'zerog-install.mjs')) });
-  const extras = ['install.ps1', 'install.sh', 'uninstall.ps1', 'uninstall.sh', 'scripts/node.sh', 'README.md', 'README.en.md', 'CHANGELOG.md', 'LICENSE', 'docs/INSTALL.md', 'docs/INSTALL_AGENT.md', 'docs/UPDATE.md', 'docs/UNINSTALL.md', 'docs/TROUBLESHOOTING.md', 'docs/COMPATIBILITY.md'];
+  const extras = ['install.ps1', 'install.sh', 'uninstall.ps1', 'uninstall.sh', 'scripts/node.sh', 'README.md', 'README.en.md', 'CHANGELOG.md', 'LICENSE', 'docs/INSTALL.md', 'docs/INSTALL_AGENT.md', 'docs/UPDATE.md', 'docs/UNINSTALL.md', 'docs/TROUBLESHOOTING.md', 'docs/COMPATIBILITY.md', 'docs/EXTENSIONS.md'];
   for (const rel of extras) {
     if (!existsSync(join(root, rel))) continue;
     // Shell scripts must have LF line endings on macOS and Linux, whatever the checkout used.

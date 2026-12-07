@@ -1,6 +1,16 @@
-import { Info, Keyboard, LayoutPanelTop, RotateCcw, ShieldAlert, Sparkles, Type, X } from 'lucide-react';
+import { Info, Keyboard, LayoutPanelTop, Palette, RotateCcw, ShieldAlert, Sparkles, Type, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { DEFAULT_NATIVE_SHORTCUTS, NATIVE_KEY_ACTIONS, type NativeKeyAction, type NativeStatus, type NativeUi } from '../../../src/shared/api';
+import {
+  CONTEXT_TARGETS,
+  DEFAULT_NATIVE_SHORTCUTS,
+  NATIVE_KEY_ACTIONS,
+  SIDEBAR_PROJECT_LIMITS,
+  STALL_ALERT_SECS,
+  type NativeKeyAction,
+  type NativeStatus,
+  type NativeThemePreset,
+  type NativeUi,
+} from '../../../src/shared/api';
 import { createCometEngine, EFFECT_PALETTES, EFFECT_SPEED_MAX, EFFECT_SPEED_MIN, type EffectPalette } from '../../../src/shared/comet';
 import { EffectPreview } from '../components/EffectPreview';
 import { fromEvent, needsModifier, shortcutConflicts, shortcutParts } from '../../../src/shared/shortcuts';
@@ -20,6 +30,14 @@ const COMPONENTS = NATIVE_COMPONENTS;
 /** Which component each kind of element in Antigravity's window belongs to. */
 const MOUNTED: Record<string, Component> = { input: 'inputBar', 'input-r': 'inputBar', ov: 'overview', 'ov-task': 'overview', 'ov-sub': 'overview', glow: 'runGlow', rowglow: 'rowGlow', phase: 'phaseOrb', footer: 'footer', row: 'sidebar', group: 'sidebar', turn: 'turnSummary', reply: 'replyStats', halo: 'quotaHalo', rail: 'turnRail', mq: 'modelQuota', qa: 'quickActions', today: 'todayUsage', pal: 'palette' };
 const FONT_SIZES = [0, 13, 14, 15, 16, 17, 18];
+const RADIUS_CHOICES = [-1, 0, 4, 8, 12, 16];
+const THEME_PRESETS: readonly { id: NativeThemePreset; swatch: string }[] = [
+  { id: 'native', swatch: 'linear-gradient(135deg, #27272a 50%, #f4f4f5 50%)' },
+  { id: 'oled', swatch: '#000000' },
+  { id: 'grayscale', swatch: 'linear-gradient(135deg, #18181b 50%, #71717a 50%)' },
+  { id: 'nord', swatch: 'linear-gradient(135deg, #2e3440 50%, #88c0d0 50%)' },
+  { id: 'warm', swatch: 'linear-gradient(135deg, #1c1917 50%, #f59e0b 50%)' },
+];
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : String(error));
 
@@ -238,6 +256,8 @@ export function EnhanceCard({ s }: { s: NativeStatus }) {
       throw error;
     }
   };
+  const [cssDraft, setCssDraft] = useState(ui.customCss);
+  useEffect(() => setCssDraft(ui.customCss), [ui.customCss]);
   const setKey = (action: NativeKeyAction, value: string) => save({ shortcuts: { ...ui.shortcuts, [action]: value } }).catch(() => {});
 
   const windows = s.windows.filter((w) => w.enhance);
@@ -246,12 +266,14 @@ export function EnhanceCard({ s }: { s: NativeStatus }) {
   const busy = windows.reduce((n, w) => n + (w.enhance?.busyMs ?? 0), 0);
   const longest = windows.reduce((n, w) => Math.max(n, w.enhance?.maxMs ?? 0), 0);
   const tripped = windows.map((w) => w.enhance?.tripped).find((x) => !!x);
+  const conflict = s.windows.map((w) => w.conflict).find((x): x is string => !!x);
   const anyOn = s.enhance.enabled;
   const conflicts = shortcutConflicts(ui.shortcuts, mac, s.enhance.hostKeys);
   const changedKeys = NATIVE_KEY_ACTIONS.some((a) => ui.shortcuts[a] !== DEFAULT_NATIVE_SHORTCUTS[a]);
 
   let notice: { tone: 'info' | 'warn'; text: string } | null = null;
   if (s.safeMode) notice = { tone: 'warn', text: t('native.safeMode') };
+  else if (conflict) notice = { tone: 'warn', text: t('native.conflictNotice', { name: conflict }) };
   else if (anyOn && s.endpoint.state !== 'ok') notice = { tone: 'info', text: t('native.enhanceNeedPort') };
   else if (tripped) notice = { tone: 'warn', text: t('native.enhanceTripped', { error: tripped }) };
 
@@ -297,6 +319,78 @@ export function EnhanceCard({ s }: { s: NativeStatus }) {
                 <span className="subtle">{t(`native.c_${c}Hint` as MessageKey)}</span>
               </span>
             </label>
+            {c === 'inputBar' && ui.inputBar && (
+              <div className="native-components__opt native-components__subs">
+                <div className="native-opt-row" data-setting="nativeUi.contextTarget">
+                  <span className="native-components__text">
+                    <span>{t('native.contextTarget')}</span>
+                    <span className="subtle">{t('native.contextTargetHint')}</span>
+                  </span>
+                  <Segmented<string>
+                    value={String(ui.contextTarget)}
+                    onChange={(v) => void save({ contextTarget: Number(v) }).catch(() => {})}
+                    label={t('native.contextTarget')}
+                    options={CONTEXT_TARGETS.map((n) => ({ value: String(n), label: n === 0 ? t('native.targetAuto') : n === 1_000_000 ? '1M' : `${n / 1000}K` }))}
+                  />
+                </div>
+                <div className="native-opt-row" data-setting="nativeUi.stallAlertSec">
+                  <span className="native-components__text">
+                    <span>{t('native.stallAlertSec')}</span>
+                    <span className="subtle">{t('native.stallAlertSecHint')}</span>
+                  </span>
+                  <select
+                    className="select select--sm"
+                    value={ui.stallAlertSec}
+                    disabled={!loaded}
+                    aria-label={t('native.stallAlertSec')}
+                    onChange={(e) => void save({ stallAlertSec: Number(e.target.value) }).catch(() => {})}
+                  >
+                    {STALL_ALERT_SECS.map((sec) => (
+                      <option key={sec} value={sec}>
+                        {sec === 0 ? t('native.off') : `${sec}s`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+            {c === 'sidebar' && ui.sidebar && (
+              <div className="native-components__opt native-components__subs">
+                <label className="check" data-setting="nativeUi.sidebarDate">
+                  <input type="checkbox" checked={ui.sidebarDate} disabled={!loaded} onChange={(e) => void save({ sidebarDate: e.target.checked }).catch(() => {})} />
+                  <span className="native-components__text">
+                    <span>{t('native.sidebarDate')}</span>
+                    <span className="subtle">{t('native.sidebarDateHint')}</span>
+                  </span>
+                </label>
+                <label className="check" data-setting="nativeUi.sidebarActiveGroup">
+                  <input type="checkbox" checked={ui.sidebarActiveGroup} disabled={!loaded} onChange={(e) => void save({ sidebarActiveGroup: e.target.checked }).catch(() => {})} />
+                  <span className="native-components__text">
+                    <span>{t('native.sidebarActiveGroup')}</span>
+                    <span className="subtle">{t('native.sidebarActiveGroupHint')}</span>
+                  </span>
+                </label>
+                <div className="native-opt-row" data-setting="nativeUi.sidebarProjectLimit">
+                  <span className="native-components__text">
+                    <span>{t('native.sidebarProjectLimit')}</span>
+                    <span className="subtle">{t('native.sidebarProjectLimitHint')}</span>
+                  </span>
+                  <select
+                    className="select select--sm"
+                    value={ui.sidebarProjectLimit}
+                    disabled={!loaded}
+                    aria-label={t('native.sidebarProjectLimit')}
+                    onChange={(e) => void save({ sidebarProjectLimit: Number(e.target.value) }).catch(() => {})}
+                  >
+                    {SIDEBAR_PROJECT_LIMITS.map((n) => (
+                      <option key={n} value={n}>
+                        {n === 0 ? t('native.limitAll') : String(n)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
             {c === 'overview' && ui.overview && (
               <div className="native-components__opt native-components__subs">
                 {OV_PARTS.map((p) => (
@@ -388,6 +482,104 @@ export function EnhanceCard({ s }: { s: NativeStatus }) {
         onSave={({ family, weight }) => save({ fontFamily: family, fontWeight: weight ?? 0 })}
       />
       <FontField id="nativeUi.codeFont" kind="code" label={t('native.codeFont')} hint={t('native.codeFontHint')} value={ui.codeFont} disabled={!loaded} onSave={({ family }) => save({ codeFont: family })} />
+
+      <h3 className="native-sub">
+        <Palette />
+        {t('native.themeTitle')}
+      </h3>
+      <Field id="nativeUi.themePreset" label={t('native.themePreset')} hint={t('native.themePresetHint')}>
+        <div className="fx-pals" role="radiogroup" aria-label={t('native.themePreset')}>
+          {THEME_PRESETS.map((p) => {
+            const on = p.id === ui.themePreset;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                className={`fx-pal ${on ? 'is-on' : ''}`}
+                disabled={!loaded}
+                onClick={() => void save({ themePreset: p.id }).catch(() => {})}
+              >
+                <span className="fx-pal__dot" style={{ background: p.swatch }} />
+                <span>{t(`native.tp_${p.id}` as MessageKey)}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Field>
+      <Field id="nativeUi.accentColor" label={t('native.accentColor')} hint={t('native.accentColorHint')}>
+        <div className="native-buttons">
+          <input
+            type="color"
+            value={ui.accentColor || '#3b82f6'}
+            disabled={!loaded}
+            aria-label={t('native.accentColor')}
+            onChange={(e) => void save({ accentColor: e.target.value }).catch(() => {})}
+            style={{ width: '34px', height: '28px', padding: '2px', borderRadius: '6px', border: '1px solid var(--line-2)', background: 'transparent', cursor: 'pointer' }}
+          />
+          <span className="mono subtle">{ui.accentColor || t('native.fontDefault')}</span>
+          {ui.accentColor && (
+            <Button size="sm" variant="ghost" onClick={() => void save({ accentColor: '' }).catch(() => {})}>
+              {t('native.keyClear')}
+            </Button>
+          )}
+        </div>
+      </Field>
+      <Field id="nativeUi.borderRadius" label={t('native.borderRadius')} hint={t('native.borderRadiusHint')}>
+        <select
+          className="select select--sm"
+          value={ui.borderRadius}
+          disabled={!loaded}
+          aria-label={t('native.borderRadius')}
+          onChange={(e) => void save({ borderRadius: Number(e.target.value) }).catch(() => {})}
+        >
+          {RADIUS_CHOICES.map((r) => (
+            <option key={r} value={r}>
+              {r < 0 ? t('native.fontDefault') : `${r} px`}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field id="nativeUi.customCss" label={t('native.customCss')} hint={t('native.customCssHint')}>
+        <div className="custom-css-box">
+          <textarea
+            className="input mono custom-css-box__area"
+            rows={5}
+            value={cssDraft}
+            disabled={!loaded}
+            placeholder={t('native.customCssPlaceholder')}
+            onChange={(e) => setCssDraft(e.target.value)}
+          />
+          <div className="native-buttons">
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!loaded || cssDraft === ui.customCss}
+              onClick={() =>
+                void save({ customCss: cssDraft })
+                  .then(() => toast(t('native.customCssSaved'), 'ok'))
+                  .catch(() => {})
+              }
+            >
+              {t('native.customCssApply')}
+            </Button>
+            {ui.customCss && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!loaded}
+                onClick={() => {
+                  setCssDraft('');
+                  void save({ customCss: '' }).catch(() => {});
+                }}
+              >
+                {t('native.keyClear')}
+              </Button>
+            )}
+          </div>
+        </div>
+      </Field>
 
       <h3 className="native-sub">
         <Keyboard />

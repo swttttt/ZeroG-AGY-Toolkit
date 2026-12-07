@@ -1,10 +1,12 @@
+import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Duplex } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AutoShortcuts } from '../src/native/auto';
-import { NativeBridge, runtimeConfig } from '../src/native/bridge';
+import { CONFLICT_PROBE, NativeBridge, runtimeConfig } from '../src/native/bridge';
 import { isHubPage, portFileCandidates, probeEndpoint, readDevtoolsPort, safePath, type CdpTarget } from '../src/native/devtools';
 import { NATIVE_TRANSLATION_LOCALES, translationFor } from '../src/native/i18n';
 import { ZH_CN_BASE } from '../src/native/i18n/zh-cn-dict';
@@ -252,5 +254,182 @@ describe('automatic enhanced-mode shortcuts', () => {
     const { auto, calls } = make();
     await Promise.all([auto.run(), auto.run(), auto.run()]);
     expect(calls).toEqual(['ensure']);
+  });
+});
+
+/** Tiny RFC-6455 loopback server that speaks just enough CDP for NativeBridge tests. */
+async function startMockCdp(handler: (method: string, params: Record<string, unknown>) => unknown) {
+  const sockets = new Set<Duplex>();
+  let port = 0;
+  const encodeFrame = (text: string): Buffer => {
+    const body = Buffer.from(text, 'utf8');
+    const head = body.length < 126 ? Buffer.from([0x81, body.length]) : Buffer.from([0x81, 126, body.length >> 8, body.length & 0xff]);
+    return Buffer.concat([head, body]);
+  };
+  const server = createServer((req, res) => {
+    res.setHeader('content-type', 'application/json');
+    if (req.url === '/json/version') {
+      res.end(JSON.stringify({ Browser: 'Chrome/152.0', 'User-Agent': 'Antigravity/2.38.0 Chrome/152.0.0.0' }));
+    } else if (req.url === '/json/list') {
+      res.end(JSON.stringify([{ id: 'p1', type: 'page', title: 'Antigravity', url: 'https://127.0.0.1:4881/', webSocketDebuggerUrl: `ws://127.0.0.1:${port}/page/p1` }]));
+    } else {
+      res.statusCode = 404;
+      res.end('{}');
+    }
+  });
+  server.on('upgrade', (req, socket) => {
+    const key = req.headers['sec-websocket-key'];
+    const accept = createHash('sha1').update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+    let buf = Buffer.alloc(0);
+    socket.on('data', (chunk: Buffer) => {
+      buf = Buffer.concat([buf, chunk]);
+      while (buf.length >= 2) {
+        const opcode = buf[0]! & 0x0f;
+        const masked = (buf[1]! & 0x80) !== 0;
+        let len = buf[1]! & 0x7f;
+        let off = 2;
+        if (len === 126) {
+          if (buf.length < 4) return;
+          len = buf.readUInt16BE(2);
+          off = 4;
+        } else if (len === 127) {
+          if (buf.length < 10) return;
+          len = Number(buf.readBigUInt64BE(2));
+          off = 10;
+        }
+        const need = off + (masked ? 4 : 0) + len;
+        if (buf.length < need) return;
+        const mask = masked ? buf.subarray(off, off + 4) : null;
+        const payload = Buffer.from(buf.subarray(off + (masked ? 4 : 0), need));
+        buf = buf.subarray(need);
+        if (mask) for (let i = 0; i < payload.length; i++) payload[i] = payload[i]! ^ mask[i & 3]!;
+        if (opcode === 0x8) {
+          socket.end();
+          return;
+        }
+        if (opcode !== 0x1) continue;
+        const msg = JSON.parse(payload.toString('utf8')) as { id: number; method: string; params?: Record<string, unknown> };
+        const result = handler(msg.method, msg.params ?? {});
+        socket.write(encodeFrame(JSON.stringify({ id: msg.id, result: result ?? {} })));
+      }
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  port = (server.address() as { port: number }).port;
+  return {
+    port,
+    close: async () => {
+      for (const s of sockets) s.destroy();
+      await new Promise<void>((r) => server.close(() => r()));
+    },
+  };
+}
+
+describe('NativeBridge conflict detection and stand-down', () => {
+  it('pauses injection when another window plugin is active, and resumes if overridden with ZEROG_ALLOW_CONFLICT=1', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'zerog-conflict-'));
+    const portFile = join(dir, 'DevToolsActivePort');
+    const calls: string[] = [];
+    let otherActive = true;
+    const cdp = await startMockCdp((method, params) => {
+      calls.push(method);
+      if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'f1' } } };
+      if (method === 'Page.createIsolatedWorld') return { executionContextId: 7 };
+      if (method === 'Page.addScriptToEvaluateOnNewDocument') return { identifier: `s-${calls.length}` };
+      if (method === 'Runtime.evaluate') {
+        const expr = String(params.expression ?? '');
+        if (expr === CONFLICT_PROBE) return { result: { value: otherActive ? 'agy-powertools' : null } };
+        return { result: { value: { active: true, applied: 0, restored: 0, batches: 0, busyMs: 0, maxBatchMs: 0, errors: 0, tripped: null, startedAt: 0, misses: 0, version: 't', lang: 'zh-CN' } } };
+      }
+      return {};
+    });
+    await writeFile(portFile, `${cdp.port}\n/devtools/browser/test\n`);
+    const settings: Settings = { ...DEFAULT_SETTINGS, nativeTranslate: true };
+    const bridge = new NativeBridge({ version: 't', dataDir: dir, settings: () => settings, log: quiet, env: { ZEROG_DEVTOOLS_PORT_FILE: portFile } });
+    try {
+      bridge.apply();
+      await new Promise((r) => setTimeout(r, 120));
+      const st = await bridge.status();
+      expect(st.windows).toHaveLength(1);
+      expect(st.windows[0]!.conflict).toBe('agy-powertools');
+      expect(st.windows[0]!.stats).toBeNull();
+      expect(st.windows[0]!.enhance).toBeNull();
+      expect(calls).not.toContain('Page.addScriptToEvaluateOnNewDocument');
+
+      // Explicit override lets injection proceed even when the other plugin is present.
+      const forcedCalls: string[] = [];
+      const prevLen = calls.length;
+      const forced = new NativeBridge({
+        version: 't',
+        dataDir: dir,
+        settings: () => settings,
+        log: quiet,
+        env: { ZEROG_DEVTOOLS_PORT_FILE: portFile, ZEROG_ALLOW_CONFLICT: '1' },
+      });
+      forced.apply();
+      await new Promise((r) => setTimeout(r, 150));
+      forcedCalls.push(...calls.slice(prevLen));
+      expect(forcedCalls).toContain('Page.addScriptToEvaluateOnNewDocument');
+      await forced.shutdown();
+    } finally {
+      otherActive = false;
+      await bridge.shutdown();
+      await cdp.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('stands down an already-injected window if a conflicting plugin attaches later', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'zerog-conflict-late-'));
+    const portFile = join(dir, 'DevToolsActivePort');
+    const removed: string[] = [];
+    let disposed = false;
+    let otherActive = false;
+    let seq = 0;
+    const cdp = await startMockCdp((method, params) => {
+      if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'f1' } } };
+      if (method === 'Page.createIsolatedWorld') return { executionContextId: 9 };
+      if (method === 'Page.addScriptToEvaluateOnNewDocument') return { identifier: `id-${++seq}` };
+      if (method === 'Page.removeScriptToEvaluateOnNewDocument') {
+        removed.push(String(params.identifier ?? ''));
+        return {};
+      }
+      if (method === 'Runtime.evaluate') {
+        const expr = String(params.expression ?? '');
+        if (expr === CONFLICT_PROBE) return { result: { value: otherActive ? 'agy-powertools' : null } };
+        if (expr.includes('__zerogNative?.dispose()')) {
+          disposed = true;
+          return { result: { value: true } };
+        }
+        return { result: { value: { native: true, enhance: true } } };
+      }
+      return {};
+    });
+    await writeFile(portFile, `${cdp.port}\n/devtools/browser/test\n`);
+    const settings: Settings = { ...DEFAULT_SETTINGS, nativeTranslate: true };
+    const bridge = new NativeBridge({ version: 't', dataDir: dir, settings: () => settings, log: quiet, env: { ZEROG_DEVTOOLS_PORT_FILE: portFile } });
+    try {
+      bridge.apply();
+      await new Promise((r) => setTimeout(r, 150));
+      expect(seq).toBe(2);
+      // Now the other plugin attaches: invoke the bridge tick directly to verify immediate stand-down.
+      otherActive = true;
+      await (bridge as unknown as { tick(): Promise<void> }).tick();
+      expect(disposed).toBe(true);
+      expect(removed).toEqual(['id-1', 'id-2']);
+      const st = await bridge.status();
+      expect(st.windows[0]!.conflict).toBe('agy-powertools');
+      // And once the other plugin leaves, ZeroG resumes automatically on the next tick.
+      otherActive = false;
+      await (bridge as unknown as { tick(): Promise<void> }).tick();
+      expect(seq).toBe(4);
+    } finally {
+      await bridge.shutdown();
+      await cdp.close();
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -1,5 +1,7 @@
 import { HttpError, type Handler, type Reply } from './http.js';
 import { parseTarget, SshSyncError, type SshErrorCode, type SshHost, type SshRestoreResult, type SshStopResult, type SshSyncLogEntry, type SshSyncResult, type SshSyncService } from './ssh-sync.js';
+import type { SshRemoteService } from './ssh-remote.js';
+import { exportSettings, planImport, SettingsFileError, type SettingsStore } from './store/settings.js';
 
 /**
  * Sign-in sync to SSH hosts. Everything that changes a remote machine needs `confirm: true`;
@@ -10,9 +12,13 @@ import { parseTarget, SshSyncError, type SshErrorCode, type SshHost, type SshRes
 export interface SshRouteDeps {
   sync: SshSyncService;
   /** The saved sign-in (Antigravity's token JSON) of a ZeroG account, or null when none is saved. */
-  payloadFor: (accountId: string) => Promise<string | null>;
+  payloadFor?: (accountId: string) => Promise<string | null>;
   /** The signed-in ZeroG account, the default for a sync. */
-  currentAccountId: () => string | null;
+  currentAccountId?: () => string | null;
+  /** Zero-install SSH remote sessions/usage collector and cross-device settings sync. */
+  remote?: SshRemoteService;
+  settings?: SettingsStore;
+  version?: string;
 }
 
 export interface SshHostsResponse {
@@ -82,27 +88,31 @@ export function registerSshRoutes(routes: Map<string, Handler>, deps: SshRouteDe
   });
 
   // Writes the chosen account's sign-in on the host (Antigravity's file; the CLI's too when asked).
-  routes.set('POST /api/ssh/sync', async ({ body }) => {
-    const input = (await body()) as { host?: unknown; account?: unknown; alsoCli?: unknown; confirm?: unknown } | undefined;
-    const host = hostOf(input?.host);
-    if (input?.account !== undefined && input.account !== null && (typeof input.account !== 'string' || !ID.test(input.account))) {
-      throw new HttpError(400, 'account must be an account id', 'bad_param');
-    }
-    if (input?.alsoCli !== undefined && typeof input.alsoCli !== 'boolean') throw new HttpError(400, 'alsoCli must be true or false', 'bad_param');
-    confirmed(input, 'writing a sign-in to an ssh host');
-    const account = typeof input?.account === 'string' ? input.account : deps.currentAccountId();
-    if (!account || !ID.test(account)) throw new HttpError(409, 'no account is signed in; choose one', 'no_account');
-    let payload: string | null;
-    try {
-      payload = await deps.payloadFor(account);
-    } catch {
-      throw new HttpError(500, 'the saved sign-in could not be read', 'signin_unreadable');
-    }
-    if (!payload) throw new HttpError(404, 'that account has no saved sign-in', 'no_signin');
-    const result = await guarded(() => sync.sync({ host, accountId: account, payload, alsoCli: input?.alsoCli === true }));
-    const reply: SshSyncResponse = { ok: true, account, ...result };
-    return json(reply);
-  });
+  if (deps.payloadFor && deps.currentAccountId) {
+    const payloadFor = deps.payloadFor;
+    const currentAccountId = deps.currentAccountId;
+    routes.set('POST /api/ssh/sync', async ({ body }) => {
+      const input = (await body()) as { host?: unknown; account?: unknown; alsoCli?: unknown; confirm?: unknown } | undefined;
+      const host = hostOf(input?.host);
+      if (input?.account !== undefined && input.account !== null && (typeof input.account !== 'string' || !ID.test(input.account))) {
+        throw new HttpError(400, 'account must be an account id', 'bad_param');
+      }
+      if (input?.alsoCli !== undefined && typeof input.alsoCli !== 'boolean') throw new HttpError(400, 'alsoCli must be true or false', 'bad_param');
+      confirmed(input, 'writing a sign-in to an ssh host');
+      const account = typeof input?.account === 'string' ? input.account : currentAccountId();
+      if (!account || !ID.test(account)) throw new HttpError(409, 'no account is signed in; choose one', 'no_account');
+      let payload: string | null;
+      try {
+        payload = await payloadFor(account);
+      } catch {
+        throw new HttpError(500, 'the saved sign-in could not be read', 'signin_unreadable');
+      }
+      if (!payload) throw new HttpError(404, 'that account has no saved sign-in', 'no_signin');
+      const result = await guarded(() => sync.sync({ host, accountId: account, payload, alsoCli: input?.alsoCli === true }));
+      const reply: SshSyncResponse = { ok: true, account, ...result };
+      return json(reply);
+    });
+  }
 
   // Puts the host's sign-in files back as they were before the last sync.
   routes.set('POST /api/ssh/restore', async ({ body }) => {
@@ -121,4 +131,69 @@ export function registerSshRoutes(routes: Map<string, Handler>, deps: SshRouteDe
     const reply: SshStopResponse = { ok: true, ...(await guarded(() => sync.stopServer({ host }))) };
     return json(reply);
   });
+
+  // Zero-install remote sessions/usage inspection & cross-device settings sync over SSH.
+  if (deps.remote) {
+    const remote = deps.remote;
+    routes.set('GET /api/ssh/remote', async () => {
+      const configuredHosts = deps.settings?.get().sshUsageHosts ?? [];
+      return json({ ssh: remote.available(), configuredHosts, hosts: await remote.listCached(configuredHosts) });
+    });
+
+    routes.set('POST /api/ssh/remote/pull', async ({ body }) => {
+      const input = (await body()) as { host?: unknown } | undefined;
+      const host = hostOf(input?.host);
+      return json(await guarded(() => remote.pullHost(host)));
+    });
+
+    routes.set('POST /api/ssh/remote/pull-all', async () => {
+      const hosts = deps.settings?.get().sshUsageHosts ?? [];
+      const results = await Promise.all(
+        hosts.map(async (host) => {
+          try {
+            return await remote.pullHost(host);
+          } catch (error) {
+            return { ok: false, host, error: (error as Error).message };
+          }
+        }),
+      );
+      return json({ results });
+    });
+
+    routes.set('GET /api/ssh/remote/sessions', async ({ url }) => {
+      const host = hostOf(url.searchParams.get('host'));
+      const snap = await remote.cachedSnapshot(host);
+      return json({ host, fetchedAt: snap?.fetchedAt ?? null, source: snap?.source ?? null, sessions: snap?.sessions ?? [] });
+    });
+
+    if (deps.settings) {
+      const settings = deps.settings;
+      const version = deps.version ?? '0.5.0';
+
+      routes.set('POST /api/ssh/settings/push', async ({ body }) => {
+        const input = (await body()) as { host?: unknown; confirm?: unknown } | undefined;
+        const host = hostOf(input?.host);
+        confirmed(input, 'pushing settings to an ssh host');
+        const exported = exportSettings(settings.get(), version);
+        return json(await guarded(() => remote.pushSettings(host, exported)));
+      });
+
+      routes.set('POST /api/ssh/settings/pull', async ({ body }) => {
+        const input = (await body()) as { host?: unknown; apply?: unknown } | undefined;
+        const host = hostOf(input?.host);
+        const file = await guarded(() => remote.pullSettings(host));
+        try {
+          if (input?.apply !== true) {
+            const { patch: _patch, ...preview } = planImport(file, settings.get());
+            return json({ host, preview });
+          }
+          const result = await settings.import(file);
+          return json({ host, applied: true, ...result });
+        } catch (error) {
+          if (error instanceof SettingsFileError) throw new HttpError(400, error.message, 'not_settings');
+          throw error;
+        }
+      });
+    }
+  }
 }

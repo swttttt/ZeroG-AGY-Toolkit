@@ -1,6 +1,6 @@
-import { CircleCheck, CircleSlash, FolderSync, RefreshCw, Trash2 } from 'lucide-react';
+import { CircleCheck, CircleSlash, Download, FolderSync, Plus, RefreshCw, Server, Terminal, Trash2, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { ShareDevice, ShareProblem, ShareWriteError, UsageShareStatus } from '../../../src/shared/api';
+import type { ShareDevice, ShareProblem, ShareWriteError, SshRemoteStatusResponse, UsageShareStatus, WslStatusResponse } from '../../../src/shared/api';
 import { ConfirmDialog } from '../components/dialog';
 import { Field } from '../components/field';
 import { SkeletonRows } from '../components/states';
@@ -65,7 +65,7 @@ export function ShareCard() {
   const s = status.data;
   const [dir, setDir] = useState(settings.shareDir);
   const [name, setName] = useState(settings.shareDeviceName);
-  const [busy, setBusy] = useState<'folder' | 'write' | 'remove' | null>(null);
+  const [busy, setBusy] = useState<'folder' | 'write' | 'remove' | 'push-set' | 'pull-set' | null>(null);
   const [folderError, setFolderError] = useState<ShareWriteError | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   useEffect(() => setDir(settings.shareDir), [settings.shareDir]);
@@ -114,6 +114,29 @@ export function ShareCard() {
   const commitName = () => {
     const next = name.trim().slice(0, 60);
     if (next !== settings.shareDeviceName) void update({ shareDeviceName: next }).catch(() => {});
+  };
+  const pushSettings = async () => {
+    setBusy('push-set');
+    try {
+      await postJson('/api/share/settings/push', {});
+      toast(t('settings.shareSettingsPushed'), 'ok');
+    } catch {
+      toast(t('settings.shareErrFailed'), 'bad');
+    } finally {
+      setBusy(null);
+    }
+  };
+  const pullSettings = async () => {
+    setBusy('pull-set');
+    try {
+      await postJson('/api/share/settings/pull', { apply: true });
+      await reloadPrefs().catch(() => {});
+      toast(t('settings.shareSettingsPulled'), 'ok');
+    } catch {
+      toast(t('settings.shareErrFailed'), 'bad');
+    } finally {
+      setBusy(null);
+    }
   };
 
   const writeError = folderError ?? s?.writeError ?? null;
@@ -209,16 +232,28 @@ export function ShareCard() {
         />
       </Field>
       {enabled && (
-        <div className="share-devices" role="table" aria-label={t('settings.shareDevices')}>
-          <div className="share-device share-device--head" role="row">
-            <span>{t('settings.shareDevices')}</span>
-            <span>{t('settings.shareSystem')}</span>
-            <span>{t('settings.shareState')}</span>
-            <span className="r">{t('settings.shareCallsHead')}</span>
+        <>
+          <Field id="shareSettingsSync" label={t('settings.shareSettingsSync')}>
+            <div className="native-buttons">
+              <Button size="sm" variant="ghost" icon={Upload} loading={busy === 'push-set'} disabled={!!busy} onClick={() => void pushSettings()}>
+                {t('settings.shareSettingsPush')}
+              </Button>
+              <Button size="sm" variant="ghost" icon={Download} loading={busy === 'pull-set'} disabled={!!busy} onClick={() => void pullSettings()}>
+                {t('settings.shareSettingsPull')}
+              </Button>
+            </div>
+          </Field>
+          <div className="share-devices" role="table" aria-label={t('settings.shareDevices')}>
+            <div className="share-device share-device--head" role="row">
+              <span>{t('settings.shareDevices')}</span>
+              <span>{t('settings.shareSystem')}</span>
+              <span>{t('settings.shareState')}</span>
+              <span className="r">{t('settings.shareCallsHead')}</span>
+            </div>
+            {!s ? <SkeletonRows rows={2} /> : s.devices.map((d) => <DeviceRow key={d.id} d={d} />)}
+            {s && s.devices.length < 2 && <p className="footnote">{t('settings.shareAlone')}</p>}
           </div>
-          {!s ? <SkeletonRows rows={2} /> : s.devices.map((d) => <DeviceRow key={d.id} d={d} />)}
-          {s && s.devices.length < 2 && <p className="footnote">{t('settings.shareAlone')}</p>}
-        </div>
+        </>
       )}
       <ConfirmDialog
         open={confirmRemove}
@@ -233,5 +268,224 @@ export function ShareCard() {
         <p>{t('settings.shareRemoveBody')}</p>
       </ConfirmDialog>
     </Card>
+  );
+}
+
+/** Local CLI / precheck usage, zero-install SSH remote usage & settings sync, and WSL2 automation. */
+export function RemoteDataCard() {
+  const { t } = useI18n();
+  const fmt = useFmt();
+  const toast = useToast();
+  const { settings, update, reload: reloadPrefs, loaded } = usePrefs();
+  const sshRemote = useResource<SshRemoteStatusResponse>('/api/ssh/remote', { pollMs: 60_000 });
+  const wsl = useResource<WslStatusResponse>('/api/wsl/status', { pollMs: 60_000 });
+  const [hostDraft, setHostDraft] = useState('');
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+
+  const addHost = async () => {
+    const h = hostDraft.trim();
+    if (!h) return;
+    if (settings.sshUsageHosts.includes(h)) {
+      setHostDraft('');
+      return;
+    }
+    setBusyKey('add');
+    try {
+      await update({ sshUsageHosts: [...settings.sshUsageHosts, h] });
+      setHostDraft('');
+      await sshRemote.reload();
+    } catch (error) {
+      toast(error instanceof ApiError ? error.message : String(error), 'bad');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const removeHost = async (host: string) => {
+    setBusyKey(`rm:${host}`);
+    try {
+      await update({ sshUsageHosts: settings.sshUsageHosts.filter((x) => x !== host) });
+      await sshRemote.reload();
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const pullHost = async (host: string) => {
+    setBusyKey(`pull:${host}`);
+    try {
+      const r = await postJson<{ host: string; sessions: number; records: number }>('/api/ssh/remote/pull', { host });
+      toast(t('settings.sshRemotePulled', { host: r.host, sessions: r.sessions, records: r.records }), 'ok');
+      await sshRemote.reload();
+    } catch (error) {
+      toast(error instanceof ApiError ? error.message : String(error), 'bad');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const pullAll = async () => {
+    setBusyKey('pull-all');
+    try {
+      await postJson('/api/ssh/remote/pull-all', {});
+      await sshRemote.reload();
+      toast(t('settings.shareSettingsPulled'), 'ok');
+    } catch (error) {
+      toast(error instanceof ApiError ? error.message : String(error), 'bad');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const sshPushSettings = async (host: string) => {
+    setBusyKey(`spush:${host}`);
+    try {
+      await postJson('/api/ssh/settings/push', { host, confirm: true });
+      toast(t('settings.shareSettingsPushed'), 'ok');
+    } catch (error) {
+      toast(error instanceof ApiError ? error.message : String(error), 'bad');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const sshPullSettings = async (host: string) => {
+    setBusyKey(`spull:${host}`);
+    try {
+      await postJson('/api/ssh/settings/pull', { host, apply: true });
+      await reloadPrefs().catch(() => {});
+      toast(t('settings.shareSettingsPulled'), 'ok');
+    } catch (error) {
+      toast(error instanceof ApiError ? error.message : String(error), 'bad');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const wslAction = async (path: string, distro: string) => {
+    setBusyKey(`wsl:${path}:${distro}`);
+    try {
+      await postJson(path, { distro, confirm: true });
+      toast(t('common.done'), 'ok');
+      await wsl.reload();
+    } catch (error) {
+      toast(error instanceof ApiError ? error.message : String(error), 'bad');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  return (
+    <>
+      <Card title={t('settings.cliUsageTitle')} icon={Terminal} className="mt">
+        <Field id="includeCliUsage" label={t('settings.cliUsage')} hint={t('settings.cliUsageHint')}>
+          <Segmented<'on' | 'off'>
+            value={settings.includeCliUsage ? 'on' : 'off'}
+            onChange={(v) => void update({ includeCliUsage: v === 'on' }).catch(() => {})}
+            label={t('settings.cliUsage')}
+            options={[
+              { value: 'on', label: t('native.on') },
+              { value: 'off', label: t('native.off') },
+            ]}
+          />
+        </Field>
+      </Card>
+
+      <Card
+        title={t('settings.sshRemoteTitle')}
+        icon={Server}
+        className="mt"
+        actions={
+          settings.sshUsageHosts.length > 0 ? (
+            <Button size="sm" variant="ghost" icon={RefreshCw} loading={busyKey === 'pull-all'} disabled={!!busyKey} onClick={() => void pullAll()}>
+              {t('settings.sshRemotePullAll')}
+            </Button>
+          ) : undefined
+        }
+      >
+        <p className="prose">{t('settings.sshRemoteIntro')}</p>
+        <Field id="sshUsageHosts" label={t('settings.sshRemoteHost')} stack>
+          <span className="share-folder">
+            <input
+              className="input mono"
+              value={hostDraft}
+              placeholder="dev-box / user@host:22"
+              spellCheck={false}
+              disabled={!loaded || !!busyKey}
+              onChange={(e) => setHostDraft(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && hostDraft.trim() && void addHost()}
+            />
+            <Button size="sm" variant="primary" icon={Plus} disabled={!hostDraft.trim() || !!busyKey} loading={busyKey === 'add'} onClick={() => void addHost()}>
+              {t('settings.sshRemoteAdd')}
+            </Button>
+          </span>
+        </Field>
+        {sshRemote.data && sshRemote.data.hosts.length > 0 && (
+          <ul className="side-list" style={{ marginTop: '10px' }}>
+            {sshRemote.data.hosts.map((h) => (
+              <li key={h.host} className="side-row">
+                <div className="side-row__main">
+                  <span className="mono">{h.host}</span>
+                  <span className="subtle">
+                    {h.fetchedAt ? `${h.sessions} · ${t('settings.shareCalls', { n: h.records })} · ${fmt.relative(h.fetchedAt)}` : t('settings.shareNotYet')}
+                  </span>
+                </div>
+                <div className="native-buttons">
+                  <Button size="sm" variant="ghost" icon={RefreshCw} loading={busyKey === `pull:${h.host}`} disabled={!!busyKey} onClick={() => void pullHost(h.host)}>
+                    {t('settings.sshRemotePull')}
+                  </Button>
+                  <Button size="sm" variant="ghost" icon={Upload} loading={busyKey === `spush:${h.host}`} disabled={!!busyKey} onClick={() => void sshPushSettings(h.host)} title={t('settings.sshRemotePushSet')}>
+                    {t('settings.sshRemotePushSet')}
+                  </Button>
+                  <Button size="sm" variant="ghost" icon={Download} loading={busyKey === `spull:${h.host}`} disabled={!!busyKey} onClick={() => void sshPullSettings(h.host)} title={t('settings.sshRemotePullSet')}>
+                    {t('settings.sshRemotePullSet')}
+                  </Button>
+                  {h.configured && (
+                    <Button size="sm" variant="ghost" iconOnly icon={Trash2} disabled={!!busyKey} onClick={() => void removeHost(h.host)} aria-label={t('common.remove')} />
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Card title={t('settings.wslTitle')} icon={Terminal} className="mt">
+        <p className="prose">{t('settings.wslHint')}</p>
+        {!wsl.data || wsl.data.mode === 'unsupported' ? (
+          <p className="subtle">{t('settings.wslUnsupported')}</p>
+        ) : wsl.data.mode === 'inside-wsl' ? (
+          <div className="native-buttons">
+            <Badge tone="ok">{`WSL2 · ${wsl.data.distro ?? 'Linux'}`}</Badge>
+            {wsl.data.windowsHostIp && <Badge>{`Windows Host: ${wsl.data.windowsHostIp}`}</Badge>}
+            <Badge tone={wsl.data.wslg ? 'ok' : undefined}>{wsl.data.wslg ? 'WSLg Ready' : 'Headless'}</Badge>
+          </div>
+        ) : (
+          <ul className="side-list">
+            {wsl.data.distros.map((d) => (
+              <li key={d.name} className="side-row">
+                <div className="side-row__main">
+                  <span className="mono">
+                    {d.name} {d.default ? '★' : ''}
+                  </span>
+                  <span className="subtle">{`WSL${d.version} · ${d.state}`}</span>
+                </div>
+                <div className="native-buttons">
+                  <Button size="sm" variant="ghost" disabled={!!busyKey} loading={busyKey === `wsl:/api/wsl/sync-auth:${d.name}`} onClick={() => void wslAction('/api/wsl/sync-auth', d.name)}>
+                    {t('settings.wslSyncAuth')}
+                  </Button>
+                  <Button size="sm" variant="ghost" disabled={!!busyKey} loading={busyKey === `wsl:/api/wsl/restore-auth:${d.name}`} onClick={() => void wslAction('/api/wsl/restore-auth', d.name)}>
+                    {t('settings.wslRestoreAuth')}
+                  </Button>
+                  <Button size="sm" variant="ghost" disabled={!!busyKey} loading={busyKey === `wsl:/api/wsl/restart-server:${d.name}`} onClick={() => void wslAction('/api/wsl/restart-server', d.name)}>
+                    {t('settings.wslRestart')}
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </>
   );
 }

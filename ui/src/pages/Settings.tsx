@@ -1,4 +1,4 @@
-import { Activity, ArrowUpCircle, Bell, BellRing, Bot, CircleCheck, CircleDashed, CircleX, Coins, CornerDownLeft, Download, Info, Languages, Lock, Palette, Plus, Puzzle, Receipt, Search, Stethoscope, Trash2, TriangleAlert, type LucideIcon, X } from 'lucide-react';
+import { Activity, ArrowUpCircle, Bell, BellRing, Bot, CircleCheck, CircleDashed, CircleX, Coins, CornerDownLeft, Download, Globe, Info, Languages, Lock, Palette, Plus, Puzzle, Receipt, Search, Sparkles, Stethoscope, Trash2, TriangleAlert, type LucideIcon, X } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { LOCALES, type Density, type CompatReport, type DiagnosticsResponse, type MetaResponse, type PerfReport, type MotionMode, type PriceRule, type SystemNotify, type SystemNotifyResult, type SystemNotifyTestResponse, type TaskNotify, type ThemeMode, type UsageReport } from '../../../src/shared/api';
 import { Field } from '../components/field';
@@ -14,16 +14,18 @@ import { href, navigate, type Route } from '../lib/router';
 import { useToast } from '../lib/toast';
 import { PageHeader } from '../shell/PageHeader';
 import { NativeSettings } from './NativeSettings';
+import { ProxyCard } from './settings-proxy';
+import { AiSettingsCard } from './settings-ai';
 import { CurrencyCard, PricingSourceCard } from './settings-pricing';
 import { BackupCard } from './settings-backup';
 import { AgentSettings } from './settings-agent';
 import { fold, searchSettings, SETTINGS_INDEX, SETTINGS_SECTIONS, type SettingEntry } from './settings-index';
-import { ShareCard } from './settings-share';
+import { RemoteDataCard, ShareCard } from './settings-share';
 import { UpdateHistoryCard, UpdateSettingsCard, UpdateStatusCard, UpdateSummary } from './Updates';
 
 const SECTIONS = SETTINGS_SECTIONS;
 type Section = (typeof SECTIONS)[number];
-const SECTION_ICON: Record<Section, LucideIcon> = { appearance: Palette, native: Languages, agent: Bot, pricing: Receipt, privacy: Lock, updates: ArrowUpCircle, diagnostics: Stethoscope, about: Info };
+const SECTION_ICON: Record<Section, LucideIcon> = { appearance: Palette, native: Languages, network: Globe, ai: Sparkles, agent: Bot, pricing: Receipt, privacy: Lock, updates: ArrowUpCircle, diagnostics: Stethoscope, about: Info };
 
 function Appearance() {
   const { t } = useI18n();
@@ -874,6 +876,8 @@ export function SettingsPage({ route }: { route: Route }) {
         <div className="settings__body" key={section}>
           {section === 'appearance' && <Appearance />}
           {section === 'native' && <NativeSettings />}
+          {section === 'network' && <ProxyCard />}
+          {section === 'ai' && <AiSettingsCard />}
           {section === 'agent' && <AgentSettings />}
           {section === 'pricing' && (
             <>
@@ -886,6 +890,7 @@ export function SettingsPage({ route }: { route: Route }) {
             <>
               <Privacy meta={meta.data} />
               <ShareCard />
+              <RemoteDataCard />
               <BackupCard />
             </>
           )}

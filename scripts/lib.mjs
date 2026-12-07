@@ -59,6 +59,11 @@ export function loaderBuildOptions(outfile) {
   return { ...node('src/loader/main.ts', outfile), minifySyntax: true };
 }
 
+/** The MCP App boot loader (sidecars/hub/mcp-app.mjs): follows active.json into the slot's MCP App server. */
+export function mcpAppLoaderBuildOptions(outfile) {
+  return { ...node('src/loader/mcp-app.ts', outfile), minifySyntax: true };
+}
+
 /**
  * The command-line programs (app/<version>/bin/zerog.mjs, zerog-mcp.mjs). The modules
  * run nothing when imported (tests); __ZEROG_CLI_ENTRY__ makes the build start its program.
@@ -76,6 +81,11 @@ export function cliBuildOptions(outfile) {
 /** `zerog-mcp`: the MCP server over stdio (src/cli/mcp.ts). */
 export function mcpBuildOptions(outfile) {
   return program('src/cli/mcp.ts', 'mcp', outfile);
+}
+
+/** `zerog-mcp-app`: native Antigravity MCP App server for the left-sidebar global view. */
+export function mcpAppBuildOptions(outfile) {
+  return program('src/cli/mcp-app.ts', 'mcp-app', outfile);
 }
 
 /** The installer behind install.ps1 / install.sh (dist/installer/zerog-install.mjs). */

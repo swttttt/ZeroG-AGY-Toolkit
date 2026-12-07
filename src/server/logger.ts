@@ -9,6 +9,8 @@ const SECRET_PATTERNS: [RegExp, string][] = [
   [/(csrf[-_ ]?token["':=\s]+)[^\s",}]+/gi, '$1***'],
   [/(x-codeium-csrf-token["':=\s]+)[^\s",}]+/gi, '$1***'],
   [/\b(sk-[a-z0-9-]{8})[a-z0-9-]+/gi, '$1***'],
+  [/\b(AIza[A-Za-z0-9_-]{6})[A-Za-z0-9_-]{14,}/g, '$1***'],
+  [/((?:x-api-key|x-goog-api-key|authorization)["':=\s]+(?:Bearer\s+)?)[^\s",}]+/gi, '$1***'],
   [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '<email>'],
 ];
 

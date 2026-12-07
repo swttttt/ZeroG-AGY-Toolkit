@@ -15,6 +15,32 @@ import { nativeRuntime, type RuntimeConfig, type RuntimeStats } from './runtime.
 
 /** Name of the isolated JavaScript world ZeroG runs in inside Antigravity. */
 export const WORLD = 'zerog';
+/**
+ * Read-only probe for other plugins that inject their own translation or UI
+ * into Antigravity's window (runs in the main world so both globals and DOM
+ * markers are visible; never mutates the page).
+ */
+export const CONFLICT_PROBE = `(() => {
+  try {
+    const out = [];
+    if (
+      globalThis.__agyPowertools ||
+      globalThis.__agyLocalization ||
+      globalThis.__agyI18n ||
+      document.querySelector('[data-agy-powertools-root],[data-agy-beta-root],[data-agy-original-title],[data-agy-original-placeholder],[data-agy-sb-style]')
+    ) out.push('agy-powertools');
+    return out.join(', ') || null;
+  } catch {
+    return null;
+  }
+})()`;
+const CONFLICT_DOM_PROBE = `(() => {
+  try {
+    return document.querySelector('[data-agy-powertools-root],[data-agy-beta-root],[data-agy-original-title],[data-agy-original-placeholder],[data-agy-sb-style]') ? 'agy-powertools' : null;
+  } catch {
+    return null;
+  }
+})()`;
 const POLL_MS = 5000;
 /** Components found gone from a window are put back at most this often. */
 const HEAL_EVERY_MS = 30_000;
@@ -63,6 +89,8 @@ interface Page {
   stats: RuntimeStats | null;
   enhanceStats: NativeEnhanceStats | null;
   error: string | null;
+  /** Another plugin is already enhancing this window; ZeroG leaves the window untouched while set. */
+  conflict: string | null;
   /** Execution context the binding was added to; a reload makes a new one. */
   bindingCtx: number | null;
   conversationId: string | null;
@@ -160,6 +188,11 @@ export class NativeBridge {
     return this.env.ZEROG_SAFE_MODE === '1' || existsSync(join(this.opts.dataDir, 'safe-mode'));
   }
 
+  /** Explicit override: ZEROG_ALLOW_CONFLICT=1 lets ZeroG inject alongside another window plugin. */
+  get allowConflict(): boolean {
+    return this.env.ZEROG_ALLOW_CONFLICT === '1';
+  }
+
   /** The ZeroG language the translation follows. */
   language(): Settings['language'] {
     return this.opts.settings().language;
@@ -198,7 +231,7 @@ export class NativeBridge {
     const key = JSON.stringify(config);
     const changed = key !== this.appliedKey;
     this.appliedKey = key;
-    if (changed) for (const page of this.pages.values()) void this.inject(page, config).catch(() => {});
+    if (changed) for (const page of this.pages.values()) if (!page.conflict) void this.inject(page, config).catch(() => {});
     if (config.enhance) this.startFeed();
     else this.stopFeed();
     if (!this.running) {
@@ -239,10 +272,24 @@ export class NativeBridge {
       for (const [id, page] of this.pages) if (!live.has(id) || !page.session.isOpen) this.drop(id);
       let unanswered = false;
       for (const target of hubs) if (!this.pages.has(target.id) && !(await this.attach(target, config))) unanswered = true;
-      // A reload gives the world a new context: the binding has to follow it.
-      if (config.enhance) for (const page of this.pages.values()) await this.bind(page).catch(() => {});
-      for (const page of this.pages.values()) await this.heal(page, config).catch(() => {});
-      for (const page of this.pages.values()) await this.keepOutEarlier(page, config).catch(() => {});
+      for (const page of this.pages.values()) {
+        const conflict = await this.detectConflict(page);
+        if (conflict) {
+          if (page.conflict !== conflict || page.scriptId || page.enhanceScriptId) await this.standDownConflict(page, conflict).catch(() => {});
+          continue;
+        }
+        if (page.conflict) {
+          const prev = page.conflict;
+          page.conflict = null;
+          this.opts.log.info('native', `window plugin (${prev}) is no longer active in ${page.path || '/'}; resuming ZeroG in-window components`);
+          await this.inject(page, config).catch(() => {});
+          continue;
+        }
+        // A reload gives the world a new context: the binding has to follow it.
+        if (config.enhance) await this.bind(page).catch(() => {});
+        await this.heal(page, config).catch(() => {});
+        await this.keepOutEarlier(page, config).catch(() => {});
+      }
       // A window that did not answer (busy or hung) is asked again less and less often, not every few seconds.
       this.failures = unanswered ? this.failures + 1 : 0;
     } catch (error) {
@@ -275,6 +322,7 @@ export class NativeBridge {
       stats: null,
       enhanceStats: null,
       error: null,
+      conflict: null,
       bindingCtx: null,
       conversationId: null,
       hidden: false,
@@ -293,15 +341,22 @@ export class NativeBridge {
       if (frame && !frame.parentId) {
         page.bindingCtx = null;
         page.lastFeed = '';
-        // The page's own scripts run first; bind once the new document has a world.
-        setTimeout(() => void this.bind(page).catch(() => {}), 300).unref?.();
-        // An earlier install's sidecar runs its components again in the new document.
-        const config = this.config();
-        if (this.earlier && config) setTimeout(() => void this.keepOutEarlier(page, config).catch(() => {}), 800).unref?.();
+        if (!page.conflict) {
+          // The page's own scripts run first; bind once the new document has a world.
+          setTimeout(() => void this.bind(page).catch(() => {}), 300).unref?.();
+          // An earlier install's sidecar runs its components again in the new document.
+          const config = this.config();
+          if (this.earlier && config) setTimeout(() => void this.keepOutEarlier(page, config).catch(() => {}), 800).unref?.();
+        }
       }
     });
     try {
       await session.send('Page.enable');
+      const conflict = await this.detectConflict(page);
+      if (conflict) {
+        await this.standDownConflict(page, conflict);
+        return true;
+      }
       await this.inject(page, config);
       this.opts.log.info('native', `attached to Antigravity window ${page.path || '/'}`);
       return true;
@@ -310,6 +365,46 @@ export class NativeBridge {
       this.note(`attach failed: ${page.error}`);
       this.drop(target.id);
       return false;
+    }
+  }
+
+  private async detectConflict(page: Page): Promise<string | null> {
+    if (this.allowConflict || !page.session.isOpen) return null;
+    try {
+      const res = await page.session.send<{ result?: { value?: unknown }; exceptionDetails?: unknown }>('Runtime.evaluate', { expression: CONFLICT_PROBE, returnByValue: true }, 2000);
+      if (!res.exceptionDetails) {
+        const val = res.result?.value;
+        return typeof val === 'string' && val ? val : null;
+      }
+    } catch {
+      // Fall through to the isolated-world DOM probe.
+    }
+    try {
+      const val = await this.evaluate<string | null>(page, CONFLICT_DOM_PROBE, 2000);
+      return typeof val === 'string' && val ? val : null;
+    } catch {
+      return page.conflict;
+    }
+  }
+
+  /** Removes ZeroG's injected scripts from a window where another plugin is already active. */
+  private async standDownConflict(page: Page, conflict: string): Promise<void> {
+    const ids = [page.scriptId, page.enhanceScriptId].filter((id): id is string => !!id);
+    page.scriptId = null;
+    page.enhanceScriptId = null;
+    page.bindingCtx = null;
+    page.stats = null;
+    page.enhanceStats = null;
+    page.lastFeed = '';
+    if (page.conflict !== conflict) {
+      page.conflict = conflict;
+      this.opts.log.warn('native', `another window plugin (${conflict}) is active in ${page.path || '/'}; pausing ZeroG in-window components to avoid conflicts`);
+    }
+    if (page.session.isOpen && ids.length) {
+      await this.evaluate(page, 'globalThis.__zerogNative?.dispose(), globalThis.__zerogEnhance?.dispose(), true', 3000).catch(() => {});
+      for (const id of ids) {
+        await page.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: id }, 2000).catch(() => {});
+      }
     }
   }
 
@@ -556,7 +651,7 @@ export class NativeBridge {
    * Enter. Needs the in-window components (they do the inserting).
    */
   async insertText(text: string): Promise<PromptInsertResult> {
-    const pages = [...this.pages.values()].filter((p) => p.session.isOpen).sort((a, b) => Number(a.hidden) - Number(b.hidden));
+    const pages = [...this.pages.values()].filter((p) => p.session.isOpen && !p.conflict).sort((a, b) => Number(a.hidden) - Number(b.hidden));
     if (!pages.length) return { inserted: false, reason: 'no-window' };
     let reason: PromptInsertResult['reason'] = 'no-input';
     for (const page of pages) {
@@ -664,6 +759,10 @@ export class NativeBridge {
     const probe = this.running && this.lastProbe.state !== 'missing' ? this.lastProbe : await this.probe();
     const windows: NativeWindow[] = [];
     for (const page of this.pages.values()) {
+      if (page.conflict) {
+        windows.push({ path: page.path, attachedAt: page.attachedAt, stats: null, enhance: null, error: null, conflict: page.conflict });
+        continue;
+      }
       try {
         // The window navigates between home, conversations and settings: read where it is now.
         const now = await this.evaluate<{ stats: RuntimeStats | null; enhance: NativeEnhanceStats | null; href: string }>(
@@ -707,6 +806,7 @@ export class NativeBridge {
   async misses(): Promise<string[]> {
     const all = new Set<string>();
     for (const page of this.pages.values()) {
+      if (page.conflict) continue;
       const list = await this.evaluate<string[] | null>(page, 'globalThis.__zerogNative?.misses() ?? null').catch(() => null);
       for (const m of list ?? []) all.add(m);
     }

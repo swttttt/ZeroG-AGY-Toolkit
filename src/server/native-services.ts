@@ -1,14 +1,17 @@
+import { spawn } from 'node:child_process';
 import { activePricing } from '../shared/pricing.js';
 import { existsSync } from 'node:fs';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
+import { previewLocalFile } from '../core/file-preview.js';
+import { cleanEnv, findAntigravityApp, findAntigravityExe } from '../native/launch.js';
 import { isToolStep, type CompactStep } from '../agents/steps.js';
 import { summarize, agentState, type AgentTracker } from '../agents/tracker.js';
 import { buildContextReport } from '../core/context.js';
 import { contextRunway } from '../core/runway.js';
-import { baseName, isAbsolutePath, isDirectory, readGitStatus } from '../core/git.js';
-import { analyzeBuckets, groupModels } from '../core/quota.js';
+import { baseName, isAbsolutePath, isDirectory, listGitBranches, readGitStatus, switchGitBranch } from '../core/git.js';
+import { analyzeBuckets, groupModels, weeklyPaceRef } from '../core/quota.js';
 import { extractTurns } from '../core/session-extract.js';
 import type { TelemetryService } from '../core/telemetry-service.js';
 import { estimateCost, localDay, outputTps } from '../core/usage.js';
@@ -55,7 +58,7 @@ import {
 import { HttpError, type Handler, type Reply } from './http.js';
 import type { Logger } from './logger.js';
 import { memo } from './route-util.js';
-import { revealInFolder } from './reveal.js';
+import { copyToClipboard, openInDefaultApp, revealInFolder } from './reveal.js';
 import { writeFileAtomic } from './store/atomic.js';
 import { accountHash, type QuotaHistory } from './store/quota-history.js';
 import type { SessionIndex } from './store/session-index.js';
@@ -83,6 +86,12 @@ export interface NativeServiceDeps {
   downloadsDir?: string;
   /** Shows a file in the system's file manager; tests replace it so nothing opens. */
   reveal?: (path: string) => Promise<'ok' | 'missing'>;
+  /** Opens a file in the system's default application; tests replace it so nothing opens. */
+  openFile?: (path: string) => Promise<'ok' | 'missing'>;
+  /** Writes text to the OS clipboard as a fallback; tests replace it so nothing touches the host clipboard. */
+  clipboard?: (text: string) => Promise<boolean>;
+  /** Opens a local folder as a project in Antigravity; tests replace it so nothing spawns. */
+  openProject?: (dir: string) => Promise<boolean>;
   /** The update manager, once it exists; without it the window shows no updates. */
   updates?: () => NativeUpdater | null;
 }
@@ -378,10 +387,20 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
     const snap = await deps.host().catch(() => null);
     if (!snap?.quota) return null;
     const est = forecasts(snap);
+    const now = Date.now();
     return snap.quota.map((g) => ({
       name: g.name,
       models: groupModels(g.description),
-      buckets: g.buckets.map((b): NativeQuotaBucket => ({ window: b.window, remaining: b.remainingFraction, ...(b.resetTime ? { resetAt: b.resetTime } : {}), ...est.get(`${g.name}|${b.id}`) })),
+      buckets: g.buckets.map((b): NativeQuotaBucket => {
+        const weeklyRef = b.window === 'weekly' ? weeklyPaceRef(b.remainingFraction, b.resetTime, now) : undefined;
+        return {
+          window: b.window,
+          remaining: b.remainingFraction,
+          ...(b.resetTime ? { resetAt: b.resetTime } : {}),
+          ...(weeklyRef ? { weeklyRef } : {}),
+          ...est.get(`${g.name}|${b.id}`),
+        };
+      }),
     }));
   };
 
@@ -486,18 +505,29 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
       if (s.running) feed.state = sum.state;
       const task = taskOf(steps, { ...sum, state: s.running ? sum.state : 'idle' });
       if (task) feed.task = task;
+      const lastStep = steps.at(-1);
+      const lastAt = lastStep?.completedAt ?? lastStep?.startedAt ?? lastStep?.createdAt ?? s.modifiedAt;
+      if (lastAt) feed.lastActivityAt = lastAt;
+    } else if (s.modifiedAt) {
+      feed.lastActivityAt = s.modifiedAt;
     }
     const records = meta ? normaliseGenerations(s.id, meta.metadata, meta.stepTimes) : [];
     if (meta) {
       const report = buildContextReport(s, meta.metadata, meta.stepTimes);
       if (report) {
-        const runway = turns ? contextRunway(records, turns, { used: report.used, max: report.max, lastCompactionAt: report.compactions.at(-1)?.before, running: s.running }) : undefined;
+        const target = settings.get().nativeUi.contextTarget;
+        const effectiveMax = target > 0 ? target : report.max;
+        const effectiveUtil = effectiveMax > 0 ? report.used / effectiveMax : report.utilization;
+        const effectiveSev = effectiveUtil >= 0.85 ? 'critical' : effectiveUtil >= 0.7 ? 'warn' : effectiveUtil >= 0.5 ? 'notice' : 'ok';
+        const effectiveCalls = report.avgGrowthPerCall > 0 && effectiveMax > report.used ? Math.floor((effectiveMax - report.used) / report.avgGrowthPerCall) : undefined;
+        const runway = turns ? contextRunway(records, turns, { used: report.used, max: effectiveMax, lastCompactionAt: report.compactions.at(-1)?.before, running: s.running }) : undefined;
         feed.context = {
           used: report.used,
-          max: report.max,
-          utilization: report.utilization,
-          severity: report.health.severity,
-          ...(report.callsUntilFull !== undefined ? { callsUntilFull: report.callsUntilFull } : {}),
+          max: effectiveMax,
+          ...(target > 0 ? { target, nativeMax: report.max } : {}),
+          utilization: effectiveUtil,
+          severity: effectiveSev,
+          ...(effectiveCalls !== undefined ? { callsUntilFull: effectiveCalls } : {}),
           ...(runway ? { runway } : {}),
           compactions: report.compactions.length,
           ...(report.model ? { model: report.model } : {}),
@@ -582,7 +612,8 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
 
   const convCache = new Map<string, { key: string; at: number; value: NativeConversationFeed }>();
   const conversationCached = async (s: SessionSummary, list: readonly SessionSummary[]) => {
-    const key = `${s.stepCount}|${s.modifiedAt ?? ''}|${s.status}|${s.title}`;
+    const target = settings.get().nativeUi.contextTarget;
+    const key = `${s.stepCount}|${s.modifiedAt ?? ''}|${s.status}|${s.title}|${target}`;
     const hit = convCache.get(s.id);
     // Running: refresh every few seconds. Idle: when the conversation changes, and now and then for git.
     const ttl = s.running ? 2500 : 20_000;
@@ -603,6 +634,24 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
   /** Pastes this server saved, the only files "undo" may delete. */
   const pasted = new Set<string>();
   const reveal = deps.reveal ?? ((path: string) => revealInFolder(path));
+  const openFile = deps.openFile ?? ((path: string) => openInDefaultApp(path));
+  const clipboard = deps.clipboard ?? ((text: string) => copyToClipboard(text));
+  const openProject =
+    deps.openProject ??
+    (async (dir: string): Promise<boolean> => {
+      if (process.platform === 'darwin') {
+        const app = await findAntigravityApp();
+        if (!app) return false;
+        const child = spawn('/usr/bin/open', ['-a', app, '--', dir], { detached: true, stdio: 'ignore', env: cleanEnv(process.env) });
+        child.unref();
+        return true;
+      }
+      const exe = await findAntigravityExe();
+      if (!exe) return false;
+      const child = spawn(exe, [dir], { detached: true, stdio: 'ignore', env: cleanEnv(process.env) });
+      child.unref();
+      return true;
+    });
 
   async function exportFile(id: string, format: 'md' | 'json', opts: { thinking: boolean; tools: boolean }): Promise<{ path: string }> {
     const reply = await exportReply(id, format, opts);
@@ -751,10 +800,18 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
       } catch (error) {
         log.debug('native', `update: ${(error as Error).message}`);
       }
+      const dates: Record<string, string> = {};
+      const titles: Record<string, string> = {};
+      for (const s of list) {
+        if (s.createdAt) dates[s.id] = s.createdAt;
+        if (s.id in rows && s.title) titles[s.id] = s.title;
+      }
       return {
         quota: q,
         rows,
         groups: groupsFor(list),
+        dates,
+        titles,
         ...(accounts ? { accounts } : {}),
         ...(unread !== undefined ? { unread } : {}),
         ...(update ? { update } : {}),
@@ -780,7 +837,9 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
           if (!q) return { sessions, hits: [] };
           if (!settings.get().sessionIndex || !deps.index) return { sessions, hits: [], indexOff: true };
           const titles = new Map(list.map((s) => [s.id, s.title]));
-          const { hits } = deps.index.find(q, titles, { limit: 8 });
+          const limit = typeof args.limit === 'number' && args.limit >= 1 && args.limit <= 20 ? Math.round(args.limit) : 8;
+          const kinds = Array.isArray(args.kinds) ? args.kinds.filter((k): k is 'message' | 'reply' | 'code' | 'command' | 'path' => ['message', 'reply', 'code', 'command', 'path'].includes(String(k))) : undefined;
+          const { hits } = deps.index.find(q, titles, { limit, ...(kinds?.length ? { kinds } : {}) });
           return { sessions, hits: hits.map((h) => ({ id: h.sessionId, title: h.title, step: h.step, kind: h.kind, text: h.text.slice(0, 200) })) };
         }
         case 'calls': {
@@ -857,6 +916,69 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
           const result = (reply.kind === 'json' ? reply.data : null) as ForkResult | null;
           return { id: result?.newId && isSessionId(result.newId) ? result.newId : null };
         }
+        case 'forkAtStep': {
+          const id = idArg(args);
+          const step = typeof args.step === 'number' && Number.isInteger(args.step) && args.step >= 0 ? args.step : -1;
+          if (step < 0) throw new Error('bad step');
+          const reply = await callRoute(routes, 'POST /api/explorer/fork', {}, { id, step, confirm: true });
+          const result = (reply.kind === 'json' ? reply.data : null) as ForkResult | null;
+          return { id: result?.newId && isSessionId(result.newId) ? result.newId : null };
+        }
+        case 'createProject': {
+          const path = typeof args.path === 'string' ? args.path.trim() : '';
+          if (!path || !isAbsolutePath(path) || !(await isDirectory(path))) {
+            return { ok: false, code: 'not_dir' };
+          }
+          const ok = await openProject(path);
+          if (!ok) return { ok: false, code: 'no_app' };
+          log.info('native', `opened dropped project folder ${baseName(path)}`);
+          return { ok: true, path, name: baseName(path) };
+        }
+        case 'previewFile': {
+          const path = typeof args.path === 'string' ? args.path.trim() : '';
+          if (!path || !isAbsolutePath(path)) throw new Error('path must be absolute');
+          return await previewLocalFile(path);
+        }
+        case 'aiTranslate': {
+          const reply = await callRoute(routes, 'POST /api/ai/translate', {}, { text: args.text, targetLang: args.targetLang, kind: args.kind });
+          return reply.kind === 'json' ? reply.data : null;
+        }
+        case 'aiComplete': {
+          const reply = await callRoute(routes, 'POST /api/ai/complete', {}, { draft: args.draft, title: args.title, lang: args.lang });
+          return reply.kind === 'json' ? reply.data : null;
+        }
+        case 'aiEnhancePrompt': {
+          const reply = await callRoute(routes, 'POST /api/ai/enhance-prompt', {}, { draft: args.draft, lang: args.lang });
+          return reply.kind === 'json' ? reply.data : null;
+        }
+        case 'runExternalSubagent': {
+          const reply = await callRoute(routes, 'POST /api/ai/subagents/run', {}, { target: args.target, prompt: args.prompt, cwd: args.cwd, providerId: args.providerId });
+          return reply.kind === 'json' ? reply.data : null;
+        }
+        case 'pasteFile': {
+          if (!settings.get().nativeUi.pasteToFile) return { ok: false, code: 'off' };
+          const id = idArg(args);
+          const rawName = typeof args.name === 'string' ? args.name.trim() : 'file.txt';
+          const b64 = typeof args.contentBase64 === 'string' ? args.contentBase64 : '';
+          if (!b64 || b64.length > 7_000_000) return { ok: false, code: 'size' };
+          const list = await deps.sessions();
+          const s = list.find((x) => x.id === id);
+          const raw = s?.workspaces[0];
+          const root = raw ? deps.workspacePath(list, raw) : '';
+          if (!root || !isAbsolutePath(root) || !(await isDirectory(root))) return { ok: false, code: 'no_workspace' };
+          const dir = join(root, '.zerog', 'pasted');
+          await mkdir(dir, { recursive: true });
+          const ignore = join(root, '.zerog', '.gitignore');
+          if (!existsSync(ignore)) await writeFileAtomic(ignore, PASTE_GITIGNORE);
+          const safe = cleanName(rawName);
+          const path = uniquePath(dir, safe);
+          const data = Buffer.from(b64, 'base64');
+          await writeFile(path, data);
+          pasted.add(path);
+          const rel = relative(root, path).replace(/\\/g, '/');
+          log.info('native', `saved pasted file ${safe} (${data.length} B) for ${id.slice(0, 8)}`);
+          return { ok: true, path, rel };
+        }
         case 'prompts': {
           const q = typeof args.q === 'string' ? args.q.trim().slice(0, 200) : '';
           const project = typeof args.project === 'string' ? args.project : '';
@@ -911,6 +1033,18 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
           const result = await reveal(path);
           return result === 'ok' ? { ok: true } : { ok: false, code: 'missing' };
         }
+        case 'openFile': {
+          const path = typeof args.path === 'string' ? args.path : '';
+          if (!path) throw new Error('path is missing');
+          const result = await openFile(path);
+          return result === 'ok' ? { ok: true } : { ok: false, code: 'missing' };
+        }
+        case 'clipboard': {
+          const text = typeof args.text === 'string' ? args.text : '';
+          if (!text) throw new Error('text is missing');
+          const ok = await clipboard(text);
+          return { ok };
+        }
         case 'paste': {
           // Only with "long pastes as files" on: the window checks too, this keeps an old window honest.
           if (!settings.get().nativeUi.pasteToFile) return { ok: false, code: 'off' };
@@ -946,6 +1080,44 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
           if (!value) throw new Error('bad density');
           await settings.update({ nativeUi: { ...settings.get().nativeUi, density: value } });
           return { ok: true };
+        }
+        case 'contextTarget': {
+          const value = typeof args.value === 'number' ? args.value : Number(args.value);
+          if (![0, 256_000, 500_000, 1_000_000].includes(value)) throw new Error('bad context target');
+          await settings.update({ nativeUi: { ...settings.get().nativeUi, contextTarget: value } });
+          convCache.clear();
+          return { ok: true, value };
+        }
+        case 'gitBranches': {
+          const id = idArg(args);
+          const list = await deps.sessions();
+          const s = list.find((x) => x.id === id);
+          const raw = s?.workspaces[0];
+          const path = raw ? deps.workspacePath(list, raw) : '';
+          if (!path || !isAbsolutePath(path) || !(await isDirectory(path))) throw new Error('workspace not found');
+          const [status, branches] = await Promise.all([readGitStatus(path), listGitBranches(path)]);
+          return {
+            ...(status.branch ? { current: status.branch } : {}),
+            detached: status.detached,
+            changed: status.staged + status.unstaged + status.untracked,
+            branches,
+            workspacePath: path,
+          };
+        }
+        case 'gitSwitch': {
+          const id = idArg(args);
+          const branch = typeof args.branch === 'string' ? args.branch.trim() : '';
+          if (!branch) throw new Error('branch is missing');
+          const list = await deps.sessions();
+          const s = list.find((x) => x.id === id);
+          const raw = s?.workspaces[0];
+          const path = raw ? deps.workspacePath(list, raw) : '';
+          if (!path || !isAbsolutePath(path) || !(await isDirectory(path))) throw new Error('workspace not found');
+          const res = await switchGitBranch(path, branch);
+          gitCache.delete(path);
+          convCache.delete(id);
+          log.info('native', `switched git branch in ${baseName(path)} to ${res.branch}`);
+          return res;
         }
         case 'updateNow': {
           const updates = deps.updates?.();

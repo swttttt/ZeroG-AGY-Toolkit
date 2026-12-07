@@ -172,52 +172,54 @@ const BreakdownNode = z.object({ name: z.string().optional(), numTokens: int64 }
 export const GeneratorMetadataResponse = z.object({
   generatorMetadata: z
     .array(
-      z.object({
-        stepIndices: z.array(z.number()).optional(),
-        chatModel: z
-          .object({
-            usage: z
-              .object({
-                model: z.string().optional(),
-                inputTokens: int64,
-                outputTokens: int64,
-                thinkingOutputTokens: int64,
-                responseOutputTokens: int64,
-                cacheReadTokens: int64,
-                apiProvider: z.string().optional(),
-              })
-              .optional(),
-            chatStartMetadata: z
-              .object({
-                checkpointIndex: z.number().optional(),
-                contextWindowMetadata: z
-                  .object({
-                    estimatedTokensUsed: int64,
-                    maxContextTokens: int64,
-                    tokenBreakdown: z
-                      .object({
-                        groups: z
-                          .array(
-                            BreakdownNode.extend({
-                              type: z.string().optional(),
-                              children: z.array(BreakdownNode).optional(),
-                            }),
-                          )
-                          .optional(),
-                      })
-                      .optional(),
-                  })
-                  .optional(),
-              })
-              .optional(),
-            timeToFirstToken: duration,
-            streamingDuration: duration,
-            retryInfos: z.array(z.unknown()).optional(),
-            responseModel: z.string().optional(),
-            modelDisplayName: z.string().optional(),
-          })
-          .optional(),
-      }),
+      z
+        .object({
+          stepIndices: z.array(z.number()).optional(),
+          chatModel: z
+            .object({
+              usage: z
+                .object({
+                  model: z.string().optional(),
+                  inputTokens: int64,
+                  outputTokens: int64,
+                  thinkingOutputTokens: int64,
+                  responseOutputTokens: int64,
+                  cacheReadTokens: int64,
+                  apiProvider: z.string().optional(),
+                })
+                .optional(),
+              chatStartMetadata: z
+                .object({
+                  checkpointIndex: z.number().optional(),
+                  contextWindowMetadata: z
+                    .object({
+                      estimatedTokensUsed: int64,
+                      maxContextTokens: int64,
+                      tokenBreakdown: z
+                        .object({
+                          groups: z
+                            .array(
+                              BreakdownNode.extend({
+                                type: z.string().optional(),
+                                children: z.array(BreakdownNode).optional(),
+                              }),
+                            )
+                            .optional(),
+                        })
+                        .optional(),
+                    })
+                    .optional(),
+                })
+                .optional(),
+              timeToFirstToken: duration,
+              streamingDuration: duration,
+              retryInfos: z.array(z.unknown()).optional(),
+              responseModel: z.string().optional(),
+              modelDisplayName: z.string().optional(),
+            })
+            .optional(),
+        })
+        .loose(),
     )
     .optional(),
 });

@@ -10,15 +10,25 @@ import {
   findAntigravityApp,
   lastRelaunch,
   launcherScript,
+  LINUX_DESKTOP_MARK,
+  LINUX_RELAUNCH_SCRIPT,
+  linuxDesktopEntry,
+  LinuxLauncher,
   MAC_LAUNCHER_MARK,
   MAC_LAUNCHER_NAME,
   MAC_RELAUNCH_SCRIPT,
   macAppBundle,
   MacLauncher,
   relaunchEnhanced,
+  relaunchLinux,
   relaunchMac,
   type CommandRunner,
 } from '../src/native/launch';
+import { MacAutoRelaunch } from '../src/native/auto';
+import { createLogger } from '../src/server/logger';
+import { ActionLog } from '../src/server/store/actions';
+import { DEFAULT_SETTINGS } from '../src/server/store/settings';
+import type { NativeAction } from '../src/shared/api';
 
 /**
  * macOS launch support, run on any platform: the system tools (osacompile, plutil, open) are
@@ -236,6 +246,108 @@ describe('macOS: relaunch', () => {
   });
 
   it('is not offered on other systems', async () => {
-    await expect(relaunchEnhanced('/opt/antigravity', state, 'linux')).rejects.toThrow(/Windows and macOS/);
+    await expect(relaunchEnhanced('/opt/antigravity', state, 'freebsd')).rejects.toThrow(/Windows, macOS and Linux/);
+  });
+
+  it('passes proxy flags and HTTP/1.1 env into macOS relaunch and launcher script', async () => {
+    const spawned: { args: string[]; env?: NodeJS.ProcessEnv }[] = [];
+    const spawnFn = ((_: string, args: string[], opts: { env?: NodeJS.ProcessEnv }) => {
+      spawned.push({ args, env: opts.env });
+      return { unref() {} };
+    }) as unknown as typeof import('node:child_process').spawn;
+    await relaunchMac(APP, state, {
+      run: async () => 'com.google.antigravity\n',
+      spawnFn,
+      extraArgs: ['--proxy-server=http://127.0.0.1:7890', '--disable-http2'],
+      extraEnv: { GODEBUG: 'http2client=0' },
+    });
+    expect(spawned[0]!.args.slice(-3)).toEqual([DEBUG_FLAG, '--proxy-server=http://127.0.0.1:7890', '--disable-http2']);
+    expect(spawned[0]!.env?.GODEBUG).toBe('http2client=0');
+
+    const lines = launcherScript(APP, ['--proxy-server=http://127.0.0.1:7890', '--disable-http2'], true);
+    expect(lines.join('\n')).toContain('GODEBUG=http2client=0 /usr/bin/open -a ');
+    expect(lines.join('\n')).toContain('--proxy-server=http://127.0.0.1:7890 --disable-http2');
+  });
+
+  it('supports Linux relaunch and XDG .desktop launcher creation/removal', async () => {
+    const spawned: { file: string; args: string[]; env?: NodeJS.ProcessEnv }[] = [];
+    const spawnFn = ((file: string, args: string[], opts: { env?: NodeJS.ProcessEnv }) => {
+      spawned.push({ file, args, env: opts.env });
+      return { unref() {} };
+    }) as unknown as typeof import('node:child_process').spawn;
+    await relaunchLinux('/usr/bin/antigravity', state, {
+      spawnFn,
+      extraArgs: ['--proxy-server=socks5://127.0.0.1:10808'],
+      extraEnv: { GODEBUG: 'http2client=0' },
+    });
+    expect(spawned[0]!.file).toBe('/bin/sh');
+    expect(spawned[0]!.args.slice(2)).toEqual(['/usr/bin/antigravity', DEBUG_FLAG, '--proxy-server=socks5://127.0.0.1:10808']);
+    expect(spawned[0]!.env?.GODEBUG).toBe('http2client=0');
+    expect(await readFile(join(state, 'relaunch.sh'), 'utf8')).toBe(LINUX_RELAUNCH_SCRIPT);
+
+    const desktop = linuxDesktopEntry('/usr/bin/antigravity', ['--proxy-server=http://127.0.0.1:7890', '--disable-http2'], true);
+    expect(desktop).toContain(LINUX_DESKTOP_MARK);
+    expect(desktop).toContain('Exec=env GODEBUG=http2client=0 "/usr/bin/antigravity" --remote-debugging-port=0 --proxy-server=http://127.0.0.1:7890 --disable-http2 %U');
+
+    const launcher = new LinuxLauncher({
+      env: { XDG_DATA_HOME: state },
+      findExe: async () => '/usr/bin/antigravity',
+      extraFlags: () => ({ args: ['--proxy-server=http://127.0.0.1:7890'], forceHttp1: true }),
+    });
+    expect((await launcher.list())[0]!.enhanced).toBe(false);
+    const applied = await launcher.apply();
+    expect(applied[0]!.ok).toBe(true);
+    expect((await launcher.list())[0]!.enhanced).toBe(true);
+    expect(await readFile(launcher.path, 'utf8')).toContain('--proxy-server=http://127.0.0.1:7890');
+    const restored = await launcher.restore();
+    expect(restored[0]!.ok).toBe(true);
+    expect((await launcher.list())[0]!.enhanced).toBe(false);
+  });
+
+  it('auto-relaunches macOS cold start once, respects running tasks and anti-loop cooldown', async () => {
+    const log = createLogger('error');
+    const actions = new ActionLog<NativeAction>(join(state, 'actions.jsonl'));
+    let now = 1_700_000_000_000;
+    let endpointState: 'missing' | 'ok' = 'missing';
+    let running = false;
+    let relaunched = 0;
+    let enabled = true;
+
+    const auto = new MacAutoRelaunch({
+      stateDir: state,
+      platform: 'darwin',
+      bridge: {
+        safeMode: false,
+        status: async () => ({ endpoint: { state: endpointState } }) as Awaited<ReturnType<import('../src/native/bridge').NativeBridge['status']>>,
+      },
+      settings: () => ({ ...DEFAULT_SETTINGS, nativeTranslate: true, nativeAutoRelaunchMac: enabled }),
+      sessions: async () => (running ? [{ id: '1', title: 't', status: 'running', running: true, stepCount: 1, updatedAt: '', createdAt: '', workspaces: [], source: 'rpc' }] : []),
+      actions,
+      log,
+      now: () => now,
+      findApp: async () => APP,
+      relaunch: async () => {
+        relaunched++;
+      },
+    });
+
+    running = true;
+    expect(await auto.check()).toBe('busy');
+    expect(relaunched).toBe(0);
+
+    running = false;
+    expect(await auto.check()).toBe('relaunch');
+    expect(relaunched).toBe(1);
+
+    now += 60_000;
+    expect(await auto.check()).toBe('cooldown');
+    expect(relaunched).toBe(1);
+
+    endpointState = 'ok';
+    expect(await auto.check()).toBe('ok');
+
+    enabled = false;
+    endpointState = 'missing';
+    expect(await auto.check()).toBe('off');
   });
 });

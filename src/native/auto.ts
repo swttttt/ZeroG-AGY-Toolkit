@@ -1,9 +1,13 @@
-import type { NativeAction, Settings } from '../shared/api.js';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { NativeAction, SessionSummary, Settings } from '../shared/api.js';
 import type { Logger } from '../server/logger.js';
+import { writeFileAtomic } from '../server/store/atomic.js';
 import type { ActionLog } from '../server/store/actions.js';
 import type { NativeBridge } from './bridge.js';
+import { enhanceWanted } from './enhance.js';
 import { builtInTranslation } from './i18n/index.js';
-import type { LaunchShortcuts } from './launch.js';
+import { findAntigravityApp, relaunchEnhanced, type LaunchShortcuts, type RelaunchOptions } from './launch.js';
 
 export interface AutoShortcutDeps {
   bridge: NativeBridge;
@@ -65,5 +69,107 @@ export class AutoShortcuts {
   stop(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+  }
+}
+
+export interface MacAutoRelaunchDeps {
+  stateDir: string;
+  bridge: Pick<NativeBridge, 'safeMode' | 'status'>;
+  settings: () => Settings;
+  sessions: () => Promise<SessionSummary[]>;
+  actions: ActionLog<NativeAction>;
+  log: Logger;
+  env?: NodeJS.ProcessEnv;
+  platform?: NodeJS.Platform;
+  now?: () => number;
+  findApp?: () => Promise<string | null>;
+  relaunch?: (app: string, stateDir: string, opts?: RelaunchOptions) => Promise<void>;
+  relaunchOpts?: () => RelaunchOptions;
+}
+
+interface GuardState {
+  at: number;
+  count: number;
+}
+
+const MAC_AUTO_COOLDOWN_MS = 10 * 60_000;
+const MAC_AUTO_WINDOW_MS = 60 * 60_000;
+const MAC_AUTO_MAX_PER_HOUR = 2;
+
+/**
+ * macOS cold-start auto-relaunch: when the user opts in (`nativeAutoRelaunchMac`)
+ * and opens the regular Antigravity.app without `--remote-debugging-port=0`,
+ * restarts Antigravity once into enhanced mode (with strict anti-loop protection
+ * and never while any agent task is running).
+ */
+export class MacAutoRelaunch {
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly guardFile: string;
+
+  constructor(private readonly deps: MacAutoRelaunchDeps) {
+    this.guardFile = join(deps.stateDir, 'mac-auto-relaunch.json');
+  }
+
+  private async readGuard(): Promise<GuardState> {
+    try {
+      const raw = JSON.parse(await readFile(this.guardFile, 'utf8')) as Partial<GuardState>;
+      return { at: typeof raw.at === 'number' ? raw.at : 0, count: typeof raw.count === 'number' ? raw.count : 0 };
+    } catch {
+      return { at: 0, count: 0 };
+    }
+  }
+
+  schedule(delayMs = 6000): void {
+    if (this.timer) return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      void this.check();
+    }, delayMs);
+    this.timer.unref?.();
+  }
+
+  stop(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  async check(): Promise<'relaunch' | 'ok' | 'off' | 'cooldown' | 'busy' | 'no_app'> {
+    if ((this.deps.platform ?? process.platform) !== 'darwin') return 'off';
+    const s = this.deps.settings();
+    if (this.deps.bridge.safeMode || !s.nativeAutoRelaunchMac) return 'off';
+    if (!s.nativeTranslate && !enhanceWanted(s)) return 'off';
+
+    const status = await this.deps.bridge.status();
+    if (status.endpoint.state === 'ok') {
+      // Enhanced mode succeeded: reset the anti-loop counter cleanly.
+      const prev = await this.readGuard();
+      if (prev.count > 0) await writeFileAtomic(this.guardFile, JSON.stringify({ at: prev.at, count: 0 })).catch(() => {});
+      return 'ok';
+    }
+
+    const now = (this.deps.now ?? Date.now)();
+    const prev = await this.readGuard();
+    const recentCount = now - prev.at < MAC_AUTO_WINDOW_MS ? prev.count : 0;
+    if (now - prev.at < MAC_AUTO_COOLDOWN_MS || recentCount >= MAC_AUTO_MAX_PER_HOUR) {
+      this.deps.log.info('native', 'macOS auto-relaunch skipped by anti-loop guard');
+      return 'cooldown';
+    }
+
+    const running = (await this.deps.sessions().catch(() => [])).filter((x) => x.running).length;
+    if (running > 0) {
+      this.deps.log.info('native', `macOS auto-relaunch skipped (${running} task(s) running)`);
+      return 'busy';
+    }
+
+    const app = await (this.deps.findApp ? this.deps.findApp() : findAntigravityApp(this.deps.env));
+    if (!app) return 'no_app';
+
+    await writeFileAtomic(this.guardFile, JSON.stringify({ at: now, count: recentCount + 1 }));
+    const opts = this.deps.relaunchOpts?.() ?? {};
+    const doRelaunch = this.deps.relaunch ?? ((a, d, o) => relaunchEnhanced(a, d, 'darwin', o));
+    await doRelaunch(app, this.deps.stateDir, opts);
+    await this.deps.actions.record({ action: 'relaunch', ok: true, detail: 'macOS cold-start auto-relaunch' });
+    this.deps.log.info('native', 'macOS cold-start auto-relaunch triggered');
+    return 'relaunch';
   }
 }

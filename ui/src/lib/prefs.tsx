@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { DASHBOARD_CARDS, DEFAULT_NATIVE_UI, type Settings } from '../../../src/shared/api';
+import { DASHBOARD_CARDS, DEFAULT_AI_SETTINGS, DEFAULT_NATIVE_UI, type Settings } from '../../../src/shared/api';
 import { DEFAULT_UPDATE_SETTINGS } from '../../../src/shared/update';
 import { guessLocale, isLocale } from '../i18n';
 import { postJson, request } from './api';
@@ -36,6 +36,12 @@ const FALLBACK: Settings = {
   accountRefresh: { enabled: false, intervalMin: 60 },
   accountAutoSwitch: { mode: 'suggest', threshold: 0.1 },
   tray: { enabled: false },
+  proxy: { enabled: false, url: '', forceHttp1: false },
+  nativeAutoRelaunchMac: false,
+  quotaView: 'all',
+  includeCliUsage: true,
+  sshUsageHosts: [],
+  ai: DEFAULT_AI_SETTINGS,
 };
 
 /** Cached copy so the first paint already has the right language and theme. */

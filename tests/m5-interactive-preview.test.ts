@@ -1,0 +1,306 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { deflateRawSync } from 'node:zlib';
+import { Window } from 'happy-dom';
+import { afterEach, describe, expect, it } from 'vitest';
+import { isPreviewableFile, parseDelimited, parseDocx, parseXlsx, previewLocalFile } from '../src/core/file-preview';
+import { enhanceConfig, EXTERNAL_PLUGIN_ROOTS } from '../src/native/enhance';
+import { nativeEnhance, type EnhanceApi } from '../src/native/enhance-runtime';
+import { DEFAULT_SETTINGS } from '../src/server/store/settings';
+import { EXT_ROOT_ATTR, loadExtensionRegistry, ZEROG_PUBLIC_THEME_VARS } from '../src/shared/extensions';
+import type { NativeFeed } from '../src/shared/api';
+
+const wait = (ms = 220) => new Promise((r) => setTimeout(r, ms));
+
+/** Builds a valid standard Deflate ZIP buffer in memory (for .xlsx and .docx tests). */
+function buildZip(files: Record<string, string>): Buffer {
+  const localParts: Buffer[] = [];
+  const cdParts: Buffer[] = [];
+  let offset = 0;
+
+  for (const [name, content] of Object.entries(files)) {
+    const nameBuf = Buffer.from(name, 'utf8');
+    const raw = Buffer.from(content, 'utf8');
+    const comp = deflateRawSync(raw);
+
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0, 6);
+    local.writeUInt16LE(8, 8); // deflate
+    local.writeUInt32LE(comp.length, 18);
+    local.writeUInt32LE(raw.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    local.writeUInt16LE(0, 28);
+    localParts.push(local, nameBuf, comp);
+
+    const cd = Buffer.alloc(46);
+    cd.writeUInt32LE(0x02014b50, 0);
+    cd.writeUInt16LE(20, 4);
+    cd.writeUInt16LE(20, 6);
+    cd.writeUInt16LE(0, 8);
+    cd.writeUInt16LE(8, 10);
+    cd.writeUInt32LE(comp.length, 20);
+    cd.writeUInt32LE(raw.length, 24);
+    cd.writeUInt16LE(nameBuf.length, 28);
+    cd.writeUInt32LE(offset, 42);
+    cdParts.push(cd, nameBuf);
+
+    offset += local.length + nameBuf.length + comp.length;
+  }
+
+  const cdBuf = Buffer.concat(cdParts);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(Object.keys(files).length, 8);
+  eocd.writeUInt16LE(Object.keys(files).length, 10);
+  eocd.writeUInt32LE(cdBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+
+  return Buffer.concat([...localParts, cdBuf, eocd]);
+}
+
+describe('M5: offline Office (.xlsx/.csv/.tsv/.docx) and HTML preview', () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+
+  it('parses CSV/TSV with quoted commas and escaped quotes', () => {
+    expect(isPreviewableFile('/tmp/report.xlsx')).toBe(true);
+    expect(isPreviewableFile('/tmp/data.csv')).toBe(true);
+    expect(isPreviewableFile('/tmp/spec.docx')).toBe(true);
+    expect(isPreviewableFile('/tmp/index.html')).toBe(true);
+    expect(isPreviewableFile('/tmp/app.png')).toBe(false);
+
+    const csv = parseDelimited('Name,Note,Score\r\n"Alice, Jr.","Says ""hi""",98\r\nBob,Plain,85\n', ',');
+    expect(csv.headers).toEqual(['Name', 'Note', 'Score']);
+    expect(csv.rows).toEqual([
+      ['Alice, Jr.', 'Says "hi"', '98'],
+      ['Bob', 'Plain', '85'],
+    ]);
+
+    const tsv = parseDelimited('Key\tValue\nlang\tzh-CN\n', '\t');
+    expect(tsv.headers).toEqual(['Key', 'Value']);
+    expect(tsv.rows).toEqual([['lang', 'zh-CN']]);
+  });
+
+  it('parses multi-sheet .xlsx workbooks and .docx documents offline without external deps', async () => {
+    const xlsxBuf = buildZip({
+      'xl/workbook.xml':
+        '<workbook><sheets><sheet name="Sales" r:id="rId1"/><sheet name="Meta" r:id="rId2"/></sheets></workbook>',
+      'xl/_rels/workbook.xml.rels':
+        '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>',
+      'xl/sharedStrings.xml': '<sst><si><t>Item</t></si><si><t>Qty</t></si><si><t>Apple &amp; Pear</t></si></sst>',
+      'xl/worksheets/sheet1.xml':
+        '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row><row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2"><v>42</v></c></row></sheetData></worksheet>',
+      'xl/worksheets/sheet2.xml':
+        '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Owner</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>ZeroG</t></is></c></row></sheetData></worksheet>',
+    });
+    const sheets = parseXlsx(xlsxBuf);
+    expect(sheets).toHaveLength(2);
+    expect(sheets[0]).toMatchObject({ name: 'Sales', headers: ['Item', 'Qty'], rows: [['Apple & Pear', '42']] });
+    expect(sheets[1]).toMatchObject({ name: 'Meta', headers: ['Owner'], rows: [['ZeroG']] });
+
+    const docxBuf = buildZip({
+      'word/document.xml':
+        '<w:document><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Architecture</w:t></w:r></w:p><w:p><w:r><w:t>Hello &amp; welcome.</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Col1</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Col2</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>',
+    });
+    const doc = parseDocx(docxBuf);
+    expect(doc.blocks).toEqual([
+      { kind: 'heading', level: 1, text: 'Architecture' },
+      { kind: 'paragraph', text: 'Hello & welcome.' },
+      { kind: 'table', rows: [['Col1', 'Col2']] },
+    ]);
+
+    const dir = mkdtempSync(join(tmpdir(), 'zerog-preview-'));
+    dirs.push(dir);
+    const htmlPath = join(dir, 'page.html');
+    writeFileSync(htmlPath, '<!doctype html><html><head><title>Local Report</title></head><body><h1>Hi</h1></body></html>');
+    const htmlRes = await previewLocalFile(htmlPath);
+    expect(htmlRes).toMatchObject({ kind: 'html', title: 'Local Report', truncated: false });
+
+    const xlsxPath = join(dir, 'book.xlsx');
+    writeFileSync(xlsxPath, xlsxBuf);
+    const xlsxRes = await previewLocalFile(xlsxPath);
+    expect(xlsxRes.kind).toBe('table');
+    if (xlsxRes.kind === 'table') expect(xlsxRes.sheets).toHaveLength(2);
+  });
+});
+
+describe('M5: third-party extension registry & conflict-free contract', () => {
+  it('validates plugins/registry.json and includes data-zg-ext-root in observer exclusions', async () => {
+    const reg = await loadExtensionRegistry(join(process.cwd(), 'plugins', 'registry.json'));
+    expect(reg.schemaVersion).toBe(1);
+    expect(reg.conventions.rootAttribute).toBe(EXT_ROOT_ATTR);
+    expect(reg.conventions.themeVars).toEqual([...ZEROG_PUBLIC_THEME_VARS]);
+    expect(reg.extensions.length).toBeGreaterThanOrEqual(1);
+    expect(EXTERNAL_PLUGIN_ROOTS).toContain(`[${EXT_ROOT_ATTR}]`);
+  });
+});
+
+describe('M5: in-window native search, inline edit, sidebar project drop & offline preview modal', () => {
+  const prev = {
+    window: globalThis.window,
+    document: globalThis.document,
+    location: globalThis.location,
+    MutationObserver: globalThis.MutationObserver,
+    Element: globalThis.Element,
+    HTMLElement: globalThis.HTMLElement,
+    Node: globalThis.Node,
+    Event: globalThis.Event,
+    getComputedStyle: globalThis.getComputedStyle,
+    requestAnimationFrame: globalThis.requestAnimationFrame,
+    cancelAnimationFrame: globalThis.cancelAnimationFrame,
+    innerWidth: (globalThis as Record<string, unknown>).innerWidth,
+    innerHeight: (globalThis as Record<string, unknown>).innerHeight,
+  };
+  let win: Window | null = null;
+
+  afterEach(() => {
+    const g = globalThis as unknown as { __zerogEnhance?: EnhanceApi; __zerogSend?: unknown };
+    g.__zerogEnhance?.dispose();
+    delete g.__zerogEnhance;
+    delete g.__zerogSend;
+    win?.close();
+    win = null;
+    Object.assign(globalThis, prev);
+  });
+
+  it('extends native search dialog, enables in-place message edit, drops folder to sidebar, and previews office files', async () => {
+    const CID = '11111111-2222-4333-8444-555555555555';
+    win = new Window({ url: `https://antigravity.local/c/${CID}` });
+    win.document.body.innerHTML = `
+      <aside id="sb">
+        <div data-testid="conversation-row-sidebar" data-cascade-id="${CID}"><div><span class="truncate">Demo</span></div></div>
+      </aside>
+      <div role="dialog" id="native-dlg">
+        <input id="native-search-input" type="search" placeholder="Search conversations" />
+      </div>
+      <div data-testid="autoscroll-viewport">
+        <div data-testid="user-message"><div data-testid="user-message-content">Second question here</div></div>
+        <div data-testid="planner-response-text">
+          <a id="xlsx-link" href="file:///tmp/report.xlsx">report.xlsx</a>
+        </div>
+      </div>
+      <div style="position:relative">
+        <div data-testid="agent-input-box">
+          <div id="composer" contenteditable="true"></div>
+          <div style="display:flex"><button data-testid="model-selector-trigger" aria-label="Gemini">Gemini</button></div>
+        </div>
+      </div>
+    `;
+    Object.assign(globalThis, {
+      window: win,
+      document: win.document,
+      location: win.location,
+      MutationObserver: win.MutationObserver,
+      Element: win.Element,
+      HTMLElement: win.HTMLElement,
+      Node: win.Node,
+      Event: win.Event,
+      getComputedStyle: win.getComputedStyle.bind(win),
+      requestAnimationFrame: win.requestAnimationFrame.bind(win),
+      cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
+      innerWidth: 1280,
+      innerHeight: 800,
+    });
+
+    const sent: Array<{ id?: number; op: string; args?: Record<string, unknown> }> = [];
+    (globalThis as unknown as Record<string, unknown>).__zerogSend = (raw: string) => {
+      const msg = JSON.parse(raw) as { id?: number; op: string; args?: Record<string, unknown> };
+      sent.push(msg);
+      const api = (globalThis as unknown as { __zerogEnhance: EnhanceApi }).__zerogEnhance;
+      if (msg.op === 'palette' && msg.id) {
+        api.reply(msg.id, true, {
+          sessions: [],
+          hits: [{ id: CID, title: 'Demo', step: 3, kind: 'command', text: 'pnpm test --run' }],
+        });
+      } else if (msg.op === 'forkAtStep' && msg.id) {
+        api.reply(msg.id, true, { id: '22222222-2222-4333-8444-555555555555' });
+      } else if (msg.op === 'createProject' && msg.id) {
+        api.reply(msg.id, true, { ok: true, path: '/tmp/my-app', name: 'my-app' });
+      } else if (msg.op === 'previewFile' && msg.id) {
+        api.reply(msg.id, true, {
+          kind: 'table',
+          format: 'xlsx',
+          name: 'report.xlsx',
+          path: '/tmp/report.xlsx',
+          size: 512,
+          sheets: [{ name: 'Sheet1', headers: ['ColA'], rows: [['Val1']], totalRows: 1, truncated: false }],
+        });
+      }
+    };
+
+    const cfg = enhanceConfig({ ...DEFAULT_SETTINGS, nativeUi: { ...DEFAULT_SETTINGS.nativeUi, pasteToFile: true } }, '0.5.0', 'darwin')!;
+    nativeEnhance(cfg);
+    const api = (globalThis as unknown as { __zerogEnhance: EnhanceApi }).__zerogEnhance;
+    const feed: NativeFeed = {
+      at: new Date().toISOString(),
+      quota: null,
+      rows: {},
+      groups: {},
+      conversation: {
+        id: CID,
+        title: 'Demo',
+        state: 'idle',
+        stepCount: 5,
+        turns: 2,
+        marks: { starred: false, pinned: false },
+        summaries: [{ index: 1, key: 'Second question here', step: 2, endStep: 4, steps: 3, tools: {}, errors: 0 }],
+      },
+    };
+    api.feed(feed);
+    await wait(240);
+
+    // 1. Public --zg-* CSS theme variables exported on :root
+    const cssText = document.querySelector('style[data-zg="style"]')?.textContent ?? '';
+    for (const v of ZEROG_PUBLIC_THEME_VARS) expect(cssText).toContain(v);
+
+    // 2. Native search dialog full-text extension
+    const searchInput = document.getElementById('native-search-input') as HTMLInputElement;
+    searchInput.value = 'pnpm test';
+    searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+    await wait(240);
+    const nsTray = document.querySelector('[data-zg="native-search"]');
+    expect(nsTray?.textContent).toContain('pnpm test --run');
+    expect(nsTray?.textContent).toContain('command');
+
+    // 3. In-place message editing -> calls forkAtStep
+    const editBtn = document.querySelector('[data-zg="msg-edit"]') as HTMLButtonElement;
+    expect(editBtn).not.toBeNull();
+    editBtn.click();
+    const ta = document.querySelector('[data-zg="msg-editbox"] textarea') as HTMLTextAreaElement;
+    expect(ta.value).toBe('Second question here');
+    ta.value = 'Edited second question';
+    const branchBtn = document.querySelector('.zg-editbox__btn--pri') as HTMLButtonElement;
+    branchBtn.click();
+    await wait(50);
+    expect(sent.some((m) => m.op === 'forkAtStep' && m.args?.step === 1)).toBe(true);
+
+    // 4. Sidebar folder drop -> calls createProject
+    const sb = document.getElementById('sb')!;
+    const dropEv = new Event('drop', { bubbles: true, cancelable: true }) as Event & { dataTransfer?: unknown };
+    dropEv.dataTransfer = {
+      files: [],
+      types: ['text/uri-list'],
+      getData: (k: string) => (k === 'text/uri-list' ? 'file:///tmp/my-app' : ''),
+    };
+    sb.dispatchEvent(dropEv);
+    await wait(50);
+    expect(sent.some((m) => m.op === 'createProject' && m.args?.path === '/tmp/my-app')).toBe(true);
+
+    // 5. Offline preview modal from file hover bar on .xlsx link
+    const link = document.getElementById('xlsx-link')!;
+    link.dispatchEvent(new Event('mouseover', { bubbles: true }));
+    await wait(230);
+    const barBtns = [...document.querySelectorAll('[data-zg="filebar"] button')];
+    expect(barBtns.length).toBeGreaterThanOrEqual(5); // Preview + Open + Reveal + Copy + Insert
+    (barBtns[0] as HTMLButtonElement).click();
+    await wait(60);
+    const modalEl = document.querySelector('[data-zg="preview-modal"]');
+    expect(modalEl?.textContent).toContain('ColA');
+    expect(modalEl?.textContent).toContain('Val1');
+  });
+});

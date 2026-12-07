@@ -8,7 +8,7 @@ import { ENHANCE_STRINGS } from '../src/native/enhance-strings';
 import { HttpError } from '../src/server/http';
 import { createLogger } from '../src/server/logger';
 import { callsReply, createNativeServices, recentSpeed, taskOf, turnUsages } from '../src/server/native-services';
-import { revealCommand, revealablePath } from '../src/server/reveal';
+import { openCommand, revealCommand, revealablePath } from '../src/server/reveal';
 import { localDay } from '../src/core/usage';
 import type { CompactStep } from '../src/agents/steps';
 import type { GenerationRecord } from '../src/telemetry/generations';
@@ -190,6 +190,8 @@ describe('in-window services', () => {
       meta?: (id: string) => unknown;
       settings?: Partial<Settings>;
       reveal?: (path: string) => Promise<'ok' | 'missing'>;
+      openFile?: (path: string) => Promise<'ok' | 'missing'>;
+      clipboard?: (text: string) => Promise<boolean>;
       failList?: () => boolean;
       failSteps?: () => boolean;
     } = {},
@@ -237,6 +239,8 @@ describe('in-window services', () => {
       downloadsDir: data,
       quotaHistory: extra.quotaHistory as never,
       reveal: extra.reveal ?? (async () => 'ok'),
+      openFile: extra.openFile ?? (async () => 'ok'),
+      clipboard: extra.clipboard ?? (async () => true),
     });
     return { services, calls, data, routes, settings: () => settings };
   }
@@ -537,6 +541,23 @@ describe('in-window services', () => {
     expect(await services.call('reveal', { path: 'D:\\work\\gone.ts' })).toEqual({ ok: false, code: 'missing' });
     await expect(services.call('reveal', {})).rejects.toThrow();
     expect(shown).toEqual(['D:\\work\\a.ts', 'D:\\work\\gone.ts']);
+  });
+
+  it('opens a file in the default app and supports OS clipboard fallback', async () => {
+    expect(openCommand('/Users/me/a.ts', 'darwin')).toEqual({ cmd: 'open', args: ['/Users/me/a.ts'] });
+    expect(openCommand('C:\\a\\b.ts', 'win32')).toEqual({ cmd: 'explorer.exe', args: ['C:\\a\\b.ts'] });
+    expect(openCommand('/home/me/a.ts', 'linux')).toEqual({ cmd: 'xdg-open', args: ['/home/me/a.ts'] });
+    const opened: string[] = [];
+    const copied: string[] = [];
+    const { services } = setup({
+      openFile: async (p) => (opened.push(p), p.endsWith('gone.ts') ? 'missing' : 'ok'),
+      clipboard: async (text) => (copied.push(text), true),
+    });
+    expect(await services.call('openFile', { path: '/Users/me/a.ts' })).toEqual({ ok: true });
+    expect(await services.call('openFile', { path: '/Users/me/gone.ts' })).toEqual({ ok: false, code: 'missing' });
+    expect(await services.call('clipboard', { text: 'src/a.ts' })).toEqual({ ok: true });
+    expect(opened).toEqual(['/Users/me/a.ts', '/Users/me/gone.ts']);
+    expect(copied).toEqual(['src/a.ts']);
   });
 
   it('saves a long paste in the workspace, git-ignored, and undoes only its own files', async () => {

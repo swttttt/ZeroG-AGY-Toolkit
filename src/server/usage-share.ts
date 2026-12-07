@@ -8,7 +8,7 @@ import type { SessionSummary, ShareDevice, ShareProblem, ShareWriteError, UsageS
 import type { GenerationRecord } from '../telemetry/generations.js';
 import type { Logger } from './logger.js';
 import { readJson, writeFileAtomic } from './store/atomic.js';
-import type { SettingsStore } from './store/settings.js';
+import { exportSettings, type SettingsStore } from './store/settings.js';
 
 /**
  * Multi-device usage through a folder the user already syncs between computers (OneDrive, a NAS,
@@ -18,6 +18,7 @@ import type { SettingsStore } from './store/settings.js';
  * titles — never message text. Nothing leaves the computer except through the user's own folder.
  */
 export const SHARE_FOLDER = 'ZeroG-usage';
+export const SETTINGS_SYNC_FILE = 'settings-sync.json';
 const FORMAT = 'zerog-usage';
 const VERSION = 1;
 const MAX_BYTES = 64 * 1024 * 1024;
@@ -364,6 +365,26 @@ export class UsageShare {
     await rm(file, { force: true });
     this.last = undefined;
     return true;
+  }
+
+  /** Writes sanitized non-local settings to the shared folder for cross-device sync. */
+  async pushSettings(appVersion: string): Promise<{ path: string; exportedAt: string }> {
+    const dir = this.o.settings.get().shareDir;
+    const sub = await checkShareFolder(dir);
+    const payload = exportSettings(this.o.settings.get(), appVersion, this.o.now?.() ?? new Date());
+    const path = join(sub, SETTINGS_SYNC_FILE);
+    await writeFileAtomic(path, `${JSON.stringify(payload, null, 2)}\n`);
+    return { path, exportedAt: payload.exportedAt };
+  }
+
+  /** Reads the shared settings-sync.json file (for planImport preview or import). */
+  async readSharedSettings(): Promise<unknown> {
+    const dir = this.o.settings.get().shareDir;
+    if (!dir) throw new ShareError('not_found', 'shared folder is not configured');
+    const path = join(normalize(dir), SHARE_FOLDER, SETTINGS_SYNC_FILE);
+    const raw = await readJson(path).catch(() => undefined);
+    if (!raw) throw new ShareError('not_found', 'no shared settings file has been pushed yet');
+    return raw;
   }
 
   /** Writes every ten minutes while sharing is on, and soon after the folder, name or title choice changes. */

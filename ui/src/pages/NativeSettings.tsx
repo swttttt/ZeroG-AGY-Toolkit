@@ -70,6 +70,7 @@ function TranslateCard({ s, onRestart }: { s: NativeStatus; onRestart: () => voi
   const busy = stats.reduce((n, x) => n + x.busyMs, 0);
   const longest = stats.reduce((n, x) => Math.max(n, x.maxBatchMs), 0);
   const problems = s.windows.flatMap((w) => [w.error, w.stats?.tripped ?? null]).filter((x): x is string => !!x);
+  const conflict = s.windows.map((w) => w.conflict).find((x): x is string => !!x);
 
   const portBadge =
     endpoint.state === 'ok' ? (
@@ -85,6 +86,7 @@ function TranslateCard({ s, onRestart }: { s: NativeStatus; onRestart: () => voi
   // One line that says what the user should know right now.
   let notice: { tone: 'info' | 'warn'; text: string; restart?: boolean } | null = null;
   if (s.safeMode) notice = { tone: 'warn', text: t('native.safeMode') };
+  else if (conflict) notice = { tone: 'warn', text: t('native.conflictNotice', { name: conflict }) };
   else if (on && !s.translate.available) notice = { tone: 'warn', text: t('native.langUnavailable') };
   else if (on && endpoint.state !== 'ok') notice = { tone: 'info', text: t(isMac(s) ? 'native.needEnhancedMac' : 'native.needEnhanced'), restart: s.launch.supported && !!s.launch.exe };
   else if (on && s.windows.length === 0) notice = { tone: 'info', text: t('native.waiting') };
@@ -131,7 +133,11 @@ function TranslateCard({ s, onRestart }: { s: NativeStatus; onRestart: () => voi
                 {s.windows.map((w, i) => (
                   <li key={`${w.attachedAt}-${i}`}>
                     <span title={w.path}>{windowPlace(w.path, t)}</span>
-                    <span className="subtle">{w.stats?.active ? t('native.windowApplied', { n: fmt.num(w.stats.applied) }) : t('native.windowIdle')}</span>
+                    {w.conflict ? (
+                      <Badge tone="warn">{t('native.windowConflict', { name: w.conflict })}</Badge>
+                    ) : (
+                      <span className="subtle">{w.stats?.active ? t('native.windowApplied', { n: fmt.num(w.stats.applied) }) : t('native.windowIdle')}</span>
+                    )}
                     {(w.error || w.stats?.tripped) && <Badge tone="bad">{t('native.windowError')}</Badge>}
                   </li>
                 ))}
@@ -162,11 +168,13 @@ function LaunchCard({ s, reload, onRestart }: { s: NativeStatus; reload: () => v
   const { t } = useI18n();
   const fmt = useFmt();
   const toast = useToast();
+  const { settings, update } = usePrefs();
   const actions = useResource<{ actions: NativeAction[] }>(ACTIONS_KEY);
   const [dialog, setDialog] = useState<Pending>(null);
   const [busy, setBusy] = useState(false);
   const { launch } = s;
   const mac = isMac(s);
+  const launcherMode = mac || s.platform === 'linux';
   const toApply = launch.shortcuts.filter((x) => !x.enhanced);
   const toRestore = launch.shortcuts.filter((x) => x.managed);
   const last = launch.lastRelaunch;
@@ -180,7 +188,7 @@ function LaunchCard({ s, reload, onRestart }: { s: NativeStatus; reload: () => v
       const res = await postJson<{ results: NativeShortcutResult[] }>('/api/native/shortcuts', { action, confirm: true });
       const changed = res.results.filter((r) => r.changed).length;
       const failed = res.results.filter((r) => !r.ok);
-      if (!mac) toast(t('native.shortcutsDone', { changed, failed: failed.length }), failed.length ? 'warn' : 'ok');
+      if (!launcherMode) toast(t('native.shortcutsDone', { changed, failed: failed.length }), failed.length ? 'warn' : 'ok');
       else if (failed[0]) toast(t('native.actionFailed', { error: failed[0].error ?? '' }), 'bad');
       else if (action === 'restore') toast(t('native.launcherRemoved'), 'ok');
       else if (res.results.some((r) => r.note === 'icon')) toast(t('native.launcherNoIcon'), 'warn');
@@ -238,6 +246,19 @@ function LaunchCard({ s, reload, onRestart }: { s: NativeStatus; reload: () => v
           </Button>
         </Field>
         {launch.supported && mac && (
+          <Field id="nativeAutoRelaunchMac" label={t('native.macAutoRelaunch')} hint={t('native.macAutoRelaunchHint')}>
+            <Segmented<'on' | 'off'>
+              value={settings.nativeAutoRelaunchMac ? 'on' : 'off'}
+              onChange={(v) => void update({ nativeAutoRelaunchMac: v === 'on' }).catch(() => {})}
+              label={t('native.macAutoRelaunch')}
+              options={[
+                { value: 'on', label: t('native.on') },
+                { value: 'off', label: t('native.off') },
+              ]}
+            />
+          </Field>
+        )}
+        {launch.supported && launcherMode && (
           <Field id="launcher" label={t('native.launcher')} hint={t('native.launcherHint')}>
             <div className="native-buttons">
               {toRestore.length > 0 ? (
@@ -245,14 +266,14 @@ function LaunchCard({ s, reload, onRestart }: { s: NativeStatus; reload: () => v
                   {t('native.launcherRemove')}
                 </Button>
               ) : (
-                <Button icon={AppWindow} disabled={!launch.exe || s.safeMode} title={!launch.exe ? t('native.noExeMac') : undefined} onClick={() => open('apply')}>
+                <Button icon={AppWindow} disabled={!launch.exe || s.safeMode} title={!launch.exe ? t(mac ? 'native.noExeMac' : 'native.noExe') : undefined} onClick={() => open('apply')}>
                   {t('native.launcherCreate')}
                 </Button>
               )}
             </div>
           </Field>
         )}
-        {launch.supported && !mac && (
+        {launch.supported && !launcherMode && (
           <Field id="desktopShortcuts" label={t('native.shortcuts')} hint={t('native.shortcutsHint')}>
             <div className="native-buttons">
               <Button icon={Undo2} disabled={toRestore.length === 0} onClick={() => open('restore')}>
@@ -276,7 +297,7 @@ function LaunchCard({ s, reload, onRestart }: { s: NativeStatus; reload: () => v
                   {x.kind === 'launcher' ? <AppWindow className="native-shortcuts__icon" /> : <Link2 className="native-shortcuts__icon" />}
                   <div className="side-row__main">
                     <span className="truncate">
-                      {x.kind === 'launcher' ? fileName(x.path).replace(/\.app$/i, '') : fileName(x.path)} <span className="subtle">· {t(KIND_KEY[x.kind])}</span>
+                      {x.kind === 'launcher' ? fileName(x.path).replace(/\.(app|desktop)$/i, '') : fileName(x.path)} <span className="subtle">· {t(KIND_KEY[x.kind])}</span>
                     </span>
                     <span className="subtle mono truncate" title={x.path}>
                       {x.path}
@@ -319,7 +340,7 @@ function LaunchCard({ s, reload, onRestart }: { s: NativeStatus; reload: () => v
               <li key={a.id} className="side-row">
                 {a.ok ? <CheckCircle2 className="step-icon step-icon--done" /> : <XCircle className="step-icon step-icon--error" />}
                 <div className="side-row__main">
-                  <span className="truncate">{t((mac && ACTION_KEY_MAC[a.action]) || ACTION_KEY[a.action])}</span>
+                  <span className="truncate">{t((launcherMode && ACTION_KEY_MAC[a.action]) || ACTION_KEY[a.action])}</span>
                   <span className="subtle">{fmt.dateTime(a.at)}</span>
                   {!a.ok && a.detail && <span className="side-row__err">{a.detail}</span>}
                 </div>
@@ -333,13 +354,13 @@ function LaunchCard({ s, reload, onRestart }: { s: NativeStatus; reload: () => v
       <ConfirmDialog
         open={dialog === 'apply'}
         busy={busy}
-        title={t(mac ? 'native.launcherCreateTitle' : 'native.applyTitle')}
-        confirmLabel={t(mac ? 'native.launcherCreate' : 'native.applyButton')}
+        title={t(launcherMode ? 'native.launcherCreateTitle' : 'native.applyTitle')}
+        confirmLabel={t(launcherMode ? 'native.launcherCreate' : 'native.applyButton')}
         cancelLabel={t('common.cancel')}
         onConfirm={() => void shortcuts('apply')}
         onClose={() => setDialog(null)}
       >
-        <p>{mac ? t('native.launcherCreateBody') : t('native.applyBody', { n: toApply.length })}</p>
+        <p>{launcherMode ? t('native.launcherCreateBody') : t('native.applyBody', { n: toApply.length })}</p>
         <ul className="native-running">
           {toApply.map((x) => (
             <li key={x.path} className="mono truncate" title={x.path}>
@@ -352,13 +373,13 @@ function LaunchCard({ s, reload, onRestart }: { s: NativeStatus; reload: () => v
       <ConfirmDialog
         open={dialog === 'restore'}
         busy={busy}
-        title={t(mac ? 'native.launcherRemoveTitle' : 'native.restoreTitle')}
-        confirmLabel={t(mac ? 'native.launcherRemove' : 'native.restoreButton')}
+        title={t(launcherMode ? 'native.launcherRemoveTitle' : 'native.restoreTitle')}
+        confirmLabel={t(launcherMode ? 'native.launcherRemove' : 'native.restoreButton')}
         cancelLabel={t('common.cancel')}
         onConfirm={() => void shortcuts('restore')}
         onClose={() => setDialog(null)}
       >
-        <p>{mac ? t('native.launcherRemoveBody') : t('native.restoreBody', { n: toRestore.length })}</p>
+        <p>{launcherMode ? t('native.launcherRemoveBody') : t('native.restoreBody', { n: toRestore.length })}</p>
       </ConfirmDialog>
     </>
   );

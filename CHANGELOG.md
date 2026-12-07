@@ -2,14 +2,25 @@
 
 All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.6.0-beta.1] — 2026-12-07 · Left-sidebar MCP App, standalone proxy, remote SSH/WSL2, window enhancements, offline preview, AI helpers & external subagents
 
 ### Added
 - **A check after every Antigravity update.** When Antigravity runs a version ZeroG has not seen, ZeroG checks it once, read-only: the language server's calls, the conversation folders and a transcript, the plugin folder and the stored sign-in. Settings → Diagnostics → Compatibility shows the result, a **Check now** button, the window parts not seen since the update and enum values the new version added. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md#when-antigravity-updates).
 - For maintainers: `pnpm compat:scan` checks a new Antigravity build against everything ZeroG uses before anyone runs it, and lists new interface text for the translation; `--save` records the version's baseline and redacted answers in `tests/fixtures/agy/<version>/`, which the tests replay.
+- **Native left-sidebar MCP App entrypoint (`zerog_panel`).** Registers a global Antigravity sidebar shortcut that opens ZeroG directly inside Antigravity over SEP-1865 MCP App bridging (`open_zerog` + `zerog_api`), without exposing tokens to the page.
+- **Conversation file quick actions.** Hover toolbar and context menu on file pills and `file://` links for one-click preview, direct open in default app, reveal in Finder/Explorer, copy absolute/relative path or filename, and insert into the composer, with robust clipboard fallbacks.
+- **Standalone global proxy (no TUN required).** Supports `http://`, `https://`, `socks5://`, and `socks5h://` (including username/password via a local loopback credential relay so secrets never appear in launch argv, logs, exports, or sync), auto-detection of local proxy ports, live connectivity test, forced HTTP/1.1 (`--disable-http2` + `GODEBUG=http2client=0`), and proxy-aware desktop launchers.
+- **macOS cold-start auto-relaunch & Linux one-click enhanced mode.** macOS automatically relaunches with `--remote-debugging-port=0` on cold start (with running-task protection and cooldown); Linux gains one-click relaunch and XDG `.desktop` launcher creation/removal.
+- **Window enhancement pack.** Weekly 7-day uniform pace reference and Gemini dual-window quota view; selectable context target (`256K` / `500K` / `1M`); stream stall detector; auto-expand thinking blocks and auto-collapse completed MCP cards; custom CSS and multi-theme presets (`default` / `oled` / `slate` / `paper` + accent color & border radius); sidebar 4-pack (creation dates, pinned active-tasks group, per-project visible limit, narrow-window overview pin); interactive Git branch search and switch.
+- **`agy` CLI & safety precheck telemetry, zero-install SSH remote reading, multi-device sync, and WSL2 automation.** Collects local `agy` CLI usage and auxiliary safety-precheck token calls; pulls sessions and usage from SSH hosts without installing ZeroG remotely; aggregates usage and syncs sanitized settings across SSH hosts or shared folders; automates WSL2 distro discovery, stdin-isolated credential sync/restore, and remote server restart.
+- **Interactive enhancements, offline Office/HTML preview & third-party extension spec.** Extends Antigravity's native search modal with full-text history hits; adds in-place message editing (fork from step); supports dropping folders onto the sidebar to create projects; auto-converts large dropped/pasted files into native file references; previews `.xlsx`, `.csv`, `.tsv`, `.docx`, and sandboxed local `.html` completely offline; publishes [docs/EXTENSIONS.md](docs/EXTENSIONS.md) and [plugins/registry.json](plugins/registry.json) with `[data-zg-ext-root]` and `--zg-*` public theme variables.
+- **AI helpers, custom model providers & external subagents.** Multi-protocol client (`OpenAI Chat`, `OpenAI Responses`, `Anthropic`, `Gemini` via `x-goog-api-key` header) with local-only masked API keys excluded from logs, exports, and sync; in-window thinking translation, auto-translation of foreign sidebar titles (restored cleanly on disable), composer `Tab` ghost-text prediction, and AI prompt enhancement; external subagent delegation to local Codex CLI, Claude Code CLI, or custom providers.
 
 ### Changed
 - **Account switching waits on an Antigravity version not yet verified** until the automatic check passed for everything switching needs, or until you allow it on the Accounts page for that version. Reading never waits.
+
+### Fixed
+- **Multi-plugin conflict & freeze hardening.** Excludes sibling plugin DOM roots (`[data-zg-ext-root]`, `[data-agy-root]`, `[data-agyp-*]`) from observers and strengthens title/DOM mutation throttling to prevent renderer hangs alongside other Antigravity plugins.
 
 ## [0.5.0] — 2026-12-07 · Every account at hand: switching on every system, a tray icon, a command line and installers
 

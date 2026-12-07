@@ -31,6 +31,8 @@ export interface GenerationRecord {
   device?: string;
   /** Account short hash another computer attributed the call to. */
   account?: string;
+  /** Data source category (host chat model, local agy CLI, or safety precheck model). */
+  source?: 'host' | 'cli' | 'precheck';
 }
 
 const round = (n: number | undefined) => (n === undefined ? undefined : Math.round(n));
@@ -68,36 +70,82 @@ export function unifyModelIds(records: GenerationRecord[]): GenerationRecord[] {
   return changed ? out : records;
 }
 
+function toInt(v: unknown): number {
+  if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return Math.round(v);
+  if (typeof v === 'string' && /^\d+$/.test(v)) return Number(v);
+  return 0;
+}
+
 export function normaliseGenerations(
   sessionId: string,
   metadata: GeneratorMetadata,
   stepTimes: ReadonlyMap<number, string>,
 ): GenerationRecord[] {
   const out: GenerationRecord[] = [];
-  (metadata.generatorMetadata ?? []).forEach((g, ordinal) => {
-    const cm = g.chatModel;
-    if (!cm?.usage) return; // not a chat-model generation
+  let seq = 0;
+  (metadata.generatorMetadata ?? []).forEach((g) => {
     const stepIndex = g.stepIndices?.[0] ?? -1;
-    const ctx = cm.chatStartMetadata?.contextWindowMetadata;
-    out.push({
-      sessionId,
-      ordinal,
-      stepIndex,
-      time: stepTimes.get(stepIndex),
-      model: cm.responseModel || cm.usage.model || 'unknown',
-      modelLabel: cm.modelDisplayName,
-      provider: cm.usage.apiProvider === undefined ? undefined : hostEnums.note('apiProvider', cm.usage.apiProvider),
-      input: cm.usage.inputTokens,
-      cacheRead: cm.usage.cacheReadTokens,
-      output: cm.usage.outputTokens,
-      thinking: cm.usage.thinkingOutputTokens,
-      ttftMs: round(cm.timeToFirstToken),
-      streamMs: round(cm.streamingDuration),
-      contextUsed: ctx?.estimatedTokensUsed ?? 0,
-      contextMax: ctx?.maxContextTokens ?? 0,
-      checkpointIndex: cm.chatStartMetadata?.checkpointIndex ?? -1,
-      retries: Math.max(0, (cm.retryInfos?.length ?? 1) - 1),
-    });
+    const cm = g.chatModel;
+    if (cm?.usage) {
+      const ctx = cm.chatStartMetadata?.contextWindowMetadata;
+      const model = cm.responseModel || cm.usage.model || 'unknown';
+      const isPrecheck = /sir_flash_lite|tool_safety|safety_check/i.test(`${model} ${cm.modelDisplayName ?? ''}`);
+      out.push({
+        sessionId,
+        ordinal: seq++,
+        stepIndex,
+        time: stepTimes.get(stepIndex),
+        model,
+        modelLabel: cm.modelDisplayName,
+        provider: cm.usage.apiProvider === undefined ? undefined : hostEnums.note('apiProvider', cm.usage.apiProvider),
+        input: cm.usage.inputTokens,
+        cacheRead: cm.usage.cacheReadTokens,
+        output: cm.usage.outputTokens,
+        thinking: cm.usage.thinkingOutputTokens,
+        ttftMs: round(cm.timeToFirstToken),
+        streamMs: round(cm.streamingDuration),
+        contextUsed: ctx?.estimatedTokensUsed ?? 0,
+        contextMax: ctx?.maxContextTokens ?? 0,
+        checkpointIndex: cm.chatStartMetadata?.checkpointIndex ?? -1,
+        retries: Math.max(0, (cm.retryInfos?.length ?? 1) - 1),
+        ...(isPrecheck ? { source: 'precheck' } : {}),
+      });
+      return;
+    }
+
+    // Auxiliary / safety precheck model entries preserved via loose schema (e.g. safetyCheckModel, toolSafetyModel, fastModel)
+    const raw = g as Record<string, unknown>;
+    for (const [key, val] of Object.entries(raw)) {
+      if (key === 'stepIndices' || key === 'chatModel' || !val || typeof val !== 'object') continue;
+      const obj = val as Record<string, unknown>;
+      const u = (key === 'usage' ? obj : obj.usage && typeof obj.usage === 'object' ? (obj.usage as Record<string, unknown>) : null);
+      if (!u) continue;
+      const input = toInt(u.inputTokens ?? u.input_tokens);
+      const cacheRead = toInt(u.cacheReadTokens ?? u.cache_read_tokens);
+      const output = toInt(u.outputTokens ?? u.output_tokens);
+      const thinking = toInt(u.thinkingOutputTokens ?? u.thinking_tokens);
+      if (input + cacheRead + output + thinking <= 0) continue;
+      const model = String(obj.responseModel ?? u.model ?? key);
+      const isPrecheck = /safety|precheck|sir_flash_lite|guard|review/i.test(`${key} ${model}`);
+      out.push({
+        sessionId,
+        ordinal: seq++,
+        stepIndex,
+        time: stepTimes.get(stepIndex),
+        model,
+        modelLabel: typeof obj.modelDisplayName === 'string' && obj.modelDisplayName ? obj.modelDisplayName : isPrecheck ? `Safety Precheck (${model})` : model,
+        provider: isPrecheck ? 'agy-precheck' : typeof u.apiProvider === 'string' ? hostEnums.note('apiProvider', u.apiProvider) : undefined,
+        input,
+        cacheRead,
+        output: output || thinking,
+        thinking,
+        contextUsed: input + cacheRead,
+        contextMax: 0,
+        checkpointIndex: -1,
+        retries: 0,
+        source: isPrecheck ? 'precheck' : 'host',
+      });
+    }
   });
   return unifyModelIds(out);
 }

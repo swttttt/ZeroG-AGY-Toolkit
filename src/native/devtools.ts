@@ -9,16 +9,14 @@ import { join } from 'node:path';
  * of Antigravity already opened, and only on the loopback interface.
  */
 export function portFileCandidates(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform, home = homedir()): string[] {
-  const out: string[] = [];
-  if (env.ZEROG_DEVTOOLS_PORT_FILE) out.push(env.ZEROG_DEVTOOLS_PORT_FILE);
+  if (env.ZEROG_DEVTOOLS_PORT_FILE) return [env.ZEROG_DEVTOOLS_PORT_FILE];
   if (platform === 'win32') {
-    out.push(join(env.APPDATA || join(home, 'AppData', 'Roaming'), 'Antigravity', 'DevToolsActivePort'));
-  } else if (platform === 'darwin') {
-    out.push(join(home, 'Library', 'Application Support', 'Antigravity', 'DevToolsActivePort'));
-  } else {
-    out.push(join(env.XDG_CONFIG_HOME || join(home, '.config'), 'Antigravity', 'DevToolsActivePort'));
+    return [join(env.APPDATA || join(home, 'AppData', 'Roaming'), 'Antigravity', 'DevToolsActivePort')];
   }
-  return out;
+  if (platform === 'darwin') {
+    return [join(home, 'Library', 'Application Support', 'Antigravity', 'DevToolsActivePort')];
+  }
+  return [join(env.XDG_CONFIG_HOME || join(home, '.config'), 'Antigravity', 'DevToolsActivePort')];
 }
 
 /** First line of DevToolsActivePort is the port; the file can outlive the process, so callers must probe it. */

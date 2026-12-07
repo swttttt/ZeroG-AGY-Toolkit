@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-07",
+  "specDoc": "docs/EXTENSIONS.md",
+  "conventions": {
+    "rootAttribute": "data-zg-ext-root",
+    "idAttribute": "data-zg-ext",
+    "cssPrefixPattern": "zgx-<extension-id>-*",
+    "themeVars": [
+      "--zg-surface",
+      "--zg-surface-2",
+      "--zg-fg",
+      "--zg-muted",
+      "--zg-border",
+      "--zg-accent",
+      "--zg-ok",
+      "--zg-warn",
+      "--zg-bad",
+      "--zg-radius"
+    ]
+  },
+  "extensions": [
+    {
+      "id": "zerog-panel",
+      "name": "ZeroG Sidebar MCP App",
+      "description": "Built-in Antigravity left-sidebar MCP App entry point providing full ZeroG controls.",
+      "author": "ZeroG-AGY-Toolkit",
+      "repository": "https://github.com/swttttt/ZeroG-AGY-Toolkit",
+      "version": "0.5.0",
+      "minZerogVersion": "0.5.0",
+      "capabilities": ["mcp", "window-ui"],
+      "rootAttr": "data-zg-ext-root",
+      "cssPrefix": "zgx-zerog-panel-",
+      "verified": true
+    }
+  ]
+}

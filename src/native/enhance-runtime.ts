@@ -22,14 +22,17 @@ import type {
   NativeConversationFeed,
   NativeEnhanceStats,
   NativeFeed,
+  NativeGitBranchesReply,
   NativeQuotaGroup,
   NativeRowState,
   NativeSubagentStats,
   NativeSubagentsReply,
+  NativeThemePreset,
   NativeTaskFeed,
   NativeTodayReply,
   NativeTurnSummary,
   NativeUpdate,
+  QuotaViewMode,
   SystemNotice,
   ToolKind,
 } from '../shared/api.js';
@@ -54,6 +57,8 @@ export interface EnhanceFeatures {
   phaseOrb: boolean;
   replyStats: boolean;
   quotaHalo: boolean;
+  autoExpandThinking?: boolean;
+  autoCollapseMcp?: boolean;
 }
 
 export interface EnhanceStyle {
@@ -63,6 +68,10 @@ export interface EnhanceStyle {
   fontSize: number;
   codeFont: string;
   userMessage: 'native' | 'accent' | 'wide';
+  themePreset?: NativeThemePreset;
+  accentColor?: string;
+  borderRadius?: number;
+  customCss?: string;
 }
 
 export interface EnhanceConfig {
@@ -72,6 +81,7 @@ export interface EnhanceConfig {
   mac: boolean;
   /** Name of the CDP binding ZeroG exposes in this world. */
   binding: string;
+  quotaView?: QuotaViewMode;
   features: EnhanceFeatures;
   style: EnhanceStyle;
   /** action → "Mod+Shift+K"; empty = none. */
@@ -79,12 +89,22 @@ export interface EnhanceConfig {
   strings: Record<string, string>;
   /** Parts of Antigravity's window to watch for (compatibility check); see shared/host-anchors. */
   anchors?: { id: string; selector: string; vars?: string[] }[];
+  /** DOM roots injected by other window plugins that ZeroG's observer ignores. */
+  ignoreRoots?: string[];
   /** How the running effects look; see shared/comet. */
   effects?: { level: EffectLevel; palette: EffectPalette; speed: number; hideSpinner?: boolean };
   /** Quota halo: one line (the window with the least left) or two (short window inside, long one outside). */
   halo?: { rings: 'one' | 'two' };
   /** Which of ZeroG's parts of the overview panel show (with features.overview on); all when absent. */
-  ov?: { context: boolean; task: boolean; subagents: boolean; keepOpen: boolean };
+  ov?: { context: boolean; task: boolean; subagents: boolean; keepOpen: boolean; pinNarrow?: boolean };
+  /** Extra sidebar presentation options (creation dates, active group, per-project visible cap). */
+  sidebar?: { showDate: boolean; activeGroup: boolean; projectLimit: number };
+  /** Context ceiling target override (0 = model max, or 256000 / 500000 / 1000000). */
+  contextTarget?: number;
+  /** Stream-stall alert silence threshold in seconds (0 = off). */
+  stallAlertSec?: number;
+  /** Optional M6 AI helpers (thinking/title translation, Tab prediction, prompt boost). */
+  ai?: { enabled: boolean; translateThinking: boolean; translateTitles: boolean; tabComplete: boolean; promptEnhance: boolean };
 }
 
 export type EnhanceStats = NativeEnhanceStats;
@@ -175,6 +195,19 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   let ovTimer: ReturnType<typeof setInterval> | null = null;
   let palette: { el: HTMLElement; input: HTMLInputElement; list: HTMLElement; items: PaletteItem[]; index: number; seq: number; mode: 'all' | 'prompts' } | null = null;
   let modal: HTMLElement | null = null;
+  let previewModal: HTMLElement | null = null;
+  let dropOverlay: HTMLElement | null = null;
+  const wiredSearchInputs = new WeakSet<HTMLInputElement>();
+  const autoToggled = new WeakSet<Element>();
+  const expandedProjects = new WeakSet<Element>();
+  const translatedThink = new WeakSet<Element>();
+  const titleTrCache = new Map<string, string>();
+  const titleTrPending = new Set<string>();
+  let ghostTimer: ReturnType<typeof setTimeout> | null = null;
+  let ghostSeq = 0;
+  let ghostText = '';
+  let ghostBox: HTMLElement | null = null;
+  const stall = { convId: '', lastAt: Date.now(), lastSteps: -1, dismissedAt: 0 };
   const stats: EnhanceStats = { version: initial.version, active: false, renders: 0, busyMs: 0, maxMs: 0, errors: 0, tripped: null, startedAt: Date.now(), feedAt: null, mounted: [], anchors: [] };
 
   interface PaletteItem {
@@ -559,6 +592,10 @@ html[data-zg-quiet] [data-testid="conversation-row-sidebar"]:has(> [data-zg="row
 .zg-menu button kbd{margin-left:auto;font:inherit;font-size:11px;color:var(--muted-foreground)}
 .zg-menu hr{border:0;border-top:1px solid var(--border);margin:4px 2px}
 [data-zg-open]{background:var(--secondary)!important}
+.zg-filebar{position:fixed;z-index:2147483645;display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:8px;border:1px solid var(--border);background:var(--card);box-shadow:0 6px 18px rgba(0,0,0,.16);pointer-events:auto}
+.zg-filebar button{all:unset;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:6px;color:var(--muted-foreground);cursor:pointer}
+.zg-filebar button:hover{background:var(--secondary);color:var(--foreground)}
+.zg-filebar button:focus-visible{outline:2px solid var(--primary);outline-offset:-1px}
 .zg-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);max-width:min(560px,90vw);padding:8px 14px;border-radius:9999px;border:1px solid var(--border);background:var(--card);color:var(--foreground);box-shadow:0 6px 18px rgba(0,0,0,.14);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .zg-toast[data-tone="bad"]{color:var(--error)}
 .zg-toast:has(button){display:flex;align-items:center;gap:14px;padding-right:8px}
@@ -681,6 +718,79 @@ html[data-zg-quiet] [data-testid="conversation-row-sidebar"]:has(> [data-zg="row
 @keyframes zg-fade{from{opacity:0}}
 @media (prefers-reduced-motion: reduce){[data-zg="halo"]{animation:none}[data-zg="halo"] path{transition:none}.zg-chart .zg-col{transition:none}}
 [data-zg-tall]{max-height:min(60vh,640px)!important}
+.zg-bar{position:relative}
+.zg-bar__ticks{position:absolute;inset:0;display:flex;pointer-events:none}
+.zg-bar__ticks span{flex:1;border-right:1px solid color-mix(in srgb,var(--card) 55%,transparent)}
+.zg-bar__ticks span:last-child{border-right:0}
+.zg-bar__ref{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;border-radius:1px;background:var(--foreground);opacity:.85;pointer-events:none}
+.zg-qdual{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.zg-qdual .zg-meter + .zg-meter{margin-top:0}
+.zg-ctx-targets{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--border) 60%,transparent);font-size:12px;color:var(--muted-foreground)}
+[data-zg="stall"]{display:inline-flex;align-items:center;gap:5px;padding:1px 8px;border-radius:9999px;background:color-mix(in srgb,var(--warning) 16%,transparent);color:var(--warning);font-size:11.5px;font-weight:500;cursor:pointer;flex-shrink:0}
+[data-zg="stall"]:hover{background:color-mix(in srgb,var(--warning) 24%,transparent)}
+[data-zg="stall"] .zg-dot{width:6px;height:6px;border-radius:9999px;background:var(--warning);animation:zg-pulse 1.4s ease-in-out infinite}
+.zg-git-filter{width:100%;height:30px;padding:0 10px;margin-bottom:8px;border-radius:8px;border:1px solid var(--border);background:var(--secondary);color:var(--foreground);font:inherit;font-size:12.5px;outline:none}
+.zg-git-filter:focus{border-color:var(--primary)}
+.zg-git-list{max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.zg-git-item{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border-radius:7px;font-size:12.5px;cursor:pointer;color:var(--foreground)}
+.zg-git-item:hover,.zg-git-item[data-sel]{background:var(--secondary)}
+.zg-git-item[data-cur]{color:var(--primary);font-weight:500}
+.zg-git-item__name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zg-git-item__meta{flex:none;font-size:11px;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.zg-git-empty{padding:12px 8px;text-align:center;font-size:12px;color:var(--muted-foreground)}
+[data-zg="row-date"]{flex:none;margin-right:5px;font-size:10.5px;line-height:1;color:var(--muted-foreground);opacity:.78;font-variant-numeric:tabular-nums}
+[data-zg="active-group"]{margin:4px 8px 8px;padding:6px 8px;border-radius:9px;border:1px solid color-mix(in srgb,var(--primary) 26%,var(--border));background:color-mix(in srgb,var(--primary) 6%,var(--card));font-size:12px}
+.zg-ag__head{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--primary);margin-bottom:4px}
+.zg-ag__list{display:flex;flex-direction:column;gap:2px}
+.zg-ag__item{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;padding:4px 6px;border-radius:6px;cursor:pointer;color:var(--foreground);font-size:12px}
+.zg-ag__item:hover{background:var(--secondary)}
+.zg-ag__item[data-state="waiting"] .zg-dot{background:var(--warning)}
+.zg-ag__item .zg-dot{width:6px;height:6px;border-radius:9999px;background:var(--primary);flex:none;animation:zg-pulse 1.5s ease-in-out infinite}
+.zg-ag__title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zg-ag__meta{flex:none;font-size:11px;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+[data-zg-folded]{display:none!important}
+[data-zg="proj-more"]{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:4px;width:calc(100% - 16px);margin:2px 8px 4px;padding:3px 8px;border-radius:6px;font-size:11.5px;color:var(--muted-foreground);cursor:pointer}
+[data-zg="proj-more"]:hover{background:var(--secondary);color:var(--foreground)}
+@media (max-width: 1120px){html[data-zg-ov-pin] [data-testid="overview-panel"]{position:sticky!important;right:0!important;top:0!important;min-width:240px!important;max-width:min(300px,38vw)!important;flex-shrink:0!important;z-index:20!important;background:var(--card)!important;border-left:1px solid var(--border)!important}}
+:root{--zg-surface:var(--card);--zg-surface-2:var(--secondary);--zg-fg:var(--foreground);--zg-muted:var(--muted-foreground);--zg-border:var(--border);--zg-accent:var(--primary);--zg-ok:#22c55e;--zg-warn:var(--warning);--zg-bad:var(--error);--zg-radius:10px}
+.zg-preview-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:2147483100}
+.zg-preview{width:min(960px,92vw);max-height:86vh;display:flex;flex-direction:column;border-radius:var(--zg-radius,10px);border:1px solid var(--border);background:var(--card);color:var(--foreground);box-shadow:0 20px 56px rgba(0,0,0,.4);overflow:hidden}
+.zg-preview__head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border);font-size:13px}
+.zg-preview__title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.zg-preview__tabs{display:flex;gap:4px;padding:6px 12px;border-bottom:1px solid var(--border);background:var(--secondary);overflow-x:auto}
+.zg-preview__tab{all:unset;padding:4px 10px;border-radius:6px;font-size:12px;color:var(--muted-foreground);cursor:pointer;white-space:nowrap}
+.zg-preview__tab[aria-selected="true"]{background:var(--card);color:var(--foreground);font-weight:500}
+.zg-preview__body{flex:1 1 auto;overflow:auto;padding:12px 14px;font-size:12.5px;line-height:1.55}
+.zg-preview__tbl{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.zg-preview__tbl th,.zg-preview__tbl td{padding:5px 8px;border:1px solid var(--border);text-align:left;vertical-align:top;max-width:280px;overflow-wrap:anywhere}
+.zg-preview__tbl th{background:var(--secondary);font-weight:600;position:sticky;top:0}
+.zg-preview__doc h1,.zg-preview__doc h2,.zg-preview__doc h3{margin:12px 0 6px;font-weight:600}
+.zg-preview__doc p{margin:6px 0}
+.zg-preview__frame{width:100%;height:70vh;border:1px solid var(--border);border-radius:6px;background:#fff}
+[data-zg="msg-edit"]{all:unset;display:inline-flex;align-items:center;gap:3px;margin-top:4px;padding:2px 7px;border-radius:6px;font-size:11px;color:var(--muted-foreground);cursor:pointer;opacity:0;transition:opacity .15s,background-color .15s}
+[data-testid="user-message"]:hover [data-zg="msg-edit"],[data-zg="msg-edit"]:focus-visible{opacity:1}
+[data-zg="msg-edit"]:hover{background:var(--secondary);color:var(--foreground)}
+.zg-editbox{margin-top:8px;padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--card);display:flex;flex-direction:column;gap:6px}
+.zg-editbox textarea{width:100%;min-height:68px;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--secondary);color:var(--foreground);font:inherit;font-size:12.5px;resize:vertical;outline:none}
+.zg-editbox textarea:focus{border-color:var(--primary)}
+.zg-editbox__actions{display:flex;justify-content:flex-end;gap:6px}
+.zg-editbox__btn{all:unset;padding:4px 10px;border-radius:6px;font-size:12px;cursor:pointer;border:1px solid var(--border);color:var(--foreground)}
+.zg-editbox__btn:hover{background:var(--secondary)}
+.zg-editbox__btn--pri{background:var(--primary);border-color:var(--primary);color:#fff}
+[data-zg="native-search"]{margin-top:8px;padding:8px 10px;border-top:1px solid var(--border);max-height:240px;overflow:auto;font-size:12px}
+.zg-ns__head{font-size:11px;font-weight:600;color:var(--primary);margin-bottom:6px}
+.zg-ns__item{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;width:100%;padding:6px 8px;border-radius:7px;cursor:pointer;color:var(--foreground)}
+.zg-ns__item:hover{background:var(--secondary)}
+.zg-ns__top{display:flex;align-items:center;gap:6px;font-weight:500}
+.zg-ns__kind{font-size:10.5px;padding:1px 5px;border-radius:4px;background:var(--secondary);color:var(--muted-foreground)}
+.zg-ns__snip{font-size:11.5px;color:var(--muted-foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-zg="drop-project"]{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--primary) 12%,rgba(0,0,0,.35));border:2px dashed var(--primary);color:var(--foreground);font-size:14px;font-weight:600;pointer-events:none;z-index:2147483050}
+[data-zg="think-tr"]{margin:6px 0 8px;padding:7px 10px;border-left:2px solid var(--primary);border-radius:0 6px 6px 0;background:color-mix(in srgb,var(--primary) 7%,var(--card));font-size:12px;line-height:1.5;color:var(--foreground);white-space:pre-wrap}
+.zg-tr__head{font-size:10.5px;font-weight:600;color:var(--primary);margin-bottom:3px}
+[data-zg="ghost"]{position:fixed;display:inline-flex;align-items:center;gap:8px;max-width:min(540px,80vw);padding:5px 10px;border-radius:8px;border:1px solid color-mix(in srgb,var(--primary) 40%,var(--border));background:var(--card);color:var(--muted-foreground);font-size:12px;line-height:1.35;box-shadow:0 6px 18px rgba(0,0,0,.18);z-index:2147483040;cursor:pointer}
+.zg-ghost__text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--foreground)}
+.zg-ghost__kbd{flex:none;padding:1px 5px;border-radius:4px;background:var(--secondary);font-size:10.5px;color:var(--primary);font-weight:600}
+.zg-enhance-pre{max-height:260px;overflow:auto;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--secondary);font-size:12.5px;line-height:1.5;white-space:pre-wrap;margin-bottom:10px}
 `);
     // The user's typography choices, applied to Antigravity's own elements.
     if (s.density === 'compact') {
@@ -723,6 +833,35 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
 [data-testid="user-input-step"] [class*="max-w-[80%]"]{max-width:100%!important}
 .agy-user-bubble-frame{background:color-mix(in srgb,var(--primary) 30%,var(--card-border))!important}
 `);
+    }
+    if (s.themePreset === 'oled') {
+      out.push(`
+:root,body{--background:#000000!important;--card:#09090b!important;--popover:#09090b!important;--secondary:#141418!important;--muted:#141418!important;--border:#1f1f24!important;--card-border:#1f1f24!important;--sidebar:#000000!important}
+body{background-color:#000000!important}
+`);
+    } else if (s.themePreset === 'grayscale') {
+      out.push(`
+:root,body{--background:#121212!important;--card:#1a1a1a!important;--popover:#1a1a1a!important;--secondary:#242424!important;--border:#2e2e2e!important;--card-border:#2e2e2e!important;--primary:#d4d4d8!important;--foreground:#f4f4f5!important;--muted-foreground:#a1a1aa!important}
+@media (prefers-color-scheme: light){:root,body{--background:#fafafa!important;--card:#ffffff!important;--secondary:#f0f0f0!important;--border:#e4e4e7!important;--card-border:#e4e4e7!important;--primary:#27272a!important;--foreground:#18181b!important;--muted-foreground:#71717a!important}}
+`);
+    } else if (s.themePreset === 'nord') {
+      out.push(`
+:root,body{--background:#2e3440!important;--card:#3b4252!important;--popover:#3b4252!important;--secondary:#434c5e!important;--border:#4c566a!important;--card-border:#4c566a!important;--primary:#88c0d0!important;--foreground:#eceff4!important;--muted-foreground:#d8dee9!important}
+`);
+    } else if (s.themePreset === 'warm') {
+      out.push(`
+:root,body{--background:#1c1917!important;--card:#26221f!important;--popover:#26221f!important;--secondary:#312b27!important;--border:#44403c!important;--card-border:#44403c!important;--primary:#f59e0b!important;--foreground:#f5f5f4!important;--muted-foreground:#a8a29e!important}
+`);
+    }
+    if (s.accentColor && /^#[0-9a-f]{6}$/i.test(s.accentColor)) {
+      out.push(`:root,body{--primary:${s.accentColor}!important;--ring:${s.accentColor}!important}`);
+    }
+    if (typeof s.borderRadius === 'number' && s.borderRadius >= 0 && s.borderRadius <= 20) {
+      const r = `${Math.round(s.borderRadius)}px`;
+      out.push(`:root,body{--radius:${r}!important}.zg-pop,.zg-menu,[data-testid="agent-input-box"] .surface-composer{border-radius:${r}!important}`);
+    }
+    if (s.customCss && s.customCss.trim()) {
+      out.push(`/* ZeroG custom CSS */\n${s.customCss.replace(/<\/style/gi, '<\\/style')}`);
     }
     return out.join('\n');
   }
@@ -857,7 +996,16 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
    */
   function meter(
     box: HTMLElement,
-    m: { label: string; detail?: string; detailTitle?: string; value: string; fraction: number; tone?: string; sub?: { text: string; tone?: string; title?: string } },
+    m: {
+      label: string;
+      detail?: string;
+      detailTitle?: string;
+      value: string;
+      fraction: number;
+      tone?: string;
+      ref?: { fraction: number; ticks?: number; title?: string };
+      sub?: { text: string; tone?: string; title?: string };
+    },
   ): void {
     const wrap = el('div', { class: 'zg-meter' });
     const row = el('div', { class: 'zg-meter__row' });
@@ -869,6 +1017,16 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     const fill = el('i');
     fill.style.width = `${Math.round(Math.max(0, Math.min(1, m.fraction)) * 100)}%`;
     bar.appendChild(fill);
+    if (m.ref) {
+      if (m.ref.ticks && m.ref.ticks > 1) {
+        const ticks = el('div', { class: 'zg-bar__ticks', 'aria-hidden': 'true' });
+        for (let i = 0; i < m.ref.ticks; i++) ticks.appendChild(el('span'));
+        bar.appendChild(ticks);
+      }
+      const markEl = el('div', { class: 'zg-bar__ref', ...(m.ref.title ? { title: m.ref.title } : {}) });
+      markEl.style.left = `${Math.round(Math.max(0, Math.min(1, m.ref.fraction)) * 100)}%`;
+      bar.appendChild(markEl);
+    }
     wrap.append(row, bar);
     if (m.sub) {
       const sub = el('div', { class: 'zg-meter__sub', ...(m.sub.tone ? { 'data-tone': m.sub.tone } : {}) }, m.sub.text);
@@ -955,18 +1113,26 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
   async function copy(text: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(text);
+      return;
     } catch {
-      // Clipboard API refused (no focus): fall back to a hidden textarea.
+      // Clipboard API refused (no focus or isolated world): fall back to textarea copy, then OS clipboard via ZeroG.
+    }
+    let ok = false;
+    try {
       const ta = el('textarea');
       ta.value = text;
       ta.style.position = 'fixed';
       ta.style.opacity = '0';
       ensureRoot().appendChild(ta);
       ta.select();
-      const ok = document.execCommand('copy');
+      ok = document.execCommand('copy');
       ta.remove();
-      if (!ok) throw new Error(t('copyFailed'));
+    } catch {
+      ok = false;
     }
+    if (ok) return;
+    const res = await rpc<{ ok: boolean }>('clipboard', { text }).catch(() => ({ ok: false }));
+    if (!res.ok) throw new Error(t('copyFailed'));
   }
 
   // ── opening things ────────────────────────────────────────────────────
@@ -1177,16 +1343,50 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     const when = ago(ctx.at);
     const meta = [when ? t('ctxUpdated', { t: when }) : '', ctx.compactions ? t('ctxCompacted', { n: num(ctx.compactions) }) : ''].filter(Boolean).join(' · ');
     if (meta) b.appendChild(el('div', { class: 'zg-ctx__meta' }, meta));
+    const targetRow = el('div', { class: 'zg-ctx-targets' });
+    targetRow.appendChild(el('span', {}, t('ctxTarget')));
+    const seg = el('div', { class: 'zg-seg' });
+    const activeTarget = ctx.target ?? cfg.contextTarget ?? 0;
+    for (const opt of [
+      { v: 0, label: t('ctxTargetAuto') },
+      { v: 256_000, label: '256K' },
+      { v: 500_000, label: '500K' },
+      { v: 1_000_000, label: '1M' },
+    ]) {
+      const btn = el('button', { type: 'button', 'aria-pressed': String(activeTarget === opt.v) }, opt.label);
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        cfg = { ...cfg, contextTarget: opt.v };
+        for (const c of seg.querySelectorAll('button')) c.setAttribute('aria-pressed', String(c === btn));
+        void rpc('contextTarget', { value: opt.v })
+          .then(() => post({ op: 'hello', path: location.pathname, id: currentId(), hidden: document.hidden }))
+          .catch((err) => toast(t('actionFailed', { error: errText(err) }), 'bad'));
+      });
+      seg.appendChild(btn);
+    }
+    targetRow.appendChild(seg);
+    b.appendChild(targetRow);
   }
   /**
    * The quota card: the selected model's group, then the account's other groups (Claude and
-   * GPT beside Gemini), each under its name with its windows. No title row: the groups say it.
+   * GPT beside Gemini), each under its name with its windows. When quotaView is 'gemini-dual',
+   * hides Claude/GPT and renders Gemini's 5h + Weekly windows side-by-side.
    */
   function quotaPop(name: string) {
     return (box: HTMLElement) => {
       const groups = (feedData?.quota ?? []).filter((g) => g.buckets.length);
       const q = groups.find((g) => g.name === name);
       if (!q) return;
+      if (cfg.quotaView === 'gemini-dual') {
+        const gemini = groups.find((g) => /gemini/i.test(g.name)) ?? q;
+        const part = box.appendChild(el('div', { class: 'zg-qgroup' }));
+        const label = part.appendChild(el('div', { class: 'zg-qgroup__name' }));
+        label.appendChild(el('span', { title: gemini.models.join('\n') }, gemini.name));
+        const dual = part.appendChild(el('div', { class: 'zg-qdual' }));
+        for (const b of gemini.buckets) bucketMeter(dual, b);
+        swapRow(part, gemini);
+        return;
+      }
       for (const g of [q, ...groups.filter((g) => g !== q)]) {
         const part = box.appendChild(el('div', { class: 'zg-qgroup' }));
         const label = part.appendChild(el('div', { class: 'zg-qgroup__name' }));
@@ -1224,12 +1424,17 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
   function bucketMeter(box: HTMLElement, b: NativeQuotaGroup['buckets'][number]): void {
     const back = until(b.resetAt);
     const at = resetClock(b.resetAt);
+    const wr = b.window === 'weekly' ? b.weeklyRef : undefined;
+    const diffText = wr ? `${wr.delta >= 0 ? '+' : '−'}${pct(Math.abs(wr.delta))}` : '';
+    const refText = wr ? t('weeklyRef', { exp: pct(wr.expectedRemaining), diff: diffText }) : undefined;
     meter(box, {
       label: windowName(b.window),
       ...(at && back && b.remaining < 1 ? { detail: t('quotaResetAt', { t: at }), detailTitle: t('quotaReset', { t: back }) } : {}),
       value: pct(b.remaining),
       fraction: b.remaining,
       tone: quotaTone(b.remaining),
+      ...(wr ? { ref: { fraction: wr.expectedRemaining, ticks: 7, title: refText } } : {}),
+      ...(refText ? { sub: { text: refText, ...(wr && wr.delta < -0.1 ? { tone: 'warn' } : {}) } } : {}),
     });
   }
   /** The saved account whose last reading of this group left the most room, if any had enough. */
@@ -1388,6 +1593,61 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
       c.addEventListener('click', (e) => {
         e.stopPropagation();
         openPalette('prompts');
+      });
+      parts.push(c);
+    }
+    // M6: AI prompt enhancement button in the input bar
+    if (cfg.ai?.enabled && cfg.ai.promptEnhance) {
+      const c = chip('enhance-prompt', 'button');
+      c.setAttribute('aria-label', t('aiEnhanceChip'));
+      c.setAttribute('title', t('aiEnhanceChip'));
+      c.appendChild(icon('zap', 13));
+      c.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const ed = box.querySelector('[contenteditable="true"]') as HTMLElement | null;
+        const curText = (ed?.innerText ?? draft).trim();
+        if (!curText) {
+          toast(t('aiEnhanceEmpty'));
+          return;
+        }
+        openPop(
+          c,
+          'ai-enhance',
+          (popBox) => {
+            head(popBox, t('aiEnhanceTitle'));
+            const pre = el('div', { class: 'zg-enhance-pre' }, t('aiEnhanceLoading'));
+            const actions = el('div', { class: 'zg-editbox__actions' });
+            popBox.append(pre, actions);
+            void rpc<{ enhanced: string }>('aiEnhancePrompt', { draft: curText, lang: cfg.lang }, 30_000)
+              .then((res) => {
+                if (!popBox.isConnected) return;
+                const text = (res?.enhanced ?? '').trim();
+                if (!text) {
+                  setText(pre, t('palEmpty'));
+                  return;
+                }
+                setText(pre, text);
+                const cancelBtn = el('button', { type: 'button', class: 'zg-editbox__btn' }, t('msgEditCancel'));
+                cancelBtn.addEventListener('click', closePop);
+                const applyBtn = el('button', { type: 'button', class: 'zg-editbox__btn zg-editbox__btn--pri' }, t('aiEnhanceApply'));
+                applyBtn.addEventListener('click', () => {
+                  closePop();
+                  if (ed && ed.isConnected) {
+                    const r = document.createRange();
+                    r.selectNodeContents(ed);
+                    void pasteInto(ed, text, r);
+                  } else {
+                    void putPrompt(text, undefined, false);
+                  }
+                });
+                actions.replaceChildren(cancelBtn, applyBtn);
+              })
+              .catch((err) => {
+                if (popBox.isConnected) setText(pre, errText(err));
+              });
+          },
+          { pinned: true },
+        );
       });
       parts.push(c);
     }
@@ -1877,6 +2137,8 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     return a.left >= b.right - 1 || a.right <= b.left + 1;
   }
   function keepOverview(): void {
+    const pinNarrow = cfg.features.overview && cfg.ov?.pinNarrow === true;
+    document.documentElement.toggleAttribute('data-zg-ov-pin', pinNarrow);
     const btn = document.querySelector('[data-testid="toggle-overview-panel"][aria-pressed]') as HTMLElement | null;
     const id = currentId();
     const open = btn?.getAttribute('aria-pressed') === 'true';
@@ -1885,9 +2147,9 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
       return;
     }
     if (id !== ovKeep.id) {
-      // Open (and docked) when the user left the previous conversation: open it again here, once, if Antigravity closed it.
-      const reopen = ovKeep.id !== null && ovKeep.open && ovKeep.docked;
-      ovKeep = { id, open, docked: ovKeep.docked, seenAt: ovKeep.seenAt, since: Date.now(), reopen };
+      // Open (and docked or pinned) when the user left the previous conversation: open it again here, once, if Antigravity closed it.
+      const reopen = ovKeep.id !== null && ovKeep.open && (ovKeep.docked || pinNarrow);
+      ovKeep = { id, open, docked: ovKeep.docked || pinNarrow, seenAt: ovKeep.seenAt, since: Date.now(), reopen };
       if (reopen) {
         setTimeout(schedule, OV_SETTLE_MS + 50);
         setTimeout(schedule, OV_REOPEN_MS + 50);
@@ -1908,7 +2170,7 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     const now = Date.now();
     if (open && now - ovKeep.seenAt >= 1000) {
       ovKeep.seenAt = now;
-      ovKeep.docked = ovDocked();
+      ovKeep.docked = pinNarrow || ovDocked();
     }
   }
   /** The user's own click on the toggle wins over a pending reopen. */
@@ -1966,12 +2228,92 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
       if (conv.workspace) title.push('', conv.workspace.path, t('copyPath'));
       chip.title = title.join('\n');
       const ws = conv.workspace;
-      if (ws)
-        chip.addEventListener('click', () =>
-          void copy(ws.path)
-            .then(() => toast(t('copiedPath')))
-            .catch((e) => toast(t('actionFailed', { error: errText(e) }), 'bad')),
+      chip.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openPop(
+          chip,
+          'git',
+          (popBox) => {
+            head(
+              popBox,
+              t('gitSwitchTitle'),
+              ws
+                ? {
+                    label: t('fileCopyPath'),
+                    run: () =>
+                      void copy(ws.path)
+                        .then(() => {
+                          closePop();
+                          toast(t('copiedPath'));
+                        })
+                        .catch((err) => toast(t('actionFailed', { error: errText(err) }), 'bad')),
+                  }
+                : undefined,
+            );
+            const filter = el('input', { type: 'text', class: 'zg-git-filter', placeholder: t('gitFilter'), 'aria-label': t('gitFilter') });
+            const listEl = el('div', { class: 'zg-git-list' });
+            popBox.append(filter, listEl);
+            let branches: NativeGitBranchesReply['branches'] = [];
+            let sel = 0;
+            const draw = () => {
+              const q = filter.value.trim().toLowerCase();
+              const matched = q ? branches.filter((b) => b.name.toLowerCase().includes(q) || (b.upstream ?? '').toLowerCase().includes(q)) : branches;
+              if (!matched.length) {
+                listEl.replaceChildren(el('div', { class: 'zg-git-empty' }, t('gitNoBranch')));
+                return;
+              }
+              sel = Math.max(0, Math.min(sel, matched.length - 1));
+              const nodes = matched.map((b, i) => {
+                const item = el('button', { type: 'button', class: 'zg-git-item', ...(b.current ? { 'data-cur': '1' } : {}), ...(i === sel ? { 'data-sel': '1' } : {}) });
+                item.append(el('span', { class: 'zg-git-item__name' }, `${b.current ? '✓ ' : ''}${b.name}`), el('span', { class: 'zg-git-item__meta' }, b.hash));
+                item.addEventListener('click', (ev) => {
+                  ev.stopPropagation();
+                  if (b.current) {
+                    closePop();
+                    return;
+                  }
+                  item.disabled = true;
+                  void rpc<{ ok: boolean; branch: string }>('gitSwitch', { id: conv.id, branch: b.name })
+                    .then(() => {
+                      closePop();
+                      toast(t('gitSwitched', { branch: b.name }));
+                      post({ op: 'hello', path: location.pathname, id: currentId(), hidden: document.hidden });
+                    })
+                    .catch((err) => {
+                      item.disabled = false;
+                      toast(t('actionFailed', { error: errText(err) }), 'bad');
+                    });
+                });
+                return item;
+              });
+              listEl.replaceChildren(...nodes);
+            };
+            filter.addEventListener('input', () => {
+              sel = 0;
+              draw();
+            });
+            filter.addEventListener('keydown', (ev) => {
+              if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+                ev.preventDefault();
+                sel += ev.key === 'ArrowDown' ? 1 : -1;
+                draw();
+              } else if (ev.key === 'Enter') {
+                ev.preventDefault();
+                (listEl.querySelector('.zg-git-item[data-sel]') as HTMLButtonElement | null)?.click();
+              }
+            });
+            listEl.replaceChildren(el('div', { class: 'zg-git-empty' }, '…'));
+            void rpc<NativeGitBranchesReply>('gitBranches', { id: conv.id })
+              .then((res) => {
+                branches = res.branches;
+                draw();
+                filter.focus();
+              })
+              .catch((err) => listEl.replaceChildren(el('div', { class: 'zg-git-empty' }, errText(err))));
+          },
+          { pinned: true },
         );
+      });
       parts.push(chip);
     }
     const tk = conv.tokens && conv.tokens.calls ? conv.tokens : null;
@@ -2010,6 +2352,212 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     });
     parts.push(stats);
     host.replaceChildren(...(phase ? [phase] : []), ...parts);
+    renderStall();
+  }
+
+  /** Stream-stall detector: warns when a running response goes silent beyond stallAlertSec. */
+  function renderStall(): void {
+    const threshold = (cfg.stallAlertSec ?? 60) * 1000;
+    const ph = livePhase();
+    const id = currentId() ?? '';
+    if (id !== stall.convId) {
+      stall.convId = id;
+      const act = Date.parse(feedData?.conversation?.id === id ? (feedData.conversation.lastActivityAt ?? '') : '');
+      stall.lastAt = Number.isFinite(act) ? act : Date.now();
+      stall.lastSteps = feedData?.conversation?.id === id ? feedData.conversation.stepCount : -1;
+      stall.dismissedAt = 0;
+    }
+    const existing = document.querySelector('[data-zg="stall"]') as HTMLElement | null;
+    if (!threshold || !ph || ph.state !== 'running') {
+      existing?.remove();
+      return;
+    }
+    const silentMs = Date.now() - stall.lastAt;
+    if (silentMs < threshold || stall.dismissedAt >= stall.lastAt) {
+      existing?.remove();
+      return;
+    }
+    const footer = document.querySelector('[data-zg="footer"]') as HTMLElement | null;
+    const host = footer ?? (document.querySelector('[data-zg="input"]') as HTMLElement | null);
+    if (!host) {
+      existing?.remove();
+      return;
+    }
+    let badge = existing;
+    if (!badge || badge.parentElement !== host) {
+      badge?.remove();
+      badge = mark(el('button', { type: 'button', title: t('stallHint') }), 'stall');
+      badge.append(el('span', { class: 'zg-dot' }), el('span', { class: 'zg-t' }));
+      badge.addEventListener('click', (e) => {
+        e.stopPropagation();
+        stall.dismissedAt = Date.now();
+        badge?.remove();
+      });
+      host.prepend(badge);
+    }
+    setText(badge.querySelector('.zg-t')!, t('stallWarn', { t: duration(silentMs) }));
+  }
+
+  /** M6: Auto-translate expanded thinking blocks & sidebar conversation titles, plus Tab ghost prediction. */
+  function clearGhost(): void {
+    ghostText = '';
+    ghostBox?.remove();
+    ghostBox = null;
+    if (ghostTimer) {
+      clearTimeout(ghostTimer);
+      ghostTimer = null;
+    }
+  }
+  function showGhost(text: string): void {
+    const box = document.querySelector('[data-testid="agent-input-box"]') as HTMLElement | null;
+    if (!text.trim() || !box) {
+      clearGhost();
+      return;
+    }
+    ghostText = text;
+    if (!ghostBox || !ghostBox.isConnected) {
+      ghostBox = mark(el('div', { role: 'status' }), 'ghost');
+      ghostBox.addEventListener('click', (e) => {
+        e.stopPropagation();
+        acceptGhost();
+      });
+      ensureRoot().appendChild(ghostBox);
+    }
+    ghostBox.replaceChildren(el('span', { class: 'zg-ghost__text' }, text), el('span', { class: 'zg-ghost__kbd' }, t('aiGhostTab')));
+    place(ghostBox, box, 'above');
+  }
+  function acceptGhost(): boolean {
+    const text = ghostText;
+    if (!text) return false;
+    const ed = document.querySelector('[data-testid="agent-input-box"] [contenteditable="true"]') as HTMLElement | null;
+    clearGhost();
+    if (!ed) return false;
+    void pasteInto(ed, text, null);
+    return true;
+  }
+  function scheduleTabComplete(text: string): void {
+    if (!cfg.ai?.enabled || !cfg.ai.tabComplete || ownPaste || pasting) {
+      clearGhost();
+      return;
+    }
+    if (ghostTimer) clearTimeout(ghostTimer);
+    ghostText = '';
+    ghostBox?.remove();
+    ghostBox = null;
+    const trimmed = text.trim();
+    if (trimmed.length < 8) return;
+    const my = ++ghostSeq;
+    ghostTimer = setTimeout(() => {
+      ghostTimer = null;
+      void rpc<{ completion?: string }>('aiComplete', { draft: text, title: currentConv()?.title, lang: cfg.lang }, 10_000)
+        .then((res) => {
+          if (my !== ghostSeq || !active || draft !== text) return;
+          if (res?.completion?.trim()) showGhost(res.completion.trim());
+        })
+        .catch(() => {});
+    }, 550);
+  }
+  function renderAiThinking(): void {
+    if (!cfg.ai?.enabled || !cfg.ai.translateThinking) return;
+    const vp = document.querySelector('[data-testid="autoscroll-viewport"]');
+    if (!vp) return;
+    const nodes = vp.querySelectorAll('details[open], button[aria-expanded="true"]');
+    for (const node of nodes) {
+      if (translatedThink.has(node) || node.closest('[data-zg],[data-testid="worked-for-collapsible"]')) continue;
+      const isDetails = node.tagName === 'DETAILS';
+      const headText = norm(isDetails ? (node.querySelector('summary')?.textContent ?? '') : (node.textContent ?? ''));
+      if (!/^(thought|thinking|已思考|思考过程|思考中|推理)/i.test(headText)) continue;
+      const host = isDetails ? node : node.nextElementSibling;
+      if (!host || host.querySelector('[data-zg="think-tr"]')) continue;
+      const bodyText = norm(isDetails ? [...node.children].filter((c) => c.tagName !== 'SUMMARY').map((c) => c.textContent ?? '').join('\n') : (host.textContent ?? ''));
+      if (bodyText.length < 20) continue;
+      translatedThink.add(node);
+      const box = mark(el('div'), 'think-tr');
+      box.append(el('div', { class: 'zg-tr__head' }, t('aiThinkTr')), el('div', { class: 'zg-t' }, t('aiThinkTranslating')));
+      host.appendChild(box);
+      void rpc<{ translated?: string }>('aiTranslate', { text: bodyText, targetLang: cfg.lang, kind: 'thinking' }, 30_000)
+        .then((res) => {
+          if (!box.isConnected) return;
+          if (res?.translated) setText(box.querySelector('.zg-t')!, res.translated);
+          else box.remove();
+        })
+        .catch(() => box.remove());
+    }
+  }
+  function needsTitleTranslate(text: string, lang: string): boolean {
+    if (text.length < 4 || text.length > 180) return false;
+    if (/^(zh|ja|ko|ru|ar|th)/i.test(lang)) {
+      const latin = (text.match(/[A-Za-z]/g) ?? []).length;
+      const nonAscii = (text.match(/[^\x00-\x7f]/g) ?? []).length;
+      return latin >= 4 && latin > nonAscii * 2;
+    }
+    if (/^en/i.test(lang)) return /[\u3040-\u9fff\uac00-\ud7af\u0400-\u04ff]/.test(text);
+    return false;
+  }
+  function renderAiTitles(): void {
+    if (!cfg.ai?.enabled || !cfg.ai.translateTitles) return;
+    for (const span of document.querySelectorAll('[data-testid="conversation-row-sidebar"] span.truncate')) {
+      const elSpan = span as HTMLElement;
+      const orig = elSpan.getAttribute('data-zg-title-orig') ?? (elSpan.textContent ?? '').trim();
+      if (!orig || !needsTitleTranslate(orig, cfg.lang)) continue;
+      const cached = titleTrCache.get(`${cfg.lang}:${orig}`);
+      if (cached) {
+        if (!elSpan.hasAttribute('data-zg-title-orig')) elSpan.setAttribute('data-zg-title-orig', orig);
+        if (elSpan.textContent !== cached) elSpan.textContent = cached;
+        if (!elSpan.title) elSpan.title = orig;
+        continue;
+      }
+      const key = `${cfg.lang}:${orig}`;
+      if (titleTrPending.has(key) || titleTrPending.size >= 4) continue;
+      titleTrPending.add(key);
+      elSpan.setAttribute('data-zg-title-orig', orig);
+      void rpc<{ translated?: string }>('aiTranslate', { text: orig, targetLang: cfg.lang, kind: 'title' }, 15_000)
+        .then((res) => {
+          if (res?.translated) {
+            titleTrCache.set(key, res.translated);
+            if (elSpan.isConnected) {
+              elSpan.textContent = res.translated;
+              elSpan.title = orig;
+            }
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          titleTrPending.delete(key);
+        });
+    }
+  }
+
+  /** Auto-expand thinking blocks once & auto-collapse completed MCP tool cards once. */
+  function renderAutoFold(): void {
+    if (cfg.features.autoExpandThinking) {
+      const vp = document.querySelector('[data-testid="autoscroll-viewport"]');
+      if (vp) {
+        for (const node of vp.querySelectorAll('button[aria-expanded="false"],details:not([open])')) {
+          if (autoToggled.has(node) || node.closest('[data-zg],[data-testid="worked-for-collapsible"]')) continue;
+          const label = norm(node.tagName === 'DETAILS' ? (node.querySelector('summary')?.textContent ?? '') : (node.textContent ?? ''));
+          if (/^(thought|thinking|已思考|思考过程|思考中|推理)/i.test(label)) {
+            autoToggled.add(node);
+            if (node.tagName === 'DETAILS') (node as HTMLDetailsElement).open = true;
+            else (node as HTMLButtonElement).click();
+          }
+        }
+      }
+    }
+    if (cfg.features.autoCollapseMcp) {
+      for (const box of document.querySelectorAll('[data-testid="turn-cards-container"]')) {
+        for (const btn of box.querySelectorAll('button[aria-expanded="true"]')) {
+          if (autoToggled.has(btn) || btn.closest('[data-zg]')) continue;
+          const label = norm(btn.textContent ?? '');
+          if (!/\bmcp\b|mcp_/i.test(label)) continue;
+          const card = btn.parentElement;
+          if (card?.querySelector('[data-testid="status-loading-spinner"]')) continue;
+          if (/(running|pending|executing|运行中|执行中)$/i.test(label)) continue;
+          autoToggled.add(btn);
+          (btn as HTMLButtonElement).click();
+        }
+      }
+    }
   }
 
   // ── running visuals: the input box, the sidebar rows, the phase orb ───
@@ -2372,15 +2920,28 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     if (r.subagents) title.push(t('rowSubagents', { n: num(r.subagents) }));
     return { text: bits.join(' · '), title: title.join('\n') };
   }
+  function compactDate(iso: string | undefined): string {
+    const ms = Date.parse(iso ?? '');
+    if (!Number.isFinite(ms)) return '';
+    const d = new Date(ms);
+    return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+  }
   function renderRows(): void {
     const rows = document.querySelectorAll('[data-testid="conversation-row-sidebar"][data-cascade-id]');
     const states = cfg.features.sidebar ? (feedData?.rows ?? {}) : {};
+    const dates = cfg.features.sidebar && cfg.sidebar?.showDate !== false ? (feedData?.dates ?? {}) : {};
     const here = currentId();
     if (here) unread.delete(here);
     const groups = cfg.features.sidebar ? (feedData?.groups ?? {}) : {};
     const lit = cfg.features.rowGlow ? (feedData?.rows ?? {}) : {};
     let theme: string | undefined;
+    const byParent = new Map<Element, Element[]>();
     for (const row of rows) {
+      if (row.parentElement) {
+        const list = byParent.get(row.parentElement) ?? [];
+        list.push(row);
+        byParent.set(row.parentElement, list);
+      }
       const id = (row.getAttribute('data-cascade-id') ?? '').toLowerCase();
       // Running or waiting: a comet around the row, under its text and its link.
       const live = lit[id];
@@ -2400,6 +2961,7 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
       const line = titleSpan?.parentElement;
       let chipEl = row.querySelector('[data-zg="row"]') as HTMLElement | null;
       let dot = row.querySelector('[data-zg="group"]') as HTMLElement | null;
+      let dateEl = row.querySelector('[data-zg="row-date"]') as HTMLElement | null;
       const st: RowView | undefined = states[id] ?? (cfg.features.sidebar && unread.has(id) ? { state: 'done' } : undefined);
       if (!st || !line || !titleSpan) chipEl?.remove();
       else {
@@ -2438,14 +3000,107 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
         const tt = t('rowGroup', { name: gr.name });
         if (dot.title !== tt) dot.title = tt;
       }
+      const dateStr = compactDate(dates[id]);
+      if (!dateStr || !line || !titleSpan) dateEl?.remove();
+      else {
+        if (!dateEl || dateEl.parentElement !== line) {
+          dateEl?.remove();
+          dateEl = mark(el('span'), 'row-date');
+          titleSpan.before(dateEl);
+        }
+        setText(dateEl, dateStr);
+        if (dateEl.title !== dates[id]) dateEl.title = dates[id] ?? '';
+      }
+    }
+
+    // Active monitor group at top of the sidebar for running/waiting conversations
+    const activeEntries = Object.entries(states).filter(([, s]) => s.state === 'running' || s.state === 'waiting');
+    let activeBox = document.querySelector('[data-zg="active-group"]') as HTMLElement | null;
+    const firstRow = rows[0];
+    const anchorParent = firstRow?.parentElement;
+    if (!cfg.features.sidebar || cfg.sidebar?.activeGroup === false || !activeEntries.length || !anchorParent) {
+      activeBox?.remove();
+    } else {
+      if (!activeBox || activeBox.parentElement !== anchorParent) {
+        activeBox?.remove();
+        activeBox = mark(el('div'), 'active-group');
+        anchorParent.prepend(activeBox);
+      }
+      const rowsById = new Map<string, Element>();
+      for (const r of rows) {
+        const rid = (r.getAttribute('data-cascade-id') ?? '').toLowerCase();
+        if (rid) rowsById.set(rid, r);
+      }
+      const items = activeEntries.map(([id, st]) => {
+        const lbl = rowLabel(st);
+        const title = feedData?.titles?.[id] || rowsById.get(id)?.querySelector('span.truncate')?.textContent?.trim() || id.slice(0, 8);
+        return { id, st, lbl, title };
+      });
+      const sig = `${activeEntries.length}|${items.map((x) => `${x.id}:${x.st.state}:${x.title}:${x.lbl.text}:${x.lbl.title}`).join('\n')}`;
+      if (activeBox.getAttribute('data-zg-sig') !== sig) {
+        activeBox.setAttribute('data-zg-sig', sig);
+        const headEl = el('div', { class: 'zg-ag__head' }, t('activeGroup', { n: num(activeEntries.length) }));
+        const listEl = el('div', { class: 'zg-ag__list' });
+        for (const { id, st, lbl, title } of items) {
+          const btn = el('button', { type: 'button', class: 'zg-ag__item', 'data-state': st.state, title: lbl.title });
+          btn.append(el('span', { class: 'zg-dot' }), el('span', { class: 'zg-ag__title' }, title), el('span', { class: 'zg-ag__meta' }, lbl.text));
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openConversation(id);
+          });
+          listEl.appendChild(btn);
+        }
+        activeBox.replaceChildren(headEl, listEl);
+      }
+    }
+
+    // Per-project default visible count limit
+    const limit = cfg.features.sidebar ? (cfg.sidebar?.projectLimit ?? 0) : 0;
+    for (const [parent, list] of byParent) {
+      let toggle = ([...parent.children].find((c) => c.getAttribute('data-zg') === 'proj-more') as HTMLButtonElement | undefined) ?? null;
+      if (!limit || list.length <= limit) {
+        for (const r of list) r.removeAttribute('data-zg-folded');
+        toggle?.remove();
+        continue;
+      }
+      const open = expandedProjects.has(parent);
+      let hidden = 0;
+      list.forEach((r, idx) => {
+        const id = (r.getAttribute('data-cascade-id') ?? '').toLowerCase();
+        const keep = open || idx < limit || id === here || id in states;
+        if (keep) r.removeAttribute('data-zg-folded');
+        else {
+          r.setAttribute('data-zg-folded', '1');
+          hidden++;
+        }
+      });
+      if (!hidden && !open) {
+        toggle?.remove();
+        continue;
+      }
+      if (!toggle) {
+        toggle = mark(el('button', { type: 'button' }), 'proj-more');
+        toggle.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (expandedProjects.has(parent)) expandedProjects.delete(parent);
+          else expandedProjects.add(parent);
+          renderRows();
+        });
+        list[list.length - 1]!.after(toggle);
+      }
+      setText(toggle, open ? t('projLess') : t('projMore', { n: num(hidden) }));
     }
     // Rows Antigravity removed take their chips with them; stray ones (row reused for another id) are handled above.
   }
   const GROUP_COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#a855f7', '#06b6d4', '#ec4899', '#64748b'];
   function tickRows(): void {
     const states = feedData?.rows ?? {};
-    const live = cfg.features.sidebar && Object.values(states).some((s) => s.since);
-    if (live && !tickTimer) tickTimer = setInterval(() => safe('rows', renderRows), 1000);
+    const live = (cfg.features.sidebar && Object.values(states).some((s) => s.since)) || livePhase()?.state === 'running';
+    if (live && !tickTimer)
+      tickTimer = setInterval(() => {
+        safe('rows', renderRows);
+        safe('stall', renderStall);
+      }, 1000);
     if (!live && tickTimer) {
       clearInterval(tickTimer);
       tickTimer = null;
@@ -3259,13 +3914,43 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     openPop(anchor, 'qa', (box) => fillMenu(box, quickItems(id), anchor), { pinned: true, prefer: 'below', menu: true });
   }
 
-  // ── files in replies: a right-click menu ──────────────────────────────
+  // ── files in replies: right-click menu & hover quick actions ─────────
+  const FILE_TARGET_SEL = '[data-uri],a[href^="file:"],[data-file-path]';
+  let fileBar: { el: HTMLElement; anchor: HTMLElement; hovered?: boolean } | null = null;
+  let fileBarShowTimer: ReturnType<typeof setTimeout> | null = null;
+  let fileBarHideTimer: ReturnType<typeof setTimeout> | null = null;
+  function closeFileBar(): void {
+    if (fileBarShowTimer) clearTimeout(fileBarShowTimer);
+    fileBarShowTimer = null;
+    if (fileBarHideTimer) clearTimeout(fileBarHideTimer);
+    fileBarHideTimer = null;
+    fileBar?.el.remove();
+    fileBar = null;
+  }
+  function scheduleFileBarHide(): void {
+    if (fileBarHideTimer) clearTimeout(fileBarHideTimer);
+    fileBarHideTimer = setTimeout(() => {
+      fileBarHideTimer = null;
+      if (fileBar && !fileBar.hovered) closeFileBar();
+    }, 240);
+  }
+  /** Finds a conversation file pill or file:// link under `target`, excluding ZeroG UI and the composer. */
+  function fileTarget(target: EventTarget | null): HTMLElement | null {
+    const elNode = target instanceof Element ? target : null;
+    const pill = elNode?.closest?.(FILE_TARGET_SEL) as HTMLElement | null;
+    if (!pill || pill.closest('[data-zg], [data-testid="agent-input-box"]')) return null;
+    return pill;
+  }
+  function fileBaseName(path: string): string {
+    const seg = path.split(/[\\/]/).filter(Boolean).pop();
+    return seg ?? '';
+  }
   /**
-   * The file one of Antigravity's file pills points at. Its data-uri is a file: URI (or an absolute
-   * path), with #L12 or #L12-20 for the lines. Remote and web resources are not files here.
+   * The file one of Antigravity's file pills or file:// links points at. Its data-uri / href is a
+   * file: URI (or an absolute path), with #L12 or #L12-20 for the lines. Web resources are ignored.
    */
   function pillFile(pill: Element): { path: string; line?: string } | null {
-    const raw = pill.getAttribute('data-uri') ?? '';
+    const raw = pill.getAttribute('data-uri') || pill.getAttribute('href') || pill.getAttribute('data-file-path') || '';
     let path = '';
     let hash = '';
     if (/^file:/i.test(raw)) {
@@ -3309,24 +3994,210 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     box.style.top = `${Math.round(y + h + 8 > innerHeight ? Math.max(8, y - h) : y)}px`;
     box.style.bottom = '';
   }
-  function openFileMenu(pill: HTMLElement, file: { path: string; line?: string }, at?: { x: number; y: number }): void {
+  function fileActionContext(file: { path: string; line?: string }) {
     const conv = feedData?.conversation && feedData.conversation.id === currentId() ? feedData.conversation : null;
     const rel = relativeTo(file.path, conv?.workspace?.path);
     const windows = /^([a-zA-Z]:\\|\\\\)/.test(file.path);
+    const name = fileBaseName(file.path);
     const ref = `${rel ?? file.path}${file.line ? `:${file.line}` : ''}`;
+    const revealLabel = t(windows ? 'fileRevealWin' : cfg.mac ? 'fileRevealMac' : 'fileRevealLinux');
+    const doOpen = async () => {
+      const r = await rpc<{ ok: boolean; code?: string }>('openFile', { path: file.path });
+      if (!r.ok) toast(t('fileMissing'), 'bad');
+    };
+    const doReveal = async () => {
+      const r = await rpc<{ ok: boolean; code?: string }>('reveal', { path: file.path });
+      if (!r.ok) toast(t('fileMissing'), 'bad');
+    };
+    return { rel, name, ref, revealLabel, doOpen, doReveal };
+  }
+  const PREVIEW_EXT = /\.(xlsx|csv|tsv|docx|html|htm)$/i;
+  function closePreview(): void {
+    previewModal?.remove();
+    previewModal = null;
+  }
+  function openPreviewModal(path: string): void {
+    closePreview();
+    const bg = mark(el('div', { class: 'zg-preview-bg', role: 'dialog', 'aria-modal': 'true' }), 'preview-modal');
+    const box = el('div', { class: 'zg-preview' });
+    const headEl = el('div', { class: 'zg-preview__head' });
+    const titleEl = el('span', { class: 'zg-preview__title', title: path }, fileBaseName(path));
+    const closeBtn = el('button', { type: 'button', class: 'zg-editbox__btn' }, t('msgEditCancel'));
+    closeBtn.addEventListener('click', closePreview);
+    headEl.append(titleEl, closeBtn);
+    const bodyEl = el('div', { class: 'zg-preview__body' }, t('previewLoading'));
+    box.append(headEl, bodyEl);
+    bg.appendChild(box);
+    bg.addEventListener('click', (e) => {
+      if (e.target === bg) closePreview();
+    });
+    ensureRoot().appendChild(bg);
+    previewModal = bg;
+
+    type PreviewSheet = { name: string; headers: string[]; rows: string[][]; totalRows: number; truncated: boolean };
+    type PreviewPayload =
+      | { kind: 'table'; format: string; name: string; sheets: PreviewSheet[] }
+      | { kind: 'docx'; format: 'docx'; name: string; blocks: Array<{ kind: 'heading'; level: number; text: string } | { kind: 'paragraph'; text: string } | { kind: 'table'; rows: string[][] }>; truncated: boolean }
+      | { kind: 'html'; format: 'html'; name: string; title?: string; html: string; truncated: boolean };
+
+    void rpc<PreviewPayload>('previewFile', { path }, 25_000)
+      .then((res) => {
+        if (!bg.isConnected) return;
+        if (res.kind === 'table') {
+          let activeIdx = 0;
+          const drawSheet = () => {
+            const sh = res.sheets[activeIdx];
+            if (!sh) {
+              bodyEl.replaceChildren(el('p', {}, t('palEmpty')));
+              return;
+            }
+            const tbl = el('table', { class: 'zg-preview__tbl' });
+            if (sh.headers.length) {
+              const thead = el('thead');
+              const tr = el('tr');
+              for (const h of sh.headers) tr.appendChild(el('th', {}, h));
+              thead.appendChild(tr);
+              tbl.appendChild(thead);
+            }
+            const tbody = el('tbody');
+            for (const row of sh.rows) {
+              const tr = el('tr');
+              for (const cell of row) tr.appendChild(el('td', {}, cell));
+              tbody.appendChild(tr);
+            }
+            tbl.appendChild(tbody);
+            const meta = el('p', { class: 'zg-ctx__meta' }, `${t('previewRows', { n: num(sh.totalRows) })}${sh.truncated ? ` · ${t('previewTruncated')}` : ''}`);
+            bodyEl.replaceChildren(meta, tbl);
+          };
+          if (res.sheets.length > 1) {
+            const tabs = el('div', { class: 'zg-preview__tabs', role: 'tablist' });
+            const drawTabs = () => {
+              tabs.replaceChildren(
+                ...res.sheets.map((sh, i) => {
+                  const tab = el('button', { type: 'button', role: 'tab', class: 'zg-preview__tab', 'aria-selected': String(i === activeIdx) }, sh.name);
+                  tab.addEventListener('click', () => {
+                    activeIdx = i;
+                    drawTabs();
+                    drawSheet();
+                  });
+                  return tab;
+                }),
+              );
+            };
+            drawTabs();
+            headEl.after(tabs);
+          }
+          drawSheet();
+        } else if (res.kind === 'docx') {
+          const doc = el('div', { class: 'zg-preview__doc' });
+          for (const blk of res.blocks) {
+            if (blk.kind === 'heading') {
+              const tag = blk.level <= 1 ? 'h1' : blk.level === 2 ? 'h2' : 'h3';
+              doc.appendChild(el(tag, {}, blk.text));
+            } else if (blk.kind === 'paragraph') {
+              doc.appendChild(el('p', {}, blk.text));
+            } else {
+              const tbl = el('table', { class: 'zg-preview__tbl' });
+              const tbody = el('tbody');
+              for (const row of blk.rows) {
+                const tr = el('tr');
+                for (const c of row) tr.appendChild(el('td', {}, c));
+                tbody.appendChild(tr);
+              }
+              tbl.appendChild(tbody);
+              doc.appendChild(tbl);
+            }
+          }
+          if (res.truncated) doc.appendChild(el('p', { class: 'zg-ctx__meta' }, t('previewTruncated')));
+          bodyEl.replaceChildren(doc);
+        } else {
+          if (res.title) setText(titleEl, `${res.name} — ${res.title}`);
+          // Strict empty sandbox blocks all scripts, forms, popups and same-origin access.
+          const frame = el('iframe', { class: 'zg-preview__frame', sandbox: '', title: res.name });
+          frame.setAttribute('srcdoc', res.html);
+          bodyEl.replaceChildren(frame);
+        }
+      })
+      .catch((err) => {
+        if (bg.isConnected) bodyEl.replaceChildren(el('p', { class: 'zg-bad' }, errText(err)));
+      });
+  }
+  function showFileBar(pill: HTMLElement, file: { path: string; line?: string }): void {
+    if (!cfg.features.fileMenu || modal || palette || pop?.owner === 'file') return;
+    if (fileBar?.anchor === pill && fileBar.el.isConnected) return;
+    closeFileBar();
+    const { rel, ref, revealLabel, doOpen, doReveal } = fileActionContext(file);
+    const bar = mark(el('div', { class: 'zg-filebar', role: 'toolbar' }), 'filebar');
+    const addBtn = (ic: string, label: string, run: () => void | Promise<void>) => {
+      const btn = el('button', { type: 'button', title: label, 'aria-label': label });
+      btn.appendChild(icon(ic, 13));
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        closeFileBar();
+        void Promise.resolve(run()).catch((err) => toast(t('actionFailed', { error: errText(err) }), 'bad'));
+      });
+      bar.appendChild(btn);
+    };
+    if (PREVIEW_EXT.test(file.path)) addBtn('book', t('filePreview'), () => openPreviewModal(file.path));
+    addBtn('open', t('fileOpen'), doOpen);
+    addBtn('folder', revealLabel, doReveal);
+    addBtn('copy', rel ? t('fileCopyRel') : t('fileCopyPath'), () => copy(rel ?? file.path).then(() => toast(t('copied'))));
+    addBtn('text', t('fileInsert'), () => putPrompt(ref, undefined, true));
+    bar.style.left = '-9999px';
+    bar.style.top = '0';
+    ensureRoot().appendChild(bar);
+    place(bar, pill, 'above');
+    const entry = { el: bar, anchor: pill, hovered: false };
+    fileBar = entry;
+    bar.addEventListener('mouseenter', () => {
+      entry.hovered = true;
+      if (fileBarHideTimer) clearTimeout(fileBarHideTimer);
+    });
+    bar.addEventListener('mouseleave', () => {
+      entry.hovered = false;
+      scheduleFileBarHide();
+    });
+  }
+  function onFileHover(ev: Event): void {
+    if (!cfg.features.fileMenu || modal || palette || pop?.owner === 'file') return;
+    const pill = fileTarget(ev.target);
+    if (!pill) return;
+    if (fileBar?.anchor === pill) {
+      if (fileBarHideTimer) clearTimeout(fileBarHideTimer);
+      return;
+    }
+    const file = pillFile(pill);
+    if (!file) return;
+    if (fileBarShowTimer) clearTimeout(fileBarShowTimer);
+    fileBarShowTimer = setTimeout(() => {
+      fileBarShowTimer = null;
+      if (pill.isConnected) showFileBar(pill, file);
+    }, 180);
+  }
+  function onFileLeave(ev: Event): void {
+    const pill = fileTarget(ev.target);
+    if (!pill) return;
+    const next = (ev as MouseEvent).relatedTarget as Node | null;
+    if (next && (pill.contains(next) || fileBar?.el.contains(next))) return;
+    if (fileBarShowTimer) {
+      clearTimeout(fileBarShowTimer);
+      fileBarShowTimer = null;
+    }
+    if (fileBar?.anchor === pill) scheduleFileBarHide();
+  }
+  function openFileMenu(pill: HTMLElement, file: { path: string; line?: string }, at?: { x: number; y: number }): void {
+    closeFileBar();
+    const { rel, name, ref, revealLabel, doOpen, doReveal } = fileActionContext(file);
     const items: MenuItem[] = [
-      {
-        icon: 'folder',
-        label: t(windows ? 'fileRevealWin' : cfg.mac ? 'fileRevealMac' : 'fileRevealLinux'),
-        run: async () => {
-          const r = await rpc<{ ok: boolean; code?: string }>('reveal', { path: file.path });
-          if (!r.ok) toast(t('fileMissing'), 'bad');
-        },
-      },
+      ...(PREVIEW_EXT.test(file.path) ? [{ icon: 'book', label: t('filePreview'), run: () => openPreviewModal(file.path) }] : []),
+      { icon: 'open', label: t('fileOpen'), run: doOpen },
+      { icon: 'folder', label: revealLabel, run: doReveal },
       null,
       { icon: 'copy', label: t('fileCopyPath'), run: () => copy(file.path).then(() => toast(t('copied'))) },
     ];
     if (rel) items.push({ icon: 'copy', label: t('fileCopyRel'), run: () => copy(rel).then(() => toast(t('copied'))) });
+    if (name && name !== rel && name !== file.path) items.push({ icon: 'copy', label: t('fileCopyName'), run: () => copy(name).then(() => toast(t('copied'))) });
     items.push(null, { icon: 'text', label: t('fileInsert'), run: () => putPrompt(ref, undefined, true) });
     openPop(pill, 'file', (box) => fillMenu(box, items, pill), { pinned: true, prefer: 'below', menu: true });
     // From the keyboard (the context-menu key) there is no pointer: it stays under the pill.
@@ -3335,16 +4206,16 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     pill.setAttribute('data-zg-open', '');
     if (at && (at.x || at.y)) placeAt(pop.el, at.x + 2, at.y + 2);
   }
-  /** Right-click on a file pill in the conversation, where Antigravity shows no menu of its own. */
+  /** Right-click on a file pill or file:// link in the conversation. */
   function onContextMenu(ev: Event): void {
     if (!cfg.features.fileMenu || ev.defaultPrevented) return;
-    const target = ev.target as Element | null;
-    const pill = target?.closest?.('[data-uri]') as HTMLElement | null;
-    if (!pill || pill.closest('[data-zg], [data-testid="agent-input-box"]')) return;
+    const pill = fileTarget(ev.target);
+    if (!pill) return;
     try {
       const file = pillFile(pill);
       if (!file) return;
       ev.preventDefault();
+      ev.stopPropagation();
       const m = ev as MouseEvent;
       openFileMenu(pill, file, { x: m.clientX, y: m.clientY });
     } catch (error) {
@@ -3415,12 +4286,54 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
    * files, short text and pastes ZeroG makes itself go through untouched; so does a second long paste
    * while the first is still being saved. If saving fails, the text is pasted as usual: nothing is lost.
    */
+  const LARGE_FILE_BYTES = 100 * 1024;
+  const REF_FILE_EXT = /\.(log|txt|md|json|jsonl|csv|tsv|xlsx|docx|html|htm|xml|yaml|yml|sql|ts|tsx|js|jsx|py|go|rs|java|c|cpp|h|sh)$/i;
+  function handleLargeFiles(files: FileList, ed: HTMLElement, ev: Event): boolean {
+    if (!cfg.features.pasteToFile || !files.length) return false;
+    const conv = currentConv();
+    const id = currentId();
+    const candidates = [...files].filter((f) => !f.type.startsWith('image/') && (f.size >= LARGE_FILE_BYTES || REF_FILE_EXT.test(f.name)));
+    if (!candidates.length) return false;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    const sel = getSelection();
+    const at = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+    for (const file of candidates) {
+      const hostPath = (file as File & { path?: string }).path;
+      if (hostPath) {
+        const rel = relativeTo(hostPath, conv?.workspace?.path);
+        const ref = `@${rel ?? hostPath}`;
+        void pasteInto(ed, `${ref} `, at).then(() => toast(t('fileRefInserted', { name: file.name })));
+      } else if (id && file.size <= 5_000_000) {
+        void file
+          .arrayBuffer()
+          .then((buf) => {
+            const bytes = new Uint8Array(buf);
+            let bin = '';
+            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]!);
+            return rpc<{ ok: boolean; path?: string; rel?: string }>('pasteFile', { id, name: file.name, contentBase64: btoa(bin) }, 30_000);
+          })
+          .then(async (r) => {
+            if (!r.ok || !r.path) return;
+            const ref = `@${r.rel ?? r.path}`;
+            await pasteInto(ed, `${ref} `, at);
+            toast(t('fileRefInserted', { name: file.name }), 'ok', { label: t('pasteUndo'), run: () => void rpc('pasteUndo', { path: r.path }).catch(() => {}) });
+          })
+          .catch((err) => toast(t('actionFailed', { error: errText(err) }), 'bad'));
+      }
+    }
+    return true;
+  }
   function onPaste(ev: Event): void {
     const e = ev as ClipboardEvent;
     if (!cfg.features.pasteToFile || ownPaste || pasting) return;
     const ed = (e.target as Element | null)?.closest?.('[data-testid="agent-input-box"] [contenteditable="true"]') as HTMLElement | null;
     const data = e.clipboardData;
-    if (!ed || !data || data.files.length) return;
+    if (!ed || !data) return;
+    if (data.files.length) {
+      handleLargeFiles(data.files, ed, ev);
+      return;
+    }
     const text = data.getData('text/plain');
     const lines = text.split('\n').length;
     if (text.length < PASTE_MIN_CHARS && lines < PASTE_MIN_LINES) return;
@@ -3450,6 +4363,202 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
       .finally(() => {
         pasting = false;
       });
+  }
+
+  // ── M5: in-place message edit, native search full-text, sidebar drop-project ──
+  function renderMessageEdits(): void {
+    const enabled = !!(cfg.features.quickActions || cfg.features.palette);
+    const users = document.querySelectorAll('[data-testid="user-message"]');
+    for (const msg of users) {
+      let btn = ([...msg.children].find((c) => c.getAttribute('data-zg') === 'msg-edit') as HTMLButtonElement | undefined) ?? null;
+      if (!enabled) {
+        btn?.remove();
+        continue;
+      }
+      if (btn) continue;
+      const content = msg.querySelector('[data-testid="user-message-content"]') as HTMLElement | null;
+      if (!content) continue;
+      btn = mark(el('button', { type: 'button', title: t('msgEdit') }), 'msg-edit');
+        btn.textContent = t('msgEdit');
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const existing = msg.querySelector('[data-zg="msg-editbox"]');
+          if (existing) {
+            existing.remove();
+            return;
+          }
+          const orig = (content.textContent ?? '').trim();
+          const box = mark(el('div', { class: 'zg-editbox' }), 'msg-editbox');
+          const ta = el('textarea');
+          ta.value = orig;
+          const actions = el('div', { class: 'zg-editbox__actions' });
+          const cancelBtn = el('button', { type: 'button', class: 'zg-editbox__btn' }, t('msgEditCancel'));
+          cancelBtn.addEventListener('click', () => box.remove());
+          const fillBtn = el('button', { type: 'button', class: 'zg-editbox__btn' }, t('msgEditFill'));
+          fillBtn.addEventListener('click', () => {
+            const edited = ta.value.trim();
+            box.remove();
+            if (edited) void putPrompt(edited, undefined, false);
+          });
+          const curConv = currentConv();
+          const turn = curConv ? matchTurns(curConv, [...document.querySelectorAll('[data-testid="user-message"]')]).get(msg) : undefined;
+          const curId = currentId();
+          if (curId && turn && turn.step > 0) {
+            const branchBtn = el('button', { type: 'button', class: 'zg-editbox__btn zg-editbox__btn--pri' }, t('msgEditBranch'));
+            branchBtn.addEventListener('click', () => {
+              const edited = ta.value.trim();
+              if (!edited) return;
+              branchBtn.disabled = true;
+              void rpc<{ id: string | null }>('forkAtStep', { id: curId, step: Math.max(0, turn.step - 1) })
+                .then((res) => {
+                  box.remove();
+                  if (res.id) openConversation(res.id);
+                  setTimeout(() => void putPrompt(edited, undefined, false), 220);
+                  toast(t('msgEditForked'));
+                })
+                .catch((err) => {
+                  branchBtn.disabled = false;
+                  toast(t('actionFailed', { error: errText(err) }), 'bad');
+                });
+            });
+            actions.append(cancelBtn, fillBtn, branchBtn);
+          } else {
+            actions.append(cancelBtn, fillBtn);
+          }
+          box.append(ta, actions);
+          msg.appendChild(box);
+          ta.focus();
+        });
+        msg.appendChild(btn);
+    }
+  }
+
+  function renderNativeSearch(): void {
+    if (!cfg.features.palette) return;
+    const dialogs = document.querySelectorAll('[role="dialog"]');
+    for (const dlg of dialogs) {
+      if (dlg.hasAttribute('data-zg')) continue;
+      const input = dlg.querySelector('input[type="search"],input[type="text"],input:not([type])') as HTMLInputElement | null;
+      if (!input || input.closest('[data-zg]')) continue;
+      const hint = `${input.placeholder} ${input.getAttribute('aria-label') ?? ''}`;
+      if (input.type !== 'search' && !/search|find|搜索|查找|会话|conversation/i.test(hint)) continue;
+      if (wiredSearchInputs.has(input)) continue;
+      wiredSearchInputs.add(input);
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      let seq = 0;
+      const runSearch = () => {
+        const q = input.value.trim();
+        let tray = dlg.querySelector('[data-zg="native-search"]') as HTMLElement | null;
+        if (!q) {
+          tray?.remove();
+          return;
+        }
+        if (!tray) {
+          tray = mark(el('div'), 'native-search');
+          dlg.appendChild(tray);
+        }
+        const my = ++seq;
+        tray.replaceChildren(el('div', { class: 'zg-ns__head' }, t('nativeSearchHead')), el('div', { class: 'zg-ns__snip' }, t('palLoading')));
+        void rpc<{ hits: Array<{ id: string; title: string; step: number; kind: string; text: string }>; indexOff?: boolean }>('palette', { q, limit: 12 })
+          .then((res) => {
+            if (my !== seq || !tray?.isConnected) return;
+            const headEl = el('div', { class: 'zg-ns__head' }, t('nativeSearchHead'));
+            if (res.indexOff) {
+              tray.replaceChildren(headEl, el('div', { class: 'zg-ns__snip' }, t('palIndexOff')));
+              return;
+            }
+            if (!res.hits?.length) {
+              tray.replaceChildren(headEl, el('div', { class: 'zg-ns__snip' }, t('nativeSearchNone')));
+              return;
+            }
+            const items = res.hits.map((h) => {
+              const row = el('button', { type: 'button', class: 'zg-ns__item' });
+              const top = el('div', { class: 'zg-ns__top' });
+              top.append(el('span', {}, h.title || h.id.slice(0, 8)), el('span', { class: 'zg-ns__kind' }, h.kind));
+              row.append(top, el('div', { class: 'zg-ns__snip' }, h.text));
+              row.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openConversation(h.id);
+              });
+              return row;
+            });
+            tray.replaceChildren(headEl, ...items);
+          })
+          .catch(() => {});
+      };
+      on(input, 'input', () => {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(runSearch, 180);
+      });
+    }
+  }
+
+  function isSidebarNode(node: EventTarget | null): boolean {
+    const elNode = node as Element | null;
+    if (!elNode?.closest) return false;
+    return Boolean(elNode.closest('aside') || elNode.closest('[data-testid="conversation-row-sidebar"]')?.parentElement || elNode.closest('[data-testid="new-conversation-button"]'));
+  }
+  function extractDroppedPath(dt: DataTransfer | null): string | null {
+    if (!dt) return null;
+    for (const f of [...(dt.files ?? [])]) {
+      const p = (f as File & { path?: string }).path;
+      if (p) return p;
+    }
+    const uriList = dt.getData('text/uri-list') || dt.getData('text/plain') || '';
+    for (const raw of uriList.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (line.startsWith('file://')) {
+        try {
+          let p = decodeURIComponent(new URL(line).pathname);
+          if (/^\/[a-zA-Z]:/.test(p)) p = p.slice(1);
+          return p;
+        } catch {
+          // ignore
+        }
+      }
+    }
+    return null;
+  }
+  function clearDropOverlay(): void {
+    dropOverlay?.remove();
+    dropOverlay = null;
+  }
+  function onDragOver(ev: Event): void {
+    const e = ev as DragEvent;
+    const ed = (e.target as Element | null)?.closest?.('[data-testid="agent-input-box"] [contenteditable="true"]');
+    if (ed && cfg.features.pasteToFile && e.dataTransfer?.types?.includes('Files')) {
+      e.preventDefault();
+      return;
+    }
+    if (!cfg.features.sidebar || !isSidebarNode(e.target)) return;
+    if (!e.dataTransfer?.types?.some((x) => x === 'Files' || x === 'text/uri-list')) return;
+    e.preventDefault();
+    if (!dropOverlay) {
+      dropOverlay = mark(el('div', {}, t('dropProjectHint')), 'drop-project');
+      ensureRoot().appendChild(dropOverlay);
+    }
+  }
+  function onDragLeave(ev: Event): void {
+    const e = ev as DragEvent;
+    if (!e.relatedTarget) clearDropOverlay();
+  }
+  function onDrop(ev: Event): void {
+    const e = ev as DragEvent;
+    clearDropOverlay();
+    const ed = (e.target as Element | null)?.closest?.('[data-testid="agent-input-box"] [contenteditable="true"]') as HTMLElement | null;
+    if (ed && e.dataTransfer?.files?.length && handleLargeFiles(e.dataTransfer.files, ed, ev)) return;
+    if (!cfg.features.sidebar || !isSidebarNode(e.target)) return;
+    const path = extractDroppedPath(e.dataTransfer);
+    if (!path) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void rpc<{ ok: boolean; name?: string; code?: string }>('createProject', { path })
+      .then((res) => {
+        if (res.ok) toast(t('dropProjectOk', { name: res.name ?? fileBaseName(path) }));
+        else if (res.code === 'not_dir') toast(t('dropProjectNotDir'), 'bad');
+        else toast(t('actionFailed', { error: res.code ?? 'failed' }), 'bad');
+      })
+      .catch((err) => toast(t('actionFailed', { error: errText(err) }), 'bad'));
   }
   function renderQuick(): void {
     const bar = document.querySelector('[data-testid="pane-titlebar-toolbar"]');
@@ -4262,6 +5371,20 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
   function onKey(ev: Event): void {
     const e = ev as KeyboardEvent;
     if (e.defaultPrevented || e.isComposing || !active) return;
+    if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && ghostText) {
+      e.preventDefault();
+      e.stopPropagation();
+      acceptGhost();
+      return;
+    }
+    if (e.key === 'Escape' && ghostText) {
+      clearGhost();
+      return;
+    }
+    if (e.key === 'Escape' && previewModal) {
+      closePreview();
+      return;
+    }
     if (e.key === 'Escape' && pop?.pinned) {
       closePop();
       return;
@@ -4372,11 +5495,17 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     safe('glow', renderGlow);
     safe('halo', renderHalo);
     safe('footer', renderFooter);
+    safe('stall', renderStall);
     safe('overview', renderOverview);
     safe('subagents', renderSubagents);
     safe('ovkeep', keepOverview);
     safe('rows', renderRows);
     safe('turns', renderTurns);
+    safe('msgedit', renderMessageEdits);
+    safe('nsearch', renderNativeSearch);
+    safe('autofold', renderAutoFold);
+    safe('aithink', renderAiThinking);
+    safe('aititle', renderAiTitles);
     safe('replies', renderReplies);
     safe('rail', renderRail);
     safe('menu', renderModelMenu);
@@ -4401,17 +5530,23 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
       render();
     }, 150);
   }
-  const isOurs = (n: Node) => n.nodeType === 1 && (n as Element).hasAttribute('data-zg');
+  const IGNORED_ROOT = ['head > title', '[data-zg]', ...(initial.ignoreRoots ?? [])].join(',');
+  const isIgnored = (n: Node) => n.nodeType === 1 && (n as Element).matches(IGNORED_ROOT);
   function onMutations(records: MutationRecord[]): void {
-    // Changes ZeroG made itself don't need another pass.
+    // Changes ZeroG or another window plugin made itself don't need another pass.
+    let changed = false;
     for (const r of records) {
       const target = r.target as Element;
-      if (target.nodeType === 1 && target.closest?.('[data-zg]')) continue;
+      if (target.nodeType === 1 && target.closest?.(IGNORED_ROOT)) continue;
       const nodes = [...r.addedNodes, ...r.removedNodes];
-      if (nodes.length && nodes.every(isOurs)) continue;
-      schedule();
-      return;
+      if (nodes.length && nodes.every(isIgnored)) continue;
+      if (target.nodeType === 1 && target.closest?.('[data-testid="autoscroll-viewport"]')) {
+        stall.lastAt = Date.now();
+        stall.dismissedAt = 0;
+      }
+      changed = true;
     }
+    if (changed) schedule();
   }
   function onInput(ev: Event): void {
     const target = ev.target as HTMLElement | null;
@@ -4419,6 +5554,7 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     const text = target.isContentEditable ? (target.innerText ?? '') : ((target as HTMLTextAreaElement).value ?? '');
     if (text === draft) return;
     draft = text;
+    scheduleTabComplete(text);
     schedule();
   }
   function onDocClick(ev: Event): void {
@@ -4437,10 +5573,17 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     on(document, 'input', onInput, true);
     on(document, 'mousedown', onDocClick, true);
     on(document, 'contextmenu', onContextMenu);
+    on(document, 'mouseover', onFileHover, true);
+    on(document, 'mouseout', onFileLeave, true);
     on(window, 'paste', onPaste, true);
+    on(document, 'dragover', onDragOver, true);
+    on(document, 'dragleave', onDragLeave, true);
+    on(document, 'drop', onDrop, true);
     on(window, 'resize', closePop);
+    on(window, 'resize', closeFileBar);
     on(window, 'resize', schedule);
     on(document, 'scroll', onScroll, true);
+    on(document, 'scroll', closeFileBar, true);
     on(window, 'popstate', schedule);
     on(document, 'visibilitychange', () => post({ op: 'visibility', hidden: document.hidden }));
     on(document, 'visibilitychange', updateStill);
@@ -4469,6 +5612,7 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     if (toastTimer) clearTimeout(toastTimer);
     if (hoverTimer) clearTimeout(hoverTimer);
     hoverTimer = null;
+    closeFileBar();
     if (ovTimer) clearInterval(ovTimer);
     ovTimer = null;
     subData = new Map();
@@ -4478,6 +5622,12 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     if (titlePrefix && document.title.startsWith(titlePrefix)) document.title = document.title.slice(titlePrefix.length);
     titlePrefix = '';
     document.documentElement.removeAttribute('data-zg-quiet');
+    document.documentElement.removeAttribute('data-zg-ov-pin');
+    try {
+      for (const e of document.querySelectorAll('[data-zg-folded]')) e.removeAttribute('data-zg-folded');
+    } catch {
+      // ignore
+    }
     todayData = null;
     todayAsk = { at: 0, busy: false, failed: false };
     ovKeep = { id: null, open: false, docked: false, seenAt: 0, since: 0, reopen: false };
@@ -4496,6 +5646,18 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     pop = null;
     palette = null;
     modal = null;
+    closePreview();
+    clearDropOverlay();
+    clearGhost();
+    try {
+      for (const elSpan of document.querySelectorAll('[data-zg-title-orig]')) {
+        const orig = elSpan.getAttribute('data-zg-title-orig');
+        if (orig) elSpan.textContent = orig;
+        elSpan.removeAttribute('data-zg-title-orig');
+      }
+    } catch {
+      // ignore
+    }
     try {
       for (const e of document.querySelectorAll('[data-zg]')) e.remove();
       for (const e of document.querySelectorAll('[data-zg-tall]')) e.removeAttribute('data-zg-tall');
@@ -4534,6 +5696,15 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
       if (Object.keys(feedData?.rows ?? {}).some((id) => !next.rows[id])) todayStale = true;
       for (const id of Object.keys(next.rows)) unread.delete(id);
       feedData = next;
+      const curConv = next.conversation;
+      if (curConv && curConv.id === currentId()) {
+        if (curConv.stepCount !== stall.lastSteps) {
+          stall.convId = curConv.id;
+          stall.lastSteps = curConv.stepCount;
+          stall.lastAt = Date.now();
+          stall.dismissedAt = 0;
+        }
+      }
       stats.feedAt = next.at;
       // A binding that just appeared can now take queued messages.
       if (queue.length) post({ op: 'ping' });

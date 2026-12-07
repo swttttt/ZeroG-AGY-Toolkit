@@ -136,7 +136,26 @@ export async function findAntigravityExe(env: NodeJS.ProcessEnv = process.env, p
 
 // ── One-time relaunch ─────────────────────────────────────────────────
 
-const RELAUNCH_SCRIPT = String.raw`param([string]$Exe, [string]$Log, [string]$Lnk)
+export interface ExtraLaunchFlags {
+  /** Additional Chromium flags beyond --remote-debugging-port=0 (e.g. --proxy-server=..., --disable-http2). */
+  args: string[];
+  /** Pass GODEBUG=http2client=0 when starting Antigravity. */
+  forceHttp1?: boolean;
+}
+
+export interface RelaunchOptions {
+  /** Extra CLI flags appended after --remote-debugging-port=0. */
+  extraArgs?: string[];
+  /** Extra environment variables passed to the relaunched Antigravity process. */
+  extraEnv?: Record<string, string>;
+}
+
+const SAFE_FLAG = /^--[a-z0-9-]+(?:=[^\s"'\r\n\0]+)?$/i;
+function cleanExtraArgs(args: readonly string[] | undefined): string[] {
+  return (args ?? []).filter((a) => a !== DEBUG_FLAG && SAFE_FLAG.test(a));
+}
+
+const RELAUNCH_SCRIPT = String.raw`param([string]$Exe, [string]$Log, [string]$Lnk, [string]$Flags = '${DEBUG_FLAG}', [string]$ForceHttp1 = '0')
 $ErrorActionPreference = 'Continue'
 function Write-Log([string]$m) { Add-Content -LiteralPath $Log -Value ("{0} {1}" -f (Get-Date).ToString('o'), $m) -Encoding UTF8 }
 if ($Lnk) { Remove-Item -LiteralPath $Lnk -Force -ErrorAction SilentlyContinue }
@@ -152,7 +171,8 @@ $deadline = (Get-Date).AddSeconds(120)
 while ((Get-Running).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
 if ((Get-Running).Count -gt 0) { Write-Log "aborted: Antigravity is still running (a save or quit prompt may be open)"; exit 2 }
 foreach ($k in @(Get-ChildItem env: | Where-Object { $_.Name -eq 'ELECTRON_RUN_AS_NODE' -or $_.Name -like 'ELECTRON_*' -or $_.Name -like 'ANTIGRAVITY_*' -or $_.Name -like 'ZEROG_*' } | ForEach-Object { $_.Name })) { Remove-Item -LiteralPath "env:$k" -ErrorAction SilentlyContinue }
-Start-Process -FilePath $exePath -ArgumentList '${DEBUG_FLAG}' -WorkingDirectory (Split-Path -Parent $exePath)
+if ($ForceHttp1 -eq '1') { $env:GODEBUG = 'http2client=0' }
+Start-Process -FilePath $exePath -ArgumentList $Flags -WorkingDirectory (Split-Path -Parent $exePath)
 Write-Log "launched"
 `;
 
@@ -163,14 +183,21 @@ export interface RelaunchRecord {
 
 /**
  * Quits Antigravity the way the user would (close its windows: save prompts
- * still appear) and starts it again in enhanced mode. The helper runs through
- * Explorer so it survives Antigravity quitting and starts Antigravity with a
- * clean environment.
+ * still appear) and starts it again in enhanced mode (plus any global proxy /
+ * HTTP/1.1 flags). Supported on Windows, macOS and Linux.
  */
-export async function relaunchEnhanced(exe: string, stateDir: string, platform: NodeJS.Platform = process.platform): Promise<void> {
-  if (platform === 'darwin') return relaunchMac(exe, stateDir);
-  if (platform !== 'win32') throw new Error('relaunch is only available on Windows and macOS');
-  await startDetachedScript(stateDir, 'relaunch', RELAUNCH_SCRIPT, { Exe: exe, Log: join(stateDir, 'relaunch.log') });
+export async function relaunchEnhanced(exe: string, stateDir: string, platform: NodeJS.Platform = process.platform, opts: RelaunchOptions = {}): Promise<void> {
+  if (platform === 'darwin') return relaunchMac(exe, stateDir, opts);
+  if (platform === 'linux') return relaunchLinux(exe, stateDir, opts);
+  if (platform !== 'win32') throw new Error('relaunch is only available on Windows, macOS and Linux');
+  const flags = [DEBUG_FLAG, ...cleanExtraArgs(opts.extraArgs)].join(' ');
+  const forceHttp1 = opts.extraEnv?.GODEBUG?.includes('http2client=0') ? '1' : '0';
+  await startDetachedScript(stateDir, 'relaunch', RELAUNCH_SCRIPT, {
+    Exe: exe,
+    Log: join(stateDir, 'relaunch.log'),
+    Flags: flags,
+    ForceHttp1: forceHttp1,
+  });
 }
 
 /**
@@ -297,6 +324,7 @@ export class ShortcutManager implements LaunchShortcuts {
   constructor(
     private readonly stateDir: string,
     private readonly roots?: { kind: ShortcutInfo['kind']; path: string }[],
+    private readonly extraFlags?: () => ExtraLaunchFlags,
   ) {
     this.manifest = join(stateDir, 'shortcuts.json');
     this.restoreScript = join(stateDir, 'restore-shortcuts.ps1');
@@ -359,8 +387,10 @@ export class ShortcutManager implements LaunchShortcuts {
     await mkdir(this.stateDir, { recursive: true });
     // The restore script exists before anything is changed, so an uninstall can always undo.
     await writeFileAtomic(this.restoreScript, `\ufeff${RESTORE_SCRIPT}`);
+    const extra = cleanExtraArgs(this.extraFlags?.().args);
+    const flag = [DEBUG_FLAG, ...extra].join(' ');
     const results = parseJsonArray<ShortcutResult & { original?: string; backup?: string | null }>(
-      await runPowerShell(APPLY_SCRIPT, { paths, flag: DEBUG_FLAG, backupDir: join(this.stateDir, 'shortcut-backups') }),
+      await runPowerShell(APPLY_SCRIPT, { paths, flag, backupDir: join(this.stateDir, 'shortcut-backups') }),
     );
     const managed = await this.managed();
     const at = new Date().toISOString();
@@ -452,7 +482,7 @@ LOG="$1"
 APP="$2"
 APP_ID="$3"
 APP_NAME="$4"
-FLAG="$5"
+shift 4
 log() { printf '%s %s\\n' "$(/bin/date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$LOG"; }
 running() { /bin/ps -axo comm= | /usr/bin/grep -Fq "$APP/Contents/MacOS/"; }
 log start
@@ -466,7 +496,7 @@ log "asked Antigravity to quit"
 i=0
 while running && [ "$i" -lt 240 ]; do /bin/sleep 0.5; i=$((i + 1)); done
 if running; then log "aborted: Antigravity is still running (a save or quit prompt may be open)"; exit 2; fi
-if /usr/bin/open -a "$APP" --args "$FLAG"; then log launched; else log "aborted: open could not start Antigravity"; exit 3; fi
+if /usr/bin/open -a "$APP" --args "$@"; then log launched; else log "aborted: open could not start Antigravity"; exit 3; fi
 `;
 
 /** The environment for a helper that outlives Antigravity: nothing of Antigravity's or ZeroG's own. */
@@ -476,7 +506,7 @@ export function cleanEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return out;
 }
 
-export async function relaunchMac(app: string, stateDir: string, opts: { run?: CommandRunner; spawnFn?: typeof spawn } = {}): Promise<void> {
+export async function relaunchMac(app: string, stateDir: string, opts: { run?: CommandRunner; spawnFn?: typeof spawn } & RelaunchOptions = {}): Promise<void> {
   const run = opts.run ?? runCommand;
   if (/[\r\n]/.test(app)) throw new Error('the app path contains a line break');
   await mkdir(stateDir, { recursive: true });
@@ -484,8 +514,10 @@ export async function relaunchMac(app: string, stateDir: string, opts: { run?: C
   await writeFileAtomic(script, MAC_RELAUNCH_SCRIPT);
   const id = await plistValue(app, 'CFBundleIdentifier', run).catch(() => '');
   const name = basename(app).replace(/\.app$/i, '');
+  const flags = [DEBUG_FLAG, ...cleanExtraArgs(opts.extraArgs)];
+  const env = { ...cleanEnv(process.env), ...(opts.extraEnv ?? {}) };
   // Its own session (detached), so it is not stopped along with Antigravity's processes.
-  const child = (opts.spawnFn ?? spawn)('/bin/sh', [script, join(stateDir, 'relaunch.log'), app, id, name, DEBUG_FLAG], { detached: true, stdio: 'ignore', env: cleanEnv(process.env) });
+  const child = (opts.spawnFn ?? spawn)('/bin/sh', [script, join(stateDir, 'relaunch.log'), app, id, name, ...flags], { detached: true, stdio: 'ignore', env });
   child.unref();
 }
 
@@ -498,11 +530,13 @@ export function appleScriptString(s: string): string {
   return `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }
 
-/** The launcher's script: open Antigravity with the flag, nothing else. */
-export function launcherScript(app: string): string[] {
+/** The launcher's script: open Antigravity with the flag(s), nothing else. */
+export function launcherScript(app: string, extraArgs: readonly string[] = [], forceHttp1 = false): string[] {
+  const flags = [DEBUG_FLAG, ...cleanExtraArgs(extraArgs)].join(' ');
+  const prefix = forceHttp1 ? 'GODEBUG=http2client=0 ' : '';
   return [
     '-- Written by ZeroG-AGY-Toolkit: opens Antigravity in enhanced mode (with its debugging port).',
-    `do shell script "/usr/bin/open -a " & quoted form of ${appleScriptString(app)} & " --args ${DEBUG_FLAG}"`,
+    `do shell script "${prefix}/usr/bin/open -a " & quoted form of ${appleScriptString(app)} & " --args ${flags}"`,
   ];
 }
 
@@ -515,11 +549,13 @@ export class MacLauncher implements LaunchShortcuts {
   private readonly home: string;
   private readonly run: CommandRunner;
   private readonly findApp: () => Promise<string | null>;
+  private readonly extraFlags?: () => ExtraLaunchFlags;
 
-  constructor(opts: { home?: string; run?: CommandRunner; findApp?: () => Promise<string | null> } = {}) {
+  constructor(opts: { home?: string; run?: CommandRunner; findApp?: () => Promise<string | null>; extraFlags?: () => ExtraLaunchFlags } = {}) {
     this.home = opts.home ?? homedir();
     this.run = opts.run ?? runCommand;
     this.findApp = opts.findApp ?? (() => findAntigravityApp(process.env, this.home));
+    this.extraFlags = opts.extraFlags;
   }
 
   readonly supported = true;
@@ -540,7 +576,9 @@ export class MacLauncher implements LaunchShortcuts {
   async list(): Promise<ShortcutInfo[]> {
     const mark = await this.mark();
     const app = mark?.app ?? (await this.findApp()) ?? '';
-    return [{ path: this.path, kind: 'launcher', target: app, arguments: DEBUG_FLAG, enhanced: !!mark }];
+    const extra = this.extraFlags?.();
+    const argsStr = [DEBUG_FLAG, ...cleanExtraArgs(extra?.args)].join(' ');
+    return [{ path: this.path, kind: 'launcher', target: app, arguments: argsStr, enhanced: !!mark }];
   }
 
   async managed(): Promise<ManifestEntry[]> {
@@ -568,7 +606,8 @@ export class MacLauncher implements LaunchShortcuts {
     const tmp = join(dir, `.zerog-launcher-${process.pid}-${Date.now()}.app`);
     let note: string | undefined;
     try {
-      const lines = launcherScript(app);
+      const extra = this.extraFlags?.();
+      const lines = launcherScript(app, extra?.args, !!extra?.forceHttp1);
       await this.run('/usr/bin/osacompile', ['-o', tmp, ...lines.flatMap((l) => ['-e', l])]);
       try {
         const icon = await plistValue(app, 'CFBundleIconFile', this.run);
@@ -598,5 +637,133 @@ export class MacLauncher implements LaunchShortcuts {
     } catch (error) {
       return [{ path: target, ok: false, changed: false, error: (error as Error).message }];
     }
+  }
+}
+
+// ── Linux ─────────────────────────────────────────────────────────────
+
+export const LINUX_DESKTOP_NAME = 'antigravity-zerog.desktop';
+export const LINUX_DESKTOP_MARK = '# Written by ZeroG-AGY-Toolkit';
+
+export const LINUX_RELAUNCH_SCRIPT = `#!/bin/sh
+# Written by ZeroG-AGY-Toolkit: restarts Antigravity once in enhanced mode on Linux.
+LOG="$1"
+EXE="$2"
+shift 2
+log() { printf '%s %s\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$LOG"; }
+running() { ps -eo args= | grep -F -- "$EXE" | grep -Fv "relaunch.sh" | grep -Fqv "grep"; }
+log start
+sleep 1
+for pid in $(ps -eo pid=,args= | awk -v exe="$EXE" 'index($0, exe) && !index($0, "relaunch.sh") { print $1 }'); do
+  kill -TERM "$pid" 2>/dev/null || true
+done
+log "asked Antigravity to quit"
+i=0
+while running && [ "$i" -lt 120 ]; do sleep 0.5; i=$((i + 1)); done
+if running; then log "aborted: Antigravity is still running"; exit 2; fi
+nohup "$EXE" "$@" >/dev/null 2>&1 &
+log launched
+`;
+
+export async function relaunchLinux(exe: string, stateDir: string, opts: { spawnFn?: typeof spawn } & RelaunchOptions = {}): Promise<void> {
+  if (/[\r\n]/.test(exe)) throw new Error('the executable path contains a line break');
+  await mkdir(stateDir, { recursive: true });
+  const script = join(stateDir, 'relaunch.sh');
+  await writeFileAtomic(script, LINUX_RELAUNCH_SCRIPT);
+  const flags = [DEBUG_FLAG, ...cleanExtraArgs(opts.extraArgs)];
+  const env = { ...cleanEnv(process.env), ...(opts.extraEnv ?? {}) };
+  const child = (opts.spawnFn ?? spawn)('/bin/sh', [script, join(stateDir, 'relaunch.log'), exe, ...flags], { detached: true, stdio: 'ignore', env });
+  child.unref();
+}
+
+/** Builds a Freedesktop .desktop file that starts Antigravity with enhanced mode and proxy flags. */
+export function linuxDesktopEntry(exe: string, extraArgs: readonly string[] = [], forceHttp1 = false): string {
+  const escaped = exe.replace(/(["\\$`])/g, '\\$1');
+  const flags = [DEBUG_FLAG, ...cleanExtraArgs(extraArgs)].join(' ');
+  const execLine = forceHttp1 ? `env GODEBUG=http2client=0 "${escaped}" ${flags} %U` : `"${escaped}" ${flags} %U`;
+  return [
+    LINUX_DESKTOP_MARK,
+    '[Desktop Entry]',
+    'Type=Application',
+    'Name=Antigravity (ZeroG)',
+    'Comment=Start Antigravity in ZeroG enhanced mode',
+    `Exec=${execLine}`,
+    'Icon=antigravity',
+    'Terminal=false',
+    'Categories=Development;IDE;',
+    'StartupNotify=true',
+    '',
+  ].join('\n');
+}
+
+/**
+ * Linux: an "Antigravity (ZeroG)" .desktop entry under ~/.local/share/applications
+ * so users can launch Antigravity in enhanced mode (and with global proxy / HTTP/1.1)
+ * in one click from their application menu.
+ */
+export class LinuxLauncher implements LaunchShortcuts {
+  private readonly dir: string;
+  private readonly findExe: () => Promise<string | null>;
+  private readonly extraFlags?: () => ExtraLaunchFlags;
+
+  constructor(opts: { env?: NodeJS.ProcessEnv; home?: string; findExe?: () => Promise<string | null>; extraFlags?: () => ExtraLaunchFlags } = {}) {
+    const env = opts.env ?? process.env;
+    const home = opts.home ?? homedir();
+    const dataHome = env.XDG_DATA_HOME || join(home, '.local', 'share');
+    this.dir = join(dataHome, 'applications');
+    this.findExe = opts.findExe ?? (() => findAntigravityExe(env, 'linux'));
+    this.extraFlags = opts.extraFlags;
+  }
+
+  readonly supported = true;
+
+  get path(): string {
+    return join(this.dir, LINUX_DESKTOP_NAME);
+  }
+
+  private async isOwn(): Promise<boolean> {
+    try {
+      const text = await readFile(this.path, 'utf8');
+      return text.includes(LINUX_DESKTOP_MARK);
+    } catch {
+      return false;
+    }
+  }
+
+  async list(): Promise<ShortcutInfo[]> {
+    const own = await this.isOwn();
+    const exe = (await this.findExe()) ?? '';
+    const extra = this.extraFlags?.();
+    const argsStr = [DEBUG_FLAG, ...cleanExtraArgs(extra?.args)].join(' ');
+    return [{ path: this.path, kind: 'launcher', target: exe, arguments: argsStr, enhanced: own }];
+  }
+
+  async managed(): Promise<ManifestEntry[]> {
+    return (await this.isOwn()) ? [{ path: this.path, original: '', backup: null, at: '' }] : [];
+  }
+
+  async declined(): Promise<boolean> {
+    return false;
+  }
+
+  async ensure(): Promise<ShortcutResult[]> {
+    return [];
+  }
+
+  async apply(): Promise<ShortcutResult[]> {
+    const exe = await this.findExe();
+    if (!exe) throw new Error('Antigravity executable was not found');
+    if (existsSync(this.path) && !(await this.isOwn())) throw new Error(`${this.path} already exists and was not made by ZeroG; it was left alone`);
+    const extra = this.extraFlags?.();
+    await mkdir(this.dir, { recursive: true });
+    await writeFileAtomic(this.path, linuxDesktopEntry(exe, extra?.args, !!extra?.forceHttp1));
+    return [{ path: this.path, ok: true, changed: true }];
+  }
+
+  async restore(): Promise<ShortcutResult[]> {
+    if (!existsSync(this.path)) return [];
+    if (!(await this.isOwn())) return [{ path: this.path, ok: false, changed: false, error: 'not made by ZeroG; left alone' }];
+    await rm(this.path, { force: true });
+    return [{ path: this.path, ok: true, changed: true }];
   }
 }

@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import type { Dirent } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
-import type { GitStatus } from '../shared/api.js';
+import type { GitBranchInfo, GitStatus } from '../shared/api.js';
 
 /**
  * Read-only Git access for the workspace card. Every call:
@@ -176,4 +176,43 @@ export async function recentCommits(dir: string, days: number, author?: string, 
     if (error instanceof GitError && /does not have any commits|bad default revision/i.test(error.message)) return '';
     throw error;
   }));
+}
+
+/** Strict local branch name guard: refuses flags, traversal, whitespace and control chars. */
+export function isValidBranchName(name: string): boolean {
+  if (!name || name.length > 200) return false;
+  if (name.startsWith('-') || name.startsWith('/') || name.endsWith('/') || name.endsWith('.') || name.endsWith('.lock')) return false;
+  if (/[\x00-\x20\x7f~^:?*[\]\\]/.test(name) || name.includes('..') || name.includes('@{') || name.includes('//')) return false;
+  return true;
+}
+
+/** Lists local Git branches ordered by most recent commit, with current branch first. */
+export async function listGitBranches(dir: string, timeoutMs = 4000): Promise<GitBranchInfo[]> {
+  const out = await git(dir, ['for-each-ref', '--sort=-committerdate', '--format=%(HEAD)%00%(refname:short)%00%(upstream:short)%00%(objectname:short)%00%(committerdate:iso-strict)', 'refs/heads'], timeoutMs);
+  const branches: GitBranchInfo[] = [];
+  for (const line of out.split('\n')) {
+    if (!line.trim()) continue;
+    const [head, name, upstream, hash, committedAt] = line.split('\0');
+    if (!name) continue;
+    branches.push({
+      name,
+      current: head === '*',
+      ...(upstream ? { upstream } : {}),
+      hash: hash ?? '',
+      ...(committedAt ? { committedAt } : {}),
+    });
+  }
+  return branches.sort((a, b) => Number(b.current) - Number(a.current));
+}
+
+/** Switches to an existing local Git branch without forcing or discarding uncommitted changes. */
+export async function switchGitBranch(dir: string, branch: string, timeoutMs = 8000): Promise<{ ok: true; branch: string }> {
+  const clean = branch.trim();
+  if (!isValidBranchName(clean)) throw new GitError('failed', 'Invalid branch name');
+  // Verify the branch exists locally before switching.
+  await git(dir, ['show-ref', '--verify', '--quiet', `refs/heads/${clean}`], timeoutMs).catch(() => {
+    throw new GitError('failed', `Local branch "${clean}" does not exist`);
+  });
+  await git(dir, ['checkout', clean], timeoutMs);
+  return { ok: true, branch: clean };
 }

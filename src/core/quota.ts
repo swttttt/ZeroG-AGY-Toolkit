@@ -1,4 +1,4 @@
-import type { QuotaBucketReport, QuotaGroup, QuotaPace, QuotaPlanItem, QuotaRecovery, QuotaSnapshot, SessionSummary } from '../shared/api.js';
+import type { QuotaBucketReport, QuotaGroup, QuotaPace, QuotaPlanItem, QuotaRecovery, QuotaSnapshot, SessionSummary, WeeklyPaceRef } from '../shared/api.js';
 import type { GenerationRecord } from '../telemetry/generations.js';
 import { recordTime } from './usage.js';
 
@@ -17,6 +17,20 @@ const RECOVERY_STEP = 0.05;
 const IDLE_PACE = 0.0005;
 
 export const lookbackHours = (window: string) => WINDOW_HOURS[window] ?? 24;
+
+/** 7-day uniform-pace reference for weekly quota buckets. */
+export function weeklyPaceRef(remaining: number, resetTime: string | undefined, now = Date.now()): WeeklyPaceRef | undefined {
+  const reset = Date.parse(resetTime ?? '');
+  if (!Number.isFinite(reset)) return undefined;
+  const totalHours = 168;
+  const hoursLeft = Math.max(0, Math.min(totalHours, (reset - now) / HOUR));
+  const expectedRemaining = hoursLeft / totalHours;
+  return {
+    expectedRemaining,
+    delta: Math.max(0, Math.min(1, remaining)) - expectedRemaining,
+    dayElapsed: (totalHours - hoursLeft) / 24,
+  };
+}
 /**
  * Hours of readings a forecast needs: 15 % of the window, at least half an hour.
  * A weekly bucket then waits a day, so a busy afternoon is not stretched over a week.
@@ -144,6 +158,10 @@ export function analyzeBuckets(input: QuotaInput): QuotaBucketReport[] {
         const days = hoursToReset / 24;
         const perDay = days <= 1 ? remaining : remaining / days;
         report.budget = { perDay, days, tokensPerDay: report.efficiency ? perDay * 100 * report.efficiency.tokensPerPct : undefined };
+      }
+      if (b.window === 'weekly') {
+        const ref = weeklyPaceRef(remaining, b.resetTime, now);
+        if (ref) report.weeklyRef = ref;
       }
       return report;
     });

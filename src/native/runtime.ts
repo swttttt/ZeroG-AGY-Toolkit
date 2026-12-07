@@ -72,6 +72,11 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
   const CONTENT = [
     '[translate="no"]',
     '[data-zerog-keep]',
+    '[data-zg]',
+    '[data-zg-ext-root]',
+    '[data-agy-powertools-root]',
+    '[data-agy-beta-root]',
+    '[data-agy-management-page]',
     'pre',
     'code',
     'kbd',
@@ -123,6 +128,13 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
   const ATTRS = ['title', 'placeholder'];
   const MAX_LEN = 200;
   const TRIP_AFTER = 25;
+  /** Per-target write limit: stops ping-pong with another script over one text node or attribute. */
+  const TARGET_BURST = 8;
+  const TARGET_BURST_MS = 1000;
+  const MAX_YIELDED_TARGETS = 16;
+  /** Global mutation-driven write storm limit: stops microtask loops even across recreated nodes. */
+  const BATCH_BURST = 30;
+  const BATCH_BURST_MS = 150;
 
   let cfg: RuntimeConfig = initial;
   let dict = new Map<string, [string, Scope | null]>();
@@ -130,6 +142,12 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
   let units: Record<string, string> = {};
   const texts = new WeakMap<Text, { orig: string; out: string }>();
   const attrs = new WeakMap<Element, Map<string, { orig: string; out: string }>>();
+  const textWrites = new WeakMap<Text, number[]>();
+  const attrWrites = new WeakMap<Element, Map<string, number[]>>();
+  const yieldedTexts = new WeakSet<Text>();
+  const yieldedAttrs = new WeakMap<Element, Set<string>>();
+  let yieldedCount = 0;
+  let writeBatches: number[] = [];
   const missSet = new Set<string>();
   let observer: MutationObserver | null = null;
   let active = false;
@@ -285,7 +303,55 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
     else handleSingle(node, parent, true);
   }
 
+  function tripLoop(reason: string): void {
+    if (stats.tripped) return;
+    stats.errors++;
+    stats.tripped = reason;
+    stop();
+  }
+
+  function allowTextWrite(node: Text): boolean {
+    if (yieldedTexts.has(node)) return false;
+    const at = Date.now();
+    const prev = textWrites.get(node);
+    const recent = prev ? prev.filter((t) => at - t < TARGET_BURST_MS) : [];
+    if (recent.length >= TARGET_BURST) {
+      yieldedTexts.add(node);
+      textWrites.delete(node);
+      texts.delete(node);
+      yieldedCount++;
+      if (yieldedCount >= MAX_YIELDED_TARGETS) tripLoop('another script kept changing translated text back; translation paused');
+      return false;
+    }
+    recent.push(at);
+    textWrites.set(node, recent);
+    return true;
+  }
+
+  function allowAttrWrite(el: Element, name: string): boolean {
+    const yielded = yieldedAttrs.get(el);
+    if (yielded?.has(name)) return false;
+    const at = Date.now();
+    let map = attrWrites.get(el);
+    const prev = map?.get(name);
+    const recent = prev ? prev.filter((t) => at - t < TARGET_BURST_MS) : [];
+    if (recent.length >= TARGET_BURST) {
+      if (yielded) yielded.add(name);
+      else yieldedAttrs.set(el, new Set([name]));
+      map?.delete(name);
+      attrs.get(el)?.delete(name);
+      yieldedCount++;
+      if (yieldedCount >= MAX_YIELDED_TARGETS) tripLoop('another script kept changing translated attributes back; translation paused');
+      return false;
+    }
+    recent.push(at);
+    if (!map) attrWrites.set(el, (map = new Map()));
+    map.set(name, recent);
+    return true;
+  }
+
   function handleSingle(node: Text, parent: Element, collect: boolean): void {
+    if (yieldedTexts.has(node)) return;
     const current = node.nodeValue ?? '';
     const rec = texts.get(node);
     if (rec && current === rec.out) return;
@@ -297,6 +363,7 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
     }
     const out = withSpace(current, zh);
     if (out === current) return;
+    if (!allowTextWrite(node)) return;
     texts.set(node, { orig: current, out });
     node.nodeValue = out;
     stats.applied++;
@@ -304,6 +371,7 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
 
   function handleSplit(parent: Element): void {
     const parts = [...parent.childNodes] as Text[];
+    if (parts.some((p) => yieldedTexts.has(p))) return;
     // The host's own text for each part: what it last wrote, not what ZeroG put there.
     const sources = parts.map((p) => {
       const r = texts.get(p);
@@ -313,12 +381,20 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
     const zh = translate(joined, parent);
     if (zh !== null && !blocked(parent)) {
       const out = withSpace(joined, zh);
+      const changed = parts.some((p, i) => p.nodeValue !== (i === 0 ? out : ''));
+      if (changed && !allowTextWrite(parts[0]!)) {
+        for (const p of parts) {
+          yieldedTexts.add(p);
+          texts.delete(p);
+        }
+        return;
+      }
       parts.forEach((p, i) => {
         const value = i === 0 ? out : '';
         texts.set(p, { orig: sources[i]!, out: value });
         if (p.nodeValue !== value) p.nodeValue = value;
       });
-      stats.applied++;
+      if (changed) stats.applied++;
       return;
     }
     // No whole-string match: undo an earlier merge, then try the parts one by one.
@@ -332,6 +408,10 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
   }
 
   function handleAttr(el: Element, name: string): void {
+    if (yieldedAttrs.get(el)?.has(name) || el.hasAttribute(`data-agy-original-${name}`)) {
+      attrs.get(el)?.delete(name);
+      return;
+    }
     const current = el.getAttribute(name);
     let map = attrs.get(el);
     const rec = map?.get(name);
@@ -347,6 +427,7 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
     }
     const out = withSpace(current, zh);
     if (out === current) return;
+    if (!allowAttrWrite(el, name)) return;
     if (!map) attrs.set(el, (map = new Map()));
     map.set(name, { orig: current, out });
     el.setAttribute(name, out);
@@ -392,12 +473,14 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
   function onMutations(records: MutationRecord[]): void {
     if (!active) return;
     const t0 = now();
+    const before = stats.applied;
     try {
       for (const r of records) {
+        if (!active) break;
         if (r.type === 'characterData') handleText(r.target as Text);
         else if (r.type === 'attributes') {
           if (r.attributeName) handleAttr(r.target as Element, r.attributeName);
-        } else for (const n of r.addedNodes) if (n.isConnected) walk(n);
+        } else for (const n of r.addedNodes) if (active && n.isConnected) walk(n);
       }
     } catch (error) {
       fail(error);
@@ -406,6 +489,14 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
     stats.batches++;
     stats.busyMs += spent;
     if (spent > stats.maxBatchMs) stats.maxBatchMs = spent;
+    if (active && stats.applied > before) {
+      const at = Date.now();
+      writeBatches = writeBatches.filter((t) => at - t < BATCH_BURST_MS);
+      writeBatches.push(at);
+      if (writeBatches.length >= BATCH_BURST) {
+        tripLoop('another script kept changing translated text back; translation paused');
+      }
+    }
   }
 
   function restoreAll(): void {
@@ -439,6 +530,7 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
   function start(): void {
     if (active || !cfg.translate || stats.tripped) return;
     active = true;
+    writeBatches = [];
     observer = new MutationObserver(onMutations);
     // Observing the document (not documentElement) also works before <html> exists.
     observer.observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });

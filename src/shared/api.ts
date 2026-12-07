@@ -694,7 +694,7 @@ export interface PricingPresetInfo {
  * this computer's name in it, and when exchange rates were last fetched. Never exported,
  * imported or reset.
  */
-export const LOCAL_SETTINGS = ['shareDir', 'shareDeviceName', 'fxFetchedAt'] as const;
+export const LOCAL_SETTINGS = ['shareDir', 'shareDeviceName', 'fxFetchedAt', 'proxy', 'sshUsageHosts', 'ai'] as const;
 /** The `format` of a file written by 导出设置. */
 export const SETTINGS_FILE_FORMAT = 'zerog-settings';
 
@@ -775,6 +775,224 @@ export interface Settings {
   accountAutoSwitch: AccountAutoSwitchSettings;
   /** The tray (Windows) / menu bar (macOS) / notification area (Linux) icon, which stays after Antigravity closes. */
   tray: TraySettings;
+  /** Standalone global proxy (without TUN) applied when launching Antigravity and its shortcuts. */
+  proxy: ProxySettings;
+  /** macOS: on a cold start without a debug port, automatically relaunch Antigravity once with enhanced-mode flags (anti-loop protected). */
+  nativeAutoRelaunchMac: boolean;
+  /** Quota view filter: all model groups, or side-by-side Gemini 5h/Weekly dual windows only. */
+  quotaView: QuotaViewMode;
+  /** Include local `agy` CLI usage and safety-precheck model calls in unified Usage totals. */
+  includeCliUsage: boolean;
+  /** SSH host aliases/targets whose cached remote sessions & usage merge into Usage. */
+  sshUsageHosts: string[];
+  /** Optional M6 AI helpers, custom LLM providers (OpenAI / Responses / Anthropic / Gemini) and external subagents. */
+  ai: AiSettings;
+}
+
+export type AiProtocol = 'openai' | 'openai-responses' | 'anthropic' | 'gemini';
+
+export interface AiProviderConfig {
+  id: string;
+  name: string;
+  protocol: AiProtocol;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  enabled: boolean;
+}
+
+export interface AiProviderSummary {
+  id: string;
+  name: string;
+  protocol: AiProtocol;
+  baseUrl: string;
+  model: string;
+  enabled: boolean;
+  hasKey: boolean;
+  maskedKey: string;
+}
+
+export interface AiSettings {
+  defaultProviderId: string;
+  translateThinking: boolean;
+  translateTitles: boolean;
+  tabComplete: boolean;
+  promptEnhance: boolean;
+  providers: AiProviderConfig[];
+}
+
+export const DEFAULT_AI_SETTINGS: AiSettings = {
+  defaultProviderId: '',
+  translateThinking: false,
+  translateTitles: false,
+  tabComplete: false,
+  promptEnhance: false,
+  providers: [],
+};
+
+export interface AiTestResult {
+  ok: boolean;
+  latencyMs?: number;
+  model?: string;
+  reply?: string;
+  error?: string;
+  checkedAt: string;
+}
+
+export interface ExternalCliInfo {
+  available: boolean;
+  path?: string;
+}
+
+export type ExternalSubagentTarget = 'codex' | 'claude' | 'provider';
+
+export interface ExternalSubagentRun {
+  id: string;
+  target: ExternalSubagentTarget;
+  providerName?: string;
+  model?: string;
+  prompt: string;
+  cwd?: string;
+  status: 'running' | 'done' | 'error' | 'cancelled';
+  startedAt: string;
+  finishedAt?: string;
+  exitCode?: number;
+  output: string;
+  error?: string;
+}
+
+export interface AiStatusResponse {
+  defaultProviderId: string;
+  translateThinking: boolean;
+  translateTitles: boolean;
+  tabComplete: boolean;
+  promptEnhance: boolean;
+  providers: AiProviderSummary[];
+  clis: { codex: ExternalCliInfo; claude: ExternalCliInfo };
+  recentRuns: ExternalSubagentRun[];
+}
+
+export interface SshRemoteHostStatus {
+  host: string;
+  configured: boolean;
+  os?: string;
+  source?: 'rpc' | 'disk';
+  fetchedAt?: string;
+  sessions: number;
+  records: number;
+}
+
+export interface SshRemotePullResult {
+  ok: true;
+  host: string;
+  os: string;
+  source: 'rpc' | 'disk';
+  fetchedAt: string;
+  sessions: number;
+  records: number;
+}
+
+export interface SshRemoteStatusResponse {
+  ssh: boolean;
+  configuredHosts: string[];
+  hosts: SshRemoteHostStatus[];
+}
+
+export interface SshSettingsSyncResult {
+  ok: true;
+  host: string;
+  op: 'push' | 'pull';
+  path?: string;
+}
+
+export interface WslDistroInfo {
+  name: string;
+  state: string;
+  version: 1 | 2;
+  default: boolean;
+}
+
+export interface WslStatusResponse {
+  mode: 'windows-host' | 'inside-wsl' | 'unsupported';
+  supported: boolean;
+  distro?: string | null;
+  interop?: boolean;
+  wslg?: boolean;
+  windowsHostIp?: string;
+  distros: WslDistroInfo[];
+  error?: string;
+}
+
+export type QuotaViewMode = 'all' | 'gemini-dual';
+export type NativeThemePreset = 'native' | 'oled' | 'grayscale' | 'nord' | 'warm';
+
+export const CONTEXT_TARGETS = [0, 256_000, 500_000, 1_000_000] as const;
+export const STALL_ALERT_SECS = [0, 30, 60, 90, 120, 180] as const;
+export const SIDEBAR_PROJECT_LIMITS = [0, 3, 5, 8, 12] as const;
+
+export interface WeeklyPaceRef {
+  /** Expected remaining fraction (0–1) under a uniform 7-day burn rate. */
+  expectedRemaining: number;
+  /** Actual remaining minus expected remaining (>0 = ahead / under budget, <0 = burning faster than 7-day pace). */
+  delta: number;
+  /** Days elapsed in the current 7-day cycle (0–7). */
+  dayElapsed: number;
+}
+
+export interface GitBranchInfo {
+  name: string;
+  current: boolean;
+  upstream?: string;
+  hash: string;
+  committedAt?: string;
+}
+
+export interface NativeGitBranchesReply {
+  current?: string;
+  detached: boolean;
+  changed: number;
+  branches: GitBranchInfo[];
+  workspacePath: string;
+}
+
+export interface ProxySettings {
+  enabled: boolean;
+  /** http://, https://, socks5:// or socks5h:// (optional username:password@host:port). */
+  url: string;
+  /** Pass --disable-http2 (and GODEBUG=http2client=0) when launching Antigravity. */
+  forceHttp1: boolean;
+}
+
+export interface DetectedProxy {
+  url: string;
+  protocol: 'http' | 'socks5';
+  port: number;
+  source: 'port' | 'system' | 'env';
+  label: string;
+}
+
+export interface ProxyTestResult {
+  ok: boolean;
+  proxyReachable: boolean;
+  latencyMs?: number;
+  targetStatus?: number;
+  targetUrl: string;
+  forceHttp1: boolean;
+  usedRelay: boolean;
+  error?: string;
+  checkedAt: string;
+}
+
+export interface ProxyStatusResponse {
+  enabled: boolean;
+  /** Password redacted when present (http://user:•••@host:port). */
+  url: string;
+  hasAuth: boolean;
+  forceHttp1: boolean;
+  relay: { running: boolean; url: string | null; error?: string };
+  effectiveProxyUrl: string | null;
+  launchArgs: string[];
+  detected: DetectedProxy[];
 }
 
 export interface AccountRefreshSettings {
@@ -1252,6 +1470,8 @@ export interface NativeWindow {
   stats: NativeRuntimeStats | null;
   enhance: NativeEnhanceStats | null;
   error: string | null;
+  /** Another plugin is already enhancing this Antigravity window, so ZeroG paused its own components here. */
+  conflict?: string | null;
 }
 
 export interface NativeShortcut {
@@ -1412,10 +1632,34 @@ export interface NativeUi {
   ovSubagents: boolean;
   /** After switching conversations, open the panel again when it was open. */
   ovKeepOpen: boolean;
+  /** Keep the right overview panel pinned even when the Antigravity window gets narrow. */
+  ovPinNarrow: boolean;
   /** One line under the input box: workspace, Git branch, turns, steps, tokens, cost, duration. */
   footer: boolean;
   /** Run time, approval wait, background tasks and ZeroG groups on sidebar conversations. */
   sidebar: boolean;
+  /** Show compact creation date (MM/DD) before each sidebar conversation title. */
+  sidebarDate: boolean;
+  /** Pin a live "Active" monitor group at the top of the sidebar for running/waiting sessions. */
+  sidebarActiveGroup: boolean;
+  /** Default visible conversations per sidebar project (0 = show all). */
+  sidebarProjectLimit: number;
+  /** Custom context ceiling target (0 = model native max, or 256000 / 500000 / 1000000). */
+  contextTarget: number;
+  /** Warn when a running response produces no stream/step activity for this many seconds (0 = off). */
+  stallAlertSec: number;
+  /** Automatically expand collapsed thinking blocks once in the main conversation. */
+  autoExpandThinking: boolean;
+  /** Automatically collapse completed MCP tool cards once in the main conversation. */
+  autoCollapseMcp: boolean;
+  /** Built-in theme preset applied inside Antigravity's window. */
+  themePreset: NativeThemePreset;
+  /** Custom primary accent color (#rrggbb) or empty for native. */
+  accentColor: string;
+  /** Custom border radius override in px (-1 = native, 0–20). */
+  borderRadius: number;
+  /** Custom CSS injected at the end of ZeroG's stylesheet inside Antigravity. */
+  customCss: string;
   /** What the agent did (commands, edits, failures) on each collapsed "worked for" row. */
   turnSummary: boolean;
   /** A thin rail beside the conversation: one mark per turn, failures and big edits stand out; click to jump. */
@@ -1489,6 +1733,7 @@ export const DEFAULT_NATIVE_UI: NativeUi = {
   ovTask: true,
   ovSubagents: true,
   ovKeepOpen: true,
+  ovPinNarrow: false,
   runGlow: true,
   rowGlow: true,
   rowGlowHideSpinner: true,
@@ -1498,6 +1743,17 @@ export const DEFAULT_NATIVE_UI: NativeUi = {
   effectSpeed: 100,
   footer: true,
   sidebar: true,
+  sidebarDate: true,
+  sidebarActiveGroup: true,
+  sidebarProjectLimit: 0,
+  contextTarget: 0,
+  stallAlertSec: 60,
+  autoExpandThinking: false,
+  autoCollapseMcp: false,
+  themePreset: 'native',
+  accentColor: '',
+  borderRadius: -1,
+  customCss: '',
   turnSummary: true,
   turnRail: true,
   modelQuota: true,
@@ -1535,6 +1791,8 @@ export interface NativeQuotaBucket {
   pace?: { perHour: number; low: number; high: number; points: number; spanHours: number };
   /** As QuotaBucketReport.forecast; absent until forecastIn is used up. */
   forecast?: { emptyAt?: string; earliest?: string; latest?: string; beforeReset: boolean; remainingAtReset?: number };
+  /** 7-day uniform-pace reference for weekly buckets. */
+  weeklyRef?: WeeklyPaceRef;
 }
 
 export interface NativeRowState {
@@ -1615,6 +1873,10 @@ export interface NativeFeed {
   rows: Record<string, NativeRowState>;
   /** Group colour of conversations the user put in a ZeroG group. */
   groups: Record<string, { name: string; color: number }>;
+  /** Creation timestamps (ISO) for sidebar conversations, by id. */
+  dates?: Record<string, string>;
+  /** Titles for running/waiting sidebar conversations, by id. */
+  titles?: Record<string, string>;
   conversation: NativeConversationFeed | null;
   /** One-click switching, where the Windows Credential Manager is there; absent otherwise. */
   accounts?: NativeAccounts | null;
@@ -1709,6 +1971,10 @@ export interface NativeConversationFeed {
   context?: {
     used: number;
     max: number;
+    /** User-selected target ceiling (256K / 500K / 1M) when overriding the model's native max. */
+    target?: number;
+    /** Original model context max when overridden by `target`. */
+    nativeMax?: number;
     utilization: number;
     severity: ContextSeverity;
     callsUntilFull?: number;
@@ -1721,6 +1987,8 @@ export interface NativeConversationFeed {
     /** Time of the model call the figures come from. */
     at?: string;
   };
+  /** Latest step/activity timestamp for stream-stall detection. */
+  lastActivityAt?: string;
   tokens?: { input: number; output: number; cacheRead: number; calls: number };
   cost?: { amount: number; currency: CurrencyCode };
   /** Median output speed of the last few calls long enough to time (see recentSpeed). */
@@ -1974,6 +2242,8 @@ export interface QuotaBucketReport {
   efficiency?: { tokens: number; consumed: number; tokensPerPct: number };
   /** Weekly or daily buckets: what can be spent per day until the reset. */
   budget?: { perDay: number; tokensPerDay?: number; days: number };
+  /** 7-day uniform-pace reference for weekly buckets. */
+  weeklyRef?: WeeklyPaceRef;
 }
 
 export interface QuotaRecovery {

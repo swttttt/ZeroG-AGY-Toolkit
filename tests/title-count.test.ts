@@ -138,4 +138,42 @@ describe('unread count in the window title, next to other writers', () => {
     expect(other.writes()).toBeLessThan(200);
     other.stop();
   });
+
+  it('settles against an agy-powertools style syncTaskbarBadge observer when count is 0 and ignores external DOM roots', async () => {
+    let syncing = false;
+    let strips = 0;
+    const syncBadge = () => {
+      const clean = document.title.replace(/^\(\d+\+?\)\s+/, '');
+      if (document.title !== clean && strips < 500) {
+        strips++;
+        syncing = true;
+        try {
+          document.title = clean;
+        } finally {
+          syncing = false;
+        }
+      }
+    };
+    const other = observeTitle(() => {
+      if (!syncing) syncBadge();
+    });
+    try {
+      inject();
+      api().feed({ ...FEED, unread: 3 });
+      await wait();
+      expect(document.title).toBe(BASE);
+      expect(strips).toBeLessThanOrEqual(10);
+      // Mutations inside another plugin's root must not trigger ZeroG re-renders.
+      const before = api().stats().renders;
+      const ext = document.createElement('div');
+      ext.setAttribute('data-agy-powertools-root', '');
+      document.body.append(ext);
+      ext.append(document.createElement('span'));
+      await wait(220);
+      expect(api().stats().renders).toBe(before);
+      ext.remove();
+    } finally {
+      other.disconnect();
+    }
+  });
 });

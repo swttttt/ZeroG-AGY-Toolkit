@@ -6,7 +6,7 @@ import type { ActionLog } from '../server/store/actions.js';
 import { isSessionId } from '../host/paths.js';
 import type { NativeBridge } from './bridge.js';
 import { CUSTOM_DICT_LIMITS, DictionaryParseError, type CustomDictionary } from './custom-dict.js';
-import { DEBUG_FLAG, findAntigravityExe, lastRelaunch, relaunchEnhanced, type LaunchShortcuts } from './launch.js';
+import { DEBUG_FLAG, findAntigravityExe, lastRelaunch, relaunchEnhanced, type LaunchShortcuts, type RelaunchOptions } from './launch.js';
 
 export interface NativeRouteDeps {
   bridge: NativeBridge;
@@ -20,14 +20,19 @@ export interface NativeRouteDeps {
   custom?: CustomDictionary;
   /** Shows a file in the file manager (tests replace it). */
   reveal?: (path: string) => Promise<'ok' | 'missing'>;
+  /** Extra launch args/env from the global proxy settings. */
+  relaunchOpts?: () => RelaunchOptions;
 }
 
 const json = (data: unknown, status = 200): Reply => ({ kind: 'json', data, status });
 
-function manualCommand(exe: string | null): string {
-  if (process.platform === 'win32') return `"${exe ?? 'Antigravity.exe'}" ${DEBUG_FLAG}`;
-  if (process.platform === 'darwin') return `open -a ${exe ? `"${exe}"` : 'Antigravity'} --args ${DEBUG_FLAG}`;
-  return `antigravity ${DEBUG_FLAG}`;
+function manualCommand(exe: string | null, opts?: RelaunchOptions): string {
+  const extra = (opts?.extraArgs ?? []).filter((a) => a !== DEBUG_FLAG);
+  const flags = [DEBUG_FLAG, ...extra].join(' ');
+  const http1 = !!opts?.extraEnv?.GODEBUG?.includes('http2client=0');
+  if (process.platform === 'win32') return `${http1 ? 'set GODEBUG=http2client=0 && ' : ''}"${exe ?? 'Antigravity.exe'}" ${flags}`;
+  if (process.platform === 'darwin') return `${http1 ? 'GODEBUG=http2client=0 ' : ''}open -a ${exe ? `"${exe}"` : 'Antigravity'} --args ${flags}`;
+  return `${http1 ? 'GODEBUG=http2client=0 ' : ''}${exe ?? 'antigravity'} ${flags}`;
 }
 
 export function registerNativeRoutes(routes: Map<string, Handler>, deps: NativeRouteDeps): void {
@@ -46,12 +51,12 @@ export function registerNativeRoutes(routes: Map<string, Handler>, deps: NativeR
       }
     }
     return {
-      supported: process.platform === 'win32' || process.platform === 'darwin',
+      supported: process.platform === 'win32' || process.platform === 'darwin' || process.platform === 'linux',
       exe,
       shortcuts: list,
       shortcutsError,
       lastRelaunch: await lastRelaunch(stateDir),
-      manualCommand: manualCommand(exe),
+      manualCommand: manualCommand(exe, deps.relaunchOpts?.()),
     };
   }
 
@@ -151,14 +156,14 @@ export function registerNativeRoutes(routes: Map<string, Handler>, deps: NativeR
   routes.set('POST /api/native/relaunch', async ({ body }) => {
     const input = (await body()) as { confirm?: unknown; allowRunning?: unknown } | undefined;
     if (input?.confirm !== true) throw new HttpError(400, 'relaunching Antigravity needs confirm: true', 'confirm_required');
-    if (process.platform !== 'win32' && process.platform !== 'darwin') throw new HttpError(501, 'relaunch is only available on Windows and macOS; start Antigravity with the shown command instead', 'unsupported');
+    if (process.platform !== 'win32' && process.platform !== 'darwin' && process.platform !== 'linux') throw new HttpError(501, 'relaunch is only available on Windows, macOS and Linux; start Antigravity with the shown command instead', 'unsupported');
     const exe = await findAntigravityExe(deps.env);
     if (!exe) throw new HttpError(404, 'Antigravity was not found', 'no_exe');
     // Quitting interrupts running agents; the UI must have shown them first.
     const running = (await deps.sessions().catch(() => [])).filter((s) => s.running).length;
     if (running > 0 && input.allowRunning !== true) throw new HttpError(409, `${running} task(s) are running`, 'tasks_running');
     try {
-      await relaunchEnhanced(exe, stateDir);
+      await relaunchEnhanced(exe, stateDir, process.platform, deps.relaunchOpts?.());
     } catch (error) {
       await actions.record({ action: 'relaunch', ok: false, detail: (error as Error).message.slice(0, 200) });
       throw new HttpError(500, (error as Error).message, 'relaunch_failed');
@@ -172,7 +177,7 @@ export function registerNativeRoutes(routes: Map<string, Handler>, deps: NativeR
     const input = (await body()) as { action?: unknown; confirm?: unknown } | undefined;
     if (input?.action !== 'apply' && input?.action !== 'restore') throw new HttpError(400, "action must be 'apply' or 'restore'", 'bad_param');
     if (input.confirm !== true) throw new HttpError(400, 'changing shortcuts needs confirm: true', 'confirm_required');
-    if (!shortcuts.supported) throw new HttpError(501, 'enhanced-mode shortcuts exist on Windows and macOS only', 'unsupported');
+    if (!shortcuts.supported) throw new HttpError(501, 'enhanced-mode shortcuts are not available on this system', 'unsupported');
     const kind = input.action === 'apply' ? 'shortcuts-apply' : 'shortcuts-restore';
     let results;
     try {

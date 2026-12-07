@@ -9,7 +9,14 @@ import type { Settings } from '../src/shared/api';
 
 const fresh = () => mkdtempSync(join(tmpdir(), 'zerog-setfile-'));
 /** This computer's own settings, which a file never carries or changes. */
-const LOCAL = { shareDir: 'D:\\Sync\\zerog', shareDeviceName: 'Desk', fxFetchedAt: '2026-12-01T08:00:00.000Z' };
+const LOCAL = {
+  shareDir: 'D:\\Sync\\zerog',
+  shareDeviceName: 'Desk',
+  fxFetchedAt: '2026-12-01T08:00:00.000Z',
+  proxy: { enabled: true, url: 'http://user:pw@127.0.0.1:7890', forceHttp1: false },
+  sshUsageHosts: ['dev-box'],
+  ai: { defaultProviderId: 'p1', translateThinking: true, translateTitles: false, tabComplete: false, promptEnhance: false, providers: [{ id: 'p1', name: 'OpenAI', protocol: 'openai' as const, baseUrl: '', apiKey: 'sk-secret-key', model: 'gpt-4o-mini', enabled: true }] },
+};
 
 async function store(patch: Partial<Settings> = {}): Promise<{ s: SettingsStore; dir: string }> {
   const dir = fresh();
@@ -25,7 +32,7 @@ describe('settings files', () => {
     expect(file).toMatchObject({ format: 'zerog-settings', version: 1, exportedAt: '2026-12-06T10:00:00.000Z', app: '0.3.2' });
     expect(file.settings.currency).toBe('EUR');
     for (const k of Object.keys(LOCAL)) expect(file.settings).not.toHaveProperty(k);
-    expect(Object.keys(file.settings)).toHaveLength(Object.keys(DEFAULT_SETTINGS).length - 3);
+    expect(Object.keys(file.settings)).toHaveLength(Object.keys(DEFAULT_SETTINGS).length - Object.keys(LOCAL).length);
   });
 
   it('plans an import setting by setting: bad values, unknown and local ones are named and left out', () => {

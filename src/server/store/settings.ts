@@ -4,14 +4,18 @@ import { EFFECT_SPEED_MAX, EFFECT_SPEED_MIN } from '../../shared/comet.js';
 import { z } from 'zod';
 import {
   ACCOUNT_REFRESH_INTERVALS,
+  CONTEXT_TARGETS,
   CURRENCIES,
   DASHBOARD_CARDS,
+  DEFAULT_AI_SETTINGS,
   DEFAULT_NATIVE_SHORTCUTS,
   DEFAULT_NATIVE_UI,
   LOCAL_SETTINGS,
   LOCALES,
   NATIVE_KEY_ACTIONS,
   SETTINGS_FILE_FORMAT,
+  SIDEBAR_PROJECT_LIMITS,
+  STALL_ALERT_SECS,
   type NativeKeyAction,
   type NativeUi,
   type Settings,
@@ -33,6 +37,21 @@ const PriceRule = z.object({
 });
 
 const Shortcut = z.string().max(40).refine(validShortcut, 'not a shortcut');
+const PROXY_SCHEMES = new Set(['http:', 'https:', 'socks5:', 'socks5h:']);
+const ProxyUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((v) => {
+    if (!v) return true;
+    if (/[\s\0\r\n"']/.test(v)) return false;
+    try {
+      const u = new URL(v);
+      return PROXY_SCHEMES.has(u.protocol) && !!u.hostname;
+    } catch {
+      return false;
+    }
+  }, 'proxy must be http://, https://, socks5:// or socks5h:// with a host');
 /** CSS font-family list: names, quotes, commas and spaces only (no url(), no semicolons, no braces). */
 const FontFamily = z
   .string()
@@ -49,8 +68,20 @@ const NativeUiShape = z.object({
   ovTask: z.boolean(),
   ovSubagents: z.boolean(),
   ovKeepOpen: z.boolean(),
+  ovPinNarrow: z.boolean(),
   footer: z.boolean(),
   sidebar: z.boolean(),
+  sidebarDate: z.boolean(),
+  sidebarActiveGroup: z.boolean(),
+  sidebarProjectLimit: z.number().int().refine((n) => (SIDEBAR_PROJECT_LIMITS as readonly number[]).includes(n), 'unsupported sidebar limit'),
+  contextTarget: z.number().int().refine((n) => (CONTEXT_TARGETS as readonly number[]).includes(n), 'unsupported context target'),
+  stallAlertSec: z.number().int().refine((n) => (STALL_ALERT_SECS as readonly number[]).includes(n), 'unsupported stall alert threshold'),
+  autoExpandThinking: z.boolean(),
+  autoCollapseMcp: z.boolean(),
+  themePreset: z.enum(['native', 'oled', 'grayscale', 'nord', 'warm']),
+  accentColor: z.string().trim().refine((v) => v === '' || /^#[0-9a-f]{6}$/i.test(v), 'accent color must be empty or #rrggbb'),
+  borderRadius: z.number().int().min(-1).max(20),
+  customCss: z.string().max(16_384),
   turnSummary: z.boolean(),
   turnRail: z.boolean(),
   modelQuota: z.boolean(),
@@ -79,6 +110,29 @@ const NativeUiShape = z.object({
   shortcuts: z.object(Object.fromEntries(NATIVE_KEY_ACTIONS.map((a) => [a, Shortcut])) as Record<NativeKeyAction, typeof Shortcut>),
 });
 
+
+const AiProviderSchema = z.object({
+  id: z.string().trim().min(1).max(60),
+  name: z.string().trim().min(1).max(80),
+  protocol: z.enum(['openai', 'openai-responses', 'anthropic', 'gemini']),
+  baseUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => !v || /^https?:\/\//i.test(v), 'baseUrl must start with http:// or https://'),
+  apiKey: z.string().max(500),
+  model: z.string().trim().min(1).max(160),
+  enabled: z.boolean(),
+});
+
+const AiSettingsSchema = z.object({
+  defaultProviderId: z.string().max(60),
+  translateThinking: z.boolean(),
+  translateTitles: z.boolean(),
+  tabComplete: z.boolean(),
+  promptEnhance: z.boolean(),
+  providers: z.array(AiProviderSchema).max(20),
+});
 
 /** Field rules without defaults, shared by the full schema and the patch. */
 const Fields = {
@@ -119,6 +173,21 @@ const Fields = {
   accountRefresh: z.object({ enabled: z.boolean(), intervalMin: z.number().int().refine((n) => (ACCOUNT_REFRESH_INTERVALS as readonly number[]).includes(n), 'not an offered interval') }),
   accountAutoSwitch: z.object({ mode: z.enum(['off', 'suggest', 'auto']), threshold: z.number().min(0).max(0.5) }),
   tray: z.object({ enabled: z.boolean() }),
+  proxy: z.object({ enabled: z.boolean(), url: ProxyUrl, forceHttp1: z.boolean() }),
+  nativeAutoRelaunchMac: z.boolean(),
+  quotaView: z.enum(['all', 'gemini-dual']),
+  includeCliUsage: z.boolean(),
+  sshUsageHosts: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1)
+        .max(320)
+        .regex(/^(?:[A-Za-z0-9_][A-Za-z0-9._-]{0,63}@)?(?:[A-Za-z0-9_][A-Za-z0-9._-]{0,252}|\[[0-9A-Fa-f:.]{2,45}\])(?::[0-9]{1,5})?$/, 'invalid ssh host'),
+    )
+    .max(20),
+  ai: AiSettingsSchema,
   updates: z.object({
     autoCheck: z.boolean(),
     channel: z.enum(['stable', 'beta']),
@@ -173,6 +242,12 @@ export const SettingsSchema = z.object({
   // A notification when the signed-in account runs low and a saved one has more; switching by itself only when asked.
   accountAutoSwitch: Fields.accountAutoSwitch.default({ mode: 'suggest', threshold: 0.1 }),
   tray: Fields.tray.default({ enabled: false }),
+  proxy: Fields.proxy.default({ enabled: false, url: '', forceHttp1: false }),
+  nativeAutoRelaunchMac: Fields.nativeAutoRelaunchMac.default(false),
+  quotaView: Fields.quotaView.default('all'),
+  includeCliUsage: Fields.includeCliUsage.default(true),
+  sshUsageHosts: Fields.sshUsageHosts.default([]),
+  ai: Fields.ai.default(DEFAULT_AI_SETTINGS),
 });
 
 /**

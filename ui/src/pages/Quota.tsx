@@ -1,6 +1,6 @@
 import { BatteryMedium, BellRing, CalendarClock, Columns3, History, Info, ListChecks, RotateCcw, Sparkles, TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
-import type { InsightSeverity, QuotaBucketReport, QuotaReport } from '../../../src/shared/api';
+import type { InsightSeverity, QuotaBucketReport, QuotaReport, QuotaViewMode } from '../../../src/shared/api';
 import { Ring, TimeLines, type TimeSeries } from '../charts/charts';
 import { EmptyState, ErrorState, HostDownState, SkeletonBlock, SkeletonRows } from '../components/states';
 import { Card, Segmented, TierTag } from '../components/ui';
@@ -64,6 +64,37 @@ function BucketCard({ b, now }: { b: QuotaBucketReport; now: number }) {
         </div>
       </div>
       <dl className="qfacts">
+        {b.window === 'weekly' && b.weeklyRef && (
+          <div className="qpace">
+            <div className="qpace__head">
+              <span>{t('quota.weeklyPaceTitle')}</span>
+              <span className={`num ${b.weeklyRef.delta < -0.1 ? 'tone-warn' : 'subtle'}`}>
+                {t('quota.weeklyPaceDelta', {
+                  exp: fmt.pct(b.weeklyRef.expectedRemaining, 0),
+                  diff: `${b.weeklyRef.delta >= 0 ? '+' : '−'}${fmt.pct(Math.abs(b.weeklyRef.delta), 0)}`,
+                })}
+              </span>
+            </div>
+            <div className="qpace__bar" role="img" aria-label={t('quota.weeklyPaceTitle')}>
+              <i className={`qpace__fill qpace__fill--${tone}`} style={{ width: `${Math.round(b.remaining * 100)}%` }} />
+              <div className="qpace__ticks" aria-hidden="true">
+                {Array.from({ length: 7 }, (_, i) => (
+                  <span key={i} />
+                ))}
+              </div>
+              <div
+                className="qpace__ref"
+                style={{ left: `${Math.round(b.weeklyRef.expectedRemaining * 100)}%` }}
+                title={t('quota.weeklyPaceRefHint', { day: b.weeklyRef.dayElapsed.toFixed(1), exp: fmt.pct(b.weeklyRef.expectedRemaining, 0) })}
+              />
+            </div>
+            <div className="qpace__days" aria-hidden="true">
+              {['D7', 'D6', 'D5', 'D4', 'D3', 'D2', 'D1'].map((d) => (
+                <span key={d}>{d}</span>
+              ))}
+            </div>
+          </div>
+        )}
         <Fact label={t('quota.pace')} tier="estimated">
           {b.pace && !idle ? (
             <>
@@ -335,15 +366,33 @@ export function QuotaPage({ route }: { route: Route }) {
   const { t } = useI18n();
   const fmt = useFmt();
   const now = useNow(30_000);
+  const { settings, update } = usePrefs();
   const raw = route.params.get('days');
   const days: Range = RANGES.includes(raw as Range) ? (raw as Range) : '7';
   const q = useResource<QuotaReport>(`/api/quota?days=${days}`, { pollMs: 60_000 });
   const r = q.data;
   const hostDown = isHostDown(q.error);
+  const viewMode: QuotaViewMode = settings.quotaView ?? 'all';
+  const visibleBuckets = useMemo(() => {
+    if (!r) return [];
+    const all = ordered(r.buckets);
+    if (viewMode !== 'gemini-dual') return all;
+    const gem = all.filter((b) => /gemini/i.test(b.group));
+    return gem.length ? gem : all;
+  }, [r, viewMode]);
 
   return (
     <div className="page">
       <PageHeader title={t('quota.title')} subtitle={t('quota.subtitle')} updatedAt={q.updatedAt} refreshing={q.refreshing} onRefresh={q.reload}>
+        <Segmented<QuotaViewMode>
+          value={viewMode}
+          options={[
+            { value: 'all', label: t('quota.viewAll') },
+            { value: 'gemini-dual', label: t('quota.viewGeminiDual') },
+          ]}
+          onChange={(v) => void update({ quotaView: v }).catch(() => {})}
+          label={t('quota.viewMode')}
+        />
         <Segmented<Range> value={days} options={RANGES.map((d) => ({ value: d, label: t(RANGE_LABEL[d]) }))} onChange={(d) => navigate('quota', { days: d === '7' ? undefined : d }, true)} label={t('quota.range')} />
       </PageHeader>
 
@@ -372,7 +421,7 @@ export function QuotaPage({ route }: { route: Route }) {
               {r.tracking.since ? t('quota.trackingSince', { since: fmt.dateTime(r.tracking.since), count: r.tracking.count }) : t('quota.trackingNone')}
             </p>
           </div>
-          {ordered(r.buckets).map((b) => (
+          {visibleBuckets.map((b) => (
             <BucketCard key={b.key} b={b} now={now} />
           ))}
           <CompareCard r={r} now={now} />

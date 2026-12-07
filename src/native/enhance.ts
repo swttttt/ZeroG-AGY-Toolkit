@@ -5,6 +5,9 @@ import { createCometEngine } from '../shared/comet.js';
 import { nativeEnhance, type EnhanceConfig } from './enhance-runtime.js';
 import { ENHANCE_STRINGS } from './enhance-strings.js';
 
+/** DOM roots injected by other window-enhancing plugins that ZeroG's observer should ignore. */
+export const EXTERNAL_PLUGIN_ROOTS = ['[data-zg-ext-root]', '[data-agy-powertools-root]', '[data-agy-beta-root]', '[data-agy-management-page]'] as const;
+
 /** Name of the CDP binding ZeroG adds to its own world in Antigravity's window. */
 export const ENHANCE_BINDING = '__zerogSend';
 
@@ -14,6 +17,8 @@ export const ENHANCE_HASH = createHash('sha256').update(nativeEnhance.toString()
 /** True when at least one in-window component or typography option is on. */
 export function enhanceWanted(settings: Settings): boolean {
   const u = settings.nativeUi;
+  const ai = settings.ai;
+  const aiActive = ai.providers.some((p) => p.enabled) && (ai.translateThinking || ai.translateTitles || ai.tabComplete || ai.promptEnhance);
   return (
     u.inputBar ||
     u.overview ||
@@ -38,7 +43,14 @@ export function enhanceWanted(settings: Settings): boolean {
     u.fontWeight !== 0 ||
     u.codeFont !== '' ||
     u.fontSize !== 0 ||
-    u.userMessage !== 'native'
+    u.userMessage !== 'native' ||
+    u.autoExpandThinking ||
+    u.autoCollapseMcp ||
+    u.themePreset !== 'native' ||
+    u.accentColor !== '' ||
+    u.borderRadius >= 0 ||
+    u.customCss.trim() !== '' ||
+    aiActive
   );
 }
 
@@ -51,6 +63,7 @@ export function enhanceConfig(settings: Settings, version: string, platform: Nod
     lang: settings.language,
     mac: platform === 'darwin',
     binding: ENHANCE_BINDING,
+    quotaView: settings.quotaView,
     features: {
       inputBar: u.inputBar,
       overview: u.overview,
@@ -70,14 +83,38 @@ export function enhanceConfig(settings: Settings, version: string, platform: Nod
       palette: u.palette,
       replyStats: u.replyStats,
       quotaHalo: u.quotaHalo,
+      autoExpandThinking: u.autoExpandThinking,
+      autoCollapseMcp: u.autoCollapseMcp,
     },
     halo: { rings: u.haloRings },
-    ov: { context: u.ovContext, task: u.ovTask, subagents: u.ovSubagents, keepOpen: u.ovKeepOpen },
-    style: { density: u.density, fontFamily: u.fontFamily, fontWeight: u.fontWeight, fontSize: u.fontSize, codeFont: u.codeFont, userMessage: u.userMessage },
+    ov: { context: u.ovContext, task: u.ovTask, subagents: u.ovSubagents, keepOpen: u.ovKeepOpen, pinNarrow: u.ovPinNarrow },
+    sidebar: { showDate: u.sidebarDate, activeGroup: u.sidebarActiveGroup, projectLimit: u.sidebarProjectLimit },
+    contextTarget: u.contextTarget,
+    stallAlertSec: u.stallAlertSec,
+    ai: {
+      enabled: settings.ai.providers.some((p) => p.enabled),
+      translateThinking: settings.ai.translateThinking,
+      translateTitles: settings.ai.translateTitles,
+      tabComplete: settings.ai.tabComplete,
+      promptEnhance: settings.ai.promptEnhance,
+    },
+    style: {
+      density: u.density,
+      fontFamily: u.fontFamily,
+      fontWeight: u.fontWeight,
+      fontSize: u.fontSize,
+      codeFont: u.codeFont,
+      userMessage: u.userMessage,
+      themePreset: u.themePreset,
+      accentColor: u.accentColor,
+      borderRadius: u.borderRadius,
+      customCss: u.customCss,
+    },
     effects: { level: u.effectLevel, palette: u.effectPalette, speed: u.effectSpeed, hideSpinner: u.rowGlowHideSpinner },
     shortcuts: { ...u.shortcuts },
     strings: { ...ENHANCE_STRINGS[settings.language] },
     anchors: HOST_ANCHORS.map(({ id, selector, vars }) => ({ id, selector, ...(vars ? { vars } : {}) })),
+    ignoreRoots: [...EXTERNAL_PLUGIN_ROOTS],
   };
 }
 

@@ -6642,3 +6642,105 @@ tr:hover .drill-open,
   direction: ltr;
   text-align: left;
 }
+
+/* ── M3: 7-day weekly uniform pace & custom CSS controls ────────────── */
+.qpace {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2, var(--surface));
+  border: 1px solid var(--line-1);
+}
+.qpace__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--text-xs);
+  color: var(--fg-2);
+}
+.qpace__bar {
+  position: relative;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--line-2);
+  overflow: visible;
+}
+.qpace__bar--mini {
+  height: 5px;
+  margin-top: 4px;
+  min-width: 96px;
+}
+.qpace__fill {
+  display: block;
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--ok);
+}
+.qpace__fill--warn {
+  background: var(--warn);
+}
+.qpace__fill--bad {
+  background: var(--bad);
+}
+.qpace__ticks {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+}
+.qpace__ticks span {
+  flex: 1;
+  border-right: 1px solid var(--surface);
+}
+.qpace__ticks span:last-child {
+  border-right: 0;
+}
+.qpace__ref {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--fg-1);
+}
+.qpace__days {
+  display: flex;
+  font-size: 10px;
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.qpace__days span {
+  flex: 1;
+  text-align: center;
+}
+.quota-groups--dual .quota-group__rings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.native-opt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.custom-css-box {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.custom-css-box__area {
+  width: 100%;
+  min-height: 96px;
+  padding: 8px 10px;
+  resize: vertical;
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}

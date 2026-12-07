@@ -2,7 +2,8 @@ import { activePricing } from '../shared/pricing.js';
 import { FontCatalog } from './fonts.js';
 import { refreshFx } from './fx.js';
 import { checkShareFolder, ShareError, type UsageShare } from './usage-share.js';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ZodError } from 'zod';
 import type { HostAdapter } from '../host/adapter.js';
 import { isSessionId, type HostPaths } from '../host/paths.js';
@@ -59,9 +60,19 @@ import type { AccountVault } from './account-vault.js';
 import type { AgyQuota } from './agy-quota.js';
 import { AutoSwitch } from './auto-switch.js';
 import type { ShimResult } from './cli-shims.js';
+import { previewLocalFile } from '../core/file-preview.js';
+import { EXT_ID_ATTR, EXT_ROOT_ATTR, loadExtensionRegistry, ZEROG_PUBLIC_THEME_VARS } from '../shared/extensions.js';
+import { AiHelperService } from './ai-client.js';
+import { registerAiRoutes } from './ai-routes.js';
+import { ExternalSubagentManager } from './external-agent.js';
 import { registerSshRoutes } from './ssh-routes.js';
+import type { SshRemoteService } from './ssh-remote.js';
+import { registerWslRoutes } from './wsl-routes.js';
+import type { CliUsageCollector } from '../telemetry/cli-usage.js';
 import { registerInstanceRoutes } from './instance-routes.js';
 import type { InstanceManager } from './instances.js';
+import { registerProxyRoutes } from './proxy-routes.js';
+import type { ProxyManager } from './proxy.js';
 import type { SshSyncService } from './ssh-sync.js';
 import { mkdtemp, readFile as readFileAsync, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -116,10 +127,19 @@ export interface RouteDeps {
   serverFile?: string;
   /** Saved accounts' quota through Antigravity's CLI (agy). */
   agy?: AgyQuota;
+  /** Standalone global proxy manager; without it the proxy routes are not registered. */
+  proxy?: ProxyManager;
   /** Filled in here for the server's timers: the low-quota check made with the switcher, and the accounts body the tray shows. */
   hooks?: RouteHooks;
   /** Copying a saved sign-in to an SSH host (needs `vault` and `accounts`). */
   ssh?: SshSyncService;
+  /** Zero-install SSH remote sessions/usage collector and cross-device settings sync. */
+  sshRemote?: SshRemoteService;
+  /** Local `agy` CLI & safety-precheck usage collector. */
+  cliUsage?: CliUsageCollector;
+  /** Optional M6 AI helper service & external subagent runner. */
+  ai?: AiHelperService;
+  externalSubagents?: ExternalSubagentManager;
   /** The `zerog` command line and MCP launchers, once written (installed copy only). */
   cli?: () => ShimResult | null;
   /** Extra Antigravity instances (own --user-data-dir); without it the routes are not registered. */
@@ -279,18 +299,42 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
     const relevant = list.filter((s) => !s.modifiedAt || Date.parse(s.modifiedAt) >= since);
     const local = await telemetry.records(relevant);
     const { scanned, failed } = local;
-    // Other computers' calls, from the shared folder the user picked (off by default).
+    // Local `agy` CLI and safety precheck calls (enabled by default).
+    const cliData =
+      deps.cliUsage && settings.get().includeCliUsage
+        ? await deps.cliUsage.collect().catch((error) => {
+            log.warn('cli-usage', `local CLI usage not read: ${(error as Error).message}`);
+            return null;
+          })
+        : null;
+    const localWithCli = cliData?.records.length ? local.records.concat(cliData.records) : local.records;
+    const baseSessions = cliData?.sessions.length ? [...list, ...cliData.sessions] : list;
+
+    // Other computers' calls, from the shared folder and/or configured SSH remote hosts.
     const share = deps.share?.enabled ? deps.share : undefined;
     const remote = share
-      ? await share.remote(list).catch((error) => {
+      ? await share.remote(baseSessions).catch((error) => {
           log.warn('share', `shared usage not read: ${(error as Error).message}`);
           return null;
         })
       : null;
-    const localDevice = share ? await share.deviceId() : undefined;
-    const devices = share && localDevice ? { local: localDevice, name: (id: string) => (id === localDevice ? share.deviceName() : (remote?.names.get(id) ?? id)) } : undefined;
-    const records = remote?.records.length ? unifyModelIds(local.records.concat(remote.records)) : local.records;
-    const sessions = new Map([...list, ...(remote?.sessions ?? [])].map((s) => [s.id, s]));
+    const sshHosts = settings.get().sshUsageHosts;
+    const sshRemoteData =
+      deps.sshRemote && sshHosts.length
+        ? await deps.sshRemote.remoteUsage(sshHosts, [...baseSessions, ...(remote?.sessions ?? [])]).catch((error) => {
+            log.warn('ssh-remote', `SSH remote usage not read: ${(error as Error).message}`);
+            return null;
+          })
+        : null;
+
+    const remoteRecords = [...(remote?.records ?? []), ...(sshRemoteData?.records ?? [])];
+    const remoteSessions = [...(remote?.sessions ?? []), ...(sshRemoteData?.sessions ?? [])];
+    const remoteNames = new Map<string, string>([...(remote?.names ?? []), ...(sshRemoteData?.names ?? [])]);
+    const localDevice = share ? await share.deviceId() : sshRemoteData?.records.length ? 'local' : undefined;
+    const localDeviceName = share ? share.deviceName() : 'This device';
+    const devices = localDevice ? { local: localDevice, name: (id: string) => (id === localDevice ? localDeviceName : (remoteNames.get(id) ?? id)) } : undefined;
+    const records = remoteRecords.length ? unifyModelIds(localWithCli.concat(remoteRecords)) : unifyModelIds(localWithCli);
+    const sessions = new Map([...baseSessions, ...remoteSessions].map((s) => [s.id, s]));
     if (all) {
       let first = Infinity;
       for (const r of records) {
@@ -800,19 +844,31 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
           })
         : undefined;
     if (deps.hooks && auto) deps.hooks.autoSwitch = auto;
-    if (deps.ssh && vault) {
-      // Antigravity's token file for one account, read from the vault through a private temporary folder.
-      const payloadFor = async (id: string): Promise<string | null> => {
-        const dir = await mkdtemp(join(tmpdir(), 'zerog-ssh-'));
-        try {
-          const file = join(dir, 'token');
-          return (await vault.exportTo(id, file)) ? (await readFileAsync(file, 'utf8')).trim() : null;
-        } finally {
-          await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
-        }
-      };
-      registerSshRoutes(routes, { sync: deps.ssh, payloadFor, currentAccountId: () => book.activeId });
+    const payloadFor =
+      vault
+        ? async (id: string): Promise<string | null> => {
+            const dir = await mkdtemp(join(tmpdir(), 'zerog-ssh-'));
+            try {
+              const file = join(dir, 'token');
+              return (await vault.exportTo(id, file)) ? (await readFileAsync(file, 'utf8')).trim() : null;
+            } finally {
+              await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
+            }
+          }
+        : undefined;
+    if (deps.ssh) {
+      registerSshRoutes(routes, {
+        sync: deps.ssh,
+        ...(payloadFor ? { payloadFor, currentAccountId: () => book.activeId } : {}),
+        ...(deps.sshRemote ? { remote: deps.sshRemote } : {}),
+        settings,
+        version: deps.version,
+      });
     }
+    registerWslRoutes(routes, {
+      payloadFor: payloadFor ?? (async () => null),
+      currentAccountId: () => book.activeId,
+    });
     const accountRoutes = registerAccountRoutes(routes, {
       adapter,
       accounts: book,
@@ -839,6 +895,7 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
     });
   }
   if (deps.instances) registerInstanceRoutes(routes, { manager: deps.instances });
+  if (deps.proxy) registerProxyRoutes(routes, deps.proxy);
   if (deps.agentRules) registerAgentRuleRoutes(routes, { rules: deps.agentRules, settings: () => settings.get() });
   if (deps.explorer) registerExplorerRoutes(routes, { ...deps.explorer, version: deps.version, paths: deps.paths, adapter, telemetry, settings, actions, log, sessions: loadSessions });
   // The components ZeroG adds to Antigravity's window use the same data and checks as these routes.
@@ -928,6 +985,31 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
       const removed = await share.removeOwn();
       await settings.update({ shareDir: '' });
       return json({ removed, status: await share.status() });
+    });
+    /** Cross-device settings sync via the shared folder (never includes local paths or proxy credentials). */
+    routes.set('POST /api/share/settings/push', async () => {
+      try {
+        return json({ ok: true, ...(await share.pushSettings(deps.version)) });
+      } catch (error) {
+        if (error instanceof ShareError) throw new HttpError(400, error.message, `share_${error.code}`);
+        throw error;
+      }
+    });
+    routes.set('POST /api/share/settings/pull', async ({ body }) => {
+      const input = (await body()) as { apply?: unknown } | undefined;
+      try {
+        const file = await share.readSharedSettings();
+        if (input?.apply !== true) {
+          const { patch: _patch, ...preview } = planImport(file, settings.get());
+          return json({ preview });
+        }
+        const result = await settings.import(file);
+        return json({ applied: true, ...result });
+      } catch (error) {
+        if (error instanceof ShareError) throw new HttpError(400, error.message, `share_${error.code}`);
+        if (error instanceof SettingsFileError) throw new HttpError(400, error.message, 'not_settings');
+        throw error;
+      }
     });
   }
 
@@ -1090,6 +1172,51 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
     };
     const day = d.generatedAt.slice(0, 10);
     return { kind: 'file', contentType: 'application/json; charset=utf-8', filename: `zerog-diagnostics-${day}.json`, data: scrubHome(JSON.stringify(bundle, null, 2)) };
+  });
+
+  registerAiRoutes(routes, {
+    settings,
+    ai: deps.ai ?? new AiHelperService(),
+    subagents: deps.externalSubagents ?? new ExternalSubagentManager({ log }),
+  });
+
+  routes.set('GET /api/preview', async ({ url }) => {
+    const path = (url.searchParams.get('path') ?? '').trim();
+    if (!path) throw new HttpError(400, 'path is required', 'bad_param');
+    try {
+      return json(await previewLocalFile(path));
+    } catch (error) {
+      throw new HttpError(400, (error as Error).message, 'preview_failed');
+    }
+  });
+
+  routes.set('GET /api/extensions/registry', async () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const candidates = [
+      join(deps.paths.dataDir, 'extensions-registry.json'),
+      join(here, '..', '..', '..', '..', 'plugins', 'registry.json'),
+      join(here, '..', '..', 'plugins', 'registry.json'),
+      join(process.cwd(), 'plugins', 'registry.json'),
+    ];
+    for (const file of candidates) {
+      try {
+        return json(await loadExtensionRegistry(file));
+      } catch {
+        // try next
+      }
+    }
+    return json({
+      schemaVersion: 1,
+      updatedAt: new Date().toISOString().slice(0, 10),
+      specDoc: 'docs/EXTENSIONS.md',
+      conventions: {
+        rootAttribute: EXT_ROOT_ATTR,
+        idAttribute: EXT_ID_ATTR,
+        cssPrefixPattern: 'zgx-<extension-id>-*',
+        themeVars: [...ZEROG_PUBLIC_THEME_VARS],
+      },
+      extensions: [],
+    });
   });
 
   return routes;

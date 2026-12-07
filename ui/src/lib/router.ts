@@ -24,9 +24,16 @@ export function href(page: PageId, params?: Record<string, string | undefined>):
 
 export function navigate(page: PageId, params?: Record<string, string | undefined>, replace = false): void {
   const next = href(page, params);
-  if (replace) history.replaceState(null, '', next);
-  else if (window.location.hash !== next) window.location.hash = next;
-  if (replace) window.dispatchEvent(new HashChangeEvent('hashchange'));
+  if (replace) {
+    try {
+      history.replaceState(null, '', next);
+    } catch {
+      window.location.hash = next;
+    }
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  } else if (window.location.hash !== next) {
+    window.location.hash = next;
+  }
 }
 
 export function useRoute(): Route {

@@ -3,12 +3,12 @@ import type { MessageKey } from '../i18n';
 import type { PageId } from '../lib/router';
 
 /** The parts ZeroG adds to Antigravity's window, each with its own switch, in the order the page lists them. */
-export const NATIVE_COMPONENTS = ['inputBar', 'quotaHalo', 'overview', 'runGlow', 'rowGlow', 'phaseOrb', 'footer', 'sidebar', 'turnSummary', 'replyStats', 'turnRail', 'modelQuota', 'quickActions', 'todayUsage', 'titleUnread', 'fileMenu', 'pasteToFile', 'palette'] as const;
+export const NATIVE_COMPONENTS = ['inputBar', 'quotaHalo', 'overview', 'runGlow', 'rowGlow', 'phaseOrb', 'footer', 'sidebar', 'turnSummary', 'replyStats', 'turnRail', 'modelQuota', 'quickActions', 'todayUsage', 'titleUnread', 'fileMenu', 'pasteToFile', 'autoExpandThinking', 'autoCollapseMcp', 'palette'] as const;
 export type NativeComponent = (typeof NATIVE_COMPONENTS)[number];
 /** The overview panel's own parts, each with a switch under 概览面板. */
-export const OV_PARTS = ['ovContext', 'ovTask', 'ovSubagents', 'ovKeepOpen'] as const;
+export const OV_PARTS = ['ovContext', 'ovTask', 'ovSubagents', 'ovKeepOpen', 'ovPinNarrow'] as const;
 
-export const SETTINGS_SECTIONS = ['appearance', 'native', 'agent', 'pricing', 'privacy', 'updates', 'diagnostics', 'about'] as const;
+export const SETTINGS_SECTIONS = ['appearance', 'native', 'network', 'ai', 'agent', 'pricing', 'privacy', 'updates', 'diagnostics', 'about'] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 /** One setting (or one part of the settings page) that search can find and an import can name. */
@@ -49,6 +49,19 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   e('native', 'native.dictTitle', 'nativeCollectMisses', 'native.dictCollect', 'native.dictCollectHint'),
   ...NATIVE_COMPONENTS.flatMap((c): SettingEntry[] => {
     const own = e('native', 'native.components', `nativeUi.${c}`, `native.c_${c}` as MessageKey, `native.c_${c}Hint` as MessageKey);
+    if (c === 'inputBar')
+      return [
+        own,
+        e('native', 'native.c_inputBar', 'nativeUi.contextTarget', 'native.contextTarget', 'native.contextTargetHint'),
+        e('native', 'native.c_inputBar', 'nativeUi.stallAlertSec', 'native.stallAlertSec', 'native.stallAlertSecHint'),
+      ];
+    if (c === 'sidebar')
+      return [
+        own,
+        e('native', 'native.c_sidebar', 'nativeUi.sidebarDate', 'native.sidebarDate', 'native.sidebarDateHint'),
+        e('native', 'native.c_sidebar', 'nativeUi.sidebarActiveGroup', 'native.sidebarActiveGroup', 'native.sidebarActiveGroupHint'),
+        e('native', 'native.c_sidebar', 'nativeUi.sidebarProjectLimit', 'native.sidebarProjectLimit', 'native.sidebarProjectLimitHint'),
+      ];
     if (c === 'overview') return [own, ...OV_PARTS.map((p) => e('native', 'native.c_overview', `nativeUi.${p}`, `native.${p}` as MessageKey, `native.${p}Hint` as MessageKey))];
     if (c === 'rowGlow') return [own, e('native', 'native.c_rowGlow', 'nativeUi.rowGlowHideSpinner', 'native.rowGlowHideSpinner', 'native.rowGlowHideSpinnerHint')];
     if (c === 'quotaHalo') return [own, e('native', 'native.c_quotaHalo', 'nativeUi.haloRings', 'native.haloRings', 'native.haloRingsHint')];
@@ -62,11 +75,28 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   e('native', 'native.typography', 'nativeUi.fontSize', 'native.fontSize', 'native.fontSizeHint'),
   e('native', 'native.typography', 'nativeUi.fontFamily', 'native.fontFamily', 'native.fontFamilyHint', ['nativeUi.fontFamily', 'nativeUi.fontWeight']),
   e('native', 'native.typography', 'nativeUi.codeFont', 'native.codeFont', 'native.codeFontHint'),
+  e('native', 'native.themeTitle', 'nativeUi.themePreset', 'native.themePreset', 'native.themePresetHint'),
+  e('native', 'native.themeTitle', 'nativeUi.accentColor', 'native.accentColor', 'native.accentColorHint'),
+  e('native', 'native.themeTitle', 'nativeUi.borderRadius', 'native.borderRadius', 'native.borderRadiusHint'),
+  e('native', 'native.themeTitle', 'nativeUi.customCss', 'native.customCss', 'native.customCssHint'),
   ...NATIVE_KEY_ACTIONS.map((a) => e('native', 'native.keysTitle', `nativeUi.shortcuts.${a}`, `native.k_${a}` as MessageKey, 'native.keysHint')),
   e('native', 'native.launchTitle', 'relaunch', 'native.relaunch', 'native.relaunchHint', []),
+  e('native', 'native.launchTitle', 'nativeAutoRelaunchMac', 'native.macAutoRelaunch', 'native.macAutoRelaunchHint'),
   e('native', 'native.launchTitle', 'launcher', 'native.launcher', 'native.launcherHint', []),
   e('native', 'native.launchTitle', 'desktopShortcuts', 'native.shortcuts', 'native.shortcutsHint', []),
   e('native', 'native.launchTitle', 'manual', 'native.manual', 'native.manualHint', []),
+
+  e('network', 'settings.proxyTitle', 'proxy.enabled', 'settings.proxyEnabled', 'settings.proxyEnabledHint', ['proxy']),
+  e('network', 'settings.proxyTitle', 'proxy.url', 'settings.proxyUrl', 'settings.proxyUrlHint', []),
+  e('network', 'settings.proxyTitle', 'proxy.forceHttp1', 'settings.proxyForceHttp1', 'settings.proxyForceHttp1Hint', []),
+  e('network', 'settings.proxyTitle', 'proxy.launch', 'settings.proxyLaunchTitle', 'settings.proxyLaunchHint', []),
+
+  e('ai', 'settings.aiProvidersTitle', 'ai.providers', 'settings.aiProvidersTitle', 'settings.aiProvidersIntro', ['ai']),
+  e('ai', 'settings.aiFeaturesTitle', 'ai.translateThinking', 'settings.aiTranslateThinking', 'settings.aiTranslateThinkingHint', []),
+  e('ai', 'settings.aiFeaturesTitle', 'ai.translateTitles', 'settings.aiTranslateTitles', 'settings.aiTranslateTitlesHint', []),
+  e('ai', 'settings.aiFeaturesTitle', 'ai.tabComplete', 'settings.aiTabComplete', 'settings.aiTabCompleteHint', []),
+  e('ai', 'settings.aiFeaturesTitle', 'ai.promptEnhance', 'settings.aiPromptEnhance', 'settings.aiPromptEnhanceHint', []),
+  e('ai', 'settings.aiSubagentsTitle', 'ai.subagents', 'settings.aiSubagentsTitle', 'settings.aiSubagentsIntro', []),
 
   e('agent', 'settings.rulesTitle', 'agentRuleProgress', 'settings.rule_progressUpdates', 'settings.rule_progressUpdatesHint'),
   e('agent', 'settings.rulesTitle', 'agentRuleEfficientIO', 'settings.rule_efficientIO', 'settings.rule_efficientIOHint'),
@@ -84,6 +114,8 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   e('privacy', 'settings.shareTitle', 'shareDir', 'settings.shareFolder', undefined, []),
   e('privacy', 'settings.shareTitle', 'shareDeviceName', 'settings.shareName', 'settings.shareNameHint', []),
   e('privacy', 'settings.shareTitle', 'shareTitles', 'settings.shareTitles', 'settings.shareTitlesHint'),
+  e('privacy', 'settings.cliUsageTitle', 'includeCliUsage', 'settings.cliUsage', 'settings.cliUsageHint'),
+  e('privacy', 'settings.sshRemoteTitle', 'sshUsageHosts', 'settings.sshRemoteHost', 'settings.sshRemoteIntro'),
   e('privacy', 'settings.backupTitle', 'exportSettings', 'settings.exportSettings', 'settings.exportSettingsHint', []),
   e('privacy', 'settings.backupTitle', 'importSettings', 'settings.importSettings', 'settings.importSettingsHint', []),
   e('privacy', 'settings.backupTitle', 'resetSettings', 'settings.resetSettings', 'settings.resetSettingsHint', []),
@@ -107,6 +139,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
 
   // Kept where they are used.
   { id: 'quotaAlerts', section: 'appearance', label: 'quota.alerts', hint: 'quota.alertsHint', keys: ['quotaAlerts'], page: 'quota' },
+  { id: 'quotaView', section: 'appearance', label: 'quota.viewMode', keys: ['quotaView'], page: 'quota' },
   { id: 'dashboard', section: 'appearance', label: 'settings.keyDashboard', keys: ['dashboard'], page: 'dashboard' },
   { id: 'accountRefresh', section: 'privacy', label: 'accounts.bgRefresh', hint: 'accounts.bgRefreshHint', keys: ['accountRefresh'], page: 'accounts' },
   { id: 'accountAutoSwitch', section: 'appearance', label: 'accounts.autoMode', hint: 'accounts.autoModeHint', keys: ['accountAutoSwitch'], page: 'accounts' },

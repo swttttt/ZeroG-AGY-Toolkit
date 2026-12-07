@@ -3,7 +3,11 @@ import { runSwapCli } from './vault-posix.js';
 import { AgyQuota } from './agy-quota.js';
 import { installShims, type ShimResult } from './cli-shims.js';
 import { createLocalToken, removeEndpoint, writeEndpoint } from './endpoint-file.js';
+import { AiHelperService } from './ai-client.js';
+import { ExternalSubagentManager } from './external-agent.js';
 import { SshSync } from './ssh-sync.js';
+import { SshRemoteService } from './ssh-remote.js';
+import { CliUsageCollector } from '../telemetry/cli-usage.js';
 import { InstanceManager } from './instances.js';
 import { TrayManager } from '../tray/manager.js';
 import { buildTrayState } from '../tray/state.js';
@@ -16,8 +20,9 @@ import { resolvePaths } from '../host/paths.js';
 import { TelemetryService } from '../core/telemetry-service.js';
 import { NativeBridge } from '../native/bridge.js';
 import { CustomDictionary } from '../native/custom-dict.js';
-import { AutoShortcuts } from '../native/auto.js';
-import { DEBUG_FLAG, findAntigravityExe, MacLauncher, ShortcutManager } from '../native/launch.js';
+import { AutoShortcuts, MacAutoRelaunch } from '../native/auto.js';
+import { DEBUG_FLAG, findAntigravityExe, LinuxLauncher, MacLauncher, ShortcutManager } from '../native/launch.js';
+import { ProxyManager } from './proxy.js';
 import type { NativeAction, QuotaGroup } from '../shared/api.js';
 import { findHostPreload, startServer } from './http.js';
 import { createLogger } from './logger.js';
@@ -97,14 +102,37 @@ async function main(): Promise<void> {
   await customDict.start().catch((error) => log.warn('native', `custom dictionary not loaded: ${(error as Error).message}`));
   const bridge = new NativeBridge({ version: VERSION, dataDir: paths.dataDir, settings: () => settings.get(), log, env, compat, custom: customDict });
   customDict.onChange(() => bridge.apply());
-  // Windows: Antigravity's shortcuts; macOS: a launcher in ~/Applications.
-  const shortcuts = process.platform === 'darwin' ? new MacLauncher() : new ShortcutManager(nativeStateDir);
+  const proxy = new ProxyManager({ settings: () => settings.get().proxy, log, debugFlag: DEBUG_FLAG });
+  await proxy.sync();
+  const extraFlags = () => ({ args: proxy.launchArgs(false), forceHttp1: settings.get().proxy.enabled && settings.get().proxy.forceHttp1 });
+  const relaunchOpts = () => ({ extraArgs: proxy.launchArgs(false), extraEnv: proxy.launchEnv() });
+  // Windows: Antigravity's shortcuts; macOS: a launcher in ~/Applications; Linux: .desktop launcher.
+  const shortcuts =
+    process.platform === 'darwin'
+      ? new MacLauncher({ extraFlags })
+      : process.platform === 'linux'
+        ? new LinuxLauncher({ env, extraFlags })
+        : new ShortcutManager(nativeStateDir, undefined, extraFlags);
   const nativeActions = new ActionLog<NativeAction>(paths.dataDir, 'native-actions.json');
   // Only the sidecar Antigravity started may set up its shortcuts; dev and standalone servers never do.
   const auto = adapter.mode === 'sidecar' && env.ZEROG_NATIVE_AUTO_SHORTCUTS !== '0' ? new AutoShortcuts({ bridge, shortcuts, actions: nativeActions, settings: () => settings.get(), log }) : null;
-  settings.subscribe(() => {
+  const macAutoRelaunch =
+    adapter.mode === 'sidecar' && process.platform === 'darwin'
+      ? new MacAutoRelaunch({
+          stateDir: nativeStateDir,
+          bridge,
+          settings: () => settings.get(),
+          sessions: () => adapter.sessions(),
+          actions: nativeActions,
+          log,
+          env,
+          relaunchOpts,
+        })
+      : null;
+  settings.subscribe((next, prev) => {
     bridge.apply();
     if (auto?.wanted()) auto.schedule(1000);
+    if (JSON.stringify(next.proxy) !== JSON.stringify(prev.proxy)) void proxy.sync();
   });
   // Optional agent rules, written into this plugin's own rules folder (installed copy only).
   const agentRules = new AgentRules(
@@ -150,7 +178,8 @@ async function main(): Promise<void> {
     log,
     quotaHistory,
     quotaIntervalMin: QUOTA_INTERVAL_MS / 60_000,
-    native: { bridge, shortcuts, stateDir: nativeStateDir, actions: nativeActions, custom: customDict },
+    native: { bridge, shortcuts, stateDir: nativeStateDir, actions: nativeActions, custom: customDict, relaunchOpts },
+    proxy,
     explorer: { index: sessionIndex, meta: sessionMeta },
     accounts,
     vault,
@@ -158,6 +187,10 @@ async function main(): Promise<void> {
     hooks,
     serverFile: fileURLToPath(import.meta.url),
     ssh: new SshSync(),
+    sshRemote: new SshRemoteService({ dataDir: paths.dataDir, log }),
+    cliUsage: new CliUsageCollector(),
+    ai: new AiHelperService(),
+    externalSubagents: new ExternalSubagentManager({ log }),
     instances: new InstanceManager({ home: homedir(), platform: process.platform, exe: () => findAntigravityExe(env) }),
     cli: () => shims,
     prompts,
@@ -287,6 +320,7 @@ async function main(): Promise<void> {
   bridge.apply();
   // Off the startup path: PowerShell takes a second or two.
   auto?.schedule(8000);
+  macAutoRelaunch?.schedule(6000);
 
   const readQuota = async () => {
     try {
@@ -344,6 +378,8 @@ async function main(): Promise<void> {
     log.info('server', `${signal}: shutting down`);
     setTimeout(() => process.exit(0), 2000).unref();
     auto?.stop();
+    macAutoRelaunch?.stop();
+    void proxy.stop().catch(() => {});
     updates.stop();
     customDict.stop();
     clearInterval(quotaTimer);

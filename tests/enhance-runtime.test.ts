@@ -1882,7 +1882,13 @@ describe('files in replies and long pastes', () => {
     const ed = editor('See');
     const file = pill('file:///d%3A/work/app/src/auth.ts#L12-20');
     expect(rightClick(file).defaultPrevented).toBe(true);
-    expect(menu().map((b) => b.textContent)).toEqual(['在资源管理器中显示', '复制路径', '复制相对路径', '插入到输入框']);
+    expect(menu().map((b) => b.textContent)).toEqual(['打开文件', '在资源管理器中显示', '复制路径', '复制相对路径', '复制文件名', '插入到输入框']);
+    item('打开文件').click();
+    await wait(10);
+    const openAsk = sent.find((m) => m.op === 'openFile') as { id: number; args: Record<string, unknown> };
+    expect(openAsk.args).toEqual({ path: 'D:\\work\\app\\src\\auth.ts' });
+    api().reply(openAsk.id, true, { ok: true });
+    rightClick(file);
     item('复制路径').click();
     await wait(10);
     expect(writeText).toHaveBeenLastCalledWith('D:\\work\\app\\src\\auth.ts');
@@ -1890,6 +1896,10 @@ describe('files in replies and long pastes', () => {
     item('复制相对路径').click();
     await wait(10);
     expect(writeText).toHaveBeenLastCalledWith('src/auth.ts');
+    rightClick(file);
+    item('复制文件名').click();
+    await wait(10);
+    expect(writeText).toHaveBeenLastCalledWith('auth.ts');
     rightClick(file);
     item('插入到输入框').click();
     await wait(150);
@@ -1910,7 +1920,42 @@ describe('files in replies and long pastes', () => {
     api().feed(withWorkspace);
     await wait();
     rightClick(pill('file:///Users/me/notes/plan.md'));
-    expect(menu().map((b) => b.textContent)).toEqual(['在访达中显示', '复制路径', '插入到输入框']);
+    expect(menu().map((b) => b.textContent)).toEqual(['打开文件', '在访达中显示', '复制路径', '复制文件名', '插入到输入框']);
+  });
+
+  it('supports markdown file:// links, hover quick-action bar, and OS clipboard RPC fallback', async () => {
+    inject(config({ mac: true }));
+    api().feed({ ...FEED, conversation: { ...FEED.conversation!, workspace: { path: '/Users/me/app', name: 'app' } } });
+    await wait();
+    // Simulate a sandboxed clipboard where both browser APIs fail so OS clipboard RPC runs.
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(async () => { throw new Error('denied'); }) }, configurable: true });
+    const execOrig = document.execCommand;
+    document.execCommand = vi.fn(() => false);
+    try {
+      const link = document.createElement('a');
+      link.href = 'file:///Users/me/app/src/index.ts#L10-L20';
+      link.textContent = 'index.ts';
+      document.querySelector('[data-testid="autoscroll-viewport"]')!.appendChild(link);
+
+      // Hover quick-action bar appears with open, reveal, copy, insert buttons.
+      link.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      await wait(240);
+      const barBtns = [...document.querySelectorAll('.zg-filebar button')] as HTMLElement[];
+      expect(barBtns.map((b) => b.title)).toEqual(['打开文件', '在访达中显示', '复制相对路径', '插入到输入框']);
+      barBtns[2]!.click();
+      await wait(20);
+      const clipAsk = sent.find((m) => m.op === 'clipboard') as { id: number; args: Record<string, unknown> };
+      expect(clipAsk.args).toEqual({ text: 'src/index.ts' });
+      api().reply(clipAsk.id, true, { ok: true });
+      await wait(10);
+      expect(document.querySelector('.zg-toast')!.textContent).toBe('已复制');
+
+      // Right-clicking the file:// link opens ZeroG's full menu instead of a greyed-out host Copy menu.
+      expect(rightClick(link).defaultPrevented).toBe(true);
+      expect(menu().map((b) => b.textContent)).toEqual(['打开文件', '在访达中显示', '复制路径', '复制相对路径', '复制文件名', '插入到输入框']);
+    } finally {
+      document.execCommand = execOrig;
+    }
   });
 
   it('leaves web links, the input box, Antigravity’s own menus and a turned-off menu alone', async () => {
