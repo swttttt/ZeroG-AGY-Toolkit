@@ -6422,3 +6422,189 @@ tr:hover .drill-open,
     animation: none;
   }
 }
+
+/* ── Accounts: background readings, automatic switching, SSH ─────────── */
+.acct-q__err {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--warn);
+  line-height: var(--leading-normal);
+}
+.acct-auto__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.acct-ssh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+.acct-ssh label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 200px;
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--fg-3);
+}
+.acct-ssh label.acct-ssh__check {
+  flex: 1 1 100%;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+}
+.acct-ssh__act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.acct-ssh__log {
+  margin-top: 12px;
+}
+
+/* ── Instances ─────────────────────────────────────────────────────────── */
+.inst-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.inst {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  min-width: 0;
+}
+.inst.is-running {
+  border-color: color-mix(in srgb, var(--ok) 35%, var(--line-2));
+}
+.inst__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.inst__icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
+.inst__who {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.inst__name {
+  font-weight: var(--weight-medium);
+  color: var(--fg-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inst__dir {
+  font-size: var(--text-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: ltr;
+  unicode-bidi: plaintext;
+}
+.inst__meta {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: var(--text-xs);
+}
+.inst__meta dt {
+  color: var(--fg-3);
+}
+.inst__meta dd {
+  margin: 0;
+  color: var(--fg-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inst__meta dd svg {
+  width: 12px;
+  height: 12px;
+  vertical-align: -2px;
+}
+.inst__act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+.inst-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.inst-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+}
+.inst-form small {
+  font-size: var(--text-xs);
+}
+.inst-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--text-sm);
+}
+
+/* ── Settings: command line & MCP ───────────────────────────────────────── */
+.cli-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.cli-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 420px;
+  font-size: var(--text-xs);
+  direction: ltr;
+}
+.cli-snippet {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+}
+.cli-snippet pre {
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2, var(--surface));
+  border: 1px solid var(--line-2);
+  font-size: var(--text-xs);
+  direction: ltr;
+  text-align: left;
+}

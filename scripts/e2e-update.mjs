@@ -8,11 +8,18 @@
 // restarts it when it exits (restart_policy "always") and answers the
 // ManageSidecar RESTART call of its language server.
 //
+// Signatures are checked for real: every build here carries the public half of a throw-away
+// Ed25519 key pair made for this run (ZEROG_UPDATE_PUBKEY), and scripts/release.mjs signs the
+// release with its private half (ZEROG_SIGNING_KEY), so no secret is needed. dist/ is put back
+// as it was afterwards: the test builds in it carry the throw-away key.
+//
 // Scenarios, in order, on one installation:
 //   1. "update now": check → download → verify → back up → install → restarts by itself → confirmed
 //   2. ZeroG's settings and Antigravity's own files survive the update
 //   3. once confirmed, the old version is gone: nothing but one full backup is kept
 //   4. a package whose SHA-256 does not match is refused and deleted
+//   9. a release without a signature is listed, but cannot be installed
+//  10. a release signed with another key is refused
 //   5. a new version that cannot even be loaded is undone by the boot loader at once
 //   6. a new version that keeps crashing after start is undone after its probation starts
 //   7. a version that had to be rolled back is never offered for automatic installation again
@@ -21,7 +28,7 @@
 //   pnpm e2e              builds the current and the next version first
 //   pnpm e2e --keep       keep the temporary folder for inspection
 import { execFileSync, spawn } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomBytes, sign, verify } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -53,6 +60,24 @@ const work = mkdtempSync(join(tmpdir(), 'zerog-e2e-'));
 const feedDir = join(work, 'feed');
 mkdirSync(feedDir, { recursive: true });
 
+// ── signing: a throw-away Ed25519 key pair for this run, and somebody else's ──
+const pem = (key, type) => key.export({ type, format: 'pem' }).toString();
+const releaseKeys = generateKeyPairSync('ed25519');
+const otherKeys = generateKeyPairSync('ed25519');
+const keyEnv = { ZEROG_UPDATE_PUBKEY: pem(releaseKeys.publicKey, 'spki') };
+const signSums = (sums, key) => Buffer.from(`${sign(null, sums, key).toString('base64')}\n`);
+
+// The builds below replace dist/; what was there comes back when this script ends.
+const distDir = join(root, 'dist');
+const distBefore = existsSync(distDir) ? mkdtempSync(join(tmpdir(), 'zerog-e2e-dist-')) : null;
+if (distBefore) cpSync(distDir, distBefore, { recursive: true });
+process.once('exit', () => {
+  rmSync(distDir, { recursive: true, force: true, maxRetries: 3 });
+  if (!distBefore) return;
+  cpSync(distBefore, distDir, { recursive: true });
+  rmSync(distBefore, { recursive: true, force: true, maxRetries: 3 });
+});
+
 // ── tools: the updater's own zip code, compiled from source ─────────────────
 const toolsDir = join(work, 'tools');
 await esbuild.build({
@@ -68,13 +93,18 @@ const { writeZip, readZip } = await import(pathToFileURL(join(toolsDir, 'tools.m
 const run = (cmd, args, env = {}) => execFileSync(cmd, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } }).toString();
 
 // ── 1. builds: the next version as a release, then the current one ─────────
-say(`building ${next} (the update) and packaging it as a release`);
-run(process.execPath, ['scripts/build.mjs'], { ZEROG_BUILD_VERSION: next });
-run(process.execPath, ['scripts/release.mjs'], { ZEROG_BUILD_VERSION: next });
+say(`building ${next} (the update) and packaging it as a signed release`);
+run(process.execPath, ['scripts/build.mjs'], { ZEROG_BUILD_VERSION: next, ...keyEnv });
+run(process.execPath, ['scripts/release.mjs'], { ZEROG_BUILD_VERSION: next, ...keyEnv, ZEROG_SIGNING_KEY: pem(releaseKeys.privateKey, 'pkcs8'), ZEROG_ALLOW_UNSIGNED: '0' });
 const nextZipName = `${PRODUCT}-v${next}-universal.zip`;
 const nextZip = readFileSync(join(root, 'release', nextZipName));
+// The checksum list and signature exactly as scripts/release.mjs wrote them: the updater checks those.
+const nextSums = readFileSync(join(root, 'release', 'SHA256SUMS.txt'));
+const nextSig = readFileSync(join(root, 'release', 'SHA256SUMS.txt.sig'));
+assert(verify(null, nextSums, releaseKeys.publicKey, Buffer.from(nextSig.toString().trim(), 'base64')), 'release.mjs did not sign with ZEROG_SIGNING_KEY');
+assert(JSON.parse(readFileSync(join(root, 'release', 'release.json'), 'utf8')).signed === true, 'release.json does not say "signed": true');
 // The test release is not a real one: it does not stay in release/.
-for (const name of [nextZipName, 'SHA256SUMS.txt', 'SHA256SUMS.txt.sig', 'release.json']) rmSync(join(root, 'release', name), { force: true });
+for (const name of [nextZipName, `${PRODUCT}-universal.zip`, 'SHA256SUMS.txt', 'SHA256SUMS.txt.sig', 'release.json']) rmSync(join(root, 'release', name), { force: true });
 
 /** A copy of the next release relabelled as another version, with its server replaced. */
 function variant(ver, serverSource) {
@@ -106,18 +136,20 @@ const crashingZip = variant(crashing, "console.error('e2e: starting and crashing
 const refusedZip = variant(refused, "throw new Error('e2e: this build is never installed');\n");
 
 say(`building ${current} (installed first)`);
-run(process.execPath, ['scripts/build.mjs']);
+run(process.execPath, ['scripts/build.mjs'], keyEnv);
 
 // ── 2. the release feed (GitHub stand-in) ───────────────────────────────────
 const feedPort = await freePort();
 const feedBase = `http://127.0.0.1:${feedPort}`;
 const REPO = 'zerog-e2e/ZeroG-AGY-Toolkit';
-const published = new Map(); // version → { zip, sums, prerelease }
+const published = new Map(); // version → { zip, name, sums, sig, prerelease }
 let etag = 1;
 const hits = [];
-function publish(ver, zip, { checksum, prerelease = false } = {}) {
+/** A release in the feed. Its checksum list is signed with the run's key, another key, or (key: null) not at all. */
+function publish(ver, zip, { checksum, prerelease = false, sums, sig, key = releaseKeys.privateKey } = {}) {
   const name = `${PRODUCT}-v${ver}-universal.zip`;
-  published.set(ver, { zip, name, sums: Buffer.from(`${checksum ?? sha(zip)}  ${name}\n`), prerelease });
+  const list = sums ?? Buffer.from(`${checksum ?? sha(zip)}  ${name}\n`);
+  published.set(ver, { zip, name, sums: list, sig: sig ?? (key ? signSums(list, key) : null), prerelease });
   etag++;
 }
 function unpublish(ver) {
@@ -142,6 +174,7 @@ const feed = createServer((req, res) => {
       assets: [
         { name: p.name, size: p.zip.length, browser_download_url: `${feedBase}/dl/v${ver}/${p.name}`, state: 'uploaded' },
         { name: 'SHA256SUMS.txt', size: p.sums.length, browser_download_url: `${feedBase}/dl/v${ver}/SHA256SUMS.txt`, state: 'uploaded' },
+        ...(p.sig ? [{ name: 'SHA256SUMS.txt.sig', size: p.sig.length, browser_download_url: `${feedBase}/dl/v${ver}/SHA256SUMS.txt.sig`, state: 'uploaded' }] : []),
       ],
     }));
     res.writeHead(200, { 'content-type': 'application/json', etag: `"${etag}"` });
@@ -150,7 +183,7 @@ const feed = createServer((req, res) => {
   const m = /^\/dl\/v([^/]+)\/(.+)$/.exec(req.url ?? '');
   const p = m && published.get(m[1]);
   if (p) {
-    const body = m[2] === 'SHA256SUMS.txt' ? p.sums : m[2] === p.name ? p.zip : null;
+    const body = m[2] === 'SHA256SUMS.txt' ? p.sums : m[2] === 'SHA256SUMS.txt.sig' ? p.sig : m[2] === p.name ? p.zip : null;
     if (body) {
       res.writeHead(200, { 'content-length': body.length, 'content-type': 'application/octet-stream' });
       return res.end(body);
@@ -305,10 +338,10 @@ try {
   unpublish(older);
   say(`no downgrade: ${older} is not offered`);
 
-  // ── scenario 1: a real update
-  publish(next, nextZip);
+  // ── scenario 1: a real update, signed by scripts/release.mjs
+  publish(next, nextZip, { sums: nextSums, sig: nextSig });
   st = await api('POST', '/api/update/check');
-  assert(st.available?.version === next && st.available.installable, `update not found: ${JSON.stringify(st.available)}`);
+  assert(st.available?.version === next && st.available.installable && st.available.signed, `update not found: ${JSON.stringify(st.available)}`);
   say(`found ${next} (${st.available.size} bytes, checksum published: ${st.available.checksum})`);
   const lsBefore1 = lsRestarts;
   st = await api('POST', '/api/update/start');
@@ -322,7 +355,7 @@ try {
   });
   assert(pointer().state === 'ok', 'pointer not confirmed');
   let history = (await api('GET', '/api/update/history')).entries;
-  assert(history[0].to === next && history[0].result === 'success' && history[0].checksum === 'ok', `history: ${JSON.stringify(history[0])}`);
+  assert(history[0].to === next && history[0].result === 'success' && history[0].checksum === 'ok' && history[0].signature === 'ok', `history: ${JSON.stringify(history[0])}`);
   await api('POST', '/api/update/ack', { id: st.notice.id });
   say(`${next} runs and confirmed itself; history: ${history[0].result}`);
 
@@ -353,6 +386,27 @@ try {
   await api('POST', '/api/update/ack', { id: 'none' });
   unpublish(refused);
   say('a package with the wrong SHA-256 was refused and deleted');
+
+  // ── scenario 9: no signature
+  publish(refused, refusedZip, { key: null });
+  st = await api('POST', '/api/update/check');
+  assert(st.available?.version === refused && !st.available.installable && st.available.blocker === 'no-signature', `unsigned release: ${JSON.stringify(st.available)}`);
+  unpublish(refused);
+  say('a release without a signature is listed, but cannot be installed');
+
+  // ── scenario 10: signed, but with another key
+  publish(refused, refusedZip, { key: otherKeys.privateKey });
+  st = await api('POST', '/api/update/check');
+  assert(st.available?.version === refused && st.available.installable, `expected ${refused}: ${JSON.stringify(st.available)}`);
+  await api('POST', '/api/update/start');
+  st = await settledStatus();
+  assert(st.phase === 'failed' && st.error?.code === 'signature', `expected a signature failure: ${JSON.stringify(st.error)}`);
+  assert(pointer().version === next, 'switched despite a signature from another key');
+  history = (await api('GET', '/api/update/history')).entries;
+  assert(history[0].to === refused && history[0].result === 'failed' && history[0].signature === 'failed', `history: ${JSON.stringify(history[0])}`);
+  await api('POST', '/api/update/ack', { id: 'none' });
+  unpublish(refused);
+  say('a release signed with another key was refused');
 
   // ── scenario 5: a version that cannot be loaded
   publish(broken, brokenZip);

@@ -91,6 +91,12 @@ const LONG_POLL = new Set(['/api/native/navigate']);
 export interface ServerOptions {
   port: number;
   token?: string;
+  /**
+   * A second credential for programs on this computer (the `zerog` command line and
+   * MCP server), published in ~/.zerog/endpoint.json: `Authorization: Bearer <localToken>`,
+   * accepted only from a loopback address. The sidecar token keeps working as before.
+   */
+  localToken?: string;
   uiDir?: string;
   preloadPath?: string;
   routes: Map<string, Handler>;
@@ -103,9 +109,28 @@ export function isLoopbackHost(host: string | undefined): boolean {
   return !!host && LOOPBACK_HOST.test(host.trim());
 }
 
+/** The peer's socket address is this computer (127.0.0.0/8 or ::1, also IPv4-mapped). */
+export function isLoopbackAddress(address: string | undefined): boolean {
+  if (!address) return false;
+  const a = address.toLowerCase().startsWith('::ffff:') ? address.slice(7) : address;
+  return a === '::1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(a);
+}
+
+function bearerToken(req: IncomingMessage): string | undefined {
+  const m = /^Bearer[ \t]+(\S+)[ \t]*$/i.exec(req.headers.authorization ?? '');
+  return m?.[1];
+}
+
 export function startServer(opts: ServerOptions): Promise<Server> {
   const uiRoot = opts.uiDir ? resolve(opts.uiDir) : undefined;
   const token = opts.token?.trim();
+  const localToken = opts.localToken?.trim() || undefined;
+  /** A local program with the token from ~/.zerog/endpoint.json, connecting over loopback. */
+  const localCaller = (req: IncomingMessage): boolean => {
+    if (!localToken || !isLoopbackAddress(req.socket.remoteAddress)) return false;
+    const provided = bearerToken(req);
+    return provided !== undefined && tokensMatch(localToken, provided);
+  };
 
   const send = (res: ServerResponse, status: number, headers: Record<string, string>, body: string | Buffer) => {
     res.writeHead(status, { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', ...headers });
@@ -163,7 +188,7 @@ export function startServer(opts: ServerOptions): Promise<Server> {
         if (token) {
           const header = req.headers['x-sidecar-token'];
           const provided = String((Array.isArray(header) ? header[0] : header) ?? url.searchParams.get('token') ?? '');
-          if (!tokensMatch(token, provided)) return sendJson(res, 401, { error: 'unauthorized', code: 'unauthorized' });
+          if (!tokensMatch(token, provided) && !localCaller(req)) return sendJson(res, 401, { error: 'unauthorized', code: 'unauthorized' });
         }
         const handler = opts.routes.get(`${method} ${pathname}`);
         if (!handler) {

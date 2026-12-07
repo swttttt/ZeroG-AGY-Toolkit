@@ -1,0 +1,11 @@
+#!/bin/sh
+# zerog-agy-install: installs or updates ZeroG-AGY-Toolkit for the user who runs it, from the
+# release files the zerog-agy-toolkit package keeps in /opt/zerog-agy-toolkit.
+# Run it as yourself, without sudo: ZeroG goes into your own Antigravity profile (~/.gemini).
+# Options are those of install.sh: --doctor [--json], --restore, --rollback, --help.
+set -eu
+if [ "$(id -u)" -eq 0 ]; then
+  echo "zerog-agy-install: run this as your own user, without sudo. ZeroG goes into the Antigravity profile of whoever runs it (~/.gemini)." >&2
+  exit 2
+fi
+exec /bin/sh /opt/zerog-agy-toolkit/install.sh "$@"

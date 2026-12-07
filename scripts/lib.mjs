@@ -59,6 +59,25 @@ export function loaderBuildOptions(outfile) {
   return { ...node('src/loader/main.ts', outfile), minifySyntax: true };
 }
 
+/**
+ * The command-line programs (app/<version>/bin/zerog.mjs, zerog-mcp.mjs). The modules
+ * run nothing when imported (tests); __ZEROG_CLI_ENTRY__ makes the build start its program.
+ */
+const program = (entry, name, outfile) => {
+  const base = node(entry, outfile);
+  return { ...base, define: { ...base.define, __ZEROG_CLI_ENTRY__: JSON.stringify(name) }, minifySyntax: true };
+};
+
+/** `zerog`: the command line (src/cli/zerog.ts). */
+export function cliBuildOptions(outfile) {
+  return program('src/cli/zerog.ts', 'zerog', outfile);
+}
+
+/** `zerog-mcp`: the MCP server over stdio (src/cli/mcp.ts). */
+export function mcpBuildOptions(outfile) {
+  return program('src/cli/mcp.ts', 'mcp', outfile);
+}
+
 /** The installer behind install.ps1 / install.sh (dist/installer/zerog-install.mjs). */
 export function installerBuildOptions(outfile) {
   // zod and friends are CommonJS-free ESM; `require` is still provided for any bundled dependency that asks.

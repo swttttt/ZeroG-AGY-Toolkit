@@ -33,6 +33,9 @@ const FALLBACK: Settings = {
   sessionIndex: true,
   nativeUi: DEFAULT_NATIVE_UI,
   updates: DEFAULT_UPDATE_SETTINGS,
+  accountRefresh: { enabled: false, intervalMin: 60 },
+  accountAutoSwitch: { mode: 'suggest', threshold: 0.1 },
+  tray: { enabled: false },
 };
 
 /** Cached copy so the first paint already has the right language and theme. */

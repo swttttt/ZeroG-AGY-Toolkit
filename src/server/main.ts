@@ -1,4 +1,13 @@
-import { AccountVault } from './account-vault.js';
+import { createAccountVault } from './account-vault.js';
+import { runSwapCli } from './vault-posix.js';
+import { AgyQuota } from './agy-quota.js';
+import { installShims, type ShimResult } from './cli-shims.js';
+import { createLocalToken, removeEndpoint, writeEndpoint } from './endpoint-file.js';
+import { SshSync } from './ssh-sync.js';
+import { InstanceManager } from './instances.js';
+import { TrayManager } from '../tray/manager.js';
+import { buildTrayState } from '../tray/state.js';
+import { trayLabels, trayWindowNames } from '../tray/labels.js';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -8,11 +17,11 @@ import { TelemetryService } from '../core/telemetry-service.js';
 import { NativeBridge } from '../native/bridge.js';
 import { CustomDictionary } from '../native/custom-dict.js';
 import { AutoShortcuts } from '../native/auto.js';
-import { MacLauncher, ShortcutManager } from '../native/launch.js';
-import type { NativeAction } from '../shared/api.js';
+import { DEBUG_FLAG, findAntigravityExe, MacLauncher, ShortcutManager } from '../native/launch.js';
+import type { NativeAction, QuotaGroup } from '../shared/api.js';
 import { findHostPreload, startServer } from './http.js';
 import { createLogger } from './logger.js';
-import { createRoutes } from './routes.js';
+import { createRoutes, type RouteHooks } from './routes.js';
 import { AccountBook } from './store/accounts.js';
 import { ActionLog } from './store/actions.js';
 import { QuotaHistory } from './store/quota-history.js';
@@ -117,6 +126,12 @@ async function main(): Promise<void> {
       accountAt: () => accountTimeline([...accounts.history(1000)].reverse()).at,
     },
   });
+  // Saved sign-ins (one-click switching) and the quota of accounts that are not signed in, read through agy.
+  const vault = await createAccountVault();
+  const agy = vault.supported ? new AgyQuota({ vault, accounts, log }) : null;
+  const hooks: RouteHooks = {};
+  // The `zerog` command line and MCP server: launchers in ~/.zerog/bin, written once the server listens.
+  let shims: ShimResult | null = null;
   // Set once the update manager below exists; until then the title bar shows no update.
   let updatesRef: UpdateManager | null = null;
   const routes = createRoutes({
@@ -133,7 +148,13 @@ async function main(): Promise<void> {
     native: { bridge, shortcuts, stateDir: nativeStateDir, actions: nativeActions, custom: customDict },
     explorer: { index: sessionIndex, meta: sessionMeta },
     accounts,
-    vault: new AccountVault(),
+    vault,
+    ...(agy ? { agy } : {}),
+    hooks,
+    serverFile: fileURLToPath(import.meta.url),
+    ssh: new SshSync(),
+    instances: new InstanceManager({ home: homedir(), platform: process.platform, exe: () => findAntigravityExe(env) }),
+    cli: () => shims,
     prompts,
     systemNotify: true,
     compat,
@@ -186,15 +207,70 @@ async function main(): Promise<void> {
   updatesRef = updates;
   registerUpdateRoutes(routes, updates);
 
+  // The `zerog` command line and MCP server reach this service through ~/.zerog/endpoint.json.
+  // Only the sidecar Antigravity started publishes it; dev, smoke and standalone servers never do.
+  const localToken = adapter.mode === 'sidecar' ? createLocalToken() : undefined;
   const server = await startServer({
     port,
     token: env.ANTIGRAVITY_SIDECAR_UI_TOKEN,
+    localToken,
     uiDir,
     preloadPath: findHostPreload(homedir(), paths.appDataDir),
     routes,
     log,
   });
   log.info('server', `ZeroG-AGY-Toolkit ${VERSION} (${adapter.mode}) listening on 127.0.0.1:${port}`);
+  if (localToken) {
+    await writeEndpoint({ port, token: localToken, version: VERSION }).catch((error) => log.warn('cli', `endpoint file not written: ${(error as Error).message}`));
+    process.on('exit', () => removeEndpoint());
+    void installShims({ binDir: join(here, 'bin'), node: process.execPath, runAsNode: env.ELECTRON_RUN_AS_NODE === '1' })
+      .then((result) => {
+        shims = result;
+        if (result?.written.length) log.info('cli', `command-line launchers written to ${result.dir}`);
+      })
+      .catch((error) => log.warn('cli', `command-line launchers not written: ${(error as Error).message}`));
+  }
+  // The tray / menu-bar icon: a small helper of its own that keeps showing the last figures after
+  // Antigravity closes, and switches accounts through the endpoint above. Sidecar only: a switch
+  // closes Antigravity and this sidecar with it, and the next one publishes the new account.
+  const tray = localToken ? new TrayManager({ stateDir: join(homedir(), '.zerog'), log }) : null;
+  let trayQuota: QuotaGroup[] | null = null;
+  const publishTray = async () => {
+    if (!tray || !settings.get().tray.enabled || !hooks.accountsBody) return;
+    try {
+      const body = await hooks.accountsBody();
+      const locale = settings.get().language;
+      const refreshed: Record<string, string> = {};
+      for (const a of body.accounts) if (a.quota?.source === 'agy') refreshed[a.id] = a.quota.at;
+      const exe = await findAntigravityExe(env).catch(() => null);
+      const enhanced = await bridge
+        .status()
+        .then((st) => st.endpoint.state === 'ok')
+        .catch(() => false);
+      tray.publish(
+        buildTrayState({
+          accounts: body,
+          quota: body.current ? trayQuota : null,
+          refreshed,
+          ...(exe ? { antigravity: { path: exe, args: enhanced ? [DEBUG_FLAG] : [] } } : {}),
+          locale,
+          labels: trayLabels(locale),
+          windowNames: trayWindowNames(locale),
+        }),
+      );
+    } catch (error) {
+      log.debug('tray', `state not published: ${(error as Error).message}`);
+    }
+  };
+  if (tray) {
+    if (settings.get().tray.enabled) void tray.start().then(() => publishTray());
+    settings.subscribe((next, prev) => {
+      if (next.tray.enabled !== prev.tray.enabled) {
+        if (next.tray.enabled) void tray.start({ force: true }).then(() => publishTray());
+        else void tray.stop().catch(() => {});
+      } else if (next.language !== prev.language) void publishTray();
+    });
+  }
   // Exchange rates go online only while the user has daily refresh turned on.
   startFxAuto(settings, log);
   share.start();
@@ -212,7 +288,12 @@ async function main(): Promise<void> {
       const [quota, account, auth] = await Promise.all([adapter.quota(), adapter.account().catch(() => undefined), adapter.authStatus().catch(() => null)]);
       quotaHistory.record(quota, account?.email);
       // undefined: the account call failed, which says nothing about who is signed in.
-      if (account !== undefined) accounts.observe({ connected: true, account, auth, quota });
+      if (account !== undefined) {
+        accounts.observe({ connected: true, account, auth, quota });
+        void hooks.autoSwitch?.check();
+      }
+      trayQuota = quota;
+      void publishTray();
     } catch (error) {
       log.debug('quota', `reading skipped: ${(error as Error).message}`);
     }
@@ -220,6 +301,24 @@ async function main(): Promise<void> {
   setTimeout(() => void readQuota(), 15_000).unref();
   const quotaTimer = setInterval(() => void readQuota(), QUOTA_INTERVAL_MS);
   quotaTimer.unref();
+
+  // Saved accounts' quota, read through agy at the interval the user chose (off by default).
+  const refreshSaved = async () => {
+    const want = settings.get().accountRefresh;
+    if (!agy || !want.enabled) return;
+    const last = agy.lastRunAt ? Date.parse(agy.lastRunAt) : 0;
+    if (Date.now() - last < want.intervalMin * 60_000) return;
+    try {
+      await agy.refreshAll(accounts.activeId);
+      void hooks.autoSwitch?.check();
+      void publishTray();
+    } catch (error) {
+      log.debug('accounts', `saved accounts not refreshed: ${(error as Error).message}`);
+    }
+  };
+  setTimeout(() => void refreshSaved(), 90_000).unref();
+  const savedTimer = setInterval(() => void refreshSaved(), 5 * 60_000);
+  savedTimer.unref();
 
   // The local search index catches up in the background while it is turned on.
   const refreshIndex = async () => {
@@ -242,6 +341,7 @@ async function main(): Promise<void> {
     updates.stop();
     customDict.stop();
     clearInterval(quotaTimer);
+    clearInterval(savedTimer);
     clearInterval(indexTimer);
     meter.stop();
     void compat.flush().catch(() => {});
@@ -255,7 +355,16 @@ async function main(): Promise<void> {
   process.on('SIGTERM', () => shutdown('SIGTERM'));
 }
 
-main().catch((error) => {
-  console.error('[zerog] fatal:', error);
-  process.exit(1);
-});
+// The account switch on macOS and Linux runs this file once more, after Antigravity has closed.
+const swapAt = process.argv.indexOf('--zerog-account-swap');
+if (swapAt > 1) {
+  runSwapCli(process.argv.slice(swapAt + 1)).then(
+    (code) => process.exit(code),
+    () => process.exit(1),
+  );
+} else {
+  main().catch((error) => {
+    console.error('[zerog] fatal:', error);
+    process.exit(1);
+  });
+}

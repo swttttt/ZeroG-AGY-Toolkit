@@ -1,0 +1,10 @@
+#!/bin/sh
+# zerog-agy-uninstall: removes ZeroG-AGY-Toolkit from the Antigravity profile of the user who
+# runs it (uninstall.sh from /opt/zerog-agy-toolkit). ZeroG's settings are kept unless
+# --remove-data is given. Run it as yourself, without sudo.
+set -eu
+if [ "$(id -u)" -eq 0 ]; then
+  echo "zerog-agy-uninstall: run this as your own user, without sudo." >&2
+  exit 2
+fi
+exec /bin/sh /opt/zerog-agy-toolkit/uninstall.sh "$@"

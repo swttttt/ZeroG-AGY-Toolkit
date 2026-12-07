@@ -4,6 +4,7 @@ import { PrefsProvider, usePrefs } from './lib/prefs';
 import { useRoute } from './lib/router';
 import { ToastProvider, useToast } from './lib/toast';
 import { AccountsPage } from './pages/Accounts';
+import { InstancesPage } from './pages/Instances';
 import { ProjectsPage } from './pages/Projects';
 import { TasksPage } from './pages/Tasks';
 import { ContextPage } from './pages/Context';
@@ -105,6 +106,8 @@ function Shell() {
         return <TasksPage />;
       case 'accounts':
         return <AccountsPage />;
+      case 'instances':
+        return <InstancesPage />;
       case 'workspace':
         return <ProjectsPage route={route} />;
       case 'prompts':

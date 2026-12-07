@@ -2,6 +2,11 @@ import type { Locale } from '../shared/api.js';
 import { it } from './strings/it.js';
 import { tr } from './strings/tr.js';
 import { vi } from './strings/vi.js';
+import { pl } from './strings/pl.js';
+import { cs } from './strings/cs.js';
+import { ar } from './strings/ar.js';
+import { id } from './strings/id.js';
+import { th } from './strings/th.js';
 
 /**
  * Text for the components ZeroG adds to Antigravity's window, in every UI
@@ -220,6 +225,8 @@ const zhCN = {
   notifyTestBody: '窗口不在前台时，额度变化和上下文快满会这样提醒你',
   notifyUpdate: 'ZeroG 有新版本',
   notifyUpdateBody: 'ZeroG v{version} 已发布，在 ZeroG 面板中一键更新',
+  notifyAccountSuggest: '额度偏低，可以换账号',
+  notifyAccountSuggestBody: '{group} 剩 {pct}；{to} 还有额度，点此在 ZeroG 中切换',
   updNow: '立即更新',
   updLater: '稍后',
   updUpdating: '正在更新…',
@@ -496,6 +503,8 @@ const zhTW: Strings = {
   notifyTestBody: '視窗不在前景時，額度變化和上下文快滿會這樣提醒你',
   notifyUpdate: 'ZeroG 有新版本',
   notifyUpdateBody: 'ZeroG v{version} 已發布，在 ZeroG 面板中一鍵更新',
+  notifyAccountSuggest: '額度偏低，可以換帳號',
+  notifyAccountSuggestBody: '{group} 剩 {pct}；{to} 還有額度，點此在 ZeroG 中切換',
   updNow: '立即更新',
   updLater: '稍後',
   updUpdating: '正在更新…',
@@ -769,6 +778,8 @@ const en: Strings = {
   notifyTestBody: 'While this window is in the background, quota changes and a nearly full context show up like this',
   notifyUpdate: 'ZeroG update available',
   notifyUpdateBody: 'ZeroG v{version} is out. Update it in one click from the ZeroG panel.',
+  notifyAccountSuggest: 'Quota low: another account has more',
+  notifyAccountSuggestBody: '{group} is down to {pct}; {to} still has quota. Click to switch in ZeroG.',
   updNow: 'Update now',
   updLater: 'Later',
   updUpdating: 'Updating…',
@@ -1042,6 +1053,8 @@ const ja: Strings = {
   notifyTestBody: 'ウィンドウが背面にあるとき、クォータの変化やコンテキストの上限接近をこのようにお知らせします',
   notifyUpdate: 'ZeroG の新しいバージョン',
   notifyUpdateBody: 'ZeroG v{version} が公開されました。ZeroG パネルからワンクリックで更新できます',
+  notifyAccountSuggest: 'クォータの残りが少なくなっています',
+  notifyAccountSuggestBody: '{group} の残りは {pct}。{to} にはまだ残りがあります。クリックして ZeroG で切り替え',
   updNow: '今すぐ更新',
   updLater: '後で',
   updUpdating: '更新中…',
@@ -1315,6 +1328,8 @@ const ko: Strings = {
   notifyTestBody: '창이 뒤에 있을 때 할당량 변화와 컨텍스트 한도 임박을 이렇게 알려 드립니다',
   notifyUpdate: 'ZeroG 새 버전',
   notifyUpdateBody: 'ZeroG v{version}이 출시되었습니다. ZeroG 패널에서 한 번에 업데이트하세요',
+  notifyAccountSuggest: '할당량이 얼마 남지 않았습니다',
+  notifyAccountSuggestBody: '{group} 남은 양 {pct}. {to}에는 아직 할당량이 있습니다. 클릭하여 ZeroG에서 전환',
   updNow: '지금 업데이트',
   updLater: '나중에',
   updUpdating: '업데이트 중…',
@@ -1588,6 +1603,8 @@ const es: Strings = {
   notifyTestBody: 'Con la ventana en segundo plano, los cambios de cuota y el contexto casi lleno se avisan así',
   notifyUpdate: 'Nueva versión de ZeroG',
   notifyUpdateBody: 'ZeroG v{version} ya está disponible. Actualiza con un clic desde el panel de ZeroG',
+  notifyAccountSuggest: 'Cuota baja: otra cuenta tiene más',
+  notifyAccountSuggestBody: 'A {group} le queda {pct}; {to} aún tiene cuota. Haz clic para cambiar en ZeroG.',
   updNow: 'Actualizar ahora',
   updLater: 'Más tarde',
   updUpdating: 'Actualizando…',
@@ -1861,6 +1878,8 @@ const fr: Strings = {
   notifyTestBody: 'Quand la fenêtre est en arrière-plan, les changements de quota et le contexte presque plein sont signalés ainsi',
   notifyUpdate: 'Nouvelle version de ZeroG',
   notifyUpdateBody: 'ZeroG v{version} est disponible. Mettez à jour en un clic depuis le panneau ZeroG',
+  notifyAccountSuggest: 'Quota bas : un autre compte en a plus',
+  notifyAccountSuggestBody: 'Il reste {pct} pour {group} ; {to} a encore du quota. Cliquez pour changer dans ZeroG.',
   updNow: 'Mettre à jour',
   updLater: 'Plus tard',
   updUpdating: 'Mise à jour…',
@@ -2134,6 +2153,8 @@ const de: Strings = {
   notifyTestBody: 'Ist das Fenster im Hintergrund, werden Kontingentänderungen und ein fast voller Kontext so gemeldet',
   notifyUpdate: 'Neue ZeroG-Version',
   notifyUpdateBody: 'ZeroG v{version} ist verfügbar. Mit einem Klick im ZeroG-Bereich aktualisieren',
+  notifyAccountSuggest: 'Kontingent knapp: ein anderes Konto hat mehr',
+  notifyAccountSuggestBody: '{group} hat noch {pct}; {to} hat noch Kontingent. Klicken, um in ZeroG zu wechseln.',
   updNow: 'Jetzt aktualisieren',
   updLater: 'Später',
   updUpdating: 'Wird aktualisiert…',
@@ -2407,6 +2428,8 @@ const ptBR: Strings = {
   notifyTestBody: 'Com a janela em segundo plano, mudanças de cota e contexto quase cheio aparecem assim',
   notifyUpdate: 'Nova versão do ZeroG',
   notifyUpdateBody: 'O ZeroG v{version} foi lançado. Atualize com um clique no painel do ZeroG',
+  notifyAccountSuggest: 'Cota baixa: outra conta tem mais',
+  notifyAccountSuggestBody: '{group} está com {pct}; {to} ainda tem cota. Clique para trocar no ZeroG.',
   updNow: 'Atualizar agora',
   updLater: 'Mais tarde',
   updUpdating: 'Atualizando…',
@@ -2680,6 +2703,8 @@ const ru: Strings = {
   notifyTestBody: 'Когда окно в фоне, изменения квоты и почти заполненный контекст показываются так',
   notifyUpdate: 'Новая версия ZeroG',
   notifyUpdateBody: 'Вышла ZeroG v{version}. Обновите в один клик в панели ZeroG',
+  notifyAccountSuggest: 'Квота заканчивается',
+  notifyAccountSuggestBody: 'В {group} осталось {pct}; у {to} ещё есть квота. Нажмите, чтобы переключиться в ZeroG.',
   updNow: 'Обновить сейчас',
   updLater: 'Позже',
   updUpdating: 'Обновление…',
@@ -2742,4 +2767,4 @@ const ru: Strings = {
   todayPartial: 'У части моделей, использованных сегодня, нет цены; их вызовы не вошли в стоимость.',
 };
 
-export const ENHANCE_STRINGS: Record<Locale, Strings> = { 'zh-CN': zhCN, 'zh-TW': zhTW, en, ja, ko, es, fr, de, 'pt-BR': ptBR, ru, it, vi, tr };
+export const ENHANCE_STRINGS: Record<Locale, Strings> = { 'zh-CN': zhCN, 'zh-TW': zhTW, en, ja, ko, es, fr, de, 'pt-BR': ptBR, ru, it, vi, tr, pl, cs, ar, id, th };

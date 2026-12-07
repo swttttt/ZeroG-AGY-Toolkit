@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { AccountSwitcher } from '../src/server/account-switch';
-import { AccountVault, parseSwitchLog, SWITCH_SCRIPT, VAULT_LIB, type VaultTargets } from '../src/server/account-vault';
+import { WindowsVault, parseSwitchLog, type AccountVault, SWITCH_SCRIPT, VAULT_LIB, type VaultTargets } from '../src/server/account-vault';
 import { HttpError } from '../src/server/http';
 import { createLogger } from '../src/server/logger';
 import { accountHash } from '../src/server/store/quota-history';
@@ -198,7 +198,7 @@ describe('account switcher', () => {
 describe.runIf(process.platform === 'win32')('saved sign-ins in the Windows Credential Manager', () => {
   const dir = mkdtempSync(join(tmpdir(), 'zg-vault-'));
   const targets: VaultTargets = { active: 'zerog-agy-test:active', prefix: 'zerog-agy-test:acct:', backup: 'zerog-agy-test:backup', scopeFile: join(dir, 'credential-user-scope') };
-  const vault = new AccountVault(targets);
+  const vault = new WindowsVault(targets);
   const fake = (email: string, token: string) => JSON.stringify({ token: { access_token: token, refresh_token: `${token}-r`, expiry: '2026-12-06T12:00:00Z' }, auth_method: 'consumer', id_token_email: email });
   /** Puts a fake sign-in where the test's "Antigravity" keeps it. */
   const signIn = (email: string | null, scope: string | null) =>

@@ -102,8 +102,15 @@ export interface AccountRecord {
   firstSeen: string;
   lastSeen: string;
   plan?: { name?: string; tier?: string; teamsTier?: string };
-  /** Last quota reading while this account was signed in (official values, possibly old). */
-  quota?: { at: string; groups: AccountQuotaSnap[] };
+  /**
+   * Last quota reading: from Antigravity while this account was signed in, or (source "agy") read in the
+   * background through Antigravity's official CLI while another account is signed in. Official values, possibly old.
+   */
+  quota?: { at: string; groups: AccountQuotaSnap[]; source?: 'host' | 'agy' };
+  /** Proxy this account goes through when ZeroG starts Antigravity for it (switch) or reads its quota: http(s):// or socks5(h)://. */
+  proxy?: string;
+  /** Why the last background quota reading failed (a code), and when. */
+  refreshError?: { at: string; code: string };
   /** Days on which ZeroG saw this account signed in (local dates, newest last, at most 120). */
   days: string[];
 }
@@ -127,6 +134,39 @@ export interface AccountsResponse {
   vault: AccountVaultInfo;
   /** The last one-click switch, while it runs and for a while after. */
   switchJob: AccountSwitchJob | null;
+  /** The signed-in account runs low and a saved one has quota left (accountAutoSwitch). */
+  suggestion: AccountSuggestion | null;
+  /** Reading saved accounts' quota through Antigravity's CLI (agy). */
+  agy: AgyInfo;
+}
+
+export interface AccountSuggestion {
+  from: string;
+  to: string;
+  /** The account's note, or its masked address. */
+  toLabel: string;
+  /** Groups of the signed-in account at or under the threshold. */
+  groups: string[];
+  /** Lowest of those, signed-in account. */
+  remaining: number;
+  /** Lowest of those, suggested account (from its last reading). */
+  candidateRemaining: number;
+  at: string;
+}
+
+/** The `zerog` command line and MCP server (installed copy, sidecar mode). */
+export type CliInfo = { installed: false } | { installed: true; dir: string; cli: string; mcp: string; mcpConfig: string };
+
+export interface AgyInfo {
+  /** Where agy is, if found. */
+  found: boolean;
+  version: string | null;
+  /** agy ≥ 1.5.22 (it has `agy usage --json`). */
+  supported: boolean;
+  /** Account being read now. */
+  running: string | null;
+  /** Last background round, if any. */
+  lastRunAt?: string;
 }
 
 export type HealthStatus = 'ok' | 'warn' | 'bad' | 'skip';
@@ -156,6 +196,8 @@ export interface AccountSwitchCheck {
  */
 export interface AccountVaultInfo {
   supported: boolean;
+  /** Where saved sign-ins are kept: Windows Credential Manager, macOS Keychain, Linux Secret Service, or private files. */
+  kind?: 'credential-manager' | 'keychain' | 'secret-service' | 'file';
   /** Account ids with a saved sign-in. */
   saved: string[];
   /** The sign-in from before the last switch is kept (one click back). */
@@ -597,7 +639,9 @@ export type ThemeMode = 'system' | 'dark' | 'light';
 export type MotionMode = 'full' | 'reduced' | 'off';
 export type Density = 'comfortable' | 'compact';
 
-export const LOCALES = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'pt-BR', 'ru', 'it', 'vi', 'tr'] as const;
+export const LOCALES = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'pt-BR', 'ru', 'it', 'vi', 'tr', 'pl', 'cs', 'ar', 'id', 'th'] as const;
+/** Languages written right to left: the panel turns its layout around for them. */
+export const RTL_LOCALES: readonly Locale[] = ['ar'];
 export type Locale = (typeof LOCALES)[number];
 
 export interface PriceRule {
@@ -723,6 +767,30 @@ export interface Settings {
   nativeUi: NativeUi;
   /** In-app updates from the official GitHub releases. */
   updates: UpdateSettings;
+  /** Reading the quota of saved accounts that are not signed in, through Antigravity's official CLI (agy). */
+  accountRefresh: AccountRefreshSettings;
+  /** What happens when the signed-in account runs low and a saved account has more left. */
+  accountAutoSwitch: AccountAutoSwitchSettings;
+  /** The tray (Windows) / menu bar (macOS) / notification area (Linux) icon, which stays after Antigravity closes. */
+  tray: TraySettings;
+}
+
+export interface AccountRefreshSettings {
+  enabled: boolean;
+  /** Minutes between readings of each saved account. */
+  intervalMin: number;
+}
+export const ACCOUNT_REFRESH_INTERVALS = [15, 30, 60, 180, 360] as const;
+
+export interface AccountAutoSwitchSettings {
+  /** off; suggest: a notification with one-click switching; auto: switch by itself while no task runs. */
+  mode: 'off' | 'suggest' | 'auto';
+  /** Remaining fraction of the current account's lowest window at or below which it counts as low. */
+  threshold: number;
+}
+
+export interface TraySettings {
+  enabled: boolean;
 }
 
 export const CURRENCIES = ['USD', 'EUR', 'CNY', 'JPY', 'GBP', 'KRW', 'HKD', 'TWD', 'SGD', 'AUD', 'CAD', 'CHF', 'INR', 'BRL', 'RUB', 'MXN'] as const;
@@ -1918,6 +1986,8 @@ export type SystemNotice =
   | { kind: 'quota-low' | 'quota-recovered'; group: string; window: string; remaining: number }
   | { kind: 'context'; sessionId: string; title: string; utilization: number }
   | { kind: 'update'; version: string }
+  /** The signed-in account runs low and a saved account still has quota (accountAutoSwitch "suggest"). */
+  | { kind: 'account-suggest'; to: string; group: string; remaining: number }
   | { kind: 'test' };
 
 /**
@@ -2121,3 +2191,159 @@ export interface PromptInsertResult {
 }
 
 export type { EffectLevel, EffectPalette };
+
+// ── Antigravity instances ────────────────────────────────────────────────
+// Extra Antigravity windows, each with its own --user-data-dir. Since Antigravity 2.6 every instance
+// shares the one Google sign-in (system credential store): instances separate projects and settings.
+
+/** Environment variables an instance may set: proxies only. */
+export type InstanceEnvKey = 'HTTPS_PROXY' | 'HTTP_PROXY' | 'NO_PROXY' | 'ALL_PROXY';
+export type InstanceEnv = Partial<Record<InstanceEnvKey, string>>;
+
+/** One extra Antigravity, as the panel sees it. The default instance (Antigravity itself) is never listed. */
+export interface InstanceInfo {
+  /** 8 hex digits. */
+  id: string;
+  name: string;
+  /** Its --user-data-dir: settings, extensions state, open projects, window layout. */
+  dataDir: string;
+  /** The data folder is ZeroG's own (inside ~/.zerog/instances): only then can removing the instance move it to the trash. */
+  ownData: boolean;
+  /** Extra Antigravity arguments, each `--flag` or `--flag=value`. */
+  args: string[];
+  /** A folder opened at launch. */
+  workspace?: string;
+  env: InstanceEnv;
+  createdAt: string;
+  lastLaunchedAt?: string;
+  running: boolean;
+  /** Main processes (no `--type=`) started with this data folder. */
+  pids: number[];
+}
+
+export interface InstancesResponse {
+  /** Windows, macOS or Linux. */
+  supported: boolean;
+  /** Antigravity's program (Antigravity.exe, Antigravity.app, the Linux binary) was found, so instances can be started. */
+  antigravityFound: boolean;
+  /** 'unavailable': the process list could not be read, so every instance shows as not running. */
+  processes: 'ok' | 'unavailable';
+  /** ~/.zerog/instances: where the data folders live by default. */
+  root: string;
+  max: number;
+  instances: InstanceInfo[];
+}
+
+export interface InstanceCreateRequest {
+  name: string;
+  /** Absolute; defaults to ~/.zerog/instances/<id>. Must not exist yet, be empty, or already be an Antigravity profile. Fixed once created. */
+  dataDir?: string;
+  args?: string[];
+  workspace?: string | null;
+  env?: InstanceEnv;
+}
+
+/** Fields left out stay as they are; `workspace: null` and `env: {}` clear them. Changes apply at the next launch. */
+export interface InstanceUpdateRequest {
+  id: string;
+  name?: string;
+  args?: string[];
+  workspace?: string | null;
+  env?: InstanceEnv;
+}
+
+export interface InstanceRemoveRequest {
+  id: string;
+  /** Move the data folder to a `.trash-<time>-<id>` folder in ~/.zerog/instances (never deleted outright). */
+  deleteData?: boolean;
+  confirm: true;
+}
+
+export interface InstanceSavedResponse {
+  instance: InstanceInfo;
+}
+
+export interface InstanceRemoveResponse {
+  ok: true;
+  /**
+   * kept: not asked to delete; trashed: moved to `trash`; missing: the folder did not exist (never launched);
+   * outside: a data folder outside ~/.zerog/instances is never moved, it stays where it is.
+   */
+  data: 'kept' | 'trashed' | 'missing' | 'outside';
+  trash?: string;
+}
+
+export interface InstanceLaunchResponse {
+  ok: true;
+  /** It was already running: Antigravity hands the request to that window (it comes forward, the workspace opens there). */
+  alreadyRunning: boolean;
+}
+
+export interface InstanceStopResponse {
+  ok: true;
+  /** Processes whose window was asked to close (Windows) or that got SIGTERM (macOS, Linux); 0 on Windows when no window could be asked. */
+  asked: number;
+  pids: number[];
+}
+
+// ── Sign-in sync to SSH hosts ───────────────────────────────────────────
+// Copies a saved Antigravity sign-in to a remote machine over the user's own ssh (Remote-SSH).
+
+export type SshServerState = 'running' | 'not-running' | 'unknown';
+
+export interface SshHostInfo {
+  alias: string;
+  hostName?: string;
+  user?: string;
+  port?: number;
+}
+
+export interface SshHostsInfo {
+  /** Whether the ssh program was found. */
+  ssh: boolean;
+  hosts: SshHostInfo[];
+}
+
+export interface SshLogItem {
+  at: string;
+  op: 'sync' | 'restore' | 'stop';
+  host: string;
+  account?: string;
+  ok: boolean;
+  code?: string;
+  files?: number;
+  server?: SshServerState;
+  stopped?: number;
+}
+
+export interface SshLogInfo {
+  /** Newest first. */
+  entries: SshLogItem[];
+}
+
+export interface SshSyncReply {
+  ok: true;
+  host: string;
+  account: string;
+  written: string[];
+  backups: string[];
+  cli: 'written' | 'absent' | 'skipped';
+  server: SshServerState;
+  os: string;
+}
+
+export interface SshRestoreReply {
+  ok: true;
+  host: string;
+  restored: string[];
+  server: SshServerState;
+  os: string;
+}
+
+export interface SshStopReply {
+  ok: true;
+  host: string;
+  found: number;
+  stopped: number;
+  os: string;
+}

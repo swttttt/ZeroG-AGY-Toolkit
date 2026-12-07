@@ -1,10 +1,10 @@
-import { FolderOpen, Info, ScrollText, TriangleAlert } from 'lucide-react';
+import { Copy, FolderOpen, Info, ScrollText, Terminal, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { AgentRuleId, AgentRuleState, AgentRulesInfo } from '../../../src/shared/api';
+import type { AgentRuleId, AgentRuleState, AgentRulesInfo, CliInfo } from '../../../src/shared/api';
 import { Field } from '../components/field';
 import { Button, Card, Segmented } from '../components/ui';
 import { useI18n, type I18n } from '../i18n';
-import { postJson } from '../lib/api';
+import { copyText, postJson } from '../lib/api';
 import { usePrefs } from '../lib/prefs';
 import { invalidate, useResource } from '../lib/resource';
 import { useToast } from '../lib/toast';
@@ -128,5 +128,50 @@ export function AgentRulesCard() {
 
 /** The 智能体 section of the settings page. */
 export function AgentSettings() {
-  return <AgentRulesCard />;
+  return (
+    <>
+      <AgentRulesCard />
+      <CliCard />
+    </>
+  );
+}
+
+/** The `zerog` command line and the read-only MCP server: where they are and what to paste into an MCP client. */
+function CliCard() {
+  const { t } = useI18n();
+  const toast = useToast();
+  const cli = useResource<CliInfo>('/api/cli', { maxAgeMs: 60_000 });
+  const copy = (text: string) =>
+    void copyText(text).then(
+      () => toast(t('settings.cliCopied')),
+      () => toast(t('settings.cliCopyFailed'), 'warn'),
+    );
+  const info = cli.data;
+  return (
+    <Card id="cli" title={t('settings.cliTitle')} icon={Terminal} className="mt" footer={<span>{t('settings.cliFoot')}</span>}>
+      <p className="subtle">{t('settings.cliIntro')}</p>
+      {info && !info.installed ? (
+        <p className="callout">{t('settings.cliNotInstalled')}</p>
+      ) : info?.installed ? (
+        <>
+          <Field id="cliPath" label={t('settings.cliCommand')} hint={t('settings.cliCommandHint')}>
+            <div className="cli-row">
+              <code className="cli-path" title={info.cli}>
+                {info.cli}
+              </code>
+              <Button size="sm" variant="ghost" iconOnly icon={Copy} aria-label={t('settings.cliCopy')} title={t('settings.cliCopy')} onClick={() => copy(`"${info.cli}" status`)} />
+            </div>
+          </Field>
+          <Field id="mcpConfig" label={t('settings.mcpConfig')} hint={t('settings.mcpConfigHint')} stack>
+            <div className="cli-snippet">
+              <pre>{info.mcpConfig}</pre>
+              <Button size="sm" icon={Copy} onClick={() => copy(info.mcpConfig)}>
+                {t('settings.cliCopy')}
+              </Button>
+            </div>
+          </Field>
+        </>
+      ) : null}
+    </Card>
+  );
 }

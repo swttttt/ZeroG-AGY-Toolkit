@@ -1,9 +1,11 @@
+import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { chmod, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AccountSwitchJob, HostSnapshot, SessionSummary } from '../shared/api.js';
-import { startDetachedScript } from '../native/launch.js';
-import { ACCOUNT_ID, parseSwitchLog, SWITCH_SCRIPT, type AccountVault, type SwitchLog } from './account-vault.js';
+import { cleanEnv, plistValue, startDetachedScript } from '../native/launch.js';
+import { ACCOUNT_ID, parseSwitchLog, SWITCH_SCRIPT, WindowsVault, type AccountVault, type SwitchLog } from './account-vault.js';
+import { POSIX_SWITCH_SCRIPT, PosixVault, type PosixTargets } from './vault-posix.js';
 import { HttpError } from './http.js';
 import type { Logger } from './logger.js';
 import { accountId } from './store/accounts.js';
@@ -23,10 +25,15 @@ interface StoredJob extends AccountSwitchJob {
   exe: string;
   flag: boolean;
   launch: boolean;
-  active: string;
-  prefix: string;
-  backup: string;
-  scopeFile: string;
+  /** The chosen account's own proxy, applied when Antigravity starts again. */
+  proxy?: string;
+  // Windows: the Credential Manager entries the PowerShell script works on.
+  active?: string;
+  prefix?: string;
+  backup?: string;
+  scopeFile?: string;
+  /** macOS and Linux: where the sign-ins are, for the switch step the script runs. */
+  posix?: { targets: PosixTargets; store: 'keychain' | 'secret-service' | 'file' };
 }
 
 export interface SwitcherDeps {
@@ -41,6 +48,12 @@ export interface SwitcherDeps {
   /** Tests run the script themselves. */
   start?: (jobFile: string, logFile: string) => Promise<void>;
   now?: () => number;
+  /** The proxy an account goes through (Accounts → its card), applied when ZeroG starts Antigravity for it. */
+  proxyFor?: (id: string) => string | undefined;
+  /** macOS and Linux: the runtime and server file that run the switch step once Antigravity has closed. */
+  runtime?: string;
+  serverFile?: string;
+  platform?: NodeJS.Platform;
 }
 
 export interface StartOptions {
@@ -171,10 +184,26 @@ export class AccountSwitcher {
     return this.view(job);
   }
 
+  /** macOS and Linux: the shell script, in its own session so it outlives Antigravity and this sidecar. */
+  private async startPosix(job: StoredJob, platform: NodeJS.Platform): Promise<void> {
+    const script = join(this.deps.stateDir, 'account-switch.sh');
+    await writeFileAtomic(script, POSIX_SWITCH_SCRIPT);
+    await chmod(script, 0o700);
+    const mac = platform === 'darwin';
+    const appId = mac ? await plistValue(job.exe, 'CFBundleIdentifier').catch(() => '') : '';
+    const appExe = mac ? await plistValue(job.exe, 'CFBundleExecutable').catch(() => '') : '';
+    const args = [script, this.logFile, job.id, job.mode, this.deps.runtime ?? process.execPath, this.deps.serverFile!, this.jobFile, mac ? 'app' : 'bin', job.exe, appId, appExe, job.flag ? '1' : '0', job.launch ? '1' : '0', job.proxy ?? ''];
+    if (args.some((a) => /[\r\n]/.test(a))) throw new Error('a path contains a line break');
+    const child = spawn('/bin/sh', args, { detached: true, stdio: 'ignore', env: cleanEnv(process.env) });
+    child.unref();
+  }
+
   /** Starts a switch; Antigravity closes within seconds, so the caller must have asked the user first. */
   async start(opts: StartOptions): Promise<AccountSwitchJob> {
     const { vault } = this.deps;
-    if (!vault.supported) throw new HttpError(501, 'one-click switching needs Windows', 'unsupported');
+    if (!vault.supported) throw new HttpError(501, 'one-click switching is not available on this system', 'unsupported');
+    const platform = this.deps.platform ?? process.platform;
+    if (platform !== 'win32' && !this.deps.start && !this.deps.serverFile) throw new HttpError(501, 'switching needs the installed ZeroG', 'unsupported');
     const open = await this.tick();
     if (open && !FINAL.has(open.state) && this.now() - Date.parse(open.at) < LAUNCH_MS + VERIFY_MS) throw new HttpError(409, 'a switch is already under way', 'busy');
     const snap = await this.deps.host();
@@ -193,7 +222,8 @@ export class AccountSwitcher {
       throw new HttpError(409, `${running.length} task(s) are running`, 'tasks_running');
     }
     const exe = await this.deps.exe();
-    if (!exe) throw new HttpError(404, 'Antigravity.exe was not found', 'no_exe');
+    if (!exe) throw new HttpError(404, 'Antigravity was not found', 'no_exe');
+    const proxy = to ? this.deps.proxyFor?.(to) : undefined;
     const job: StoredJob = {
       v: 1,
       id: randomUUID().slice(0, 8),
@@ -205,12 +235,15 @@ export class AccountSwitcher {
       exe,
       flag: await this.deps.enhanced().catch(() => false),
       launch: true,
-      ...vault.targets,
+      ...(proxy ? { proxy } : {}),
+      // Windows: the Credential Manager targets the script reads; elsewhere the keyring and files.
+      ...(vault instanceof PosixVault ? { posix: { targets: vault.targets, store: vault.kind } } : 'targets' in vault ? (vault as WindowsVault).targets : {}),
     };
     await this.save(job);
     try {
       if (this.deps.start) await this.deps.start(this.jobFile, this.logFile);
-      else await startDetachedScript(this.deps.stateDir, 'account-switch', SWITCH_SCRIPT, { Job: this.jobFile, Log: this.logFile });
+      else if (platform === 'win32') await startDetachedScript(this.deps.stateDir, 'account-switch', SWITCH_SCRIPT, { Job: this.jobFile, Log: this.logFile });
+      else await this.startPosix(job, platform);
     } catch (error) {
       await this.save({ ...job, state: 'failed', reason: 'not-started', finishedAt: new Date(this.now()).toISOString() });
       throw new HttpError(500, (error as Error).message, 'switch_failed');

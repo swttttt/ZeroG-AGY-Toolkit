@@ -25,12 +25,14 @@ import { registerNativeRoutes, type NativeRouteDeps } from '../native/routes.js'
 import type {
   AgentActionsResponse,
   AttentionResponse,
+  CliInfo,
   ContextReport,
   GitStatus,
   ProjectDetail,
   ProjectsResponse,
   WorkspaceResponse,
   AgentsResponse,
+  AccountsResponse,
   BackgroundTaskInfo,
   DiagnosticCheck,
   DiagnosticsResponse,
@@ -54,6 +56,15 @@ import { registerAccountRoutes } from './account-routes.js';
 import { registerAgentRuleRoutes, type AgentRules } from './agent-rules.js';
 import { AccountSwitcher } from './account-switch.js';
 import type { AccountVault } from './account-vault.js';
+import type { AgyQuota } from './agy-quota.js';
+import { AutoSwitch } from './auto-switch.js';
+import type { ShimResult } from './cli-shims.js';
+import { registerSshRoutes } from './ssh-routes.js';
+import { registerInstanceRoutes } from './instance-routes.js';
+import type { InstanceManager } from './instances.js';
+import type { SshSyncService } from './ssh-sync.js';
+import { mkdtemp, readFile as readFileAsync, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { findAntigravityExe } from '../native/launch.js';
 import { registerPromptRoutes } from './prompt-routes.js';
 import type { PromptStore } from './store/prompts.js';
@@ -70,6 +81,13 @@ import { ProcessMeter } from './perf.js';
 import { rpcHealth } from '../host/ls-client.js';
 import { hostVersionOf } from '../shared/host-anchors.js';
 import { homedir } from 'node:os';
+
+/** Filled in by createRoutes for the server's own timers. */
+export interface RouteHooks {
+  autoSwitch?: AutoSwitch;
+  /** GET /api/accounts' body, for the tray. */
+  accountsBody?: () => Promise<AccountsResponse>;
+}
 
 export interface RouteDeps {
   version: string;
@@ -93,6 +111,18 @@ export interface RouteDeps {
   accounts?: AccountBook;
   /** Saved sign-ins for one-click switching (Windows; needs `native` for the restart). */
   vault?: AccountVault;
+  /** This server's own file: the account switch on macOS and Linux runs it again for its switch step. */
+  serverFile?: string;
+  /** Saved accounts' quota through Antigravity's CLI (agy). */
+  agy?: AgyQuota;
+  /** Filled in here for the server's timers: the low-quota check made with the switcher, and the accounts body the tray shows. */
+  hooks?: RouteHooks;
+  /** Copying a saved sign-in to an SSH host (needs `vault` and `accounts`). */
+  ssh?: SshSyncService;
+  /** The `zerog` command line and MCP launchers, once written (installed copy only). */
+  cli?: () => ShimResult | null;
+  /** Extra Antigravity instances (own --user-data-dir); without it the routes are not registered. */
+  instances?: InstanceManager;
   /** Starts the system notifier (needs `native`). The server does; tests leave it off. */
   systemNotify?: boolean;
   /** Per-Antigravity-version record of the window parts the components found. */
@@ -721,6 +751,13 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
     return json(action);
   });
 
+  // Where the `zerog` command line and MCP server are, for the settings page to show and copy.
+  routes.set('GET /api/cli', async () => {
+    const r = deps.cli?.() ?? null;
+    const body: CliInfo = r ? { installed: true, dir: r.dir, cli: r.cli, mcp: r.mcp, mcpConfig: JSON.stringify(r.mcpConfig, null, 2) } : { installed: false };
+    return json(body);
+  });
+
   routes.set('GET /api/agents/actions', async () => {
     const data: AgentActionsResponse = { actions: await actions.list(50) };
     return json(data);
@@ -739,11 +776,51 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
           exe: () => findAntigravityExe(native.env),
           enhanced: async () => (await native.bridge.status()).endpoint.state === 'ok',
           log,
+          proxyFor: (id) => deps.accounts?.list().find((a) => a.id === id)?.proxy,
+          ...(deps.serverFile ? { serverFile: deps.serverFile } : {}),
         })
       : undefined;
     // A switch survives the restart it causes: pick it up again.
     switcher?.watch();
-    registerAccountRoutes(routes, { adapter, accounts: deps.accounts, host, sessions: loadSessions, settings: () => settings.get(), ...(vault ? { vault } : {}), ...(switcher ? { switcher } : {}) });
+    const book = deps.accounts;
+    const auto =
+      vault && native && switcher
+        ? new AutoSwitch({
+            accounts: book,
+            settings: () => settings.get(),
+            saved: async () => (await vault.list()).saved,
+            running: async () => (await loadSessions()).filter((s) => s.running).length,
+            start: (to) => switcher.start({ mode: 'switch', to }),
+            notify: (notice) => native.bridge.notify([notice]),
+            log,
+          })
+        : undefined;
+    if (deps.hooks && auto) deps.hooks.autoSwitch = auto;
+    if (deps.ssh && vault) {
+      // Antigravity's token file for one account, read from the vault through a private temporary folder.
+      const payloadFor = async (id: string): Promise<string | null> => {
+        const dir = await mkdtemp(join(tmpdir(), 'zerog-ssh-'));
+        try {
+          const file = join(dir, 'token');
+          return (await vault.exportTo(id, file)) ? (await readFileAsync(file, 'utf8')).trim() : null;
+        } finally {
+          await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
+        }
+      };
+      registerSshRoutes(routes, { sync: deps.ssh, payloadFor, currentAccountId: () => book.activeId });
+    }
+    const accountRoutes = registerAccountRoutes(routes, {
+      adapter,
+      accounts: book,
+      host,
+      sessions: loadSessions,
+      settings: () => settings.get(),
+      ...(vault ? { vault } : {}),
+      ...(switcher ? { switcher } : {}),
+      ...(vault && deps.agy ? { agy: deps.agy } : {}),
+      ...(auto ? { auto } : {}),
+    });
+    if (deps.hooks) deps.hooks.accountsBody = accountRoutes.body;
   }
   if (deps.prompts) {
     const native = deps.native;
@@ -756,6 +833,7 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
       branchOf: async (path) => (isAbsolutePath(path) && (await isDirectory(path)) ? (await gitFor(path)).branch : undefined),
     });
   }
+  if (deps.instances) registerInstanceRoutes(routes, { manager: deps.instances });
   if (deps.agentRules) registerAgentRuleRoutes(routes, { rules: deps.agentRules, settings: () => settings.get() });
   if (deps.explorer) registerExplorerRoutes(routes, { ...deps.explorer, version: deps.version, paths: deps.paths, adapter, telemetry, settings, actions, log, sessions: loadSessions });
   // The components ZeroG adds to Antigravity's window use the same data and checks as these routes.

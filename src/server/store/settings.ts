@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { EFFECT_SPEED_MAX, EFFECT_SPEED_MIN } from '../../shared/comet.js';
 import { z } from 'zod';
 import {
+  ACCOUNT_REFRESH_INTERVALS,
   CURRENCIES,
   DASHBOARD_CARDS,
   DEFAULT_NATIVE_SHORTCUTS,
@@ -115,6 +116,9 @@ const Fields = {
   systemNotify: z.object({ quota: z.boolean(), context: z.boolean() }),
   sessionIndex: z.boolean(),
   nativeUi: NativeUiShape,
+  accountRefresh: z.object({ enabled: z.boolean(), intervalMin: z.number().int().refine((n) => (ACCOUNT_REFRESH_INTERVALS as readonly number[]).includes(n), 'not an offered interval') }),
+  accountAutoSwitch: z.object({ mode: z.enum(['off', 'suggest', 'auto']), threshold: z.number().min(0).max(0.5) }),
+  tray: z.object({ enabled: z.boolean() }),
   updates: z.object({
     autoCheck: z.boolean(),
     channel: z.enum(['stable', 'beta']),
@@ -164,6 +168,11 @@ export const SettingsSchema = z.object({
   nativeUi: Fields.nativeUi.default(DEFAULT_NATIVE_UI),
   // Checks GitHub every hour on the stable channel; installing always waits for the user.
   updates: Fields.updates.default(DEFAULT_UPDATE_SETTINGS),
+  // Reading other accounts' quota runs Antigravity's CLI with their sign-in: only when the user turns it on.
+  accountRefresh: Fields.accountRefresh.default({ enabled: false, intervalMin: 60 }),
+  // A notification when the signed-in account runs low and a saved one has more; switching by itself only when asked.
+  accountAutoSwitch: Fields.accountAutoSwitch.default({ mode: 'suggest', threshold: 0.1 }),
+  tray: Fields.tray.default({ enabled: false }),
 });
 
 /**

@@ -12,6 +12,7 @@ import { isHostDown, useResource } from '../lib/resource';
 import { navigate, useRoute } from '../lib/router';
 import { PageHeader } from '../shell/PageHeader';
 import { KnownCard, MetaEditor } from './accounts-known';
+import { AutomationCard, SshCard, SuggestionBanner } from './accounts-auto';
 import { SaveSignInDialog, SwitchBanner, SwitchDialog, type SwitchStart } from './AccountSwitch';
 
 const FEATURES: Array<keyof AccountFeatures> = ['webSearch', 'browser', 'background', 'mcp', 'autoRunCommands', 'knowledgeBase'];
@@ -208,7 +209,7 @@ function EventsCard({ data }: { data: AccountsResponse }) {
 }
 
 /**
- * Without the Windows Credential Manager, switching happens in Antigravity's own
+ * Without a place to keep saved sign-ins, switching happens in Antigravity's own
  * sign-in; ZeroG says what it would interrupt, walks through the steps and
  * notices when the other account is in.
  */
@@ -292,13 +293,16 @@ export function AccountsPage() {
       ) : data ? (
         <div className="grid-12">
           <SwitchBanner data={data} onSwitch={setSwitching} />
+          <SuggestionBanner data={data} onSwitch={setSwitching} />
           <CurrentCard data={data} onSwitch={() => setSwitching(null)} />
           <HealthCard />
           <KnownCard data={data} onSwitch={setSwitching} />
+          <AutomationCard data={data} />
+          <SshCard data={data} />
           <EventsCard data={data} />
           <div className="callout span-12">
             <ShieldCheck />
-            <p>{t(data.vault.supported ? 'accounts.privacy' : 'accounts.privacyNoVault')}</p>
+            <p>{data.vault.supported ? t('accounts.privacy', { where: t(`accounts.vault_${(data.vault.kind ?? 'credential-manager').replace('-', '_')}` as MessageKey) }) : t('accounts.privacyNoVault')}</p>
           </div>
           {data.vault.supported ? (
             <SwitchDialog open={switching !== undefined} data={data} initial={switching} onClose={() => setSwitching(undefined)} />

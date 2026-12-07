@@ -1,0 +1,191 @@
+import { mkdtempSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { AgyError, AgyQuota, agyEnv, agyIdentity, classifyAgy, findAgy, parseAgyUsage, parseAgyVersion, versionOk, type AgyRunner } from '../src/server/agy-quota';
+import type { AccountVault } from '../src/server/account-vault';
+import { createLogger } from '../src/server/logger';
+import { AccountBook } from '../src/server/store/accounts';
+import { accountHash } from '../src/server/store/quota-history';
+import type { Account, QuotaGroup } from '../src/shared/api';
+
+const quiet = createLogger('error', 50, { ...console, log: () => {}, error: () => {}, warn: () => {}, info: () => {}, debug: () => {} });
+const ALICE: Account = { name: 'Alice', email: 'alice@example.com' };
+const BOB: Account = { name: 'Bob', email: 'bob@example.com' };
+const A = accountHash(ALICE.email)!;
+const B = accountHash(BOB.email)!;
+
+const usage = (fraction: number) =>
+  JSON.stringify({
+    status: 'SUCCESS',
+    command: {
+      name: 'usage',
+      data: {
+        groups: [
+          {
+            name: 'Gemini Pro',
+            description: 'Gemini 3 Pro',
+            buckets: [
+              { id: 'g5', name: '5h', window: '5h', remaining_fraction: fraction, reset_time: '2026-12-07T12:00:00Z' },
+              { id: 'gw', name: 'weekly', window: 'weekly', remaining_fraction: 0.8 },
+              { id: 'off', window: '5h', remaining_fraction: 0.1, disabled: true },
+            ],
+          },
+          { name: 'Empty', buckets: [] },
+        ],
+      },
+    },
+  });
+
+const logFor = (email: string, file = true) =>
+  [
+    'I1207 10:00:00.000 composite_token_storage.go:42] ' + (file ? 'Using file-based token storage' : 'Using keyring token storage'),
+    `I1207 10:00:01.000 server_oauth.go:211] applyAuthResult: email=${email} tier=pro`,
+  ].join('\n');
+
+describe('agy output', () => {
+  it('turns `agy usage --json` into quota groups and skips disabled or empty buckets', () => {
+    const groups = parseAgyUsage(usage(0.42));
+    expect(groups).toEqual([
+      {
+        name: 'Gemini Pro',
+        description: 'Gemini 3 Pro',
+        buckets: [
+          { id: 'g5', label: '5h', window: '5h', remainingFraction: 0.42, resetTime: '2026-12-07T12:00:00Z' },
+          { id: 'gw', label: 'weekly', window: 'weekly', remainingFraction: 0.8 },
+        ],
+      },
+    ]);
+    for (const bad of ['not json', JSON.stringify({ status: 'ERROR' }), JSON.stringify({ status: 'SUCCESS', command: { name: 'credits', data: {} } }), JSON.stringify({ status: 'SUCCESS', command: { name: 'usage', data: { groups: [] } } })]) {
+      expect(() => parseAgyUsage(bad)).toThrow(AgyError);
+    }
+  });
+
+  it('names the failure from agy’s error text', () => {
+    expect(classifyAgy(JSON.stringify({ status: 'ERROR', error: 'oauth2: "invalid_grant" "Token has been expired or revoked."' }), '')).toBe('invalid-grant');
+    expect(classifyAgy('', 'Error: your current account is not eligible for antigravity, because it is not currently available in your location')).toBe('region');
+    expect(classifyAgy('', 'You are not logged into Antigravity')).toBe('auth-required');
+    expect(classifyAgy('', 'SUBSCRIPTION_REQUIRED')).toBe('subscription-required');
+    expect(classifyAgy('', 'please verify your account')).toBe('verification-required');
+    expect(classifyAgy('', 'boom')).toBe('failed');
+  });
+
+  it('reads who agy signed in as, and whether it used the profile file', () => {
+    expect(agyIdentity(logFor('alice@example.com'))).toEqual({ email: 'alice@example.com', fileStorage: true });
+    expect(agyIdentity(logFor('alice@example.com', false))).toEqual({ email: 'alice@example.com', fileStorage: false });
+    expect(agyIdentity('nothing here')).toBeNull();
+  });
+
+  it('checks the version and finds the program', () => {
+    expect(parseAgyVersion('agy version 1.5.30 (abc)')).toEqual([1, 5, 30]);
+    expect(versionOk([1, 5, 22])).toBe(true);
+    expect(versionOk([1, 6, 0])).toBe(true);
+    expect(versionOk([1, 5, 21])).toBe(false);
+    expect(versionOk([0, 9, 99])).toBe(false);
+    const win = findAgy({ LOCALAPPDATA: 'C:\\L', PATH: '' }, 'win32', 'C:\\Users\\x', (p) => p === join('C:\\L', 'agy', 'bin', 'agy.exe'));
+    expect(win).toBe(join('C:\\L', 'agy', 'bin', 'agy.exe'));
+    expect(findAgy({ PATH: '/usr/bin:/opt/agy' }, 'linux', '/home/x', (p) => p === join('/opt/agy', 'agy'))).toBe(join('/opt/agy', 'agy'));
+    expect(findAgy({ PATH: '' }, 'darwin', '/Users/x', () => false)).toBeNull();
+  });
+
+  it('gives agy a private home, no keys of the user’s own and the account’s proxy', () => {
+    const env = agyEnv({ PATH: '/bin', GEMINI_API_KEY: 'k', GOOGLE_APPLICATION_CREDENTIALS: '/c.json', ANTIGRAVITY_SIDECAR_UI_TOKEN: 't', ZEROG_PORT: '1', HTTPS_PROXY: 'http://old' }, '/tmp/h', 'socks5://127.0.0.1:1080');
+    expect(env.PATH).toBe('/bin');
+    expect(env.GEMINI_API_KEY).toBeUndefined();
+    expect(env.GOOGLE_APPLICATION_CREDENTIALS).toBeUndefined();
+    expect(env.ANTIGRAVITY_SIDECAR_UI_TOKEN).toBeUndefined();
+    expect(env.ZEROG_PORT).toBeUndefined();
+    expect(env).toMatchObject({ HOME: '/tmp/h', USERPROFILE: '/tmp/h', GEMINI_HOME: join('/tmp/h', '.gemini'), AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1', AGY_CLI_NONINTERACTIVE_HEADLESS: '1', AGY_CLI_DISABLE_AUTO_UPDATE: 'true', HTTPS_PROXY: 'socks5://127.0.0.1:1080', ALL_PROXY: 'socks5://127.0.0.1:1080' });
+  });
+});
+
+describe('reading a saved account through agy', () => {
+  async function setup(opts: { email?: string; file?: boolean; exit?: number; stdout?: string; stderr?: string; saved?: boolean; version?: string } = {}) {
+    const dir = mkdtempSync(join(tmpdir(), 'zerog-agy-'));
+    const accounts = new AccountBook(dir);
+    await accounts.load();
+    const q: QuotaGroup[] = [{ name: 'Gemini Pro', buckets: [{ id: 'g5', label: '5h', window: '5h', remainingFraction: 0.9 }] }];
+    accounts.observe({ connected: true, account: ALICE, auth: null, quota: q });
+    accounts.observe({ connected: true, account: BOB, auth: null, quota: q });
+    accounts.update(A, { proxy: 'http://127.0.0.1:7890' });
+    const exported: string[] = [];
+    const imported: string[] = [];
+    const vault = {
+      supported: true,
+      kind: 'file',
+      exportTo: async (id: string, file: string) => {
+        exported.push(id);
+        if (opts.saved === false) return false;
+        mkdirSync(join(file, '..'), { recursive: true });
+        writeFileSync(file, '{"token":{"refresh_token":"r"}}');
+        return true;
+      },
+      importRenewed: async (id: string) => {
+        imported.push(id);
+        return true;
+      },
+      list: async () => ({ saved: [A, B], backup: false }),
+    } as unknown as AccountVault;
+    const calls: { args: string[]; env: NodeJS.ProcessEnv; home: string }[] = [];
+    const run: AgyRunner = async (_bin, args, o) => {
+      calls.push({ args, env: o.env, home: o.cwd });
+      if (args[0] === '--version') return { code: 0, stdout: opts.version ?? 'agy 1.5.30', stderr: '', timedOut: false };
+      // agy writes its log into the profile it was given.
+      const profile = join(o.env.GEMINI_HOME!, 'antigravity-cli');
+      mkdirSync(profile, { recursive: true });
+      writeFileSync(join(profile, 'cli.log'), logFor(opts.email ?? ALICE.email!, opts.file ?? true));
+      return { code: opts.exit ?? 0, stdout: opts.stdout ?? usage(0.42), stderr: opts.stderr ?? '', timedOut: false };
+    };
+    const agy = new AgyQuota({ vault, accounts, log: quiet, run, find: () => '/fake/agy', tmpRoot: dir });
+    return { agy, accounts, exported, imported, calls };
+  }
+
+  it('records the reading, keeps renewed tokens, uses the proxy and removes the private home', async () => {
+    const { agy, accounts, imported, calls } = await setup();
+    const r = await agy.refresh(A);
+    expect(r.ok).toBe(true);
+    const rec = accounts.list().find((a) => a.id === A)!;
+    expect(rec.quota).toMatchObject({ source: 'agy', groups: [{ name: 'Gemini Pro', remaining: 0.42 }] });
+    expect(rec.refreshError).toBeUndefined();
+    expect(imported).toEqual([A]);
+    const usageCall = calls.find((c) => c.args[0] === 'usage')!;
+    expect(usageCall.args).toEqual(['usage', '--json']);
+    expect(usageCall.env.HTTPS_PROXY).toBe('http://127.0.0.1:7890');
+    expect(existsSync(usageCall.home)).toBe(false);
+  });
+
+  it('drops a reading of another account', async () => {
+    const { agy, accounts, imported } = await setup({ email: BOB.email });
+    expect(await agy.refresh(A)).toEqual({ ok: false, code: 'identity-mismatch' });
+    expect(accounts.list().find((a) => a.id === A)!.refreshError?.code).toBe('identity-mismatch');
+    expect(imported).toEqual([]);
+  });
+
+  it('drops a reading made from the system keyring instead of the profile', async () => {
+    const { agy } = await setup({ file: false });
+    expect(await agy.refresh(A)).toEqual({ ok: false, code: 'identity-mismatch' });
+  });
+
+  it('records why it failed', async () => {
+    const { agy, accounts } = await setup({ exit: 1, stdout: JSON.stringify({ status: 'ERROR', error: 'invalid_grant' }) });
+    expect(await agy.refresh(A)).toEqual({ ok: false, code: 'invalid-grant' });
+    expect(accounts.list().find((a) => a.id === A)!.refreshError?.code).toBe('invalid-grant');
+  });
+
+  it('refuses an old agy and accounts without a saved sign-in', async () => {
+    const old = await setup({ version: 'agy 1.5.10' });
+    expect(await old.agy.refresh(A)).toEqual({ ok: false, code: 'cli-outdated' });
+    // Missing or outdated tools are not the account's fault: nothing is recorded on it.
+    expect(old.accounts.list().find((a) => a.id === A)!.refreshError).toBeUndefined();
+    const unsaved = await setup({ saved: false });
+    expect(await unsaved.agy.refresh(A)).toEqual({ ok: false, code: 'not-saved' });
+  });
+
+  it('reads every saved account but the signed-in one', async () => {
+    const { agy, exported } = await setup();
+    // Bob is signed in (observed last): only Alice is read.
+    expect(await agy.refreshAll(B)).toBe(1);
+    expect(exported).toEqual([A]);
+    expect(agy.lastRunAt).not.toBeNull();
+  });
+});

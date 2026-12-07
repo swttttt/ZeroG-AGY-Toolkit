@@ -88,6 +88,11 @@ const LCID: Record<number, string> = {
   0x0410: 'it',
   0x042a: 'vi',
   0x041f: 'tr',
+  0x0415: 'pl',
+  0x0405: 'cs',
+  0x0401: 'ar',
+  0x0421: 'id',
+  0x041e: 'th',
 };
 
 interface Names {

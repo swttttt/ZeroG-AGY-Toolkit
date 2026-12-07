@@ -212,6 +212,8 @@ export const tr: Strings = {
   notifyTestBody: 'Bu pencere arka plandayken kota değişiklikleri ve neredeyse dolu bağlam böyle görünür',
   notifyUpdate: 'Yeni ZeroG sürümü',
   notifyUpdateBody: 'ZeroG v{version} yayımlandı. ZeroG panelinden tek tıkla güncelleyin',
+  notifyAccountSuggest: 'Kota azaldı: başka bir hesapta daha fazla var',
+  notifyAccountSuggestBody: '{group} için {pct} kaldı; {to} hesabında hâlâ kota var. ZeroG’de geçmek için tıklayın.',
   updNow: 'Şimdi güncelle',
   updLater: 'Daha sonra',
   updUpdating: 'Güncelleniyor…',

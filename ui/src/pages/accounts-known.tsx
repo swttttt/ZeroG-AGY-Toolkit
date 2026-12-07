@@ -1,4 +1,4 @@
-import { ArrowLeftRight, KeyRound, LayoutGrid, List, Pencil, Search, Trash2, Users, X } from 'lucide-react';
+import { ArrowLeftRight, Globe, KeyRound, LayoutGrid, List, Pencil, Search, Trash2, Users, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { AccountQuotaSnap, AccountRecord, AccountsResponse } from '../../../src/shared/api';
 import { ConfirmDialog } from '../components/dialog';
@@ -11,6 +11,7 @@ import { useFmt, useNow } from '../lib/hooks';
 import { invalidate } from '../lib/resource';
 import { useToast } from '../lib/toast';
 import { AccountAvatar, UnsaveSignInDialog, type SwitchStart } from './AccountSwitch';
+import { RefreshQuotaButton, refreshErrorText } from './accounts-auto';
 import { fold } from './settings-index';
 
 const ALL = '__all__';
@@ -29,16 +30,17 @@ export function MetaEditor({ rec, groups, onDone }: { rec: AccountRecord; groups
   const toast = useToast();
   const [note, setNote] = useState(rec.note ?? '');
   const [group, setGroup] = useState(rec.group ?? '');
+  const [proxy, setProxy] = useState(rec.proxy ?? '');
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
     try {
-      await postJson('/api/accounts/meta', { id: rec.id, note: note.trim() ? note : null, group: group.trim() ? group : null });
+      await postJson('/api/accounts/meta', { id: rec.id, note: note.trim() ? note : null, group: group.trim() ? group : null, proxy: proxy.trim() ? proxy.trim() : null });
       invalidate('/api/accounts');
       toast(t('common.saved'));
       onDone();
     } catch (e) {
-      toast((e as Error).message, 'bad');
+      toast(e instanceof ApiError && e.code === 'bad_proxy' ? t('accounts.proxyBad') : (e as Error).message, 'bad');
     } finally {
       setBusy(false);
     }
@@ -63,6 +65,10 @@ export function MetaEditor({ rec, groups, onDone }: { rec: AccountRecord; groups
             <option key={g} value={g} />
           ))}
         </datalist>
+      </label>
+      <label title={t('accounts.proxyHint')}>
+        <span>{t('accounts.proxy')}</span>
+        <input className="input input--sm" value={proxy} maxLength={300} onChange={(e) => setProxy(e.target.value)} placeholder="socks5://127.0.0.1:1080" spellCheck={false} autoCapitalize="off" />
       </label>
       <div className="acct-meta__actions">
         <Button size="sm" variant="ghost" type="button" onClick={onDone}>
@@ -103,7 +109,7 @@ function QuotaBlock({ rec, live, only, now, compact }: { rec: AccountRecord; liv
   const { t } = useI18n();
   const fmt = useFmt();
   const groups = (rec.quota?.groups ?? []).filter((g) => only === ALL || g.name === only);
-  if (!rec.quota || !groups.length) return <span className="subtle">—</span>;
+  if (!rec.quota || !groups.length) return !live && rec.refreshError ? <span className="acct-q__err">{refreshErrorText(rec.refreshError.code, t)}</span> : <span className="subtle">—</span>;
   const windows = (g: AccountQuotaSnap) => (g.windows ? [...g.windows].sort((a, b) => windowRank(a.window) - windowRank(b.window)) : [{ window: '', remaining: g.remaining, ...(g.resetAt ? { resetAt: g.resetAt } : {}) }]);
   return (
     <div className={`acct-qb ${compact ? 'acct-qb--compact' : ''}`}>
@@ -117,7 +123,12 @@ function QuotaBlock({ rec, live, only, now, compact }: { rec: AccountRecord; liv
           </div>
         </div>
       ))}
-      <span className="subtle acct-q__at">{live ? t('accounts.quotaLive') : t('accounts.quotaAsOf', { time: fmt.relative(rec.quota.at, now) })}</span>
+      <span className="subtle acct-q__at">{live ? t('accounts.quotaLive') : rec.quota.source === 'agy' ? t('accounts.quotaViaAgy', { time: fmt.relative(rec.quota.at, now) }) : t('accounts.quotaAsOf', { time: fmt.relative(rec.quota.at, now) })}</span>
+      {!live && rec.refreshError && rec.refreshError.at >= rec.quota.at && (
+        <span className="acct-q__err" title={fmt.dateTime(rec.refreshError.at)}>
+          {t('accounts.refreshFailedAt', { time: fmt.relative(rec.refreshError.at, now), reason: refreshErrorText(rec.refreshError.code, t) })}
+        </span>
+      )}
     </div>
   );
 }
@@ -201,6 +212,7 @@ export function KnownCard({ data, onSwitch }: { data: AccountsResponse; onSwitch
           {t('accounts.switchTo')}
         </Button>
       )}
+      <RefreshQuotaButton rec={r} data={data} />
       <Button size="sm" variant="ghost" iconOnly icon={Pencil} aria-label={t('accounts.editMeta')} title={t('accounts.editMeta')} onClick={() => setEditing(editing === r.id ? null : r.id)} />
       {saved.has(r.id) && <Button size="sm" variant="ghost" iconOnly icon={KeyRound} aria-label={t('accounts.unsave')} title={t('accounts.unsave')} onClick={() => setUnsave(r)} />}
       {r.id !== cur && <Button size="sm" variant="ghost" iconOnly icon={Trash2} aria-label={t('accounts.forget')} title={t('accounts.forget')} onClick={() => setForget(r)} />}
@@ -213,6 +225,11 @@ export function KnownCard({ data, onSwitch }: { data: AccountsResponse; onSwitch
       {saved.has(r.id) && (
         <span className="acct-key" title={t('accounts.oneClickOnHint')} aria-label={t('accounts.oneClickOn')}>
           <KeyRound aria-hidden />
+        </span>
+      )}
+      {r.proxy && (
+        <span className="acct-key" title={t('accounts.proxyOn', { proxy: r.proxy })} aria-label={t('accounts.proxyOn', { proxy: r.proxy })}>
+          <Globe aria-hidden />
         </span>
       )}
       {r.group && <Badge>{r.group}</Badge>}

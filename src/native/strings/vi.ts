@@ -212,6 +212,8 @@ export const vi: Strings = {
   notifyTestBody: 'Khi cửa sổ này chạy nền, thay đổi hạn mức và ngữ cảnh gần đầy sẽ hiển thị như thế này',
   notifyUpdate: 'Có phiên bản ZeroG mới',
   notifyUpdateBody: 'ZeroG v{version} đã phát hành. Cập nhật bằng một cú nhấp trong bảng ZeroG',
+  notifyAccountSuggest: 'Hạn mức sắp hết',
+  notifyAccountSuggestBody: '{group} còn {pct}; {to} vẫn còn hạn mức. Nhấp để chuyển trong ZeroG.',
   updNow: 'Cập nhật ngay',
   updLater: 'Để sau',
   updUpdating: 'Đang cập nhật…',

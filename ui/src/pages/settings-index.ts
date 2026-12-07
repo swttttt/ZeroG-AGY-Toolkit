@@ -43,6 +43,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   e('appearance', 'settings.appearance', 'density', 'settings.density'),
   e('appearance', 'settings.notifications', 'taskNotify', 'settings.taskNotify', 'settings.taskNotifyHint'),
   e('appearance', 'settings.notifications', 'systemNotify', 'settings.systemNotify', 'settings.systemNotifyHint'),
+  e('appearance', 'settings.notifications', 'tray', 'settings.tray', 'settings.trayHint'),
 
   e('native', 'native.translateTitle', 'nativeTranslate', 'native.translate', 'native.translateHint'),
   e('native', 'native.dictTitle', 'nativeCollectMisses', 'native.dictCollect', 'native.dictCollectHint'),
@@ -69,6 +70,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
 
   e('agent', 'settings.rulesTitle', 'agentRuleProgress', 'settings.rule_progressUpdates', 'settings.rule_progressUpdatesHint'),
   e('agent', 'settings.rulesTitle', 'agentRuleEfficientIO', 'settings.rule_efficientIO', 'settings.rule_efficientIOHint'),
+  e('agent', 'settings.cliTitle', 'cli', 'settings.cliTitle', 'settings.cliIntro', []),
 
   e('pricing', 'settings.currency', 'currency', 'settings.currencyShow', undefined),
   e('pricing', 'settings.currency', 'fxRates', 'settings.keyFxRates', undefined),
@@ -106,6 +108,8 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   // Kept where they are used.
   { id: 'quotaAlerts', section: 'appearance', label: 'quota.alerts', hint: 'quota.alertsHint', keys: ['quotaAlerts'], page: 'quota' },
   { id: 'dashboard', section: 'appearance', label: 'settings.keyDashboard', keys: ['dashboard'], page: 'dashboard' },
+  { id: 'accountRefresh', section: 'privacy', label: 'accounts.bgRefresh', hint: 'accounts.bgRefreshHint', keys: ['accountRefresh'], page: 'accounts' },
+  { id: 'accountAutoSwitch', section: 'appearance', label: 'accounts.autoMode', hint: 'accounts.autoModeHint', keys: ['accountAutoSwitch'], page: 'accounts' },
 ];
 
 /** The entry that names a setting changed by an import or a reset. */

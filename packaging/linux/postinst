@@ -1,0 +1,11 @@
+#!/bin/sh
+# zerog-agy-toolkit postinst. The package only puts the release files in /opt/zerog-agy-toolkit:
+# it never installs into anyone's home folder. Each user adds ZeroG to their own Antigravity
+# profile by running zerog-agy-install.
+set -e
+if [ "${1:-}" = "configure" ]; then
+  echo "ZeroG-AGY-Toolkit files are in /opt/zerog-agy-toolkit."
+  echo "To add ZeroG to Antigravity, run as your own user (without sudo):  zerog-agy-install"
+  echo "To take it out of your profile again (before removing this package):  zerog-agy-uninstall"
+fi
+exit 0

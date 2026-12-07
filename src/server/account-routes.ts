@@ -1,6 +1,8 @@
 import type { HostAdapter } from '../host/adapter.js';
-import type { AccountHealth, AccountHealthCheck, AccountsResponse, AccountSwitchCheck, AccountVaultInfo, AuthStatus, HostSnapshot, SessionSummary, Settings } from '../shared/api.js';
+import type { AccountHealth, AccountHealthCheck, AccountsResponse, AccountSwitchCheck, AccountVaultInfo, AgyInfo, AuthStatus, HostSnapshot, SessionSummary, Settings } from '../shared/api.js';
+import type { AgyQuota } from './agy-quota.js';
 import type { AccountSwitcher } from './account-switch.js';
+import type { AutoSwitch } from './auto-switch.js';
 import type { AccountVault } from './account-vault.js';
 import { HttpError, type Handler, type Reply } from './http.js';
 import { accountId, type AccountBook } from './store/accounts.js';
@@ -15,6 +17,10 @@ export interface AccountRouteDeps {
   /** One-click switching; absent where it is not offered. */
   vault?: AccountVault;
   switcher?: AccountSwitcher;
+  /** Saved accounts' quota through Antigravity's CLI. */
+  agy?: AgyQuota;
+  /** Low-quota suggestions and automatic switching. */
+  auto?: AutoSwitch;
 }
 
 const json = (data: unknown, status = 200): Reply => ({ kind: 'json', data, status });
@@ -62,26 +68,38 @@ export async function accountHealth(adapter: HostAdapter, lowAt: number): Promis
   return { at: new Date().toISOString(), checks };
 }
 
-export function registerAccountRoutes(routes: Map<string, Handler>, deps: AccountRouteDeps): void {
+/** What the account routes give the server's own timers (the tray). */
+export interface AccountRoutesHandle {
+  /** The body of GET /api/accounts. */
+  body: () => Promise<AccountsResponse>;
+}
+
+export function registerAccountRoutes(routes: Map<string, Handler>, deps: AccountRouteDeps): AccountRoutesHandle {
   const { adapter, accounts, vault, switcher } = deps;
 
   async function vaultInfo(): Promise<AccountVaultInfo> {
     if (!vault?.supported) return { supported: false, saved: [], backup: false };
     try {
-      return { supported: true, ...(await vault.list()) };
+      return { supported: true, kind: vault.kind, ...(await vault.list()) };
     } catch (error) {
-      return { supported: true, saved: [], backup: false, error: (error as Error).message.slice(0, 200) };
+      return { supported: true, kind: vault.kind, saved: [], backup: false, error: (error as Error).message.slice(0, 200) };
     }
+  }
+  async function agyInfo(): Promise<AgyInfo> {
+    if (!deps.agy) return { found: false, version: null, supported: false, running: null };
+    const s = await deps.agy.status().catch(() => null);
+    const last = deps.agy.lastRunAt;
+    return { found: !!s?.bin, version: s?.version ?? null, supported: !!s?.supported, running: s?.running ?? null, ...(last ? { lastRunAt: last } : {}) };
   }
   const confirmed = (input: { confirm?: unknown } | undefined, what: string) => {
     if (input?.confirm !== true) throw new HttpError(400, `${what} needs confirm: true`, 'confirm_required');
   };
   const needVault = (): AccountVault => {
-    if (!vault?.supported) throw new HttpError(501, 'saved sign-ins need the Windows Credential Manager', 'unsupported');
+    if (!vault?.supported) throw new HttpError(501, 'saved sign-ins need the Windows Credential Manager, the macOS Keychain or a Linux keyring', 'unsupported');
     return vault;
   };
 
-  routes.set('GET /api/accounts', async () => {
+  const accountsBody = async (): Promise<AccountsResponse> => {
     const snap = await deps.host();
     const a = snap.account;
     const id = a ? accountId(a) : undefined;
@@ -96,9 +114,12 @@ export function registerAccountRoutes(routes: Map<string, Handler>, deps: Accoun
       groups: accounts.groups(),
       vault: await vaultInfo(),
       switchJob: switcher ? await switcher.status().catch(() => null) : null,
+      suggestion: deps.auto?.suggestion() ?? null,
+      agy: await agyInfo(),
     };
-    return json(body);
-  });
+    return body;
+  };
+  routes.set('GET /api/accounts', async () => json(await accountsBody()));
 
   // Keeps the signed-in account's sign-in for one-click switching (the user asked for it).
   routes.set('POST /api/accounts/save', async ({ body }) => {
@@ -135,14 +156,20 @@ export function registerAccountRoutes(routes: Map<string, Handler>, deps: Accoun
   });
 
   routes.set('POST /api/accounts/meta', async ({ body }) => {
-    const input = (await body()) as { id?: unknown; note?: unknown; group?: unknown } | undefined;
+    const input = (await body()) as { id?: unknown; note?: unknown; group?: unknown; proxy?: unknown } | undefined;
     if (typeof input?.id !== 'string' || !ID.test(input.id)) throw new HttpError(400, 'id must be an account id', 'bad_param');
     const text = (v: unknown, name: string) => {
       if (v === undefined || v === null) return v;
       if (typeof v !== 'string') throw new HttpError(400, `${name} must be text`, 'bad_param');
       return v;
     };
-    const rec = accounts.update(input.id, { note: text(input.note, 'note'), group: text(input.group, 'group') });
+    let rec;
+    try {
+      rec = accounts.update(input.id, { note: text(input.note, 'note'), group: text(input.group, 'group'), proxy: text(input.proxy, 'proxy') });
+    } catch (error) {
+      if ((error as Error).message === 'bad proxy') throw new HttpError(400, 'proxy must be http://, https://, socks5:// or socks5h:// host:port', 'bad_proxy');
+      throw error;
+    }
     if (!rec) throw new HttpError(404, 'no such account', 'not_found');
     return json(rec);
   });
@@ -158,6 +185,28 @@ export function registerAccountRoutes(routes: Map<string, Handler>, deps: Accoun
     return json({ ok: true });
   });
 
+  // Reads saved accounts' quota through agy, now (the user pressed refresh): one account, or all of them.
+  routes.set('POST /api/accounts/refresh-quota', async ({ body }) => {
+    const input = (await body()) as { id?: unknown } | undefined;
+    needVault();
+    if (!deps.agy) throw new HttpError(501, "reading other accounts needs Antigravity's CLI (agy)", 'unsupported');
+    if (input?.id !== undefined) {
+      if (typeof input.id !== 'string' || !ID.test(input.id)) throw new HttpError(400, 'id must be an account id', 'bad_param');
+      if (input.id === accounts.activeId) throw new HttpError(409, 'the signed-in account is read from Antigravity', 'active_account');
+      const r = await deps.agy.refresh(input.id);
+      void deps.auto?.check();
+      return json(r.ok ? { ok: true } : { ok: false, code: r.code });
+    }
+    const n = await deps.agy.refreshAll(accounts.activeId);
+    void deps.auto?.check();
+    return json({ ok: true, read: n });
+  });
+
+  routes.set('POST /api/accounts/suggestion/dismiss', async () => {
+    deps.auto?.dismiss();
+    return json({ ok: true });
+  });
+
   routes.set('GET /api/accounts/health', async () => json(await accountHealth(adapter, deps.settings().quotaAlerts.lowAt)));
 
   // What switching would interrupt. The switch itself happens in Antigravity's own sign-in.
@@ -167,4 +216,5 @@ export function registerAccountRoutes(routes: Map<string, Handler>, deps: Accoun
     const body: AccountSwitchCheck = { running: list.length, hostConnected: connected, tasks: list.slice(0, 8).map((s) => ({ id: s.id, title: s.title || s.id.slice(0, 8) })) };
     return json(body);
   });
+  return { body: accountsBody };
 }

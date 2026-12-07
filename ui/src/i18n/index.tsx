@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { LOCALES, type Locale } from '../../../src/shared/api';
+import { LOCALES, RTL_LOCALES, type Locale } from '../../../src/shared/api';
 import { request } from '../lib/api';
 import { zhCN } from './locales/zh-CN';
 
@@ -30,6 +30,11 @@ export const LOCALE_NAMES: Record<Locale, string> = {
   it: 'Italiano',
   vi: 'Tiếng Việt',
   tr: 'Türkçe',
+  pl: 'Polski',
+  cs: 'Čeština',
+  ar: 'العربية',
+  id: 'Bahasa Indonesia',
+  th: 'ไทย',
 };
 
 /**
@@ -67,8 +72,9 @@ function lookup(dict: Messages, key: string): string | undefined {
   return typeof node === 'string' ? node : undefined;
 }
 
-const PLURAL = /\{(\w+), plural, ((?:[=\w]+ \{[^{}]*\}\s*)+)\}/g;
-const CASE = /([=\w]+) \{([^{}]*)\}/g;
+// A branch may hold other {placeholders} (one level), filled in after the branch is picked.
+const PLURAL = /\{(\w+), plural, ((?:[=\w]+ \{(?:[^{}]|\{\w+\})*\}\s*)+)\}/g;
+const CASE = /([=\w]+) \{((?:[^{}]|\{\w+\})*)\}/g;
 
 /**
  * Formats a message: `{name}` placeholders and an ICU-style plural subset
@@ -139,6 +145,7 @@ export function I18nProvider({ locale, children }: { locale: Locale; children: R
 
   useEffect(() => {
     document.documentElement.lang = dict.locale;
+    document.documentElement.dir = RTL_LOCALES.includes(dict.locale) ? 'rtl' : 'ltr';
   }, [dict.locale]);
 
   const value = useMemo(() => makeI18n(dict.locale, dict.messages), [dict]);

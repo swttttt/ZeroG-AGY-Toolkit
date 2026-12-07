@@ -5,7 +5,7 @@
 //     plugin.json · assets/ · README.md · CHANGELOG.md · LICENSE
 //     sidecars/hub/sidecar.json
 //     sidecars/hub/main.mjs              boot loader: picks the version slot
-//     sidecars/hub/app/<version>/        this version: server.mjs + ui/
+//     sidecars/hub/app/<version>/        this version: server.mjs + ui/ + bin/ (zerog, zerog-mcp)
 //     zerog-manifest.json               SHA-256 of every file (layout 2)
 //
 // The version slot lets an installed copy update itself in place: a new
@@ -15,7 +15,7 @@ import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promi
 import { join, relative, sep } from 'node:path';
 import * as esbuild from 'esbuild';
 import { build as viteBuild } from 'vite';
-import { installerBuildOptions, loaderBuildOptions, PLUGIN_DIR_NAME, root, serverBuildOptions, SIDECAR_ID, updateRepo, version } from './lib.mjs';
+import { cliBuildOptions, installerBuildOptions, loaderBuildOptions, mcpBuildOptions, PLUGIN_DIR_NAME, root, serverBuildOptions, SIDECAR_ID, updateRepo, version } from './lib.mjs';
 
 const out = join(root, 'dist', PLUGIN_DIR_NAME);
 const sidecarDir = join(out, 'sidecars', SIDECAR_ID);
@@ -30,6 +30,10 @@ await viteBuild({ configFile: join(root, 'vite.config.ts'), logLevel: 'warn' });
 
 // 2. Server → sidecars/hub/app/<version>/server.mjs (single file, Node built-ins only)
 await esbuild.build({ ...serverBuildOptions(join(slotDir, 'server.mjs')), sourcemap: false, minifySyntax: true });
+
+// 2b. Command line and MCP server → sidecars/hub/app/<version>/bin/ (~/.zerog/bin points at them)
+await esbuild.build(cliBuildOptions(join(slotDir, 'bin', 'zerog.mjs')));
+await esbuild.build(mcpBuildOptions(join(slotDir, 'bin', 'zerog-mcp.mjs')));
 
 // 3. Boot loader → sidecars/hub/main.mjs
 await esbuild.build(loaderBuildOptions(join(sidecarDir, 'main.mjs')));

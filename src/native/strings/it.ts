@@ -212,6 +212,8 @@ export const it: Strings = {
   notifyTestBody: 'Quando questa finestra è in background, le variazioni della quota e un contesto quasi pieno compaiono così',
   notifyUpdate: 'Nuova versione di ZeroG',
   notifyUpdateBody: 'ZeroG v{version} è disponibile. Aggiorna con un clic dal pannello di ZeroG',
+  notifyAccountSuggest: 'Quota bassa: un altro account ne ha di più',
+  notifyAccountSuggestBody: 'A {group} resta {pct}; {to} ha ancora quota. Fai clic per cambiare in ZeroG.',
   updNow: 'Aggiorna ora',
   updLater: 'Più tardi',
   updUpdating: 'Aggiornamento…',

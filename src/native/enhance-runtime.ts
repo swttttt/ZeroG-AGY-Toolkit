@@ -1014,6 +1014,7 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
         let body: string;
         let tag: string;
         let conv: string | null = null;
+        let route: string | null = null;
         if (n.kind === 'quota-low' || n.kind === 'quota-recovered') {
           title = t(n.kind === 'quota-low' ? 'notifyQuotaLow' : 'notifyQuotaBack');
           body = t('notifyQuotaBody', { group: n.group, window: windowName(n.window), pct: pct(n.remaining) });
@@ -1023,6 +1024,11 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
           body = t('notifyContextBody', { title: n.title, pct: pct(n.utilization) });
           tag = `zerog-context-${n.sessionId}`;
           conv = n.sessionId;
+        } else if (n.kind === 'account-suggest') {
+          title = t('notifyAccountSuggest');
+          body = t('notifyAccountSuggestBody', { group: n.group, pct: pct(n.remaining), to: n.to });
+          tag = 'zerog-account-suggest';
+          route = 'accounts';
         } else if (n.kind === 'update') {
           title = t('notifyUpdate');
           body = t('notifyUpdateBody', { version: n.version });
@@ -1036,6 +1042,7 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
         note.onclick = () => {
           window.focus();
           if (conv) openConversation(conv);
+          if (route) void openZeroG(route);
           note.close();
         };
       }

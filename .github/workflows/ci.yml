@@ -36,7 +36,8 @@ jobs:
       - run: pnpm build
       - name: Smoke-test the bundled sidecar
         run: node scripts/smoke.mjs
-      - name: End-to-end update test (real builds, loopback release feed, real restarts)
+      - name: End-to-end update test (real builds, loopback release feed, real restarts, real signatures)
+        # Signs with a throw-away key pair of its own: no secret needed.
         run: node scripts/e2e-update.mjs
 
   installer:
@@ -52,6 +53,9 @@ jobs:
       ZEROG_GEMINI_DIR: ${{ github.workspace }}/../profile/.gemini
       ZEROG_BACKUP_DIR: ${{ github.workspace }}/../profile/backups
       ZEROG_NATIVE_STATE_DIR: ${{ github.workspace }}/../profile/native
+      # Dry run: the signing key exists only in the release workflow. Unsigned files are refused by
+      # every build carrying keys/update-signing.pub, and nothing here is published.
+      ZEROG_ALLOW_UNSIGNED: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -60,7 +64,7 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Release package (built, packed, self-tested)
+      - name: Release package (built, packed, self-tested; unsigned dry run)
         run: pnpm release
       - name: Unpack the release like a user would
         shell: bash
@@ -112,9 +116,16 @@ jobs:
           ./install.ps1 -Restore;   if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./uninstall.ps1;          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           if (Test-Path "$env:ZEROG_GEMINI_DIR/config/plugins/zerog") { throw 'plugin folder still there' }
+      - name: Native package (.exe / .dmg / .deb), installed into a throw-away profile, checksummed
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in Windows) target=windows ;; macOS) target=macos ;; *) target=linux ;; esac
+          node "scripts/package/$target.mjs" --try
+          node scripts/release.mjs --sums
+          cat release/SHA256SUMS.txt
       - name: Shell scripts pass shellcheck
         if: runner.os == 'Linux'
-        run: shellcheck -S warning -s sh install.sh uninstall.sh scripts/node.sh
+        run: shellcheck -S warning -s sh install.sh uninstall.sh scripts/node.sh "packaging/Install ZeroG.command" packaging/linux/zerog-agy-install packaging/linux/zerog-agy-uninstall packaging/linux/postinst
       - name: PowerShell scripts parse (Windows PowerShell 5.1)
         if: runner.os == 'Windows'
         shell: powershell
@@ -130,7 +141,7 @@ jobs:
         with:
           name: zerog-release-package
           path: |
-            release/ZeroG-AGY-Toolkit-v*-universal.zip
+            release/ZeroG-AGY-Toolkit-*
             release/SHA256SUMS.txt
             release/release.json
           retention-days: 14

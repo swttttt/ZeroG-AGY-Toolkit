@@ -23,6 +23,8 @@ import { carryOver, hasLegacy, legacyLeft, legacyOf, retire } from './legacy.js'
 import { applyPackage, hubDirOf, rollbackSlot, runningSlot } from '../update/apply.js';
 import { BUILD_MANIFEST, parseManifest, PLUGIN_ID, type PluginPackage } from '../update/package.js';
 import { listSlots, readPointer } from '../update/slots.js';
+import { createPosixVault } from '../server/vault-posix.js';
+import { TrayManager, TRAY_DIR, TRAY_STATE_FILE } from '../tray/manager.js';
 
 export const PLUGIN_NAME = PLUGIN_ID;
 export const PRODUCT = 'ZeroG-AGY-Toolkit';
@@ -45,6 +47,8 @@ export interface Locations {
   appData: string;
   native: string;
   launcher: string;
+  /** ~/.zerog: the tray helper, the `zerog` command-line launchers and the endpoint file they read. */
+  zerog: string;
 }
 
 export function locations(env: NodeJS.ProcessEnv = process.env, home = homedir()): Locations {
@@ -69,6 +73,7 @@ export function locations(env: NodeJS.ProcessEnv = process.env, home = homedir()
     native: env.ZEROG_NATIVE_STATE_DIR || join(home, '.zerog', 'native'),
     // macOS: the enhanced-mode launcher app ZeroG creates when asked (src/native/launch.ts MacLauncher).
     launcher: join(home, 'Applications', 'Antigravity (ZeroG).app'),
+    zerog: join(home, '.zerog'),
   };
 }
 
@@ -461,7 +466,14 @@ const cmdkey: CmdRunner = (args) =>
 
 /** Deletes the sign-ins ZeroG saved for one-click switching; Antigravity's own entry stays. */
 export async function forgetSavedSignIns({ run = cmdkey, log = console.log as Log } = {}): Promise<number> {
-  if (process.platform !== 'win32' && run === cmdkey) return 0;
+  if (process.platform !== 'win32' && run === cmdkey) {
+    if (process.platform !== 'darwin' && process.platform !== 'linux') return 0;
+    // macOS Keychain / Linux keyring entries "zerog-agy", or ~/.zerog/vault where there is no keyring.
+    const vault = await createPosixVault();
+    const removed = await vault.purge();
+    if (removed) log(`Removed ${removed} sign-in(s) ZeroG had saved (${vault.kind === 'keychain' ? 'macOS Keychain' : vault.kind === 'secret-service' ? 'system keyring' : '~/.zerog/vault'}); Antigravity's own sign-in is unchanged.`);
+    return removed;
+  }
   const text = await run(['/list']);
   const targets = [...new Set([...text.matchAll(/zerog-agy:(?:acct:[0-9a-f]{12}|backup)(?![0-9a-z:-])/g)].map((m) => m[0]))];
   let removed = 0;
@@ -475,6 +487,26 @@ export async function forgetSavedSignIns({ run = cmdkey, log = console.log as Lo
   }
   if (removed) log(`Removed ${removed} sign-in(s) ZeroG had saved in the Windows Credential Manager; Antigravity's own sign-in is unchanged.`);
   return removed;
+}
+
+/**
+ * What ZeroG put in ~/.zerog beside its backups: the tray / menu-bar icon (asked to quit first, as
+ * it keeps running after Antigravity closes), its state, and the `zerog` command-line launchers,
+ * which would point at the removed plugin.
+ */
+export async function removeCompanions({ loc, log = console.log as Log, tray = true }: { loc: Locations; log?: Log; tray?: boolean }): Promise<void> {
+  const trayDir = join(loc.zerog, TRAY_DIR);
+  if (tray && existsSync(trayDir)) {
+    const quiet = { info: () => {}, warn: (_s: string, m: string) => log(`Tray icon: ${m}`) };
+    await new TrayManager({ stateDir: loc.zerog, log: quiet }).stop().catch((error: Error) => log(`The tray icon was not closed: ${error.message}`));
+  }
+  let removed = false;
+  for (const path of [trayDir, join(loc.zerog, TRAY_STATE_FILE), join(loc.zerog, 'bin')]) {
+    if (!existsSync(path)) continue;
+    await rm(path, { recursive: true, force: true, maxRetries: 3 }).catch((error: Error) => log(`Not removed: ${path} (${error.message})`));
+    removed = true;
+  }
+  if (removed) log('Removed the tray icon and the zerog command-line launchers.');
 }
 
 export async function uninstall(opts: { loc?: Locations; removeData?: boolean; log?: Log; signIns?: { run?: CmdRunner } | null } = {}): Promise<{ removed: boolean; backup?: string }> {
@@ -492,6 +524,7 @@ export async function uninstall(opts: { loc?: Locations; removeData?: boolean; l
   // Antigravity must start normally again once ZeroG is gone.
   await restoreShortcuts({ loc, log });
   await removeMacLauncher({ loc, log });
+  await removeCompanions({ loc, log });
   if (opts.signIns) await forgetSavedSignIns({ ...opts.signIns, log }).catch((error: Error) => log(`Saved sign-ins were not removed: ${error.message}`));
   log(`${PRODUCT} removed from ${loc.target}`);
   log(`A copy was kept at ${backup} (restore with: install.ps1 -Restore  /  ./install.sh --restore)`);

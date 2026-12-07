@@ -11,7 +11,8 @@ function flatten(node: object, prefix = '', out: Flat = new Map()): Flat {
   }
   return out;
 }
-const placeholders = (s: string) => [...s.matchAll(/\{(\w+)[},]/g)].map((m) => m[1]).sort();
+// The set of names: a plural's branches may each repeat one.
+const placeholders = (s: string) => [...new Set([...s.matchAll(/\{(\w+)[},]/g)].map((m) => m[1]))].sort();
 const lines = (s: string) => s.split('\n').length;
 
 const base = flatten(zhCN);
@@ -42,7 +43,9 @@ describe('locale dictionaries', async () => {
       for (const n of [0, 1, 2, 5, 21]) {
         const out = formatMessage(value, { ...others, n }, locale);
         expect(out, `${locale} ${key} n=${n}`).not.toMatch(/[{}]/);
-        expect(out).toContain(new Intl.NumberFormat(locale).format(n));
+        // Arabic says "no calls", "one call", "two calls" in words: the dual and the zero form carry no digit.
+        const inWords = locale === 'ar' && ['zero', 'one', 'two'].includes(new Intl.PluralRules(locale).select(n));
+        if (!inWords) expect(out, `${locale} ${key} n=${n}`).toContain(new Intl.NumberFormat(locale).format(n));
       }
     }
   });
@@ -56,6 +59,7 @@ describe('formatMessage', () => {
     expect(formatMessage(ru, { n: 11 }, 'ru')).toBe('11 сессий');
     expect(formatMessage('{n, plural, one {# call} other {# calls}}', { n: 1 }, 'en')).toBe('1 call');
     expect(formatMessage('{n, plural, =0 {none} other {# calls}}', { n: 0 }, 'en')).toBe('none');
+    expect(formatMessage('{n, plural, one {# file on {host}} other {# files on {host}}}', { n: 2, host: 'box' }, 'en')).toBe('2 files on box');
   });
   it('formats numbers by locale and leaves unknown placeholders alone', () => {
     expect(formatMessage('{n} / {missing}', { n: 12345 }, 'de')).toBe('12.345 / {missing}');

@@ -107,6 +107,12 @@ export async function findAntigravityExe(env: NodeJS.ProcessEnv = process.env, p
   // On macOS what gets started is the app bundle, not the binary inside it.
   if (platform === 'darwin') return findAntigravityApp(env);
   if (/^antigravity(\.exe)?$/i.test(basename(process.execPath))) return process.execPath;
+  if (platform === 'linux') {
+    // The places the .deb, .rpm and tarball put it, then a launcher on PATH.
+    const home = env.HOME || '';
+    for (const p of ['/usr/share/antigravity/antigravity', '/opt/Antigravity/antigravity', '/opt/antigravity/antigravity', home && join(home, '.local', 'share', 'antigravity', 'antigravity'), '/usr/bin/antigravity', '/usr/local/bin/antigravity']) if (p && existsSync(p)) return p;
+    return null;
+  }
   if (process.platform !== 'win32') return null;
   if (exeCache && Date.now() - exeCache.at < 60_000) return exeCache.value;
   let value: string | null = null;
@@ -430,7 +436,7 @@ export async function findAntigravityApp(env: NodeJS.ProcessEnv = process.env, h
 }
 
 /** A value from an app's Info.plist (plutil ships with macOS). */
-async function plistValue(app: string, key: string, run: CommandRunner): Promise<string> {
+export async function plistValue(app: string, key: string, run: CommandRunner = runCommand): Promise<string> {
   return (await run('/usr/bin/plutil', ['-extract', key, 'raw', '-o', '-', join(app, 'Contents', 'Info.plist')])).trim();
 }
 
@@ -464,7 +470,7 @@ if /usr/bin/open -a "$APP" --args "$FLAG"; then log launched; else log "aborted:
 `;
 
 /** The environment for a helper that outlives Antigravity: nothing of Antigravity's or ZeroG's own. */
-function cleanEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+export function cleanEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = {};
   for (const [k, v] of Object.entries(env)) if (!/^(ELECTRON_|ANTIGRAVITY_|ZEROG_|VSCODE_)/i.test(k)) out[k] = v;
   return out;

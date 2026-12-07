@@ -91,6 +91,17 @@ function Appearance() {
         />
       </Field>
       <SystemNotifyField />
+      <Field id="tray" label={t('settings.tray')} hint={t('settings.trayHint')}>
+        <Segmented<'on' | 'off'>
+          value={settings.tray.enabled ? 'on' : 'off'}
+          onChange={(v) => save({ tray: { enabled: v === 'on' } })}
+          label={t('settings.tray')}
+          options={[
+            { value: 'on', label: t('native.on') },
+            { value: 'off', label: t('native.off') },
+          ]}
+        />
+      </Field>
     </Card>
     </>
   );

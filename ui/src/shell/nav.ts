@@ -1,4 +1,5 @@
 import {
+  AppWindow,
   ArrowUpCircle,
   BatteryMedium,
   BookOpen,
@@ -42,6 +43,7 @@ export const NAV: NavGroup[] = [
     label: 'nav.groupManage',
     items: [
       { id: 'accounts', icon: UserRound, label: 'nav.accounts' },
+      { id: 'instances', icon: AppWindow, label: 'nav.instances' },
       { id: 'workspace', icon: FolderGit2, label: 'nav.workspace' },
     ],
   },

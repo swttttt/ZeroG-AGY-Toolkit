@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export const PAGES = ['dashboard', 'usage', 'context', 'quota', 'sessions', 'tasks', 'accounts', 'workspace', 'prompts', 'updates', 'settings'] as const;
+export const PAGES = ['dashboard', 'usage', 'context', 'quota', 'sessions', 'tasks', 'accounts', 'instances', 'workspace', 'prompts', 'updates', 'settings'] as const;
 export type PageId = (typeof PAGES)[number];
 
 export interface Route {

@@ -24,6 +24,20 @@ const QUOTA_REFRESH_MS = 10 * 60_000;
 export const NOTE_MAX = 200;
 export const GROUP_MAX = 40;
 
+/** A proxy ZeroG can hand to Antigravity (Chromium's --proxy-server and its language server's environment). */
+export function cleanProxy(value: string): string | undefined | null {
+  const t = value.trim();
+  if (!t) return undefined;
+  let u: URL;
+  try {
+    u = new URL(t);
+  } catch {
+    return null;
+  }
+  if (!['http:', 'https:', 'socks5:', 'socks5h:'].includes(u.protocol) || !u.hostname || /[\s"'`$\\]/.test(t) || t.length > 300) return null;
+  return t.replace(/\/+$/, '');
+}
+
 const Window = z.object({ window: z.string().max(40), remaining: z.number().min(0).max(1), resetAt: z.string().optional() });
 const Quota = z.object({ name: z.string(), remaining: z.number().min(0).max(1), resetAt: z.string().optional(), windows: z.array(Window).max(8).optional() });
 const Rec = z.object({
@@ -34,7 +48,9 @@ const Rec = z.object({
   firstSeen: z.string(),
   lastSeen: z.string(),
   plan: z.object({ name: z.string().optional(), tier: z.string().optional(), teamsTier: z.string().optional() }).optional(),
-  quota: z.object({ at: z.string(), groups: z.array(Quota) }).optional(),
+  quota: z.object({ at: z.string(), groups: z.array(Quota), source: z.enum(['host', 'agy']).optional() }).optional(),
+  proxy: z.string().max(300).optional(),
+  refreshError: z.object({ at: z.string(), code: z.string().max(60) }).optional(),
   days: z.array(z.string()).default([]),
 });
 const Ev = z.object({
@@ -212,19 +228,53 @@ export class AccountBook {
         if (was > 0 && g.remaining <= 0) event({ kind: 'quota-empty', account: id, detail: g.name });
         if (was <= 0 && g.remaining > 0) event({ kind: 'quota-back', account: id, detail: g.name });
       }
-      const same = rec.quota && quotaKey(rec.quota.groups) === quotaKey(groups);
+      const same = rec.quota && rec.quota.source !== 'agy' && quotaKey(rec.quota.groups) === quotaKey(groups);
       if (!same || now - Date.parse(rec.quota!.at) > QUOTA_REFRESH_MS) {
-        rec.quota = { at, groups };
+        rec.quota = { at, groups, source: 'host' };
         if (!same) this.dirty = true;
       }
+      delete rec.refreshError;
     }
     this.persist(now);
   }
 
-  /** Note and group are the user's own words for an account. */
-  update(id: string, patch: { note?: string | null; group?: string | null }): AccountRecord | null {
+  /**
+   * A reading of an account that is not signed in, through Antigravity's own CLI. Never replaces a
+   * newer reading, and never touches the signed-in account (Antigravity reports that one itself).
+   */
+  refreshed(id: string, quota: readonly QuotaGroup[] | null, error?: string, now = Date.now()): AccountRecord | null {
+    const rec = this.accounts.find((a) => a.id === id);
+    if (!rec || id === this.active) return null;
+    const at = new Date(now).toISOString();
+    if (!quota) {
+      rec.refreshError = { at, code: (error ?? 'failed').slice(0, 60) };
+    } else {
+      const groups = quotaSnap(quota);
+      const prev = new Map((rec.quota?.groups ?? []).map((g) => [g.name, g.remaining]));
+      for (const g of groups) {
+        const was = prev.get(g.name);
+        if (was === undefined) continue;
+        if (was > 0 && g.remaining <= 0) this.events.push({ at, kind: 'quota-empty', account: id, detail: g.name });
+        if (was <= 0 && g.remaining > 0) this.events.push({ at, kind: 'quota-back', account: id, detail: g.name });
+      }
+      if (!rec.quota || Date.parse(rec.quota.at) <= now) rec.quota = { at, groups, source: 'agy' };
+      delete rec.refreshError;
+    }
+    this.dirty = true;
+    this.persist(now, true);
+    return rec;
+  }
+
+  /** Note, group and proxy are the user's own settings for an account. */
+  update(id: string, patch: { note?: string | null; group?: string | null; proxy?: string | null }): AccountRecord | null {
     const rec = this.accounts.find((a) => a.id === id);
     if (!rec) return null;
+    if (patch.proxy !== undefined) {
+      const v = patch.proxy === null ? undefined : cleanProxy(patch.proxy);
+      if (v === null) throw new Error('bad proxy');
+      if (v) rec.proxy = v;
+      else delete rec.proxy;
+    }
     if (patch.note !== undefined) {
       const v = patch.note === null ? undefined : cleanText(patch.note, NOTE_MAX);
       if (v) rec.note = v;

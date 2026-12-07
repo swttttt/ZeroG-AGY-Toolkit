@@ -343,8 +343,14 @@ describe('uninstaller', () => {
     await install({ source: fakeBuild('1.0.0'), loc, log: silent });
     mkdirSync(loc.data, { recursive: true });
     writeFileSync(join(loc.data, 'settings.json'), '{}');
+    // The tray icon's state and the command-line launchers go with the plugin; backups stay.
+    mkdirSync(join(loc.zerog, 'bin'), { recursive: true });
+    writeFileSync(join(loc.zerog, 'bin', 'zerog.cmd'), '@echo off');
+    writeFileSync(join(loc.zerog, 'tray-state.json'), '{}');
     const res = await uninstall({ loc, log: silent });
     expect(res.removed).toBe(true);
+    expect(existsSync(join(loc.zerog, 'bin'))).toBe(false);
+    expect(existsSync(join(loc.zerog, 'tray-state.json'))).toBe(false);
     expect(existsSync(loc.target)).toBe(false);
     expect(res.backup && existsSync(res.backup)).toBe(true);
     expect(existsSync(join(loc.data, 'settings.json'))).toBe(true);

@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { runPowerShell } from '../native/launch.js';
+import { createPosixVault, type SaveResult, type VaultListing } from './vault-posix.js';
 
 /**
  * One-click account switching keeps each account's Antigravity sign-in in the
@@ -148,6 +149,18 @@ function Read-ZgPacked([string]$Target) {
 function Use-ZgPacked($P) {
   if ($P.blob) { [ZgVault]::Write($Active, $P.user, [byte[]]$P.blob, $P.persist, $null) } else { [void][ZgVault]::Delete($Active) }
   Set-ZgScope $P.scope
+  Sync-ZgFiles $P.blob
+}
+# Antigravity's fallback file (read when the Credential Manager does not answer) must not hold another
+# account; the official CLI, once set up, keeps its own copy: both follow the window's sign-in.
+function Sync-ZgFiles($Blob) {
+  $gemini = Join-Path $env:USERPROFILE '.gemini'
+  $fallback = Join-Path $gemini 'jetski-standalone-oauth-token'
+  if ($Blob) {
+    if (Test-Path -LiteralPath $fallback) { [IO.File]::WriteAllBytes($fallback, [byte[]]$Blob) }
+    $cli = Join-Path $gemini 'antigravity-cli'
+    if (Test-Path -LiteralPath $cli -PathType Container) { [IO.File]::WriteAllBytes((Join-Path $cli 'antigravity-oauth-token'), [byte[]]$Blob) }
+  } elseif (Test-Path -LiteralPath $fallback) { Remove-Item -LiteralPath $fallback -Force }
 }
 `;
 
@@ -176,6 +189,33 @@ switch ([string]$in.op) {
     }
   }
   'forget' { $out = @{ ok = [ZgVault]::Delete($Prefix + [string]$in.id) } }
+  'export' {
+    # The sign-in of one account, written to a file only this user can read (the CLI's profile, an SSH payload).
+    $id = [string]$in.id
+    $blob = $null
+    $e = [ZgVault]::Read($Active)
+    if ($e -and (Get-ZgIdOf $e.Blob) -eq $id) { $blob = $e.Blob }
+    else { $p = Read-ZgPacked ($Prefix + $id); if ($p -and $p.blob) { $blob = [byte[]]$p.blob } }
+    if (-not $blob) { $out = @{ ok = $false } }
+    else {
+      $file = [string]$in.file
+      [void](New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file))
+      [IO.File]::WriteAllBytes($file, $blob)
+      $out = @{ ok = $true }
+    }
+  }
+  'import' {
+    # The CLI renewed the tokens: keep them, only if the file still holds that account.
+    $id = [string]$in.id; $file = [string]$in.file
+    $out = @{ ok = $false }
+    if (Test-Path -LiteralPath $file) {
+      $blob = [IO.File]::ReadAllBytes($file)
+      $p = Read-ZgPacked ($Prefix + $id)
+      if ($p -and $p.blob -and (Get-ZgIdOf $blob) -eq $id -and [Convert]::ToBase64String([byte[]]$p.blob) -ne [Convert]::ToBase64String($blob)) {
+        try { [void](Write-ZgPacked ($Prefix + $id) ([pscustomobject]@{ User = $p.user; Blob = $blob; Persist = $p.persist }) $p.scope); $out = @{ ok = $true } } catch { $out = @{ ok = $false } }
+      }
+    }
+  }
   'purge' {
     $n = 0
     foreach ($t in [ZgVault]::List($Prefix + '*')) { if ([ZgVault]::Delete($t)) { $n++ } }
@@ -211,7 +251,15 @@ function Get-Servers { @(Get-Process -Name 'language_server*' -ErrorAction Silen
 function Start-Antigravity {
   if (-not $j.launch) { Write-Log 'launched (skipped)'; return }
   foreach ($k in @(Get-ChildItem env: | Where-Object { $_.Name -like 'ELECTRON_*' -or $_.Name -like 'ANTIGRAVITY_*' -or $_.Name -like 'ZEROG_*' } | ForEach-Object { $_.Name })) { Remove-Item -LiteralPath "env:$k" -ErrorAction SilentlyContinue }
-  if ($j.flag) { Start-Process -FilePath $exePath -ArgumentList '--remote-debugging-port=0' -WorkingDirectory $dir } else { Start-Process -FilePath $exePath -WorkingDirectory $dir }
+  $argv = @()
+  if ($j.flag) { $argv += '--remote-debugging-port=0' }
+  $proxy = [string]$j.proxy
+  if ($proxy) {
+    # The account's own proxy: Chromium's switch for the window, the environment for its language server.
+    $argv += ('--proxy-server=' + $proxy)
+    foreach ($k in 'HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY') { Set-Item -LiteralPath "env:$k" -Value $proxy }
+  }
+  if ($argv.Count) { Start-Process -FilePath $exePath -ArgumentList $argv -WorkingDirectory $dir } else { Start-Process -FilePath $exePath -WorkingDirectory $dir }
   Write-Log 'launched'
 }
 Write-Log ('start ' + [string]$j.mode)
@@ -249,6 +297,7 @@ try {
     } else {
       [void][ZgVault]::Delete($Active)
       Set-ZgScope ''
+      Sync-ZgFiles $null
       Write-Log 'cleared'
     }
   }
@@ -265,11 +314,26 @@ try {
 Start-Antigravity
 `;
 
-export type SaveResult = 'saved' | 'mismatch' | 'no-active' | 'unrecognized' | 'too-large';
+export type { SaveResult, VaultListing } from './vault-posix.js';
 
-export interface VaultListing {
-  saved: string[];
-  backup: boolean;
+/** Saved sign-ins for one-click switching: the Windows Credential Manager, or the macOS / Linux keyring (vault-posix.ts). */
+export interface AccountVault {
+  readonly supported: boolean;
+  /** Where the sign-ins are kept. */
+  readonly kind: 'credential-manager' | 'keychain' | 'secret-service' | 'file';
+  list(maxAgeMs?: number): Promise<VaultListing>;
+  invalidate(): void;
+  /** The account Antigravity's sign-in belongs to: null when it is not recognisable, undefined when there is none. */
+  activeId(): Promise<string | null | undefined>;
+  /** Copies Antigravity's current sign-in for `id`; refused when it belongs to another account. */
+  save(id: string): Promise<SaveResult>;
+  forget(id: string): Promise<boolean>;
+  /** Removes every sign-in ZeroG saved (uninstall); Antigravity's own entry is never touched. */
+  purge(): Promise<number>;
+  /** Writes the saved sign-in of `id` to `file` (only this user can read it): the CLI's profile, an SSH payload. */
+  exportTo(id: string, file: string): Promise<boolean>;
+  /** The CLI renewed the tokens of `id` in `file`: keep them, if the file still holds that account. */
+  importRenewed(id: string, file: string): Promise<boolean>;
 }
 
 type Runner = (script: string, input: unknown, timeoutMs?: number) => Promise<string>;
@@ -282,8 +346,9 @@ const listCredentials: Lister = () =>
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export class AccountVault {
+export class WindowsVault implements AccountVault {
   readonly supported: boolean;
+  readonly kind = 'credential-manager' as const;
   private cache: { at: number; value: VaultListing } | null = null;
 
   constructor(
@@ -319,13 +384,23 @@ export class AccountVault {
     this.cache = null;
   }
 
-  /** The account Antigravity's sign-in belongs to: null when it is not recognisable, undefined when there is none. */
   async activeId(): Promise<string | null | undefined> {
     const r = await this.op<{ present: boolean; id: string | null }>('active');
     return r.present ? r.id : undefined;
   }
 
-  /** Copies Antigravity's current sign-in for `id`; refused when it belongs to another account. */
+  async exportTo(id: string, file: string): Promise<boolean> {
+    if (!ACCOUNT_ID.test(id)) throw new Error('bad account id');
+    return (await this.op<{ ok: boolean }>('export', { id, file })).ok;
+  }
+
+  async importRenewed(id: string, file: string): Promise<boolean> {
+    if (!ACCOUNT_ID.test(id)) throw new Error('bad account id');
+    const ok = (await this.op<{ ok: boolean }>('import', { id, file })).ok;
+    this.invalidate();
+    return ok;
+  }
+
   async save(id: string): Promise<SaveResult> {
     if (!ACCOUNT_ID.test(id)) throw new Error('bad account id');
     const r = await this.op<{ result: SaveResult }>('save', { id });
@@ -340,7 +415,6 @@ export class AccountVault {
     return r.ok;
   }
 
-  /** Removes every sign-in ZeroG saved (uninstall); Antigravity's own entry is never touched. */
   async purge(): Promise<number> {
     const r = await this.op<{ removed: number }>('purge');
     this.invalidate();
@@ -388,4 +462,11 @@ export function parseSwitchLog(text: string, jobId: string): SwitchLog {
     else if (msg.startsWith('launched')) out.launchedAt = at;
   }
   return out;
+}
+
+/** The vault for this system; unsupported elsewhere. */
+export async function createAccountVault(platform: NodeJS.Platform = process.platform): Promise<AccountVault> {
+  if (platform === 'win32') return new WindowsVault();
+  if (platform === 'darwin' || platform === 'linux') return createPosixVault(platform);
+  return new WindowsVault(defaultVaultTargets(), runPowerShell, listCredentials, platform);
 }
