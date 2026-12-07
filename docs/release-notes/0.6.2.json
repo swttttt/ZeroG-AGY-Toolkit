@@ -1,0 +1,19 @@
+{
+  "zh-CN": ["更新卡片上的更新内容跟随界面语言"],
+  "zh-TW": ["更新卡片上的更新內容跟隨介面語言"],
+  "ja": ["更新カードの更新内容がインターフェースの言語で表示されるように"],
+  "ko": ["업데이트 카드의 변경 내용이 인터페이스 언어로 표시됨"],
+  "es": ["Las novedades de la tarjeta de actualización siguen el idioma de la interfaz"],
+  "fr": ["Les nouveautés de la carte de mise à jour suivent la langue de l'interface"],
+  "de": ["Die Neuerungen auf der Update-Karte folgen der Sprache der Oberfläche"],
+  "pt-BR": ["As novidades do cartão de atualização seguem o idioma da interface"],
+  "ru": ["Новое на карточке обновления — на языке интерфейса"],
+  "it": ["Le novità nella scheda di aggiornamento seguono la lingua dell'interfaccia"],
+  "vi": ["Nội dung mới trên thẻ cập nhật theo ngôn ngữ giao diện"],
+  "tr": ["Güncelleme kartındaki yenilikler arayüz dilinde gösterilir"],
+  "pl": ["Nowości na karcie aktualizacji w języku interfejsu"],
+  "cs": ["Novinky na kartě aktualizace v jazyce rozhraní"],
+  "ar": ["تظهر المستجدات في بطاقة التحديث بلغة الواجهة"],
+  "id": ["Isi pembaruan di kartu pembaruan mengikuti bahasa antarmuka"],
+  "th": ["รายการใหม่บนการ์ดอัปเดตแสดงตามภาษาของอินเทอร์เฟซ"]
+}
