@@ -35,7 +35,13 @@ function Appearance() {
     <>
     <Card title={t('settings.appearance')} icon={Palette}>
       <Field id="language" label={t('settings.language')} hint={t('settings.languageHint')}>
-        <select className="select" value={settings.language} onChange={(e) => save({ language: e.target.value as (typeof LOCALES)[number] })} aria-label={t('settings.language')}>
+        <select
+          className="select"
+          value={settings.languageFollowsSystem ? 'system' : settings.language}
+          onChange={(e) => save(e.target.value === 'system' ? { languageFollowsSystem: true } : { language: e.target.value as (typeof LOCALES)[number], languageFollowsSystem: false })}
+          aria-label={t('settings.language')}
+        >
+          <option value="system">{settings.languageFollowsSystem ? t('settings.languageSystemNow', { language: LOCALE_NAMES[settings.language] }) : t('settings.languageSystem')}</option>
           {LOCALES.map((l) => (
             <option key={l} value={l}>
               {LOCALE_NAMES[l]}

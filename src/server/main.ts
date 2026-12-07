@@ -35,6 +35,8 @@ import { SessionMeta } from './store/session-meta.js';
 import { PromptStore } from './store/prompts.js';
 import { listAll } from './explorer-routes.js';
 import { SettingsStore } from './store/settings.js';
+import { systemLocale } from '../platform/system-locale.js';
+import { FALLBACK_LOCALE } from '../shared/locale.js';
 import { startFxAuto } from './fx.js';
 import { UsageShare } from './usage-share.js';
 import { accountTimeline } from '../core/usage-requests.js';
@@ -75,7 +77,9 @@ async function main(): Promise<void> {
   const hubDir = env.ZEROG_HUB_DIR || null;
   const mainUrl = hubDir ? pathToFileURL(join(hubDir, 'main.mjs')).href : import.meta.url;
 
-  const settings = new SettingsStore(paths.dataDir);
+  // Read once per start: a new display language is picked up the next time Antigravity starts ZeroG.
+  const systemLang = await systemLocale().catch(() => FALLBACK_LOCALE);
+  const settings = new SettingsStore(paths.dataDir, { systemLocale: () => systemLang });
   await settings.load();
   const adapter = new HostAdapter(paths, log, env);
   const telemetry = new TelemetryService(adapter, paths.appDataDir, paths.dataDir, log);

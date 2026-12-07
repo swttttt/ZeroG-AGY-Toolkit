@@ -98,7 +98,7 @@
 - **每則回覆下方的統計**：模型、Token、快取命中、估算費用，以及每次呼叫的快取明細。
 - **側邊欄執行狀態**與**執行動畫**：計時、計畫進度、等待核准，彗星與粒子球動畫（三段強度、五套配色）。
 - **視窗內命令面板**（`Ctrl/⌘ + Shift + K`）、模型選單額度、標題列快速操作與今日用量、視窗標題未讀數。
-- **匯出對話**（Markdown / JSON，可包含工具呼叫與思考過程）、**檔案右鍵選單**、**長文字貼上為檔案**、本機字型選擇器、自訂快速鍵、介面中文化與自訂詞典。
+- **匯出對話**（Markdown / JSON，可包含工具呼叫與思考過程）、**檔案右鍵選單**、**長文字貼上為檔案**、本機字型選擇器、自訂快速鍵、**Antigravity 介面翻譯**（12 種語言）與自訂詞典。
 
 ### 代理規則（預設關閉）
 
@@ -116,7 +116,7 @@ ZeroG 執行時，終端機裡的 `zerog` 指令可以查看狀態、額度、�
 - **不破壞宿主**：視窗元件出錯時自動停用；從不修改 Antigravity 的安裝目錄、`config.json` 或對話，登入狀態只在切換帳號時更換（你手動切換，或你開啟的自動切換）。
 - **安全的自動更新**：只信任官方 GitHub Releases，以 SHA-256 檢查碼和 Ed25519 簽章驗證（沒有有效簽章的發行版本不安裝），安裝在正在執行的版本旁邊，失敗時自動回復，從不結束 Antigravity 或正在執行的 Agent。
 - **輕量**：背景程序閒置時約佔單核 0.1%，記憶體約 60–90 MB；視窗元件每次繪製約 1.6 ms（[實測資料](docs/performance.md)）。
-- **18 種語言**：简体中文、繁體中文、English、日本語、한국어、Español、Français、Deutsch、Português (Brasil)、Русский、Italiano、Tiếng Việt、Türkçe、Polski、Čeština、العربية（由右至左排版）、Bahasa Indonesia、ไทย；面板和 Antigravity 視窗裡的元件都已翻譯。
+- **18 種語言**：简体中文、繁體中文、English、日本語、한국어、Español、Français、Deutsch、Português (Brasil)、Русский、Italiano、Tiếng Việt、Türkçe、Polski、Čeština、العربية（由右至左排版）、Bahasa Indonesia、ไทย；面板和 Antigravity 視窗裡的元件都已翻譯，預設跟隨系統語言。Antigravity 自身的介面（增強模式）內建 12 種語言的翻譯：简体中文、繁體中文、日本語、한국어、Español、Français、Deutsch、Português (Brasil)、Русский、Tiếng Việt、Türkçe、ไทย；每個 Antigravity 版本新增的介面文字都會補進這 12 種語言。
 
 ## 安裝與解除安裝
 
@@ -267,7 +267,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 
 | 設定 | 預設 | 說明 |
 |---|---|---|
-| 外觀 | 跟隨系統 | 主題、動畫、資訊密度、介面語言 |
+| 外觀 | 跟隨系統 | 主題、動畫、資訊密度、介面語言（預設跟隨系統的顯示語言；ZeroG 沒有時用英文） |
+| Antigravity 介面翻譯 | 開啟 | 翻譯成 ZeroG 的介面語言（內建 12 種）；和視窗元件一樣，需要以除錯連接埠啟動 Antigravity；Windows 上安裝後需重新啟動一次 |
 | 原生介面（增強模式） | 關閉 | 需要 Antigravity 以 `--remote-debugging-port=0` 啟動：一鍵重新啟動進入、在 Windows 為捷徑加上參數、在 macOS 建立「Antigravity (ZeroG)」啟動器，或手動啟動；每個視窗元件可單獨開關 |
 | 代理規則 | 關閉 | 階段回報、高效搜尋與讀取 |
 | 費用估算 | 內建官方價格 | 計價基準、自訂價格表、16 種幣別與匯率（手動填寫，或視需要取得歐洲央行參考匯率） |

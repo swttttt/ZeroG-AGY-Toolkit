@@ -13,3 +13,6 @@ release/
 # Internal planning notes, kept local
 docs/phase-0-research.md
 docs/roadmap-phase3-5.md
+
+# Work files of `pnpm i18n:native todo`
+native-i18n-todo*.json

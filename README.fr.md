@@ -98,7 +98,7 @@ Chaque élément a son propre interrupteur, se désactive de lui-même en cas d�
 - **Chiffres sous chaque réponse** : modèle, tokens, succès de cache, coût estimé, répartition du cache de chaque appel.
 - **État d’exécution dans la barre latérale** et **animations d’exécution** : minuteur, progression du plan, attente d’approbation, effets de comète et d’orbe de particules (trois intensités, cinq palettes).
 - **Palette de commandes dans la fenêtre** (`Ctrl/⌘ + Shift + K`), quota dans le menu des modèles, actions rapides et usage du jour dans la barre de titre, nombre de non-lus dans le titre de la fenêtre.
-- **Export de conversation** (Markdown / JSON, avec les appels d’outils et le raisonnement si vous le souhaitez), **menu contextuel des fichiers**, **longs collages enregistrés en fichiers**, sélecteur de polices locales, raccourcis personnalisés, traduction de l’interface avec un dictionnaire personnalisé.
+- **Export de conversation** (Markdown / JSON, avec les appels d’outils et le raisonnement si vous le souhaitez), **menu contextuel des fichiers**, **longs collages enregistrés en fichiers**, sélecteur de polices locales, raccourcis personnalisés, **traduction de l’interface d’Antigravity** (12 langues) avec un dictionnaire personnalisé.
 
 ### Règles de l’agent (désactivées par défaut)
 
@@ -116,7 +116,7 @@ Pendant que ZeroG tourne, la commande `zerog` dans un terminal affiche l’état
 - **Ne casse jamais l’hôte** : les composants de fenêtre se désactivent d’eux-mêmes en cas d’erreur ; le dossier d’installation d’Antigravity, `config.json` et les conversations ne sont jamais modifiés, et la connexion ne change que lors d’un changement de compte (fait par vous, ou par la bascule automatique que vous avez activée).
 - **Mises à jour automatiques sûres** : uniquement depuis les GitHub Releases officielles, vérification SHA-256 et de la signature Ed25519 (une version sans signature valide n’est jamais installée), installation à côté de la version en cours, retour arrière automatique en cas d’échec ; ne ferme jamais Antigravity ni un agent en cours d’exécution.
 - **Léger** : le service d’arrière-plan utilise environ 0,1 % d’un cœur au repos et 60–90 Mo de mémoire ; les composants de fenêtre s’affichent en environ 1,6 ms ([mesures](docs/performance.md)).
-- **18 langues** : 简体中文, 繁體中文, English, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Italiano, Tiếng Việt, Türkçe, Polski, Čeština, العربية (mise en page de droite à gauche), Bahasa Indonesia, ไทย — dans le panneau et dans les composants de ZeroG dans la fenêtre d’Antigravity.
+- **18 langues** : 简体中文, 繁體中文, English, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Italiano, Tiếng Việt, Türkçe, Polski, Čeština, العربية (mise en page de droite à gauche), Bahasa Indonesia, ไทย — dans le panneau et dans les composants de ZeroG dans la fenêtre d’Antigravity, avec la langue du système par défaut. L’interface propre d’Antigravity (mode avancé) a une traduction intégrée en 12 langues : 简体中文, 繁體中文, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Tiếng Việt, Türkçe, ไทย ; les nouveaux textes d’interface de chaque version d’Antigravity sont ajoutés aux 12.
 
 ## Installation et désinstallation
 
@@ -267,7 +267,8 @@ Tout se trouve sur la page **Réglages** de ZeroG : recherche dans toutes les se
 
 | Réglage | Par défaut | |
 |---|---|---|
-| Apparence | Suit le système | Thème, animations, densité, langue de l’interface |
+| Apparence | Suit le système | Thème, animations, densité, langue de l’interface (suit par défaut la langue d’affichage du système ; anglais si ZeroG ne la propose pas) |
+| Traduction de l’interface d’Antigravity | Activée | Dans la langue de l’interface de ZeroG (12 intégrées) ; comme les composants de fenêtre, elle nécessite qu’Antigravity soit lancé avec le port de débogage ; sous Windows, un redémarrage après l’installation |
 | Interface native (mode avancé) | Désactivée | Nécessite qu’Antigravity soit lancé avec `--remote-debugging-port=0` : redémarrage en un clic, paramètre du raccourci (Windows), lanceur « Antigravity (ZeroG) » (macOS), ou à la main ; un interrupteur par composant de fenêtre |
 | Règles de l’agent | Désactivées | Points d’étape, recherche et lecture efficaces |
 | Estimations de coût | Prix officiels intégrés | Base de prix, votre propre table de prix, 16 devises et taux (saisis, ou taux de référence de la BCE à la demande) |

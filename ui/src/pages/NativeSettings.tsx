@@ -1,6 +1,6 @@
 import { AppWindow, CheckCircle2, Copy, History, Info, Languages, Link2, Rocket, ShieldAlert, Trash2, Undo2, XCircle } from 'lucide-react';
 import { useState } from 'react';
-import type { NativeAction, NativeShortcut, NativeShortcutResult, NativeStatus } from '../../../src/shared/api';
+import { NATIVE_TRANSLATION_LOCALES, type NativeAction, type NativeShortcut, type NativeShortcutResult, type NativeStatus } from '../../../src/shared/api';
 import { ConfirmDialog } from '../components/dialog';
 import { RelaunchDialog } from '../components/RelaunchDialog';
 import { EnhanceCard } from './NativeEnhance';
@@ -8,7 +8,7 @@ import { DictionaryCard } from './native-dictionary';
 import { Field } from '../components/field';
 import { EmptyState, ErrorState, SkeletonRows } from '../components/states';
 import { Badge, Button, Card, Segmented } from '../components/ui';
-import { useI18n, type MessageKey } from '../i18n';
+import { LOCALE_NAMES, useI18n, type MessageKey } from '../i18n';
 import { ApiError, copyText, postJson } from '../lib/api';
 import { useFmt } from '../lib/hooks';
 import { usePrefs } from '../lib/prefs';
@@ -87,7 +87,7 @@ function TranslateCard({ s, onRestart }: { s: NativeStatus; onRestart: () => voi
   let notice: { tone: 'info' | 'warn'; text: string; restart?: boolean } | null = null;
   if (s.safeMode) notice = { tone: 'warn', text: t('native.safeMode') };
   else if (conflict) notice = { tone: 'warn', text: t('native.conflictNotice', { name: conflict }) };
-  else if (on && !s.translate.available) notice = { tone: 'warn', text: t('native.langUnavailable') };
+  else if (on && !s.translate.available) notice = { tone: 'warn', text: t('native.langUnavailable', { languages: NATIVE_TRANSLATION_LOCALES.map((l) => LOCALE_NAMES[l]).join(' · ') }) };
   else if (on && endpoint.state !== 'ok') notice = { tone: 'info', text: t(isMac(s) ? 'native.needEnhancedMac' : 'native.needEnhanced'), restart: s.launch.supported && !!s.launch.exe };
   else if (on && s.windows.length === 0) notice = { tone: 'info', text: t('native.waiting') };
 

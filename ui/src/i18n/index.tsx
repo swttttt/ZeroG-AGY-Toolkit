@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { LOCALES, RTL_LOCALES, type Locale } from '../../../src/shared/api';
+import { FALLBACK_LOCALE, matchLocale } from '../../../src/shared/locale';
 import { request } from '../lib/api';
 import { zhCN } from './locales/zh-CN';
 
@@ -52,15 +53,7 @@ export function isLocale(value: unknown): value is Locale {
 
 /** Best match for the browser language, used only before settings load. */
 export function guessLocale(languages: readonly string[]): Locale {
-  for (const raw of languages) {
-    const tag = raw.toLowerCase();
-    if (tag.startsWith('zh')) return /tw|hk|mo|hant/.test(tag) ? 'zh-TW' : 'zh-CN';
-    if (tag.startsWith('pt')) return 'pt-BR';
-    const base = tag.split('-')[0];
-    const hit = LOCALES.find((l) => l.toLowerCase() === base);
-    if (hit) return hit;
-  }
-  return DEFAULT_LOCALE;
+  return matchLocale(languages) ?? FALLBACK_LOCALE;
 }
 
 function lookup(dict: Messages, key: string): string | undefined {

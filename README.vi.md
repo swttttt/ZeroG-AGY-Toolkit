@@ -98,7 +98,7 @@ Mỗi mục có công tắc riêng, tự tắt khi gặp lỗi và biến mất 
 - **Số liệu dưới mỗi phản hồi**: mô hình, token, lượt trúng bộ nhớ đệm, chi phí ước tính, phân tích bộ nhớ đệm của từng lệnh gọi.
 - **Trạng thái chạy trên thanh bên** và **hiệu ứng khi chạy**: bộ hẹn giờ, tiến độ kế hoạch, chờ phê duyệt, hiệu ứng sao chổi và quả cầu hạt (ba mức cường độ, năm bảng màu).
 - **Bảng lệnh trong cửa sổ** (`Ctrl/⌘ + Shift + K`), hạn mức trong menu mô hình, thao tác nhanh và mức sử dụng hôm nay trên thanh tiêu đề, số chưa đọc trên tiêu đề cửa sổ.
-- **Xuất cuộc trò chuyện** (Markdown / JSON, có thể kèm lệnh gọi công cụ và phần suy nghĩ nếu muốn), **menu ngữ cảnh cho tệp**, **lưu nội dung dán dài thành tệp**, chọn phông chữ cục bộ, phím tắt tùy chỉnh, dịch giao diện kèm từ điển tùy chỉnh.
+- **Xuất cuộc trò chuyện** (Markdown / JSON, có thể kèm lệnh gọi công cụ và phần suy nghĩ nếu muốn), **menu ngữ cảnh cho tệp**, **lưu nội dung dán dài thành tệp**, chọn phông chữ cục bộ, phím tắt tùy chỉnh, **dịch giao diện của Antigravity** (12 ngôn ngữ) kèm từ điển tùy chỉnh.
 
 ### Quy tắc cho agent (mặc định tắt)
 
@@ -116,7 +116,7 @@ Khi ZeroG đang chạy, lệnh `zerog` trong terminal hiển thị trạng thái
 - **Không bao giờ làm hỏng ứng dụng chủ**: các thành phần trong cửa sổ tự tắt khi gặp lỗi; thư mục cài đặt của Antigravity, `config.json` và các cuộc trò chuyện không bao giờ bị sửa đổi, còn thông tin đăng nhập chỉ đổi khi chuyển tài khoản (do bạn, hoặc do tính năng tự động chuyển mà bạn đã bật).
 - **Cập nhật tự động an toàn**: chỉ từ GitHub Releases chính thức, xác minh SHA-256 và chữ ký Ed25519 (bản phát hành không có chữ ký hợp lệ sẽ không bao giờ được cài), cài bên cạnh phiên bản đang chạy, tự động hoàn nguyên khi thất bại, không bao giờ đóng Antigravity hay agent đang chạy.
 - **Nhẹ**: dịch vụ nền dùng khoảng 0,1 % của một lõi khi rảnh và 60–90 MB bộ nhớ; các thành phần trong cửa sổ hiển thị trong khoảng 1,6 ms ([số liệu đo](docs/performance.md)).
-- **18 ngôn ngữ**: 简体中文, 繁體中文, English, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Italiano, Tiếng Việt, Türkçe, Polski, Čeština, العربية (bố cục từ phải sang trái), Bahasa Indonesia, ไทย — trong bảng điều khiển và trong các thành phần của ZeroG trong cửa sổ Antigravity.
+- **18 ngôn ngữ**: 简体中文, 繁體中文, English, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Italiano, Tiếng Việt, Türkçe, Polski, Čeština, العربية (bố cục từ phải sang trái), Bahasa Indonesia, ไทย — trong bảng điều khiển và trong các thành phần của ZeroG trong cửa sổ Antigravity, mặc định theo ngôn ngữ hệ thống. Giao diện của chính Antigravity (chế độ nâng cao) có sẵn bản dịch sang 12 ngôn ngữ: 简体中文, 繁體中文, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Tiếng Việt, Türkçe, ไทย; văn bản giao diện mới của mọi phiên bản Antigravity đều được thêm vào cả 12.
 
 ## Cài đặt và gỡ cài đặt
 
@@ -267,7 +267,8 @@ Mọi thứ nằm trên trang **Cài đặt** của ZeroG: tìm kiếm được 
 
 | Cài đặt | Mặc định | |
 |---|---|---|
-| Giao diện | Theo hệ thống | Chủ đề, chuyển động, mật độ, ngôn ngữ giao diện |
+| Giao diện | Theo hệ thống | Chủ đề, chuyển động, mật độ, ngôn ngữ giao diện (mặc định theo ngôn ngữ hiển thị của hệ thống; tiếng Anh khi ZeroG không có) |
+| Dịch giao diện Antigravity | Bật | Sang ngôn ngữ giao diện của ZeroG (tích hợp 12 ngôn ngữ); giống các thành phần trong cửa sổ, cần khởi động Antigravity với cổng gỡ lỗi; trên Windows cần khởi động lại một lần sau khi cài đặt |
 | Giao diện gốc (chế độ nâng cao) | Tắt | Cần khởi động Antigravity với `--remote-debugging-port=0`: khởi động lại một chạm, tham số của lối tắt (Windows), trình khởi chạy “Antigravity (ZeroG)” (macOS), hoặc thủ công; mỗi thành phần trong cửa sổ có công tắc riêng |
 | Quy tắc cho agent | Tắt | Báo cáo tiến độ, tìm kiếm và đọc hiệu quả |
 | Ước tính chi phí | Bảng giá chính thức tích hợp sẵn | Cơ sở giá, bảng giá của riêng bạn, 16 loại tiền tệ và tỷ giá (tự nhập, hoặc tỷ giá tham chiếu của ECB khi bạn yêu cầu) |

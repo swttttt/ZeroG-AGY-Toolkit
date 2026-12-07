@@ -98,7 +98,7 @@
 - **每条回复底部统计**：模型、Token、缓存命中、估算费用，每次调用的缓存拆解。
 - **侧栏运行状态**与**运行动效**：计时、计划进度、等待批准，彗星与粒子球动效（三档强度、五套配色）。
 - **窗口内命令面板**（`Ctrl/⌘ + Shift + K`）、模型菜单额度、标题栏快捷操作与今日用量、窗口标题未读数。
-- **导出对话**（Markdown / JSON，可含工具调用与思考过程）、**文件右键菜单**、**长文本粘贴为文件**、本机字体选择器、自定义快捷键、界面汉化与自定义词典。
+- **导出对话**（Markdown / JSON，可含工具调用与思考过程）、**文件右键菜单**、**长文本粘贴为文件**、本机字体选择器、自定义快捷键、**Antigravity 界面翻译**（12 种语言）与自定义词典。
 
 ### 智能体规则（默认关闭）
 
@@ -116,7 +116,7 @@ ZeroG 运行时，终端里的 `zerog` 命令可以查看状态、额度、账�
 - **不破坏宿主**：窗口组件出错自动停用；从不修改 Antigravity 的安装目录、`config.json` 或会话，登录只在切换账号时更换（你手动切换，或你开启的自动切换）。
 - **安全的自动更新**：只信任官方 GitHub Releases，SHA-256 与 Ed25519 签名校验（没有有效签名的发布不装），装在正在运行的版本旁边，失败自动回滚，从不结束 Antigravity 或正在运行的 Agent。
 - **轻量**：后台进程空闲约占单核 0.1%，内存约 60–90 MB；窗口组件每次渲染约 1.6 ms（[实测数据](docs/performance.md)）。
-- **18 种语言**：简体中文、繁體中文、English、日本語、한국어、Español、Français、Deutsch、Português (Brasil)、Русский、Italiano、Tiếng Việt、Türkçe、Polski、Čeština、العربية（从右到左排版）、Bahasa Indonesia、ไทย；面板和 Antigravity 窗口里的组件都已翻译。
+- **18 种语言**：简体中文、繁體中文、English、日本語、한국어、Español、Français、Deutsch、Português (Brasil)、Русский、Italiano、Tiếng Việt、Türkçe、Polski、Čeština、العربية（从右到左排版）、Bahasa Indonesia、ไทย；面板和 Antigravity 窗口里的组件都已翻译，默认跟随系统语言。Antigravity 自身的界面（增强模式）内置 12 种语言的翻译：简体中文、繁體中文、日本語、한국어、Español、Français、Deutsch、Português (Brasil)、Русский、Tiếng Việt、Türkçe、ไทย；Antigravity 每出新版本，新增的界面文字会同步补齐到全部 12 种语言。
 
 ## 安装与卸载
 
@@ -267,7 +267,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 
 | 设置 | 默认 | 说明 |
 |---|---|---|
-| 外观 | 跟随系统 | 主题、动效、信息密度、界面语言 |
+| 外观 | 跟随系统 | 主题、动效、信息密度、界面语言（默认跟随系统显示语言，ZeroG 没有该语言时用英文） |
+| Antigravity 界面翻译 | 开启 | 翻译成 ZeroG 的界面语言（内置 12 种）；和窗口组件一样需要 Antigravity 带调试端口启动，Windows 安装后重启一次即生效 |
 | 原生界面（增强模式） | 关闭 | 需要 Antigravity 带 `--remote-debugging-port=0` 启动：一键重启进入、Windows 给快捷方式加参数、macOS 创建「Antigravity (ZeroG)」启动器，或手动启动；每个窗口组件单独开关 |
 | 智能体规则 | 关闭 | 阶段汇报、高效检索与读取 |
 | 费用估算 | 内置官方价 | 价格口径、自定义价格表、16 种币种与汇率（手填或按需获取欧洲央行参考汇率） |

@@ -645,6 +645,8 @@ export const LOCALES = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'p
 /** Languages written right to left: the panel turns its layout around for them. */
 export const RTL_LOCALES: readonly Locale[] = ['ar'];
 export type Locale = (typeof LOCALES)[number];
+/** Languages with a built-in translation of Antigravity's own interface (src/native/i18n), in LOCALES order. */
+export const NATIVE_TRANSLATION_LOCALES: readonly Locale[] = ['zh-CN', 'zh-TW', 'ja', 'ko', 'es', 'fr', 'de', 'pt-BR', 'ru', 'vi', 'tr', 'th'];
 
 export interface PriceRule {
   /** Matched against the model id, case-insensitive; `*` is a wildcard. */
@@ -727,7 +729,10 @@ export interface SettingsChangeResult {
 }
 
 export interface Settings {
+  /** The interface language in use: the system's while languageFollowsSystem is on. */
   language: Locale;
+  /** Use the computer's display language (English when ZeroG does not have it); picking a language turns this off. */
+  languageFollowsSystem: boolean;
   theme: ThemeMode;
   motion: MotionMode;
   density: Density;
@@ -738,7 +743,7 @@ export interface Settings {
   pricingMode: PricingMode;
   /** In-panel notices when an Antigravity task finishes or waits for approval. */
   taskNotify: TaskNotify;
-  /** Experimental: translate Antigravity's own interface (needs enhanced mode). */
+  /** Experimental: translate Antigravity's own interface into the interface language (needs Antigravity's debug port). */
   nativeTranslate: boolean;
   /** Remember Antigravity UI texts that have no translation yet, to add them to the custom dictionary (kept in the window only). */
   nativeCollectMisses: boolean;

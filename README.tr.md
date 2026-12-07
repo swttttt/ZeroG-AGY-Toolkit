@@ -98,7 +98,7 @@ Her öğenin kendi anahtarı vardır; hata olduğunda kendini kapatır ve kapat�
 - **Her yanıtın altındaki rakamlar**: model, tokenlar, önbellek isabetleri, tahmini maliyet, her çağrının önbellek dökümü.
 - **Kenar çubuğu çalışma durumu** ve **çalışma animasyonları**: zamanlayıcı, plan ilerlemesi, onay bekleme, kuyruklu yıldız ve parçacık küresi efektleri (üç yoğunluk, beş palet).
 - **Pencere içi komut paleti** (`Ctrl/⌘ + Shift + K`), model menüsünde kota, başlık çubuğunda hızlı eylemler ve bugünkü kullanım, pencere başlığında okunmamış sayısı.
-- **Konuşma dışa aktarma** (Markdown / JSON, isterseniz araç çağrıları ve düşünme süreciyle birlikte), **dosya bağlam menüsü**, **dosya olarak kaydedilen uzun yapıştırmalar**, bilgisayardaki yazı tipleri için seçici, özel kısayollar, özel sözlükle arayüz çevirisi.
+- **Konuşma dışa aktarma** (Markdown / JSON, isterseniz araç çağrıları ve düşünme süreciyle birlikte), **dosya bağlam menüsü**, **dosya olarak kaydedilen uzun yapıştırmalar**, bilgisayardaki yazı tipleri için seçici, özel kısayollar, özel sözlükle **Antigravity arayüzünün çevirisi** (12 dil).
 
 ### Ajan kuralları (varsayılan olarak kapalı)
 
@@ -116,7 +116,7 @@ ZeroG çalışırken terminaldeki `zerog` komutu durumu, kotayı, hesapları, ku
 - **Ana uygulamayı asla bozmaz**: pencere bileşenleri hata olduğunda kendilerini kapatır; Antigravity’nin kurulum klasörü, `config.json` ve konuşmalar asla değiştirilmez; oturum açma bilgileri yalnızca hesap değiştirildiğinde (sizin tarafınızdan ya da açtığınız otomatik geçişle) değişir.
 - **Güvenli otomatik güncellemeler**: yalnızca resmî GitHub Releases, SHA-256 ve Ed25519 imza doğrulaması (geçerli imzası olmayan bir sürüm asla kurulmaz), çalışan sürümün yanına kurulum, hata olursa otomatik geri alma; Antigravity’yi veya çalışan bir ajanı asla kapatmaz.
 - **Hafif**: arka plan hizmeti boştayken bir çekirdeğin yaklaşık %0,1’ini ve 60–90 MB bellek kullanır; pencere bileşenleri yaklaşık 1,6 ms’de çizilir ([ölçümler](docs/performance.md)).
-- **18 dil**: 简体中文, 繁體中文, English, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Italiano, Tiếng Việt, Türkçe, Polski, Čeština, العربية (sağdan sola düzen), Bahasa Indonesia, ไทย — panelde ve ZeroG’nin Antigravity penceresindeki bileşenlerinde.
+- **18 dil**: 简体中文, 繁體中文, English, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Italiano, Tiếng Việt, Türkçe, Polski, Čeština, العربية (sağdan sola düzen), Bahasa Indonesia, ไทย — panelde ve ZeroG’nin Antigravity penceresindeki bileşenlerinde, varsayılan olarak sistem diline uyar. Antigravity’nin kendi arayüzünde (gelişmiş mod) 12 dile yerleşik çeviri vardır: 简体中文, 繁體中文, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Tiếng Việt, Türkçe, ไทย; her Antigravity sürümündeki yeni arayüz metinleri 12 dilin hepsine eklenir.
 
 ## Kurulum ve kaldırma
 
@@ -267,7 +267,8 @@ Her şey ZeroG’nin **Ayarlar** sayfasındadır: bölümler arasında aranabili
 
 | Ayar | Varsayılan | |
 |---|---|---|
-| Görünüm | Sistemi izle | Tema, hareket, yoğunluk, arayüz dili |
+| Görünüm | Sistemi izle | Tema, hareket, yoğunluk, arayüz dili (varsayılan olarak sistemin görüntüleme dilini izler; ZeroG’de yoksa İngilizce) |
+| Antigravity arayüz çevirisi | Açık | ZeroG’nin arayüz diline (12 yerleşik); pencere bileşenleri gibi Antigravity’nin hata ayıklama bağlantı noktasıyla başlatılmasını gerektirir; Windows’ta kurulumdan sonra bir yeniden başlatma |
 | Yerel arayüz (gelişmiş mod) | Kapalı | Antigravity’nin `--remote-debugging-port=0` ile başlatılması gerekir: tek tıkla yeniden başlatma, kısayol parametresi (Windows), bir "Antigravity (ZeroG)" başlatıcısı (macOS) veya elle; her pencere bileşeni için ayrı bir anahtar |
 | Ajan kuralları | Kapalı | İlerleme bildirimleri, verimli arama ve okuma |
 | Maliyet tahminleri | Yerleşik resmî fiyatlar | Fiyat dayanağı, kendi fiyat tablonuz, 16 para birimi ve kurlar (elle girilen veya istek üzerine Avrupa Merkez Bankası referans kurları) |

@@ -98,7 +98,7 @@ Jedes Element hat einen eigenen Schalter, schaltet sich bei Fehlern selbst ab un
 - **Zahlen unter jeder Antwort**: Modell, Tokens, Cache-Treffer, geschätzte Kosten, die Cache-Aufschlüsselung jedes Aufrufs.
 - **Laufstatus in der Seitenleiste** und **Laufanimationen**: Timer, Planfortschritt, Warten auf Freigabe, Kometen- und Partikelkugel-Effekte (drei Stärken, fünf Farbpaletten).
 - **Befehlspalette im Fenster** (`Ctrl/⌘ + Shift + K`), Kontingent im Modellmenü, Schnellaktionen und heutige Nutzung in der Titelleiste, Zahl der ungelesenen Konversationen im Fenstertitel.
-- **Konversationsexport** (Markdown / JSON, auf Wunsch mit Tool-Aufrufen und Denkprozess), **Kontextmenü für Dateien**, **lange Einfügungen als Dateien gespeichert**, Auswahl lokaler Schriftarten, eigene Tastenkürzel, Übersetzung der Oberfläche mit eigenem Wörterbuch.
+- **Konversationsexport** (Markdown / JSON, auf Wunsch mit Tool-Aufrufen und Denkprozess), **Kontextmenü für Dateien**, **lange Einfügungen als Dateien gespeichert**, Auswahl lokaler Schriftarten, eigene Tastenkürzel, **Übersetzung der Oberfläche von Antigravity** (12 Sprachen) mit eigenem Wörterbuch.
 
 ### Agentenregeln (standardmäßig aus)
 
@@ -116,7 +116,7 @@ Solange ZeroG läuft, zeigt der Befehl `zerog` im Terminal Status, Kontingent, K
 - **Bricht den Host nie**: Fensterkomponenten schalten sich bei Fehlern selbst ab; Installationsordner, `config.json` und Konversationen von Antigravity werden nie verändert, die Anmeldung nur bei einem Kontowechsel (von Ihnen oder durch den automatischen Wechsel, den Sie eingeschaltet haben).
 - **Sichere automatische Updates**: nur aus den offiziellen GitHub Releases, Prüfung von SHA-256 und Ed25519-Signatur (ein Release ohne gültige Signatur wird nie installiert), Installation neben der laufenden Version, automatisches Rollback bei Fehlern, schließt nie Antigravity oder einen laufenden Agenten.
 - **Leichtgewichtig**: Der Hintergrunddienst braucht im Leerlauf etwa 0,1 % eines Kerns und 60–90 MB Arbeitsspeicher; Fensterkomponenten rendern in etwa 1,6 ms ([Messungen](docs/performance.md)).
-- **18 Sprachen**: 简体中文, 繁體中文, English, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Italiano, Tiếng Việt, Türkçe, Polski, Čeština, العربية (Layout von rechts nach links), Bahasa Indonesia, ไทย – im Panel und in den Komponenten von ZeroG im Fenster von Antigravity.
+- **18 Sprachen**: 简体中文, 繁體中文, English, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Italiano, Tiếng Việt, Türkçe, Polski, Čeština, العربية (Layout von rechts nach links), Bahasa Indonesia, ไทย – im Panel und in den Komponenten von ZeroG im Fenster von Antigravity, standardmäßig in der Systemsprache. Die eigene Oberfläche von Antigravity (erweiterter Modus) ist fest eingebaut in 12 Sprachen übersetzt: 简体中文, 繁體中文, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Tiếng Việt, Türkçe, ไทย; neue Oberflächentexte jeder Antigravity-Version kommen in alle 12 hinzu.
 
 ## Installation und Deinstallation
 
@@ -267,7 +267,8 @@ Alles befindet sich auf der Seite **Einstellungen** von ZeroG: über alle Abschn
 
 | Einstellung | Standard | |
 |---|---|---|
-| Darstellung | Wie das System | Design, Animationen, Dichte, Oberflächensprache |
+| Darstellung | Wie das System | Design, Animationen, Dichte, Oberflächensprache (folgt standardmäßig der Anzeigesprache des Systems; Englisch, wenn ZeroG sie nicht hat) |
+| Übersetzung der Antigravity-Oberfläche | Ein | In die Oberflächensprache von ZeroG (12 eingebaut); wie die Fensterkomponenten erfordert sie, dass Antigravity mit dem Debugging-Port gestartet wird; unter Windows ein Neustart nach der Installation |
 | Native Oberfläche (erweiterter Modus) | Aus | Erfordert, dass Antigravity mit `--remote-debugging-port=0` gestartet wird: Neustart mit einem Klick, Parameter in der Verknüpfung (Windows), ein Starter „Antigravity (ZeroG)“ (macOS) oder von Hand; ein Schalter pro Fensterkomponente |
 | Agentenregeln | Aus | Zwischenstände, effizientes Suchen und Lesen |
 | Kostenschätzungen | Integrierte offizielle Preise | Preisbasis, eigene Preistabelle, 16 Währungen und Kurse (selbst eingegeben oder auf Wunsch EZB-Referenzkurse) |

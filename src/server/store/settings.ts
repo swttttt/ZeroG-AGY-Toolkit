@@ -13,6 +13,7 @@ import {
   LOCAL_SETTINGS,
   LOCALES,
   NATIVE_KEY_ACTIONS,
+  type Locale,
   SETTINGS_FILE_FORMAT,
   SIDEBAR_PROJECT_LIMITS,
   STALL_ALERT_SECS,
@@ -26,6 +27,7 @@ import {
   type SettingsSkip,
 } from '../../shared/api.js';
 import { validShortcut } from '../../shared/shortcuts.js';
+import { FALLBACK_LOCALE } from '../../shared/locale.js';
 import { readJson, writeFileAtomic } from './atomic.js';
 import { DEFAULT_UPDATE_SETTINGS, UPDATE_INTERVALS } from '../../shared/update.js';
 
@@ -137,6 +139,7 @@ const AiSettingsSchema = z.object({
 /** Field rules without defaults, shared by the full schema and the patch. */
 const Fields = {
   language: z.enum(LOCALES),
+  languageFollowsSystem: z.boolean(),
   theme: z.enum(['system', 'dark', 'light']),
   motion: z.enum(['full', 'reduced', 'off']),
   density: z.enum(['comfortable', 'compact']),
@@ -199,7 +202,10 @@ const Fields = {
 };
 
 export const SettingsSchema = z.object({
-  language: Fields.language.default('zh-CN'),
+  // The interface follows the computer's display language (English when ZeroG does not have it)
+  // until the user picks one; `language` always holds the language in use.
+  language: Fields.language.default(FALLBACK_LOCALE),
+  languageFollowsSystem: Fields.languageFollowsSystem.default(true),
   theme: Fields.theme.default('system'),
   motion: Fields.motion.default('full'),
   density: Fields.density.default('comfortable'),
@@ -210,7 +216,7 @@ export const SettingsSchema = z.object({
   pricingMode: Fields.pricingMode.default('current'),
   taskNotify: Fields.taskNotify.default('all'),
   // Experimental native-UI features are off until the user turns them on.
-  // Antigravity opens in Chinese out of the box; it follows the ZeroG language.
+  // Antigravity's own interface is translated out of the box into the ZeroG language, where ZeroG has a table for it.
   nativeTranslate: Fields.nativeTranslate.default(true),
   nativeCollectMisses: Fields.nativeCollectMisses.default(false),
   // Rules change how the agent works, so they stay off until the user turns them on.
@@ -269,6 +275,8 @@ function migrate(source: Record<string, unknown>): void {
   if (source.fxRates === undefined && typeof source.usdToCny === 'number') source.fxRates = { CNY: { rate: source.usdToCny, source: 'manual' } };
   // "Automatic" (pick by interface language) is gone: costs stay in US dollars unless a currency is chosen.
   if (source.currency === 'auto') source.currency = 'USD';
+  // Before the language could follow the system it was always a choice (Chinese unless changed): keep it.
+  if (source.languageFollowsSystem === undefined && source.language !== undefined) source.languageFollowsSystem = false;
 }
 
 const LOCAL = new Set<string>(LOCAL_SETTINGS);
@@ -376,6 +384,12 @@ export function planImport(raw: unknown, current: Settings): ImportPlan {
     patch[key] = field.data;
     changed.push(key);
   }
+  // A file that follows the system brings no language of its own: this computer's is used.
+  const follows = (patch.languageFollowsSystem as boolean | undefined) ?? current.languageFollowsSystem;
+  if (follows && 'language' in patch) {
+    delete patch.language;
+    changed.splice(changed.indexOf('language'), 1);
+  }
   return {
     patch: patch as Partial<Settings>,
     changed,
@@ -389,16 +403,32 @@ export function planImport(raw: unknown, current: Settings): ImportPlan {
 const KEEP_BACKUPS = 10;
 const BACKUP_ID = /^(\d{8})-(\d{6})-(\d{3})-(import|reset|restore)$/;
 
+export interface SettingsStoreOptions {
+  /** The computer's display language as a ZeroG language (src/platform/system-locale.ts); English when not given. */
+  systemLocale?: () => Locale;
+}
+
 export class SettingsStore {
   private current: Settings = DEFAULT_SETTINGS;
   private readonly file: string;
   private readonly dir: string;
+  private readonly systemLocale: () => Locale;
   private queue: Promise<void> = Promise.resolve();
   private readonly listeners = new Set<(next: Settings, prev: Settings) => void>();
 
-  constructor(dataDir: string) {
+  constructor(dataDir: string, opts: SettingsStoreOptions = {}) {
     this.dir = dataDir;
     this.file = join(dataDir, 'settings.json');
+    this.systemLocale = opts.systemLocale ?? (() => FALLBACK_LOCALE);
+  }
+
+  /**
+   * Keeps `language` in step with `languageFollowsSystem`: following, it is the system's language;
+   * a patch that picks a language (and says nothing about following) stops following.
+   */
+  private withLanguage(next: Settings, patch: Partial<Settings> = {}): Settings {
+    const follows = patch.language !== undefined && patch.languageFollowsSystem === undefined ? false : next.languageFollowsSystem;
+    return { ...next, languageFollowsSystem: follows, language: follows ? this.systemLocale() : next.language };
   }
 
   async load(): Promise<Settings> {
@@ -418,7 +448,7 @@ export class SettingsStore {
       const field = SettingsSchema.shape[key].safeParse(source[key]);
       merged[key] = field.success ? field.data : DEFAULT_SETTINGS[key];
     }
-    this.current = SettingsSchema.parse(merged);
+    this.current = this.withLanguage(SettingsSchema.parse(merged));
     return this.current;
   }
 
@@ -435,7 +465,7 @@ export class SettingsStore {
     return this.apply(plan, 'import');
   }
 
-  /** Every setting back to its default, except the interface language and this computer's own. */
+  /** Every setting back to its default, except the interface language (and whether it follows the system) and this computer's own. */
   async reset(): Promise<SettingsChangeResult> {
     return this.apply(this.planReset(), 'reset');
   }
@@ -446,7 +476,7 @@ export class SettingsStore {
   }
 
   private planReset(): ImportPlan {
-    const defaults: Record<string, unknown> = { ...DEFAULT_SETTINGS, language: this.current.language };
+    const defaults: Record<string, unknown> = { ...DEFAULT_SETTINGS, language: this.current.language, languageFollowsSystem: this.current.languageFollowsSystem };
     return planImport({ format: SETTINGS_FILE_FORMAT, settings: Object.fromEntries(Object.entries(defaults).filter(([k]) => !LOCAL.has(k))) }, this.current);
   }
 
@@ -513,7 +543,7 @@ export class SettingsStore {
   /** Validates, applies and persists a patch; writes are serialised. */
   async update(patch: unknown): Promise<Settings> {
     const parsed = SettingsPatch.parse(patch);
-    const next = SettingsSchema.parse({ ...this.current, ...parsed });
+    const next = this.withLanguage(SettingsSchema.parse({ ...this.current, ...parsed }), parsed);
     const prev = this.current;
     this.current = next;
     const write = this.queue.then(() => writeFileAtomic(this.file, JSON.stringify({ version: SCHEMA_VERSION, settings: next }, null, 2)));

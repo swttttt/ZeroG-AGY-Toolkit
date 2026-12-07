@@ -1,5 +1,7 @@
-import type { Locale } from '../../shared/api.js';
+import { NATIVE_TRANSLATION_LOCALES, type Locale } from '../../shared/api.js';
 import type { Dictionary, Template, TranslateConfig } from '../runtime.js';
+import { buildDictionary, type NativeSource } from './table.js';
+import { NATIVE_TABLES } from './tables/index.js';
 import { ZH_CN_TEMPLATES, ZH_CN_UNITS, ZH_TW_UNITS } from './templates.js';
 import { ZH_CN_BASE } from './zh-cn-dict.js';
 import { ZH_CN_EXTRA } from './zh-cn-extra.js';
@@ -8,7 +10,7 @@ import { ZH_CN_SWEEP2 } from './zh-cn-sweep2.js';
 import { toZhTw } from './zh-tw.js';
 
 /** ZeroG languages that have an Antigravity UI translation. */
-export const NATIVE_TRANSLATION_LOCALES: readonly Locale[] = ['zh-CN', 'zh-TW'];
+export { NATIVE_TRANSLATION_LOCALES };
 
 const cache = new Map<Locale, TranslateConfig>();
 
@@ -16,6 +18,17 @@ function convert(dict: Dictionary, fn: (s: string) => string): Dictionary {
   const out: Dictionary = {};
   for (const [en, value] of Object.entries(dict)) out[en] = typeof value === 'string' ? fn(value) : [fn(value[0]), value[1]];
   return out;
+}
+
+let source: NativeSource | null = null;
+
+/**
+ * What ZeroG translates: the Simplified Chinese tables. Hand-checked additions win over
+ * the sweep, which wins over the base table. Every other language follows this list.
+ */
+export function nativeSource(): NativeSource {
+  source ??= { dict: { ...ZH_CN_BASE, ...ZH_CN_SWEEP, ...ZH_CN_SWEEP2, ...ZH_CN_EXTRA }, templates: ZH_CN_TEMPLATES };
+  return source;
 }
 
 const merged = new Map<Locale, { revision: number; config: TranslateConfig }>();
@@ -41,17 +54,22 @@ export function builtInTranslation(lang: Locale): TranslateConfig | null {
   if (!NATIVE_TRANSLATION_LOCALES.includes(lang)) return null;
   const hit = cache.get(lang);
   if (hit) return hit;
-  // Hand-checked additions win over the sweep, which wins over the base table.
-  const zh: Dictionary = { ...ZH_CN_BASE, ...ZH_CN_SWEEP, ...ZH_CN_SWEEP2, ...ZH_CN_EXTRA };
-  const config: TranslateConfig =
-    lang === 'zh-CN'
-      ? { lang, dict: zh, templates: ZH_CN_TEMPLATES, units: ZH_CN_UNITS }
-      : {
-          lang,
-          dict: convert(zh, toZhTw),
-          templates: ZH_CN_TEMPLATES.map(([source, flags, replacement]): Template => [source, flags, toZhTw(replacement)]),
-          units: ZH_TW_UNITS,
-        };
+  const zh = nativeSource();
+  let config: TranslateConfig;
+  if (lang === 'zh-CN') config = { lang, dict: zh.dict, templates: zh.templates, units: ZH_CN_UNITS };
+  else if (lang === 'zh-TW') {
+    config = {
+      lang,
+      dict: convert(zh.dict, toZhTw),
+      templates: zh.templates.map(([pattern, flags, replacement]): Template => [pattern, flags, toZhTw(replacement)]),
+      units: ZH_TW_UNITS,
+    };
+  } else {
+    // Built only when the language is in use; the runtime form keeps the strings, not the table.
+    const table = NATIVE_TABLES[lang]?.();
+    if (!table) return null;
+    config = { lang, ...buildDictionary(table, zh), units: table.units };
+  }
   cache.set(lang, config);
   return config;
 }

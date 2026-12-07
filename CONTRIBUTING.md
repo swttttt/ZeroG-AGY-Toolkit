@@ -46,6 +46,7 @@ pnpm e2e            # end-to-end update test: real builds, loopback release feed
 - **External programs** are started with argument arrays, never through a shell (`tests/security.test.ts` checks this).
 - **Everything used from Antigravity is registered**: a window part (selector, theme variable) in `src/shared/host-anchors.ts`, a language-server method, enum value or path in `src/host/contract.ts`; `tests/host-contract.test.ts` fails otherwise. After an Antigravity update, follow [the routine in docs/COMPATIBILITY.md](docs/COMPATIBILITY.md#maintainers-the-routine-for-a-new-antigravity-version).
 - **Every interface string** goes into all 18 locale files (`ui/src/i18n/locales/`); the type check fails when one is missing. Write the English and Simplified Chinese text yourself; for other languages a careful translation is fine, and native speakers are welcome to improve them.
+- **Antigravity's own interface text** (the translation in enhanced mode) goes into the Chinese tables in `src/native/i18n/` first, then into every language table with `pnpm i18n:native todo` / `merge`; `tests/native-i18n.test.ts` fails until all 12 languages have it. The routine is in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md#maintainers-the-routine-for-a-new-antigravity-version).
 - **Platforms**: code that differs per system goes behind the platform adapter (`src/platform/`); say in the PR on which systems you tested.
 
 ## Pull requests

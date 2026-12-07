@@ -113,7 +113,7 @@ describe('settings files', () => {
     const { s } = await store({ language: 'en', currency: 'EUR', theme: 'dark', nativeUi: { ...DEFAULT_SETTINGS.nativeUi, pasteToFile: true } });
     const result = await s.reset();
     expect(result.changed.sort()).toEqual(['currency', 'nativeUi.pasteToFile', 'theme']);
-    expect(s.get()).toEqual({ ...DEFAULT_SETTINGS, ...LOCAL, language: 'en' });
+    expect(s.get()).toEqual({ ...DEFAULT_SETTINGS, ...LOCAL, language: 'en', languageFollowsSystem: false });
     expect(result.backup).toMatchObject({ reason: 'reset' });
   });
 

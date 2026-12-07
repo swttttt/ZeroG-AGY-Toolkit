@@ -97,10 +97,10 @@ describe('devtools discovery', () => {
 });
 
 describe('native translation tables', () => {
-  it('exist for Simplified and Traditional Chinese only', () => {
-    expect(NATIVE_TRANSLATION_LOCALES).toEqual(['zh-CN', 'zh-TW']);
+  it('exist for the twelve languages, not for English or the others', () => {
+    expect(NATIVE_TRANSLATION_LOCALES).toEqual(['zh-CN', 'zh-TW', 'ja', 'ko', 'es', 'fr', 'de', 'pt-BR', 'ru', 'vi', 'tr', 'th']);
     expect(translationFor('en')).toBeNull();
-    expect(translationFor('ja')).toBeNull();
+    expect(translationFor('it')).toBeNull();
     const cn = translationFor('zh-CN')!;
     const tw = translationFor('zh-TW')!;
     expect(Object.keys(cn.dict).length).toBeGreaterThan(700);
@@ -126,9 +126,9 @@ describe('native translation tables', () => {
 });
 
 describe('native settings and config', () => {
-  it('translation is on by default (Antigravity opens in Chinese) and can be switched off', async () => {
+  it('translation is on by default (Antigravity opens in the interface language) and can be switched off', async () => {
     expect(DEFAULT_SETTINGS.nativeTranslate).toBe(true);
-    expect(DEFAULT_SETTINGS.language).toBe('zh-CN');
+    expect(DEFAULT_SETTINGS.languageFollowsSystem).toBe(true);
     const dir = await mkdtemp(join(tmpdir(), 'zerog-native-settings-'));
     try {
       const store = new SettingsStore(dir);
@@ -158,7 +158,7 @@ describe('native settings and config', () => {
 describe('native routes', () => {
   let dir: string;
   let routes: Map<string, Handler>;
-  const settings: Settings = { ...DEFAULT_SETTINGS, nativeTranslate: true };
+  const settings: Settings = { ...DEFAULT_SETTINGS, nativeTranslate: true, language: 'zh-CN' };
   const call = (key: string, body: unknown = {}) => routes.get(key)!({ url: new URL('http://x/'), method: 'POST', body: async () => body });
 
   beforeAll(async () => {
@@ -214,7 +214,7 @@ describe('native routes', () => {
 
 describe('automatic enhanced-mode shortcuts', () => {
   const make = (over: Partial<Settings> = {}, safe = false) => {
-    let current: Settings = { ...DEFAULT_SETTINGS, ...over };
+    let current: Settings = { ...DEFAULT_SETTINGS, language: 'zh-CN', ...over };
     const calls: string[] = [];
     const recorded: unknown[] = [];
     const shortcuts = {

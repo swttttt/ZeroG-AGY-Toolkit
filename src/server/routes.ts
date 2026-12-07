@@ -1156,6 +1156,7 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
         : null,
       settings: {
         language: s.language,
+        languageFollowsSystem: s.languageFollowsSystem,
         theme: s.theme,
         motion: s.motion,
         currency: s.currency,

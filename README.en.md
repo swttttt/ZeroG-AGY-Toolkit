@@ -98,7 +98,7 @@ Every item has its own switch, turns itself off on errors and disappears when sw
 - **Figures under every reply**: model, tokens, cache hits, estimated cost, the cache breakdown of each call.
 - **Sidebar run status** and **run animations**: timer, plan progress, waiting for approval, comet and particle-orb effects (three strengths, five palettes).
 - **In-window command palette** (`Ctrl/⌘ + Shift + K`), quota in the model menu, title-bar quick actions and today's usage, unread count in the window title.
-- **Conversation export** (Markdown / JSON, with tool calls and thinking if you like), **file context menu**, **long pastes saved as files**, local font picker, custom shortcuts, interface translation with a custom dictionary.
+- **Conversation export** (Markdown / JSON, with tool calls and thinking if you like), **file context menu**, **long pastes saved as files**, local font picker, custom shortcuts, **translation of Antigravity's interface** (12 languages) with a custom dictionary.
 
 ### Agent rules (off by default)
 
@@ -116,7 +116,7 @@ While ZeroG runs, the `zerog` command in a terminal shows status, quota, account
 - **Never breaks the host**: window components switch themselves off on errors; Antigravity's install folder, `config.json` and conversations are never modified, and its sign-in changes only when accounts are switched (by you, or by automatic switching you turned on).
 - **Safe automatic updates**: only the official GitHub Releases, SHA-256 and Ed25519 signature verification (a release without a valid signature is never installed), installed next to the running version, automatic rollback on failure, never closes Antigravity or a running agent.
 - **Light**: the background service uses about 0.1 % of one core when idle and 60–90 MB of memory; window components render in about 1.6 ms ([measurements](docs/performance.md)).
-- **18 languages**: 简体中文, 繁體中文, English, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Italiano, Tiếng Việt, Türkçe, Polski, Čeština, العربية (right-to-left layout), Bahasa Indonesia, ไทย — in the panel and in ZeroG's components in Antigravity's window.
+- **18 languages**: 简体中文, 繁體中文, English, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Italiano, Tiếng Việt, Türkçe, Polski, Čeština, العربية (right-to-left layout), Bahasa Indonesia, ไทย — in the panel and in ZeroG's components in Antigravity's window, following the system language by default. Antigravity's own interface (enhanced mode) has a built-in translation into 12 languages: 简体中文, 繁體中文, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Tiếng Việt, Türkçe, ไทย; new interface text from every Antigravity version is added to all 12.
 
 ## Install and uninstall
 
@@ -267,7 +267,8 @@ Everything is on ZeroG's **Settings** page: searchable across sections; an impor
 
 | Setting | Default | |
 |---|---|---|
-| Appearance | Follow system | Theme, motion, density, interface language |
+| Appearance | Follow system | Theme, motion, density, interface language (follows the system's display language by default; English when ZeroG does not have it) |
+| Antigravity interface translation | On | Into ZeroG's interface language (12 built in); like the window components it needs Antigravity started with the debug port; on Windows one restart after installing |
 | Native UI (enhanced mode) | Off | Needs Antigravity started with `--remote-debugging-port=0`: one-click restart, the shortcut parameter (Windows), an "Antigravity (ZeroG)" launcher (macOS), or by hand; one switch per window component |
 | Agent rules | Off | Progress updates, efficient search and reading |
 | Cost estimates | Built-in official prices | Price basis, your own price table, 16 currencies and rates (typed in, or ECB reference rates on request) |

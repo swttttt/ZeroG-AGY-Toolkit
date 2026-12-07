@@ -2,6 +2,7 @@ import { existsSync, openSync, readSync, closeSync, readdirSync } from 'node:fs'
 import { mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { builtInTranslation } from '../native/i18n/index.js';
+import { statusLines } from '../native/i18n/sync-cli.js';
 import { findAntigravityExe } from '../native/launch.js';
 import { appVersionOf, HOST_APP_PAGE } from './contract.js';
 import { discoverLanguageServer } from './discovery.js';
@@ -223,6 +224,10 @@ export async function main(argv: string[], root: string): Promise<number> {
       for (const k of report.newText.slice(0, 200)) say(`  ${JSON.stringify(k)}`);
       if (report.newText.length > 200) say(`  … and ${report.newText.length - 200} more (--json lists all)`);
     }
+    // Text added to the Chinese tables has to reach every other language too.
+    const tables = statusLines();
+    say(`\nbuilt-in translations${tables.ok ? ': every language has every text in the Chinese tables' : ' (after adding new text to the Chinese tables: pnpm i18n:native todo, translate, merge)'}:`);
+    for (const line of tables.lines) say(`  ${line}`);
     if (report.skipped.length) say(`\nnot checked: ${report.skipped.join(', ')}`);
   }
 

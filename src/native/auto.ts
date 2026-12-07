@@ -18,10 +18,12 @@ export interface AutoShortcutDeps {
 }
 
 /**
- * Antigravity opens in Chinese by default: while the translation is on, its
- * shortcuts carry the enhanced-mode flag so every launch has the debug port.
- * The in-window components alone never change shortcuts: other languages
- * turn enhanced mode on themselves in Settings → 原生界面.
+ * Antigravity opens translated by default: while the translation is on and the
+ * interface language has a built-in table, its shortcuts carry the
+ * enhanced-mode flag so every launch has the debug port. The in-window
+ * components alone never change shortcuts, and neither does English (or a
+ * language with only a custom dictionary): those turn enhanced mode on
+ * themselves in Settings → 原生界面.
  * Runs only as the real sidecar (never from a dev or standalone server), never
  * in safe mode, and never again once the user restored the shortcuts.
  */

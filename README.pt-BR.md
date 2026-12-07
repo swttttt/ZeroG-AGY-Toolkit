@@ -98,7 +98,7 @@ Cada item tem seu próprio interruptor, se desliga sozinho em caso de erro e des
 - **Números sob cada resposta**: modelo, tokens, acertos de cache, custo estimado, o detalhamento de cache de cada chamada.
 - **Status de execução na barra lateral** e **animações de execução**: cronômetro, progresso do plano, aguardando aprovação, efeitos de cometa e de orbe de partículas (três intensidades, cinco paletas).
 - **Paleta de comandos na janela** (`Ctrl/⌘ + Shift + K`), cota no menu de modelos, ações rápidas e uso de hoje na barra de título, contagem de não lidas no título da janela.
-- **Exportação de conversas** (Markdown / JSON, com chamadas de ferramentas e raciocínio, se você quiser), **menu de contexto de arquivos**, **colagens longas salvas como arquivos**, seletor de fontes instaladas, atalhos personalizados, tradução da interface com dicionário personalizado.
+- **Exportação de conversas** (Markdown / JSON, com chamadas de ferramentas e raciocínio, se você quiser), **menu de contexto de arquivos**, **colagens longas salvas como arquivos**, seletor de fontes instaladas, atalhos personalizados, **tradução da interface do Antigravity** (12 idiomas) com dicionário personalizado.
 
 ### Regras do agente (desativadas por padrão)
 
@@ -116,7 +116,7 @@ Enquanto o ZeroG está rodando, o comando `zerog` no terminal mostra status, cot
 - **Nunca quebra o host**: os componentes da janela se desligam sozinhos em caso de erro; a pasta de instalação do Antigravity, o `config.json` e as conversas nunca são modificados, e o login só muda numa troca de conta (feita por você ou pela troca automática que você ativou).
 - **Atualizações automáticas seguras**: só pelo GitHub Releases oficial, verificação SHA-256 e da assinatura Ed25519 (uma versão sem assinatura válida nunca é instalada), instalação ao lado da versão em execução, reversão automática em caso de falha; nunca fecha o Antigravity nem um agente em execução.
 - **Leve**: o serviço em segundo plano usa cerca de 0,1 % de um núcleo quando ocioso e 60–90 MB de memória; os componentes da janela são renderizados em cerca de 1,6 ms ([medições](docs/performance.md)).
-- **18 idiomas**: 简体中文, 繁體中文, English, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Italiano, Tiếng Việt, Türkçe, Polski, Čeština, العربية (layout da direita para a esquerda), Bahasa Indonesia, ไทย — no painel e nos componentes do ZeroG dentro da janela do Antigravity.
+- **18 idiomas**: 简体中文, 繁體中文, English, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Italiano, Tiếng Việt, Türkçe, Polski, Čeština, العربية (layout da direita para a esquerda), Bahasa Indonesia, ไทย — no painel e nos componentes do ZeroG dentro da janela do Antigravity, seguindo o idioma do sistema por padrão. A interface do próprio Antigravity (modo avançado) tem tradução embutida para 12 idiomas: 简体中文, 繁體中文, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Tiếng Việt, Türkçe, ไทย; os textos novos da interface de cada versão do Antigravity são adicionados aos 12.
 
 ## Instalação e desinstalação
 
@@ -267,7 +267,8 @@ Tudo fica na página **Ajustes** do ZeroG: com busca em todas as seções; uma i
 
 | Configuração | Padrão | |
 |---|---|---|
-| Aparência | Seguir o sistema | Tema, animações, densidade, idioma da interface |
+| Aparência | Seguir o sistema | Tema, animações, densidade, idioma da interface (segue o idioma de exibição do sistema por padrão; inglês quando o ZeroG não o tem) |
+| Tradução da interface do Antigravity | Ativado | Para o idioma da interface do ZeroG (12 embutidos); como os componentes da janela, requer o Antigravity iniciado com a porta de depuração; no Windows, um reinício após a instalação |
 | Interface nativa (modo avançado) | Desativado | Requer o Antigravity iniciado com `--remote-debugging-port=0`: reinício com um clique, o parâmetro no atalho (Windows), um iniciador "Antigravity (ZeroG)" (macOS) ou manualmente; um interruptor por componente da janela |
 | Regras do agente | Desativado | Atualizações de progresso, busca e leitura eficientes |
 | Estimativas de custo | Preços oficiais embutidos | Base de preço, sua própria tabela de preços, 16 moedas e taxas de câmbio (digitadas ou taxas de referência do BCE, sob demanda) |

@@ -67,9 +67,9 @@ describe('formatMessage', () => {
 });
 
 describe('guessLocale', () => {
-  it('defaults to Simplified Chinese', () => {
-    expect(guessLocale([])).toBe('zh-CN');
-    expect(guessLocale(['xx-YY'])).toBe('zh-CN');
+  it('falls back to English, the language Antigravity is written in', () => {
+    expect(guessLocale([])).toBe('en');
+    expect(guessLocale(['xx-YY'])).toBe('en');
   });
   it('maps browser languages', () => {
     expect(guessLocale(['zh-HK'])).toBe('zh-TW');

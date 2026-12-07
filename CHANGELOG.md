@@ -2,6 +2,15 @@
 
 All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Antigravity's own interface in 12 languages** (enhanced mode): besides Simplified and Traditional Chinese, now 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Tiếng Việt, Türkçe and ไทย — menus, settings, dialogs, approvals, quota and plan screens, with durations and dates in local form. Conversations, code, file names and your own titles stay as they are. On Windows the shortcuts get the enhanced-mode flag for these languages too, so Antigravity opens translated after one restart.
+- For maintainers: **every language keeps up with every Antigravity version.** The Chinese tables stay the one list of what ZeroG translates; `pnpm i18n:native status` shows what each language lacks, `todo` writes a work file with every missing text (and the Chinese for context), `merge` takes the translations in. `tests/native-i18n.test.ts` fails while any language lacks a text, and `pnpm compat:scan` shows each language's state. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md#maintainers-the-routine-for-a-new-antigravity-version).
+
+### Changed
+- **The interface language follows the system** on new installs: the display language of Windows (the one chosen for the user, else the system's), the language list of macOS, or `LANGUAGE`/`LC_ALL`/`LC_MESSAGES`/`LANG` on Linux; English when ZeroG does not have that language. **Follow the system** is the first entry of Settings → Appearance → Language; picking a language stops following. Existing installs keep the language they have, and a reset keeps it too. Antigravity's translation follows the same language.
+
 ## [0.6.0-beta.1] — 2026-12-07 · Left-sidebar MCP App, standalone proxy, remote SSH/WSL2, window enhancements, offline preview, AI helpers & external subagents
 
 ### Added

@@ -7,10 +7,11 @@ import { DEFAULT_SETTINGS, SettingsStore } from '../src/server/store/settings';
 const dir = () => mkdtempSync(join(tmpdir(), 'zerog-settings-'));
 
 describe('SettingsStore', () => {
-  it('defaults to Simplified Chinese, system theme and no prices', async () => {
+  it('defaults to the system language (English when none is known), system theme and no prices', async () => {
     const s = await new SettingsStore(dir()).load();
     expect(s).toEqual(DEFAULT_SETTINGS);
-    expect(s.language).toBe('zh-CN');
+    expect(s.language).toBe('en');
+    expect(s.languageFollowsSystem).toBe(true);
     expect(s.theme).toBe('system');
     expect(s.pricing).toEqual([]);
   });

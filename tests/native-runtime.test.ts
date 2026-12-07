@@ -235,6 +235,25 @@ describe('native runtime', () => {
     expect(document.getElementById('b')!.textContent).toBe('執行了 3 條命令');
     expect(document.getElementById('c')!.textContent).toBe('2 小時 5 分鐘後重置');
   });
+
+  it('works with the real tables of the other languages: texts, counts, durations and dates in local form', () => {
+    document.body.innerHTML = '<span id="a">Settings</span><span id="b">Ran 3 commands</span><span id="c">Resets in 2h 5m</span><span id="g">Leaving on March 3, 2027</span><button id="e">Extra High</button>';
+    const text = (id: string) => document.getElementById(id)!.textContent;
+    inject({ version: 'real', translate: translationFor('ja') });
+    expect(text('a')).toBe('設定');
+    expect(text('b')).toBe('3 件のコマンドを実行');
+    expect(text('c')).toBe('2 時間 5 分後にリセット');
+    expect(text('g')).toBe('2027年3月3日に提供終了予定です。');
+    expect(text('e')).toBe('最高');
+    inject({ version: 'real', translate: translationFor('fr') });
+    expect(text('b')).toBe('Commandes exécutées : 3');
+    expect(text('c')).toBe('Réinitialisation dans 2 h 5 min');
+    expect(text('g')).toBe('Retrait prévu le 3/3/2027.');
+    // Switching back to English puts the page's own text back.
+    inject({ version: 'real', translate: null });
+    expect(text('a')).toBe('Settings');
+    expect(text('c')).toBe('Resets in 2h 5m');
+  });
 });
 
 describe('quota and banked-reset strings', () => {
@@ -282,8 +301,8 @@ describe('native runtime with a custom dictionary', () => {
 
   it('translates a language that has only custom entries, leaving durations in English', () => {
     document.body.innerHTML = '<span id="s">Settings</span><span id="o">Other</span>';
-    inject({ version: 't', translate: translationFor('ja', { dict: { Settings: '設定' }, revision: 1 }) });
-    expect(document.getElementById('s')!.textContent).toBe('設定');
+    inject({ version: 't', translate: translationFor('it', { dict: { Settings: 'Impostazioni' }, revision: 1 }) });
+    expect(document.getElementById('s')!.textContent).toBe('Impostazioni');
     expect(document.getElementById('o')!.textContent).toBe('Other');
   });
 

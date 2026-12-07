@@ -7,7 +7,8 @@ import { postJson, request } from './api';
 const LOCAL_KEY = 'zerog.prefs.v1';
 
 const FALLBACK: Settings = {
-  language: 'zh-CN',
+  language: 'en',
+  languageFollowsSystem: true,
   theme: 'system',
   motion: 'full',
   density: 'comfortable',
@@ -52,13 +53,13 @@ function readLocal(): Settings {
   } catch {
     // storage can be unavailable in sandboxed frames
   }
-  // First run: Chinese by default, as the product spec requires.
-  return { ...FALLBACK, language: guessLocale([]) };
+  // First run: the system's language (the page's own list), until the server says which it uses.
+  return { ...FALLBACK, language: guessLocale(typeof navigator === 'undefined' ? [] : navigator.languages ?? [navigator.language]) };
 }
 
 function writeLocal(s: Settings) {
   try {
-    localStorage.setItem(LOCAL_KEY, JSON.stringify({ language: s.language, theme: s.theme, motion: s.motion, density: s.density }));
+    localStorage.setItem(LOCAL_KEY, JSON.stringify({ language: s.language, languageFollowsSystem: s.languageFollowsSystem, theme: s.theme, motion: s.motion, density: s.density }));
   } catch {
     // ignore
   }

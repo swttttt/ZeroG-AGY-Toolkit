@@ -91,20 +91,20 @@ describe('custom dictionary: merged translation', () => {
     expect(translationFor('zh-CN', { dict: {}, revision: 1 })).toBe(base);
     expect(translationFor('zh-CN', { dict: { a: 'b' }, revision: 2 })!.dict.a).toBe('b');
 
-    expect(translationFor('ja')).toBeNull();
-    const ja = translationFor('ja', { dict: { Settings: '設定' }, revision: 1 })!;
-    expect(ja).toEqual({ lang: 'ja', dict: { Settings: '設定' }, templates: [], units: {} });
+    expect(translationFor('it')).toBeNull();
+    const it_ = translationFor('it', { dict: { Settings: 'Impostazioni' }, revision: 1 })!;
+    expect(it_).toEqual({ lang: 'it', dict: { Settings: 'Impostazioni' }, templates: [], units: {} });
   });
 
   it('runs the window runtime for a custom-only language, or to collect texts for one', () => {
     const s = (over: Partial<Settings>): Settings => ({ ...DEFAULT_SETTINGS, nativeTranslate: true, ...over });
-    const custom = { revision: 3, entries: (lang: string) => (lang === 'ja' ? { Settings: '設定' } : undefined) };
-    expect(runtimeConfig(s({ language: 'ja' }), 'v', {})).toBeNull();
-    expect(runtimeConfig(s({ language: 'ja' }), 'v', {}, custom)!.translate!.dict).toEqual({ Settings: '設定' });
-    const collect = runtimeConfig(s({ language: 'ko', nativeCollectMisses: true }), 'v', {})!;
+    const custom = { revision: 3, entries: (lang: string) => (lang === 'it' ? { Settings: 'Impostazioni' } : undefined) };
+    expect(runtimeConfig(s({ language: 'it' }), 'v', {})).toBeNull();
+    expect(runtimeConfig(s({ language: 'it' }), 'v', {}, custom)!.translate!.dict).toEqual({ Settings: 'Impostazioni' });
+    const collect = runtimeConfig(s({ language: 'pl', nativeCollectMisses: true }), 'v', {})!;
     expect(collect.collectMisses).toBe(true);
-    expect(collect.translate).toEqual({ lang: 'ko', dict: {}, templates: [], units: {} });
-    expect(runtimeConfig(s({ language: 'ko', nativeCollectMisses: true, nativeTranslate: false }), 'v', {})).toBeNull();
+    expect(collect.translate).toEqual({ lang: 'pl', dict: {}, templates: [], units: {} });
+    expect(runtimeConfig(s({ language: 'pl', nativeCollectMisses: true, nativeTranslate: false }), 'v', {})).toBeNull();
   });
 });
 

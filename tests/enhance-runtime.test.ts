@@ -50,7 +50,7 @@ const FEED: NativeFeed = {
 };
 
 function config(over: Partial<EnhanceConfig> = {}): EnhanceConfig {
-  return { ...enhanceConfig(DEFAULT_SETTINGS, 't', 'win32')!, ...over };
+  return { ...enhanceConfig({ ...DEFAULT_SETTINGS, language: 'zh-CN' }, 't', 'win32')!, ...over };
 }
 function inject(cfg: EnhanceConfig): void {
   (0, eval)(enhanceSource(cfg));
