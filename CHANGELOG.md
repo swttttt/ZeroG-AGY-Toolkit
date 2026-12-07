@@ -4,6 +4,10 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **Antigravity's window no longer freezes while another plugin or an earlier ZeroG writes the window title too** ([#1](https://github.com/swttttt/ZeroG-AGY-Toolkit/issues/1)). The unread count before the title took off only the exact prefix it had written itself. When something else also put a count on the title (an earlier ZeroG install, another plugin that draws in Antigravity's window, Antigravity itself), each one answered the other's change with its own count, endlessly and inside one task: the title grew to thousands of characters, the window stopped painting and taking clicks, and the renderer ran at full CPU. ZeroG now leaves the title alone while someone else's count is first and adds its own once that one is gone, writes the title at most ten times a second, and gives the count up (until its settings change) when something keeps undoing it. If your window froze on 0.4.4: quit Antigravity, update ZeroG, then start Antigravity again.
+- A window that does not answer while ZeroG connects to it is asked again after 10, 20, then 30 seconds instead of every 5.
+
 ## [0.4.4] — 2026-12-07 · No false "unpriced model" in the estimated cost
 
 ### Fixed

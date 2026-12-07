@@ -237,12 +237,14 @@ export class NativeBridge {
       const hubs = targets.filter((t) => isHubPage(t, probe.port!));
       const live = new Set(hubs.map((t) => t.id));
       for (const [id, page] of this.pages) if (!live.has(id) || !page.session.isOpen) this.drop(id);
-      for (const target of hubs) if (!this.pages.has(target.id)) await this.attach(target, config);
+      let unanswered = false;
+      for (const target of hubs) if (!this.pages.has(target.id) && !(await this.attach(target, config))) unanswered = true;
       // A reload gives the world a new context: the binding has to follow it.
       if (config.enhance) for (const page of this.pages.values()) await this.bind(page).catch(() => {});
       for (const page of this.pages.values()) await this.heal(page, config).catch(() => {});
       for (const page of this.pages.values()) await this.keepOutEarlier(page, config).catch(() => {});
-      this.failures = 0;
+      // A window that did not answer (busy or hung) is asked again less and less often, not every few seconds.
+      this.failures = unanswered ? this.failures + 1 : 0;
     } catch (error) {
       this.failures++;
       this.note(`native bridge: ${(error as Error).message}`);
@@ -260,7 +262,8 @@ export class NativeBridge {
     this.lastError = message;
   }
 
-  private async attach(target: CdpTarget, config: BridgeConfig): Promise<void> {
+  /** Connects to one window and puts the runtimes in; false when the window did not answer. */
+  private async attach(target: CdpTarget, config: BridgeConfig): Promise<boolean> {
     const session = await CdpSession.connect(target.webSocketDebuggerUrl!);
     const page: Page = {
       id: target.id,
@@ -301,10 +304,12 @@ export class NativeBridge {
       await session.send('Page.enable');
       await this.inject(page, config);
       this.opts.log.info('native', `attached to Antigravity window ${page.path || '/'}`);
+      return true;
     } catch (error) {
       page.error = (error as Error).message;
       this.note(`attach failed: ${page.error}`);
       this.drop(target.id);
+      return false;
     }
   }
 

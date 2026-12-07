@@ -3621,16 +3621,51 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
   let titlePrefix = '';
   let titleObs: MutationObserver | null = null;
   let titleEl: Element | null = null;
+  /** When this window wrote the title lately, for the breaker in writeTitle. */
+  let titleWrites: number[] = [];
+  /** Something kept undoing the count: the title is left alone until the components are configured again. */
+  let titleOff = false;
+  /** A count at the start of the title: another ZeroG copy's, another plugin's or Antigravity's own. */
+  const TITLE_COUNT = /^\((?:\d+|99\+)\) /;
+  /** A title longer than this is not a window title any more: ZeroG adds nothing to it. */
+  const TITLE_MAX = 1000;
+  const TITLE_BURST = 10;
+  const TITLE_BURST_MS = 1000;
+  /**
+   * Writes the title at most TITLE_BURST times a second. Answering a title change with another one
+   * takes turns forever with anything that does the same, all inside one task, and the window
+   * stops painting; past the limit the count is given up instead. False when it was.
+   */
+  function writeTitle(text: string): boolean {
+    const at = Date.now();
+    titleWrites = titleWrites.filter((t) => at - t < TITLE_BURST_MS);
+    if (titleWrites.length >= TITLE_BURST) {
+      titleOff = true;
+      fail('title', new Error('the window title kept changing back; the unread count is left out'));
+      return false;
+    }
+    titleWrites.push(at);
+    document.title = text;
+    return true;
+  }
   function renderTitle(): void {
-    const n = cfg.features.titleUnread ? feedData?.unread : undefined;
-    const want = n && n > 0 ? `(${n > 99 ? '99+' : n}) ` : '';
+    const n = cfg.features.titleUnread && !titleOff ? feedData?.unread : undefined;
     const cur = document.title;
     const bare = titlePrefix && cur.startsWith(titlePrefix) ? cur.slice(titlePrefix.length) : cur;
+    // A count someone else put first stays, and ours stays out. Two writers that each add their own
+    // count and take only their own off again stack counts on each other's without end.
+    const yieldTitle = TITLE_COUNT.test(bare) || bare.length > TITLE_MAX;
+    const want = n && n > 0 && !yieldTitle ? `(${n > 99 ? '99+' : n}) ` : '';
     titlePrefix = want;
-    if (want + bare !== cur) document.title = want + bare;
+    if (want + bare !== cur && !writeTitle(want + bare)) {
+      // Given up: ours comes off once, if it is still in front.
+      if (cur !== bare) document.title = bare;
+      titlePrefix = '';
+    }
     // Antigravity sets its title again when the conversation changes: put the count back each time.
+    // Watched while there is a count to show, also while another one stands in its place.
     const node = document.querySelector('head > title');
-    if (!want || !node) {
+    if (!n || n <= 0 || titleOff || !node) {
       titleObs?.disconnect();
       titleObs = null;
       titleEl = null;
@@ -4322,6 +4357,9 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     version: initial.version,
     configure(next: EnhanceConfig) {
       cfg = next;
+      // Configured again (a setting changed, ZeroG restarted): the title count gets a new chance.
+      titleOff = false;
+      titleWrites = [];
       if (!active) start();
       else {
         // A restarted ZeroG does not know where this window is yet.
