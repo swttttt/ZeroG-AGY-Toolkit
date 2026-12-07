@@ -991,6 +991,7 @@ export const messages: Messages = {
     proxyForceHttp1: 'Принудительный HTTP/1.1',
     proxyForceHttp1Hint: 'Передаёт --disable-http2 и GODEBUG=http2client=0 при запуске Antigravity для устранения зависаний HTTP/2.',
     proxyRelayActive: 'Локальный ретранслятор авторизации запущен: {url}',
+    proxyRelayMoved: 'Порт {from} занят другой программой, поэтому ретранслятор перешёл на порт {to}. ZeroG переводит свои ярлыки и средства запуска на новый порт; перезапустите Antigravity, чтобы он снова работал через прокси.',
     proxyLaunchTitle: 'Прямой запуск и перезапуск с прокси',
     proxyLaunchHint: 'Записать текущие параметры прокси и HTTP/1.1 в ярлык запуска или перезапустить Antigravity сейчас.',
     proxyUpdateLauncher: 'Обновить ярлык',

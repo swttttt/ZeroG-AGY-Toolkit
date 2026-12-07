@@ -989,6 +989,7 @@ export const zhCN = {
     proxyForceHttp1: '强制 HTTP/1.1',
     proxyForceHttp1Hint: '启动 Antigravity 时附加 --disable-http2 与 GODEBUG=http2client=0，可缓解部分代理下的 HTTP/2 断流或卡顿。',
     proxyRelayActive: '本机账密中转已运行：{url}',
+    proxyRelayMoved: '端口 {from} 被其他程序占用，中转已改用端口 {to}。ZeroG 会把自己的快捷方式和启动器改到新端口；请重启 Antigravity，让它重新经代理联网。',
     proxyLaunchTitle: '带代理直启与重启',
     proxyLaunchHint: '将当前代理与 HTTP/1.1 参数写入桌面直启快捷方式，或立即重启 Antigravity 使其生效。',
     proxyUpdateLauncher: '更新直启快捷方式',

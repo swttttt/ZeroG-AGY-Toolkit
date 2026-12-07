@@ -991,6 +991,7 @@ export const messages: Messages = {
     proxyForceHttp1: 'فرض HTTP/1.1',
     proxyForceHttp1Hint: 'يمرّر --disable-http2 و GODEBUG=http2client=0 عند تشغيل Antigravity لتجنّب تعلّق HTTP/2 عبر بعض الوكلاء.',
     proxyRelayActive: 'المرحّل المحلي للمصادقة يعمل: {url}',
+    proxyRelayMoved: 'كان برنامج آخر يستخدم المنفذ {from}، لذا انتقل المرحّل إلى المنفذ {to}. يوجّه ZeroG اختصاراته ومشغّلاته إلى المنفذ الجديد؛ أعد تشغيل Antigravity ليستخدم الوكيل مجددًا.',
     proxyLaunchTitle: 'التشغيل المباشر وإعادة التشغيل بالوكيل',
     proxyLaunchHint: 'احفظ إعدادات الوكيل و HTTP/1.1 في مشغّل سطح المكتب أو أعد تشغيل Antigravity الآن.',
     proxyUpdateLauncher: 'تحديث المشغّل',

@@ -38,9 +38,15 @@ export interface ShortcutResult {
 
 export interface ManifestEntry {
   path: string;
+  /** The arguments before ZeroG first changed the shortcut. */
   original: string;
   backup: string | null;
   at: string;
+  /**
+   * The flags ZeroG added and takes back on restore, exactly. Missing in manifests written by
+   * 0.6.2 and earlier: there, ZeroG's kind of flag that `original` did not have counts as added.
+   */
+  added?: string[];
 }
 
 /** What starts Antigravity in enhanced mode for good: Windows shortcuts, or the macOS launcher. */
@@ -52,7 +58,52 @@ export interface LaunchShortcuts {
   /** Called on its own when the translation needs enhanced mode; only Windows changes anything here. */
   ensure(): Promise<ShortcutResult[]>;
   apply(): Promise<ShortcutResult[]>;
+  /**
+   * Brings the launch flags on what ZeroG already made or changed in line with the current ones
+   * (the proxy settings, the relay's port). Never adds enhanced mode where it is not.
+   */
+  refresh(): Promise<ShortcutResult[]>;
   restore(): Promise<ShortcutResult[]>;
+}
+
+// ── The flags ZeroG puts on a shortcut ────────────────────────────────
+
+const PROXY_FLAG_PREFIX = '--proxy-server=';
+const HTTP1_FLAG = '--disable-http2';
+/** ZeroG's kind of flag: what it may have added to a shortcut (enhanced mode, the standalone proxy). */
+const isZerogKind = (t: string) => t === DEBUG_FLAG || t === HTTP1_FLAG || t.startsWith(PROXY_FLAG_PREFIX);
+const argTokens = (args: string) => args.split(/\s+/).filter(Boolean);
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const sameList = (a: readonly string[] | undefined, b: readonly string[]) => !!a && a.length === b.length && a.every((x, i) => x === b[i]);
+
+/** Takes the last whole occurrence of `flag` out of a shortcut's arguments (ZeroG appends its own at the end). */
+export function removeLastFlag(args: string, flag: string): string {
+  let last: RegExpExecArray | null = null;
+  for (const m of args.matchAll(new RegExp(`(^|\\s+)${escapeRegExp(flag)}(?=\\s|$)`, 'g'))) last = m;
+  if (!last) return args;
+  return `${args.slice(0, last.index)}${args.slice(last.index + last[0].length)}`.trim();
+}
+
+/** The flags ZeroG added to a shortcut: as recorded, or for an older manifest, its kind of flag `original` lacked. */
+export function zerogAddedFlags(entry: Pick<ManifestEntry, 'original' | 'added'> | undefined, current: string): string[] {
+  if (!entry) return [];
+  if (Array.isArray(entry.added)) return entry.added.filter((t): t is string => typeof t === 'string');
+  const before = new Set(argTokens(entry.original ?? ''));
+  return argTokens(current).filter((t) => isZerogKind(t) && !before.has(t));
+}
+
+/**
+ * A shortcut's arguments with ZeroG's flags as `wanted` says: what ZeroG added before comes
+ * off, then each wanted flag the arguments do not already have goes on the end. The user's own
+ * flags stay, are never doubled, and their own debugging port is never overridden.
+ */
+export function planShortcut(current: string, entry: Pick<ManifestEntry, 'original' | 'added'> | undefined, wanted: readonly string[]): { args: string; added: string[] } {
+  let base = current.trim();
+  for (const flag of zerogAddedFlags(entry, current)) base = removeLastFlag(base, flag);
+  const have = argTokens(base);
+  const ownPort = have.some((t) => t === FLAG_PATTERN || t.startsWith(`${FLAG_PATTERN}=`));
+  const added = wanted.filter((f, i) => wanted.indexOf(f) === i && !have.includes(f) && !(ownPort && f.startsWith(FLAG_PATTERN)));
+  return { args: [base, ...added].filter(Boolean).join(' '), added };
 }
 
 const POWERSHELL = process.platform === 'win32' ? join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe') : 'powershell';
@@ -269,41 +320,64 @@ foreach ($d in $dirs) {
 }
 ConvertTo-Json -InputObject @($out) -Compress`;
 
-const APPLY_SCRIPT = String.raw`$in = $env:ZEROG_PS_INPUT | ConvertFrom-Json
+/** Sets the arguments ZeroG planned; a shortcut ZeroG had not changed before is backed up first. */
+const SET_ARGS_SCRIPT = String.raw`$in = $env:ZEROG_PS_INPUT | ConvertFrom-Json
 $sh = New-Object -ComObject WScript.Shell
 New-Item -ItemType Directory -Force -Path $in.backupDir | Out-Null
 $results = New-Object System.Collections.ArrayList
-foreach ($p in @($in.paths)) {
+foreach ($c in @($in.changes)) {
   try {
-    $l = $sh.CreateShortcut($p)
+    $l = $sh.CreateShortcut($c.path)
     $orig = [string]$l.Arguments
-    if ($orig -match '${FLAG_PATTERN}') { [void]$results.Add([pscustomobject]@{ path = $p; ok = $true; changed = $false; original = $orig; backup = $null; note = 'already' }); continue }
-    $backup = Join-Path $in.backupDir ('{0}-{1}.lnk' -f [IO.Path]::GetFileNameWithoutExtension($p), [guid]::NewGuid().ToString('N').Substring(0, 8))
-    Copy-Item -LiteralPath $p -Destination $backup -Force
-    $l.Arguments = ($orig + ' ' + $in.flag).Trim()
+    $backup = $null
+    if ($c.backup) {
+      $backup = Join-Path $in.backupDir ('{0}-{1}.lnk' -f [IO.Path]::GetFileNameWithoutExtension($c.path), [guid]::NewGuid().ToString('N').Substring(0, 8))
+      Copy-Item -LiteralPath $c.path -Destination $backup -Force
+    }
+    $l.Arguments = [string]$c.args
     $l.Save()
-    [void]$results.Add([pscustomobject]@{ path = $p; ok = $true; changed = $true; original = $orig; backup = $backup })
+    [void]$results.Add([pscustomobject]@{ path = $c.path; ok = $true; changed = $true; original = $orig; backup = $backup })
   } catch {
-    [void]$results.Add([pscustomobject]@{ path = $p; ok = $false; changed = $false; error = $_.Exception.Message })
+    [void]$results.Add([pscustomobject]@{ path = $c.path; ok = $false; changed = $false; error = $_.Exception.Message })
   }
 }
 ConvertTo-Json -InputObject @($results) -Compress`;
 
-/** Standalone restore script, also run by the ZeroG uninstaller. Removes only ZeroG's flag. */
-const RESTORE_SCRIPT = String.raw`param([Parameter(Mandatory = $true)][string]$Manifest)
+/**
+ * Standalone restore script, also run by the ZeroG uninstaller (which writes its own copy first).
+ * Takes off exactly the flags ZeroG added (the manifest's `added`; for a manifest from 0.6.2 or
+ * earlier, ZeroG's kind of flag the original arguments lacked); the user's own stay.
+ */
+export const SHORTCUT_RESTORE_SCRIPT = String.raw`param([Parameter(Mandatory = $true)][string]$Manifest)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 if (-not (Test-Path -LiteralPath $Manifest)) { '[]'; exit 0 }
 $m = Get-Content -LiteralPath $Manifest -Raw -Encoding UTF8 | ConvertFrom-Json
 $sh = New-Object -ComObject WScript.Shell
+function Get-Tokens([string]$s) { @($s -split '\s+' | Where-Object { $_ }) }
+function Test-ZerogFlag([string]$t) { ($t -ceq '${DEBUG_FLAG}') -or ($t -ceq '${HTTP1_FLAG}') -or $t.StartsWith('${PROXY_FLAG_PREFIX}', [StringComparison]::Ordinal) }
+function Remove-LastFlag([string]$s, [string]$f) {
+  $ms = [regex]::Matches($s, '(^|\s+)' + [regex]::Escape($f) + '(?=\s|$)')
+  if ($ms.Count -eq 0) { return $s }
+  $last = $ms[$ms.Count - 1]
+  return $s.Remove($last.Index, $last.Length).Trim()
+}
 $results = New-Object System.Collections.ArrayList
 foreach ($e in @($m.shortcuts)) {
   try {
     if (-not (Test-Path -LiteralPath $e.path)) { [void]$results.Add([pscustomobject]@{ path = $e.path; ok = $true; changed = $false; note = 'missing' }); continue }
     $l = $sh.CreateShortcut($e.path)
     $cur = [string]$l.Arguments
-    if ($cur -notmatch '${DEBUG_FLAG}') { [void]$results.Add([pscustomobject]@{ path = $e.path; ok = $true; changed = $false; note = 'clean' }); continue }
-    $l.Arguments = ($cur -replace '\s*${DEBUG_FLAG}', '').Trim()
+    if ($null -ne $e.added) {
+      $added = @($e.added | ForEach-Object { [string]$_ })
+    } else {
+      $before = Get-Tokens ([string]$e.original)
+      $added = @(Get-Tokens $cur | Where-Object { (Test-ZerogFlag $_) -and ($before -cnotcontains $_) })
+    }
+    $new = $cur
+    foreach ($f in $added) { $new = Remove-LastFlag $new $f }
+    if ($new -ceq $cur) { [void]$results.Add([pscustomobject]@{ path = $e.path; ok = $true; changed = $false; note = 'clean' }); continue }
+    $l.Arguments = $new
     $l.Save()
     [void]$results.Add([pscustomobject]@{ path = $e.path; ok = $true; changed = $true })
   } catch {
@@ -316,6 +390,7 @@ export class ShortcutManager implements LaunchShortcuts {
   private cache: { at: number; list: ShortcutInfo[] } | undefined;
   private readonly manifest: string;
   private readonly restoreScript: string;
+  private lock: Promise<unknown> = Promise.resolve();
 
   /**
    * @param roots folders to scan instead of the user's Desktop, Start menu and
@@ -353,7 +428,14 @@ export class ShortcutManager implements LaunchShortcuts {
   }
 
   private writeManifest(shortcuts: ManifestEntry[], declined: boolean): Promise<void> {
-    return writeFileAtomic(this.manifest, JSON.stringify({ version: 1, flag: DEBUG_FLAG, declined, shortcuts }, null, 2));
+    return writeFileAtomic(this.manifest, JSON.stringify({ version: 2, flag: DEBUG_FLAG, declined, shortcuts }, null, 2));
+  }
+
+  /** apply, refresh and restore read and write the same shortcuts and manifest: one at a time. */
+  private serial<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.lock.then(fn, fn);
+    this.lock = run.catch(() => {});
+    return run;
   }
 
   async managed(): Promise<ManifestEntry[]> {
@@ -374,47 +456,88 @@ export class ShortcutManager implements LaunchShortcuts {
     return this.apply();
   }
 
-  /** Adds the flag to every Antigravity shortcut of the current user that lacks it. */
+  /**
+   * Puts enhanced mode and the current proxy flags on every Antigravity shortcut of the current
+   * user: one already in enhanced mode gets the proxy flags too, and flags ZeroG added before
+   * are replaced by the current ones.
+   */
   async apply(): Promise<ShortcutResult[]> {
     if (!this.supported) throw new Error('shortcuts can only be changed on Windows');
+    return this.serial(() => this.update(false));
+  }
+
+  async refresh(): Promise<ShortcutResult[]> {
+    if (!this.supported) return [];
+    return this.serial(() => this.update(true));
+  }
+
+  /** `onlyManaged`: just the shortcuts ZeroG changed before, and no enhanced mode where it is gone. */
+  private async update(onlyManaged: boolean): Promise<ShortcutResult[]> {
+    const manifest = await this.readManifest();
+    // Runs at every start and proxy change: nothing of ZeroG's to update, no PowerShell.
+    if (onlyManaged && !manifest.shortcuts.length) return [];
     const list = await this.list(0);
-    // All-users shortcuts need administrator rights; they are reported, not forced.
-    const paths = list.filter((s) => !s.enhanced).map((s) => s.path);
-    if (!paths.length) {
-      if (await this.declined()) await this.writeManifest(await this.managed(), false);
+    const entries = new Map(manifest.shortcuts.map((m) => [m.path.toLowerCase(), m]));
+    const wanted = [DEBUG_FLAG, ...cleanExtraArgs(this.extraFlags?.().args)];
+    const changes: { path: string; args: string; backup: boolean }[] = [];
+    const plans = new Map<string, string[]>();
+    let upgraded = false;
+    for (const s of list) {
+      const key = s.path.toLowerCase();
+      const entry = entries.get(key);
+      if (onlyManaged && !entry) continue;
+      const flags = onlyManaged && !argTokens(s.arguments).includes(DEBUG_FLAG) ? wanted.filter((f) => f !== DEBUG_FLAG) : wanted;
+      const plan = planShortcut(s.arguments, entry, flags);
+      if (plan.args !== s.arguments.trim()) {
+        changes.push({ path: s.path, args: plan.args, backup: !entry });
+        plans.set(key, plan.added);
+      } else if (entry && !sameList(entry.added, plan.added)) {
+        // Unchanged, but the manifest now says exactly what ZeroG added (one from 0.6.2 or earlier).
+        if (plan.added.length) entries.set(key, { ...entry, added: plan.added });
+        else entries.delete(key);
+        upgraded = true;
+      }
+    }
+    const declined = onlyManaged ? manifest.declined : false;
+    if (!changes.length) {
+      if (upgraded || declined !== manifest.declined) await this.writeManifest([...entries.values()], declined);
       return [];
     }
     await mkdir(this.stateDir, { recursive: true });
     // The restore script exists before anything is changed, so an uninstall can always undo.
-    await writeFileAtomic(this.restoreScript, `\ufeff${RESTORE_SCRIPT}`);
-    const extra = cleanExtraArgs(this.extraFlags?.().args);
-    const flag = [DEBUG_FLAG, ...extra].join(' ');
+    await writeFileAtomic(this.restoreScript, `\ufeff${SHORTCUT_RESTORE_SCRIPT}`);
+    // All-users shortcuts need administrator rights; they are reported, not forced.
     const results = parseJsonArray<ShortcutResult & { original?: string; backup?: string | null }>(
-      await runPowerShell(APPLY_SCRIPT, { paths, flag, backupDir: join(this.stateDir, 'shortcut-backups') }),
+      await runPowerShell(SET_ARGS_SCRIPT, { changes, backupDir: join(this.stateDir, 'shortcut-backups') }),
     );
-    const managed = await this.managed();
     const at = new Date().toISOString();
     for (const r of results) {
       if (!r.ok || !r.changed) continue;
-      const entry: ManifestEntry = { path: r.path, original: r.original ?? '', backup: r.backup ?? null, at };
-      const i = managed.findIndex((m) => m.path.toLowerCase() === r.path.toLowerCase());
-      if (i >= 0) managed[i] = entry;
-      else managed.push(entry);
+      const key = r.path.toLowerCase();
+      const added = plans.get(key) ?? [];
+      const prev = entries.get(key);
+      // A shortcut that keeps nothing of ZeroG's is no longer ZeroG's to restore.
+      if (!added.length) entries.delete(key);
+      else entries.set(key, prev ? { ...prev, added, at } : { path: r.path, original: r.original ?? '', backup: r.backup ?? null, at, added });
     }
-    await this.writeManifest(managed, false);
+    await this.writeManifest([...entries.values()], declined);
     this.cache = undefined;
     return results.map(({ path, ok, changed, error, note }) => ({ path, ok, changed, ...(error ? { error } : {}), ...(note ? { note } : {}) }));
   }
 
-  /** Removes the flag ZeroG added; shortcuts ZeroG did not change are left alone. */
+  /** Takes off exactly the flags ZeroG added; shortcuts ZeroG did not change are left alone. */
   async restore(): Promise<ShortcutResult[]> {
     if (!this.supported) throw new Error('shortcuts can only be changed on Windows');
+    return this.serial(() => this.restoreNow());
+  }
+
+  private async restoreNow(): Promise<ShortcutResult[]> {
     if (!(await this.managed()).length) {
       await mkdir(this.stateDir, { recursive: true });
       await this.writeManifest([], true);
       return [];
     }
-    await writeFileAtomic(this.restoreScript, `\ufeff${RESTORE_SCRIPT}`);
+    await writeFileAtomic(this.restoreScript, `\ufeff${SHORTCUT_RESTORE_SCRIPT}`);
     const out = await new Promise<string>((resolve, reject) => {
       const child = spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', this.restoreScript, '-Manifest', this.manifest], {
         windowsHide: true,
@@ -564,13 +687,22 @@ export class MacLauncher implements LaunchShortcuts {
     return join(this.home, 'Applications', MAC_LAUNCHER_NAME);
   }
 
-  private async mark(dir = this.path): Promise<{ by: string; app: string; at: string } | null> {
+  private async mark(dir = this.path): Promise<{ by: string; app: string; at: string; args?: string[]; forceHttp1?: boolean } | null> {
     try {
-      const m = JSON.parse(await readFile(join(dir, 'Contents', 'Resources', MAC_LAUNCHER_MARK), 'utf8')) as { by?: unknown; app?: unknown; at?: unknown };
-      return m.by === 'ZeroG-AGY Toolkit' && typeof m.app === 'string' ? { by: m.by, app: m.app, at: typeof m.at === 'string' ? m.at : '' } : null;
+      const m = JSON.parse(await readFile(join(dir, 'Contents', 'Resources', MAC_LAUNCHER_MARK), 'utf8')) as { by?: unknown; app?: unknown; at?: unknown; args?: unknown; forceHttp1?: unknown };
+      if (m.by !== 'ZeroG-AGY Toolkit' || typeof m.app !== 'string') return null;
+      // Launchers from 0.6.2 and earlier do not record their flags.
+      const args = Array.isArray(m.args) && m.args.every((a) => typeof a === 'string') ? (m.args as string[]) : undefined;
+      return { by: m.by, app: m.app, at: typeof m.at === 'string' ? m.at : '', ...(args ? { args } : {}), ...(typeof m.forceHttp1 === 'boolean' ? { forceHttp1: m.forceHttp1 } : {}) };
     } catch {
       return null;
     }
+  }
+
+  /** The flags the launcher should open Antigravity with now. */
+  private wanted(): { args: string[]; forceHttp1: boolean } {
+    const extra = this.extraFlags?.();
+    return { args: [DEBUG_FLAG, ...cleanExtraArgs(extra?.args)], forceHttp1: !!extra?.forceHttp1 };
   }
 
   async list(): Promise<ShortcutInfo[]> {
@@ -598,16 +730,31 @@ export class MacLauncher implements LaunchShortcuts {
   async apply(): Promise<ShortcutResult[]> {
     const app = await this.findApp();
     if (!app) throw new Error('Antigravity.app was not found in /Applications or ~/Applications');
+    if (existsSync(this.path) && !(await this.mark())) throw new Error(`${this.path} already exists and was not made by ZeroG; it was left alone`);
+    return this.build(app);
+  }
+
+  /** Rebuilds ZeroG's own launcher when its flags are not the current ones; makes none. */
+  async refresh(): Promise<ShortcutResult[]> {
+    const mark = await this.mark();
+    if (!mark) return [];
+    const want = this.wanted();
+    if (sameList(mark.args, want.args) && (mark.forceHttp1 ?? false) === want.forceHttp1) return [];
+    const app = existsSync(mark.app) ? mark.app : await this.findApp();
+    if (!app) return [{ path: this.path, ok: false, changed: false, error: 'Antigravity.app was not found in /Applications or ~/Applications' }];
+    return this.build(app);
+  }
+
+  private async build(app: string): Promise<ShortcutResult[]> {
     const target = this.path;
-    if (existsSync(target) && !(await this.mark())) throw new Error(`${target} already exists and was not made by ZeroG; it was left alone`);
     const dir = dirname(target);
     await mkdir(dir, { recursive: true });
     // Built beside the final place, then renamed in: a failure never leaves half a launcher behind.
     const tmp = join(dir, `.zerog-launcher-${process.pid}-${Date.now()}.app`);
     let note: string | undefined;
     try {
-      const extra = this.extraFlags?.();
-      const lines = launcherScript(app, extra?.args, !!extra?.forceHttp1);
+      const want = this.wanted();
+      const lines = launcherScript(app, want.args, want.forceHttp1);
       await this.run('/usr/bin/osacompile', ['-o', tmp, ...lines.flatMap((l) => ['-e', l])]);
       try {
         const icon = await plistValue(app, 'CFBundleIconFile', this.run);
@@ -617,7 +764,10 @@ export class MacLauncher implements LaunchShortcuts {
       } catch {
         note = 'icon';
       }
-      await writeFile(join(tmp, 'Contents', 'Resources', MAC_LAUNCHER_MARK), JSON.stringify({ by: 'ZeroG-AGY Toolkit', app, flag: DEBUG_FLAG, at: new Date().toISOString() }, null, 2));
+      await writeFile(
+        join(tmp, 'Contents', 'Resources', MAC_LAUNCHER_MARK),
+        JSON.stringify({ by: 'ZeroG-AGY Toolkit', app, flag: DEBUG_FLAG, args: want.args, forceHttp1: want.forceHttp1, at: new Date().toISOString() }, null, 2),
+      );
       if (existsSync(target)) await rm(target, { recursive: true, force: true });
       await rename(tmp, target);
     } catch (error) {
@@ -696,6 +846,12 @@ export function linuxDesktopEntry(exe: string, extraArgs: readonly string[] = []
   ].join('\n');
 }
 
+/** The executable a launcher written by linuxDesktopEntry starts. */
+export function linuxDesktopExe(text: string): string | null {
+  const m = /^Exec=(?:env GODEBUG=http2client=0 )?"((?:[^"\\]|\\.)*)"/m.exec(text);
+  return m ? m[1]!.replace(/\\(["\\$`])/g, '$1') : null;
+}
+
 /**
  * Linux: an "Antigravity (ZeroG)" .desktop entry under ~/.local/share/applications
  * so users can launch Antigravity in enhanced mode (and with global proxy / HTTP/1.1)
@@ -757,6 +913,20 @@ export class LinuxLauncher implements LaunchShortcuts {
     const extra = this.extraFlags?.();
     await mkdir(this.dir, { recursive: true });
     await writeFileAtomic(this.path, linuxDesktopEntry(exe, extra?.args, !!extra?.forceHttp1));
+    return [{ path: this.path, ok: true, changed: true }];
+  }
+
+  /** Rewrites ZeroG's own launcher when its flags are not the current ones; makes none. */
+  async refresh(): Promise<ShortcutResult[]> {
+    const text = await readFile(this.path, 'utf8').catch(() => '');
+    if (!text.includes(LINUX_DESKTOP_MARK)) return [];
+    // The program the launcher starts stays the one it was made for.
+    const exe = linuxDesktopExe(text) ?? (await this.findExe());
+    if (!exe) return [{ path: this.path, ok: false, changed: false, error: 'Antigravity executable was not found' }];
+    const extra = this.extraFlags?.();
+    const next = linuxDesktopEntry(exe, extra?.args, !!extra?.forceHttp1);
+    if (next === text) return [];
+    await writeFileAtomic(this.path, next);
     return [{ path: this.path, ok: true, changed: true }];
   }
 

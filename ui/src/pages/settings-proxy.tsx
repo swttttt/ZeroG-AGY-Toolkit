@@ -1,4 +1,4 @@
-import { Activity, CheckCircle2, Globe, Link2, Radar, Rocket, ShieldCheck, XCircle } from 'lucide-react';
+import { Activity, CheckCircle2, Globe, Link2, Radar, Rocket, ShieldCheck, TriangleAlert, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { DetectedProxy, NativeShortcutResult, ProxyStatusResponse, ProxyTestResult } from '../../../src/shared/api';
 import { RelaunchDialog } from '../components/RelaunchDialog';
@@ -164,6 +164,13 @@ export function ProxyCard() {
           <div className="callout native-notice" role="status">
             <ShieldCheck />
             <p className="mono">{t('settings.proxyRelayActive', { url: info.relay.url })}</p>
+          </div>
+        )}
+
+        {info?.relay.moved && (
+          <div className="callout callout--warn native-notice" role="status">
+            <TriangleAlert />
+            <p>{t('settings.proxyRelayMoved', { from: String(info.relay.moved.from), to: String(info.relay.moved.to) })}</p>
           </div>
         )}
 

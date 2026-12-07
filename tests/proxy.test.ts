@@ -1,13 +1,13 @@
 import { createServer as createHttpServer, type Server as HttpServer } from 'node:http';
 import { createServer as createTcpServer, connect as netConnect, type Server as TcpServer, type Socket } from 'node:net';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createLogger } from '../src/server/logger.js';
 import type { Handler, RequestContext } from '../src/server/http.js';
 import { ProxyRelay, maskProxyUrl, parseProxyUrl } from '../src/server/proxy-relay.js';
-import { ProxyManager, buildLaunchFlags, detectLocalProxies, testProxy } from '../src/server/proxy.js';
+import { ProxyManager, RELAY_PORT_MAX, RELAY_PORT_MIN, buildLaunchFlags, detectLocalProxies, testProxy } from '../src/server/proxy.js';
 import { registerProxyRoutes } from '../src/server/proxy-routes.js';
 import { DEFAULT_SETTINGS, SettingsSchema, SettingsStore, exportSettings } from '../src/server/store/settings.js';
 import type { ProxySettings, ProxyStatusResponse } from '../src/shared/api.js';
@@ -243,6 +243,97 @@ describe('ProxyRelay, detectLocalProxies and testProxy', () => {
       probe: async (_h, port) => port === 7890 || port === 6152,
     });
     expect(list.map((x) => x.url)).toEqual(['http://127.0.0.1:7890', 'socks5://127.0.0.1:10808', 'http://127.0.0.1:6152']);
+  });
+});
+
+describe('ProxyManager: the relay keeps its port across starts', () => {
+  let dir: string;
+  const managers: ProxyManager[] = [];
+  const servers: TcpServer[] = [];
+  const cfg: ProxySettings = { enabled: true, url: 'http://alice:secret@127.0.0.1:7890', forceHttp1: false };
+  const log = createLogger('error');
+  // Each test gets its own stretch of the range so parallel files never collide.
+  let next = RELAY_PORT_MIN + Math.floor(Math.random() * 6000);
+  const freshPorts = () => () => next++;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'zerog-relay-'));
+  });
+  afterEach(async () => {
+    for (const m of managers.splice(0)) await m.stop();
+    for (const s of servers.splice(0)) await closeServer(s);
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const manager = (extra: Partial<ConstructorParameters<typeof ProxyManager>[0]> = {}) => {
+    const m = new ProxyManager({ settings: () => cfg, log, debugFlag: '--remote-debugging-port=0', stateFile: join(dir, 'proxy-relay.json'), pickPort: freshPorts(), ...extra });
+    managers.push(m);
+    return m;
+  };
+
+  it('picks a port outside the ephemeral range once and listens there again on the next start', async () => {
+    const first = manager();
+    await first.sync();
+    const url = first.effectiveProxyUrl();
+    const port = Number(new URL(url!).port);
+    expect(port).toBeGreaterThanOrEqual(RELAY_PORT_MIN);
+    expect(port).toBeLessThanOrEqual(RELAY_PORT_MAX);
+    expect(JSON.parse(await readFile(join(dir, 'proxy-relay.json'), 'utf8'))).toMatchObject({ port });
+    // Antigravity stops the sidecar with itself; the next one must listen where the launch flags point.
+    await first.stop();
+    const second = manager();
+    await second.sync();
+    expect(second.effectiveProxyUrl()).toBe(url);
+    expect(second.launchArgs(false)).toEqual([`--proxy-server=${url}`]);
+  });
+
+  it('moves to a new port when another program took it, says so, and keeps the new one', async () => {
+    const first = manager();
+    await first.sync();
+    const taken = Number(new URL(first.effectiveProxyUrl()!).port);
+    await first.stop();
+    const squatter = createTcpServer();
+    servers.push(squatter);
+    await new Promise<void>((resolve) => squatter.listen(taken, '127.0.0.1', resolve));
+
+    const moves: { from: number; to: number }[] = [];
+    const second = manager({ onRelayMoved: async (m) => void moves.push(m) });
+    await second.sync();
+    const now = Number(new URL(second.effectiveProxyUrl()!).port);
+    expect(now).not.toBe(taken);
+    expect(moves).toEqual([{ from: taken, to: now }]);
+    expect(JSON.parse(await readFile(join(dir, 'proxy-relay.json'), 'utf8'))).toMatchObject({ port: now });
+    const status = await second.status();
+    expect(status.relay).toMatchObject({ running: true, port: now, moved: { from: taken, to: now } });
+    // Settled: further syncs neither move nor report again.
+    await second.sync();
+    expect(moves).toHaveLength(1);
+  });
+
+  it('keeps the port when the upstream changes while the relay runs', async () => {
+    const m = manager();
+    await m.sync();
+    const before = m.effectiveProxyUrl();
+    cfg.url = 'socks5://bob:pw@127.0.0.1:1080';
+    try {
+      await m.sync();
+      expect(m.effectiveProxyUrl()).toBe(before);
+    } finally {
+      cfg.url = 'http://alice:secret@127.0.0.1:7890';
+    }
+  });
+
+  it('a relay that restarts on its own keeps the port too', async () => {
+    const relay = new ProxyRelay();
+    const parsed = parseProxyUrl('http://a:b@127.0.0.1:7890')!;
+    const port = next++;
+    try {
+      expect(await relay.start(parsed, port)).toBe(`http://127.0.0.1:${port}`);
+      expect(await relay.start(parseProxyUrl('http://c:d@127.0.0.1:7891')!)).toBe(`http://127.0.0.1:${port}`);
+      expect(relay.port).toBe(port);
+    } finally {
+      await relay.stop();
+    }
   });
 });
 

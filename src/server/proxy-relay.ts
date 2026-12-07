@@ -5,6 +5,10 @@
 // saved shortcuts. When the user configures an upstream proxy with a username
 // or password (http://, https://, socks5:// or socks5h://), ZeroG runs this
 // tiny 127.0.0.1-only relay and hands Antigravity http://127.0.0.1:<port>.
+//
+// The relay asks clients for no credentials of its own: Chromium's --proxy-server
+// carries none (a proxy that asks makes Antigravity show its own sign-in dialog),
+// and a secret in the launch arguments would be readable by other programs.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { connect as netConnect, isIP, type Socket } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
@@ -269,10 +273,26 @@ export class ProxyRelay {
     return this.upstream?.rawUrl ?? null;
   }
 
-  async start(upstream: ParsedProxy): Promise<string> {
-    if (this.running && this.upstream?.rawUrl === upstream.rawUrl) return this.url!;
+  /** The loopback port it listens on, or null while stopped. */
+  get port(): number | null {
+    return this.running ? this.listenPort : null;
+  }
+
+  /**
+   * Listens on 127.0.0.1:`port` (0: any free port). While it runs, a new upstream is taken over
+   * on the same port (open tunnels to the old one are closed), so the URL Antigravity was
+   * started with stays valid. Rejects with the listen error (EADDRINUSE, EACCES) when the port
+   * cannot be used.
+   */
+  async start(upstream: ParsedProxy, port = 0): Promise<string> {
+    if (this.running && (port === 0 || port === this.listenPort)) {
+      if (this.upstream?.rawUrl !== upstream.rawUrl) {
+        this.upstream = upstream;
+        this.dropConnections();
+      }
+      return this.url!;
+    }
     await this.stop();
-    this.upstream = upstream;
     const server = createServer((req, res) => void this.handleHttp(req, res));
     server.on('connection', (sock) => {
       this.sockets.add(sock);
@@ -281,14 +301,20 @@ export class ProxyRelay {
     server.on('connect', (req, clientSock, head) => void this.handleConnect(req, clientSock as Socket, head));
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
-      server.listen(0, '127.0.0.1', () => {
+      server.listen(port, '127.0.0.1', () => {
         server.off('error', reject);
         resolve();
       });
     });
+    this.upstream = upstream;
     this.server = server;
     this.listenPort = (server.address() as { port: number }).port;
     return this.url!;
+  }
+
+  private dropConnections(): void {
+    for (const sock of this.sockets) sock.destroy();
+    this.sockets.clear();
   }
 
   async stop(): Promise<void> {
@@ -296,8 +322,7 @@ export class ProxyRelay {
     this.server = null;
     this.listenPort = 0;
     this.upstream = null;
-    for (const sock of this.sockets) sock.destroy();
-    this.sockets.clear();
+    this.dropConnections();
     if (!s) return;
     await new Promise<void>((resolve) => s.close(() => resolve()));
   }

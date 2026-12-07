@@ -991,6 +991,7 @@ export const messages: Messages = {
     proxyForceHttp1: 'บังคับใช้ HTTP/1.1',
     proxyForceHttp1Hint: 'ส่ง --disable-http2 และ GODEBUG=http2client=0 เมื่อเริ่ม Antigravity เพื่อลดปัญหา HTTP/2 ค้างในบางพร็อกซี',
     proxyRelayActive: 'รีเลย์ยืนยันตัวตนในเครื่องทำงานอยู่: {url}',
+    proxyRelayMoved: 'มีโปรแกรมอื่นใช้พอร์ต {from} อยู่ รีเลย์จึงย้ายไปที่พอร์ต {to} ZeroG จะเปลี่ยนทางลัดและตัวเปิดใช้ของตนไปที่พอร์ตใหม่ รีสตาร์ต Antigravity เพื่อให้กลับมาใช้พร็อกซี',
     proxyLaunchTitle: 'เปิดตรงและรีสตาร์ตพร้อมพร็อกซี',
     proxyLaunchHint: 'อัปเดตตัวเปิดใช้ด้วยค่าพร็อกซีและ HTTP/1.1 ปัจจุบัน หรือรีสตาร์ต Antigravity ทันที',
     proxyUpdateLauncher: 'อัปเดตตัวเปิดใช้',

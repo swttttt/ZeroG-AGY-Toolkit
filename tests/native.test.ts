@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AutoShortcuts } from '../src/native/auto';
+import { AutoShortcuts, LaunchFlagsUpkeep } from '../src/native/auto';
 import { CONFLICT_PROBE, NativeBridge, runtimeConfig } from '../src/native/bridge';
 import { isHubPage, portFileCandidates, probeEndpoint, readDevtoolsPort, safePath, type CdpTarget } from '../src/native/devtools';
 import { NATIVE_TRANSLATION_LOCALES, translationFor } from '../src/native/i18n';
@@ -254,6 +254,46 @@ describe('automatic enhanced-mode shortcuts', () => {
     const { auto, calls } = make();
     await Promise.all([auto.run(), auto.run(), auto.run()]);
     expect(calls).toEqual(['ensure']);
+  });
+});
+
+describe('keeping launch flags up to date', () => {
+  it('refreshes what ZeroG made, records it, and runs once more for a change that came in meanwhile', async () => {
+    const recorded: unknown[] = [];
+    let calls = 0;
+    let release: () => void = () => {};
+    const shortcuts = {
+      refresh: async () => {
+        calls++;
+        if (calls === 1) await new Promise<void>((r) => (release = r));
+        return calls === 1 ? [{ path: 'a.lnk', ok: true, changed: true }] : [{ path: 'b.lnk', ok: false, changed: false, error: 'access denied' }];
+      },
+    };
+    const upkeep = new LaunchFlagsUpkeep({ shortcuts, actions: { record: async (a: unknown) => void recorded.push(a) } as never, log: quiet });
+    const first = upkeep.run();
+    const second = upkeep.run();
+    const third = upkeep.run();
+    release();
+    await Promise.all([first, second, third]);
+    expect(calls).toBe(2);
+    expect(recorded).toEqual([
+      { action: 'shortcuts-auto', ok: true, detail: 'launch flags: 1 changed, 0 failed' },
+      { action: 'shortcuts-auto', ok: false, detail: 'launch flags: 0 changed, 1 failed: access denied' },
+    ]);
+  });
+
+  it('records nothing when everything is up to date, and survives a failing refresh', async () => {
+    const recorded: unknown[] = [];
+    let fail = false;
+    const upkeep = new LaunchFlagsUpkeep({
+      shortcuts: { refresh: async () => (fail ? Promise.reject(new Error('PowerShell timed out')) : []) },
+      actions: { record: async (a: unknown) => void recorded.push(a) } as never,
+      log: quiet,
+    });
+    await upkeep.run();
+    fail = true;
+    await upkeep.run();
+    expect(recorded).toEqual([]);
   });
 });
 

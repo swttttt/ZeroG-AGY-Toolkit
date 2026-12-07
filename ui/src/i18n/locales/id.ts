@@ -991,6 +991,7 @@ export const messages: Messages = {
     proxyForceHttp1: 'Paksa HTTP/1.1',
     proxyForceHttp1Hint: 'Menambahkan --disable-http2 dan GODEBUG=http2client=0 saat menjalankan Antigravity untuk mencegah macet HTTP/2.',
     proxyRelayActive: 'Relai kredensial lokal berjalan: {url}',
+    proxyRelayMoved: 'Program lain memakai port {from}, jadi relai pindah ke port {to}. ZeroG mengarahkan pintasan dan peluncurnya ke port baru; mulai ulang Antigravity agar kembali memakai proksi.',
     proxyLaunchTitle: 'Peluncur langsung & mulai ulang dengan proksi',
     proxyLaunchHint: 'Tulis opsi proksi dan HTTP/1.1 ke peluncur desktop, atau mulai ulang Antigravity sekarang.',
     proxyUpdateLauncher: 'Perbarui peluncur',

@@ -991,6 +991,7 @@ export const messages: Messages = {
     proxyForceHttp1: '強制 HTTP/1.1',
     proxyForceHttp1Hint: '啟動 Antigravity 時附加 --disable-http2 與 GODEBUG=http2client=0，可緩解部分代理下的 HTTP/2 斷線或卡頓。',
     proxyRelayActive: '本機帳密中繼已執行：{url}',
+    proxyRelayMoved: '連接埠 {from} 被其他程式占用，中繼已改用連接埠 {to}。ZeroG 會把自己的捷徑和啟動器改到新連接埠；請重新啟動 Antigravity，讓它重新經代理連網。',
     proxyLaunchTitle: '帶代理直啟與重啟',
     proxyLaunchHint: '將目前代理與 HTTP/1.1 參數寫入桌面直啟捷徑，或立即重啟 Antigravity 使其生效。',
     proxyUpdateLauncher: '更新直啟捷徑',

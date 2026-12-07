@@ -991,6 +991,7 @@ export const messages: Messages = {
     proxyForceHttp1: 'Vynutit HTTP/1.1',
     proxyForceHttp1Hint: 'Při spuštění Antigravity přidá --disable-http2 a GODEBUG=http2client=0 pro omezení záseků HTTP/2 přes některé proxy.',
     proxyRelayActive: 'Lokální relé přihlášení běží: {url}',
+    proxyRelayMoved: 'Port {from} používal jiný program, proto relé přešlo na port {to}. ZeroG přesměruje své zástupce a spouštěče na nový port; restartujte Antigravity, aby znovu používal proxy.',
     proxyLaunchTitle: 'Přímé spuštění a restart s proxy',
     proxyLaunchHint: 'Zapíše aktuální volby proxy a HTTP/1.1 do spouštěče, nebo hned restartuje Antigravity.',
     proxyUpdateLauncher: 'Aktualizovat spouštěč',

@@ -12,7 +12,7 @@
 import { execFile } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { cp, mkdir, readdir, readFile, rename, rm, stat } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { bootSidecar } from '../../scripts/boot.mjs';
@@ -25,6 +25,7 @@ import { applyPackage, hubDirOf, rollbackSlot, runningSlot } from '../update/app
 import { BUILD_MANIFEST, parseManifest, PLUGIN_ID, type PluginPackage } from '../update/package.js';
 import { listSlots, readPointer } from '../update/slots.js';
 import { createPosixVault } from '../server/vault-posix.js';
+import { LINUX_DESKTOP_MARK, LINUX_DESKTOP_NAME, SHORTCUT_RESTORE_SCRIPT } from '../native/launch.js';
 import { TrayManager, TRAY_DIR, TRAY_STATE_FILE } from '../tray/manager.js';
 
 export const PLUGIN_NAME = PLUGIN_ID;
@@ -48,6 +49,8 @@ export interface Locations {
   appData: string;
   native: string;
   launcher: string;
+  /** Linux: the enhanced-mode .desktop launcher ZeroG creates when asked (src/native/launch.ts LinuxLauncher). */
+  linuxLauncher: string;
   /** ~/.zerog: the tray helper, the `zerog` command-line launchers and the endpoint file they read. */
   zerog: string;
 }
@@ -74,6 +77,8 @@ export function locations(env: NodeJS.ProcessEnv = process.env, home = homedir()
     native: env.ZEROG_NATIVE_STATE_DIR || join(home, '.zerog', 'native'),
     // macOS: the enhanced-mode launcher app ZeroG creates when asked (src/native/launch.ts MacLauncher).
     launcher: join(home, 'Applications', 'Antigravity (ZeroG).app'),
+    // Where LinuxLauncher puts it: $XDG_DATA_HOME/applications, else ~/.local/share/applications.
+    linuxLauncher: join(env.XDG_DATA_HOME || join(home, '.local', 'share'), 'applications', LINUX_DESKTOP_NAME),
     zerog: join(home, '.zerog'),
   };
 }
@@ -433,11 +438,41 @@ export async function removeMacLauncher({ loc = locations(), log = console.log a
   }
 }
 
-/** Takes ZeroG's enhanced-mode flag back off Antigravity's shortcuts (Windows). */
+/** Linux: deletes the "Antigravity (ZeroG)" .desktop launcher, but only when it carries ZeroG's mark. */
+export async function removeLinuxLauncher({ loc = locations(), log = console.log as Log, platform = process.platform } = {}): Promise<boolean> {
+  if (platform !== 'linux' || !existsSync(loc.linuxLauncher)) return false;
+  const text = await readFile(loc.linuxLauncher, 'utf8').catch(() => '');
+  if (!text.includes(LINUX_DESKTOP_MARK)) {
+    log(`${loc.linuxLauncher} was not made by ZeroG; it was left alone.`);
+    return false;
+  }
+  try {
+    await rm(loc.linuxLauncher, { force: true });
+    log(`Removed the enhanced-mode launcher ${loc.linuxLauncher}; Antigravity itself is unchanged.`);
+    return true;
+  } catch (error) {
+    log(`Could not remove ${loc.linuxLauncher}: ${(error as Error).message}. Delete it yourself if you no longer want it.`);
+    return false;
+  }
+}
+
+/**
+ * Takes the flags ZeroG added (enhanced mode, the standalone proxy) back off Antigravity's
+ * shortcuts (Windows). Runs this version's restore script, written over the one an earlier
+ * version left, so flags an older ZeroG added come off too.
+ */
 export async function restoreShortcuts({ loc = locations(), log = console.log as Log, platform = process.platform } = {}): Promise<{ restored: number; failed: number }> {
   const script = join(loc.native, 'restore-shortcuts.ps1');
   const manifest = join(loc.native, 'shortcuts.json');
-  if (platform !== 'win32' || !existsSync(script) || !existsSync(manifest)) return { restored: 0, failed: 0 };
+  if (platform !== 'win32' || !existsSync(manifest)) return { restored: 0, failed: 0 };
+  try {
+    await writeFile(script, `﻿${SHORTCUT_RESTORE_SCRIPT}`);
+  } catch (error) {
+    if (!existsSync(script)) {
+      log(`Could not restore Antigravity shortcuts: ${(error as Error).message}`);
+      return { restored: 0, failed: 1 };
+    }
+  }
   const shell = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   const out = await new Promise<string | null>((resolve) => {
     execFile(shell, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-Manifest', manifest], { windowsHide: true, timeout: 30_000 }, (error, stdout) =>
@@ -510,9 +545,12 @@ export async function removeCompanions({ loc, log = console.log as Log, tray = t
   if (removed) log('Removed the tray icon and the zerog command-line launchers.');
 }
 
-export async function uninstall(opts: { loc?: Locations; removeData?: boolean; log?: Log; signIns?: { run?: CmdRunner } | null } = {}): Promise<{ removed: boolean; backup?: string }> {
+export async function uninstall(
+  opts: { loc?: Locations; removeData?: boolean; log?: Log; signIns?: { run?: CmdRunner } | null; platform?: NodeJS.Platform } = {},
+): Promise<{ removed: boolean; backup?: string }> {
   const loc = opts.loc ?? locations();
   const log = opts.log ?? console.log;
+  const platform = opts.platform ?? process.platform;
   if (!existsSync(loc.target)) {
     log(`${PRODUCT} is not installed (${loc.target} does not exist).`);
     return { removed: false };
@@ -523,8 +561,9 @@ export async function uninstall(opts: { loc?: Locations; removeData?: boolean; l
   const backup = await backupInstalled(loc, 'uninstalled');
   await pruneBackups(loc.backups);
   // Antigravity must start normally again once ZeroG is gone.
-  await restoreShortcuts({ loc, log });
-  await removeMacLauncher({ loc, log });
+  await restoreShortcuts({ loc, log, platform });
+  await removeMacLauncher({ loc, log, platform });
+  await removeLinuxLauncher({ loc, log, platform });
   await removeCompanions({ loc, log });
   if (opts.signIns) await forgetSavedSignIns({ ...opts.signIns, log }).catch((error: Error) => log(`Saved sign-ins were not removed: ${error.message}`));
   log(`${PRODUCT} removed from ${loc.target}`);

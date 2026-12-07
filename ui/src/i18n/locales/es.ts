@@ -991,6 +991,7 @@ export const messages: Messages = {
     proxyForceHttp1: 'Forzar HTTP/1.1',
     proxyForceHttp1Hint: 'Pasa --disable-http2 y GODEBUG=http2client=0 al iniciar Antigravity para evitar bloqueos de HTTP/2 en algunos proxys.',
     proxyRelayActive: 'Relé local de credenciales activo: {url}',
+    proxyRelayMoved: 'Otro programa usaba el puerto {from}, así que el relé pasó al puerto {to}. ZeroG apunta sus accesos directos y lanzadores al nuevo puerto; reinicia Antigravity para que vuelva a usar el proxy.',
     proxyLaunchTitle: 'Inicio directo y reinicio con proxy',
     proxyLaunchHint: 'Actualiza el acceso directo con las opciones de proxy y HTTP/1.1, o reinicia Antigravity ahora.',
     proxyUpdateLauncher: 'Actualizar lanzador',

@@ -358,6 +358,15 @@ describe('uninstaller', () => {
     expect(existsSync(join(gemini, 'config', 'plugins', 'other-plugin'))).toBe(true);
   });
 
+  it('on Linux, removes the .desktop launcher ZeroG made', async () => {
+    const { loc } = profile();
+    await install({ source: fakeBuild('1.0.0'), loc, log: silent });
+    mkdirSync(join(loc.linuxLauncher, '..'), { recursive: true });
+    writeFileSync(loc.linuxLauncher, '# Written by ZeroG-AGY-Toolkit\n[Desktop Entry]\nExec="/usr/bin/antigravity" --remote-debugging-port=0 %U\n');
+    await uninstall({ loc, log: silent, platform: 'linux' });
+    expect(existsSync(loc.linuxLauncher)).toBe(false);
+  });
+
   it('deletes ZeroG data only when asked', async () => {
     const { gemini, loc } = profile();
     await install({ source: fakeBuild('1.0.0'), loc, log: silent });

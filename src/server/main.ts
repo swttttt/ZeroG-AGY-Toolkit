@@ -21,7 +21,7 @@ import { TelemetryService } from '../core/telemetry-service.js';
 import { StoredSubagents } from '../telemetry/subagents.js';
 import { NativeBridge } from '../native/bridge.js';
 import { CustomDictionary } from '../native/custom-dict.js';
-import { AutoShortcuts, MacAutoRelaunch } from '../native/auto.js';
+import { AutoShortcuts, LaunchFlagsUpkeep, MacAutoRelaunch } from '../native/auto.js';
 import { DEBUG_FLAG, findAntigravityExe, LinuxLauncher, MacLauncher, ShortcutManager } from '../native/launch.js';
 import { ProxyManager } from './proxy.js';
 import type { NativeAction, QuotaGroup } from '../shared/api.js';
@@ -108,7 +108,15 @@ async function main(): Promise<void> {
   await customDict.start().catch((error) => log.warn('native', `custom dictionary not loaded: ${(error as Error).message}`));
   const bridge = new NativeBridge({ version: VERSION, dataDir: paths.dataDir, settings: () => settings.get(), log, env, compat, custom: customDict });
   customDict.onChange(() => bridge.apply());
-  const proxy = new ProxyManager({ settings: () => settings.get().proxy, log, debugFlag: DEBUG_FLAG });
+  // Only the sidecar Antigravity started writes launch flags, so only it keeps the relay's port
+  // between starts; when another program took the port, what ZeroG made is rewritten to the new one.
+  let launchFlags: LaunchFlagsUpkeep | null = null;
+  const proxy = new ProxyManager({
+    settings: () => settings.get().proxy,
+    log,
+    debugFlag: DEBUG_FLAG,
+    ...(adapter.mode === 'sidecar' ? { stateFile: join(paths.dataDir, 'proxy-relay.json'), onRelayMoved: () => void launchFlags?.run() } : {}),
+  });
   await proxy.sync();
   const extraFlags = () => ({ args: proxy.launchArgs(false), forceHttp1: settings.get().proxy.enabled && settings.get().proxy.forceHttp1 });
   const relaunchOpts = () => ({ extraArgs: proxy.launchArgs(false), extraEnv: proxy.launchEnv() });
@@ -135,10 +143,14 @@ async function main(): Promise<void> {
           relaunchOpts,
         })
       : null;
+  // Shortcuts and launchers ZeroG made carry the proxy flags of when they were written: brought up
+  // to date at start (an earlier version's random relay port) and whenever the proxy changes.
+  launchFlags = adapter.mode === 'sidecar' ? new LaunchFlagsUpkeep({ shortcuts, actions: nativeActions, log }) : null;
+  void launchFlags?.run();
   settings.subscribe((next, prev) => {
     bridge.apply();
     if (auto?.wanted()) auto.schedule(1000);
-    if (JSON.stringify(next.proxy) !== JSON.stringify(prev.proxy)) void proxy.sync();
+    if (JSON.stringify(next.proxy) !== JSON.stringify(prev.proxy)) void proxy.sync().then(() => launchFlags?.run());
   });
   // Optional agent rules, written into this plugin's own rules folder (installed copy only).
   const agentRules = new AgentRules(

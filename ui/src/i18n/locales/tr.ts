@@ -991,6 +991,7 @@ export const messages: Messages = {
     proxyForceHttp1: 'HTTP/1.1 zorla',
     proxyForceHttp1Hint: 'Bazı proxy’lerdeki HTTP/2 takılmalarını önlemek için Antigravity başlatılırken --disable-http2 ve GODEBUG=http2client=0 ekler.',
     proxyRelayActive: 'Yerel kimlik doğrulama aktarıcısı çalışıyor: {url}',
+    proxyRelayMoved: 'Başka bir program {from} bağlantı noktasını kullanıyordu, bu yüzden aktarıcı {to} bağlantı noktasına geçti. ZeroG kendi kısayollarını ve başlatıcılarını yeni bağlantı noktasına yönlendirir; proxy’yi yeniden kullanması için Antigravity’yi yeniden başlatın.',
     proxyLaunchTitle: 'Proxy ile doğrudan başlatma ve yeniden başlatma',
     proxyLaunchHint: 'Güncel proxy ve HTTP/1.1 seçeneklerini başlatıcıya yazın veya Antigravity’yi şimdi yeniden başlatın.',
     proxyUpdateLauncher: 'Başlatıcıyı güncelle',

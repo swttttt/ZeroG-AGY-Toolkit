@@ -991,6 +991,7 @@ export const messages: Messages = {
     proxyForceHttp1: 'HTTP/1.1 を強制',
     proxyForceHttp1Hint: 'Antigravity 起動時に --disable-http2 と GODEBUG=http2client=0 を付与し、一部プロキシ環境での HTTP/2 停止を回避します。',
     proxyRelayActive: 'ローカル認証リレー稼働中：{url}',
+    proxyRelayMoved: 'ポート {from} が別のプログラムに使われていたため、リレーはポート {to} に移りました。ZeroG は自身のショートカットとランチャーを新しいポートに書き換えます。プロキシを再び使うには Antigravity を再起動してください。',
     proxyLaunchTitle: 'プロキシ付き直起と再起動',
     proxyLaunchHint: '現在のプロキシと HTTP/1.1 設定を起動ショートカットに書き込むか、今すぐ Antigravity を再起動します。',
     proxyUpdateLauncher: '起動ショートカットを更新',

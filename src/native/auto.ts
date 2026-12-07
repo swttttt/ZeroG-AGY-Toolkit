@@ -74,6 +74,52 @@ export class AutoShortcuts {
   }
 }
 
+export interface LaunchFlagsUpkeepDeps {
+  shortcuts: Pick<LaunchShortcuts, 'refresh'>;
+  actions: ActionLog<NativeAction>;
+  log: Logger;
+}
+
+/**
+ * Keeps the launch flags on what ZeroG already made or changed (Windows shortcuts, the macOS and
+ * Linux launchers) in line with the proxy settings and the relay's port: at start (flags an
+ * earlier version wrote), when the proxy settings change, and when the relay had to move to
+ * another port. It adds enhanced mode nowhere; that stays AutoShortcuts' and the user's call.
+ */
+export class LaunchFlagsUpkeep {
+  private running: Promise<void> | null = null;
+  private again = false;
+
+  constructor(private readonly deps: LaunchFlagsUpkeepDeps) {}
+
+  /** Runs now; a call while it runs makes it run once more afterwards, with the flags as they are then. */
+  run(): Promise<void> {
+    if (this.running) {
+      this.again = true;
+      return this.running;
+    }
+    this.running = (async () => {
+      do {
+        this.again = false;
+        try {
+          const results = await this.deps.shortcuts.refresh();
+          if (!results.length) continue;
+          const changed = results.filter((r) => r.changed).length;
+          const failed = results.filter((r) => !r.ok);
+          const detail = `launch flags: ${changed} changed, ${failed.length} failed${failed[0]?.error ? `: ${failed[0].error}` : ''}`;
+          await this.deps.actions.record({ action: 'shortcuts-auto', ok: failed.length === 0, detail: detail.slice(0, 200) });
+          this.deps.log.info('native', detail);
+        } catch (error) {
+          this.deps.log.warn('native', `launch flags not updated: ${(error as Error).message}`);
+        }
+      } while (this.again);
+    })().finally(() => {
+      this.running = null;
+    });
+    return this.running;
+  }
+}
+
 export interface MacAutoRelaunchDeps {
   stateDir: string;
   bridge: Pick<NativeBridge, 'safeMode' | 'status'>;

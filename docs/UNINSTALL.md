@@ -35,8 +35,9 @@ Antigravity can stay open. If it still lists ZeroG in Customizations afterwards,
 |---|---|---|
 | Plugin folder `~/.gemini/config/plugins/zerog` | moved out | a full copy in `~/.zerog/backups` (newest 3) |
 | ZeroG's settings and records `~/.gemini/antigravity/sidecar_data/zerog` | only with `-RemoveData` / `--remove-data` | otherwise kept, so a reinstall continues where you left off |
-| Windows: Antigravity shortcuts ZeroG added `--remote-debugging-port=0` to (enhanced mode) | restored to their original state | |
+| Windows: Antigravity shortcuts ZeroG added flags to (`--remote-debugging-port=0` for enhanced mode; `--proxy-server=…` and `--disable-http2` for the standalone proxy) | restored to their original state: exactly the flags ZeroG added come off | flags you put there yourself |
 | macOS: the "Antigravity (ZeroG)" launcher in `~/Applications` | removed, only if ZeroG created it | |
+| Linux: the "Antigravity (ZeroG)" launcher `~/.local/share/applications/antigravity-zerog.desktop` (`$XDG_DATA_HOME/applications` when set) | removed, only if ZeroG created it | |
 | Windows: sign-ins saved for one-click account switching (`zerog-agy:acct:*` and `zerog-agy:backup` in Credential Manager) | removed | Antigravity's own sign-in (`gemini:antigravity`) |
 | macOS: sign-ins saved for one-click account switching (login Keychain, service `zerog-agy`) | removed | Antigravity's own entry (service `gemini`, account `antigravity`) |
 | Linux: sign-ins saved for one-click account switching (Secret Service, service `zerog-agy`; without a keyring, the copies in `~/.zerog/vault`) | removed | Antigravity's own sign-in (keyring entry `gemini` / `antigravity`, or `~/.gemini/jetski-standalone-oauth-token`) |

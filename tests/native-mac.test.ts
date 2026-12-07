@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { locations, removeMacLauncher } from '../src/installer/lib';
+import { locations, removeLinuxLauncher, removeMacLauncher } from '../src/installer/lib';
 import {
   appleScriptString,
   DEBUG_FLAG,
@@ -181,6 +181,35 @@ describe('macOS: the "Antigravity (ZeroG)" launcher', () => {
     expect(existsSync(join(home, 'Applications'))).toBe(false);
   });
 
+  it('refresh rebuilds ZeroG’s launcher only when its flags changed, and never makes one', async () => {
+    let extra: string[] = [];
+    const l = new MacLauncher({ home, run, findApp: async () => app, extraFlags: () => ({ args: extra }) });
+    expect(await l.refresh()).toEqual([]);
+    expect(existsSync(target())).toBe(false);
+    await l.apply();
+    const compiles = () => calls.filter((c) => c.file === '/usr/bin/osacompile');
+    expect(compiles()).toHaveLength(1);
+    expect(await l.refresh()).toEqual([]);
+    expect(compiles()).toHaveLength(1);
+
+    extra = ['--proxy-server=http://127.0.0.1:20002'];
+    expect(await l.refresh()).toEqual([{ path: target(), ok: true, changed: true }]);
+    expect(compiles()).toHaveLength(2);
+    expect(compiles()[1]!.args.join(' ')).toContain(`--args ${DEBUG_FLAG} --proxy-server=http://127.0.0.1:20002`);
+    const mark = JSON.parse(await readFile(join(target(), 'Contents', 'Resources', MAC_LAUNCHER_MARK), 'utf8'));
+    expect(mark).toMatchObject({ args: [DEBUG_FLAG, '--proxy-server=http://127.0.0.1:20002'], forceHttp1: false });
+    expect(await l.refresh()).toEqual([]);
+  });
+
+  it('refresh rebuilds a launcher an older ZeroG made, whose marker does not say which flags it has', async () => {
+    const l = new MacLauncher({ home, run, findApp: async () => app, extraFlags: () => ({ args: [] }) });
+    await l.apply();
+    const markFile = join(target(), 'Contents', 'Resources', MAC_LAUNCHER_MARK);
+    await writeFile(markFile, JSON.stringify({ by: 'ZeroG-AGY Toolkit', app, flag: DEBUG_FLAG, at: '2026-12-01T00:00:00.000Z' }));
+    expect(await l.refresh()).toEqual([{ path: target(), ok: true, changed: true }]);
+    expect(JSON.parse(await readFile(markFile, 'utf8'))).toMatchObject({ args: [DEBUG_FLAG] });
+  });
+
   it('the uninstaller removes ZeroG’s launcher and leaves anyone else’s', async () => {
     const loc = locations({ ZEROG_GEMINI_DIR: join(home, '.gemini') }, home);
     expect(loc.launcher).toBe(target());
@@ -302,6 +331,43 @@ describe('macOS: relaunch', () => {
     const restored = await launcher.restore();
     expect(restored[0]!.ok).toBe(true);
     expect((await launcher.list())[0]!.enhanced).toBe(false);
+  });
+
+  it('refresh rewrites ZeroG’s .desktop launcher to the current flags and leaves anyone else’s', async () => {
+    let extra = ['--proxy-server=http://127.0.0.1:20001'];
+    const launcher = new LinuxLauncher({ env: { XDG_DATA_HOME: state }, findExe: async () => '/usr/bin/antigravity', extraFlags: () => ({ args: extra }) });
+    expect(await launcher.refresh()).toEqual([]);
+    expect(existsSync(launcher.path)).toBe(false);
+    await launcher.apply();
+    expect(await launcher.refresh()).toEqual([]);
+    extra = ['--proxy-server=http://127.0.0.1:20002'];
+    expect(await launcher.refresh()).toEqual([{ path: launcher.path, ok: true, changed: true }]);
+    expect(await readFile(launcher.path, 'utf8')).toContain(`"/usr/bin/antigravity" ${DEBUG_FLAG} --proxy-server=http://127.0.0.1:20002 %U`);
+    // The executable comes from the launcher itself when Antigravity is not found right now.
+    const offline = new LinuxLauncher({ env: { XDG_DATA_HOME: state }, findExe: async () => null, extraFlags: () => ({ args: [] }) });
+    expect(await offline.refresh()).toEqual([{ path: launcher.path, ok: true, changed: true }]);
+    expect(await readFile(launcher.path, 'utf8')).toContain(`Exec="/usr/bin/antigravity" ${DEBUG_FLAG} %U`);
+    await writeFile(launcher.path, '[Desktop Entry]\nExec=theirs\n');
+    expect(await launcher.refresh()).toEqual([]);
+    expect(await readFile(launcher.path, 'utf8')).toBe('[Desktop Entry]\nExec=theirs\n');
+  });
+
+  it('the uninstaller removes ZeroG’s .desktop launcher (XDG_DATA_HOME too) and leaves anyone else’s', async () => {
+    const home = join(state, 'home');
+    expect(locations({}, home).linuxLauncher).toBe(join(home, '.local', 'share', 'applications', 'antigravity-zerog.desktop'));
+    const loc = locations({ XDG_DATA_HOME: join(state, 'xdg') }, home);
+    expect(loc.linuxLauncher).toBe(join(state, 'xdg', 'applications', 'antigravity-zerog.desktop'));
+    const launcher = new LinuxLauncher({ env: { XDG_DATA_HOME: join(state, 'xdg') }, findExe: async () => '/usr/bin/antigravity' });
+    await launcher.apply();
+    const log = () => {};
+    expect(await removeLinuxLauncher({ loc, log, platform: 'win32' })).toBe(false);
+    expect(existsSync(loc.linuxLauncher)).toBe(true);
+    expect(await removeLinuxLauncher({ loc, log, platform: 'linux' })).toBe(true);
+    expect(existsSync(loc.linuxLauncher)).toBe(false);
+    expect(await removeLinuxLauncher({ loc, log, platform: 'linux' })).toBe(false);
+    await writeFile(loc.linuxLauncher, '[Desktop Entry]\nExec=theirs\n');
+    expect(await removeLinuxLauncher({ loc, log, platform: 'linux' })).toBe(false);
+    expect(await readFile(loc.linuxLauncher, 'utf8')).toBe('[Desktop Entry]\nExec=theirs\n');
   });
 
   it('auto-relaunches macOS cold start once, respects running tasks and anti-loop cooldown', async () => {

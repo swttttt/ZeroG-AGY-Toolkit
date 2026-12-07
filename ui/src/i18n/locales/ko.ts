@@ -991,6 +991,7 @@ export const messages: Messages = {
     proxyForceHttp1: 'HTTP/1.1 강제',
     proxyForceHttp1Hint: 'Antigravity 실행 시 --disable-http2와 GODEBUG=http2client=0을 전달해 일부 프록시의 HTTP/2 끊김을 방지합니다.',
     proxyRelayActive: '로컬 인증 릴레이 실행 중: {url}',
+    proxyRelayMoved: '다른 프로그램이 포트 {from}을(를) 사용 중이어서 릴레이가 포트 {to}(으)로 옮겼습니다. ZeroG가 자신의 바로 가기와 실행기를 새 포트로 바꿉니다. 프록시를 다시 사용하려면 Antigravity를 다시 시작하세요.',
     proxyLaunchTitle: '프록시로 바로 실행 및 재시작',
     proxyLaunchHint: '현재 프록시와 HTTP/1.1 옵션을 실행기에 반영하거나 지금 Antigravity를 다시 시작합니다.',
     proxyUpdateLauncher: '실행기 업데이트',

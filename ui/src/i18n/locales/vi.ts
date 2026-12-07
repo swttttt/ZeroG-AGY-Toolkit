@@ -991,6 +991,7 @@ export const messages: Messages = {
     proxyForceHttp1: 'Ép dùng HTTP/1.1',
     proxyForceHttp1Hint: 'Truyền --disable-http2 và GODEBUG=http2client=0 khi khởi động Antigravity để tránh kẹt HTTP/2 qua một số proxy.',
     proxyRelayActive: 'Bộ chuyển tiếp xác thực cục bộ đang chạy: {url}',
+    proxyRelayMoved: 'Một chương trình khác đang dùng cổng {from}, nên bộ chuyển tiếp đã chuyển sang cổng {to}. ZeroG trỏ lối tắt và trình khởi chạy của mình sang cổng mới; hãy khởi động lại Antigravity để dùng lại proxy.',
     proxyLaunchTitle: 'Khởi động trực tiếp & khởi động lại với proxy',
     proxyLaunchHint: 'Ghi cấu hình proxy và HTTP/1.1 hiện tại vào trình khởi chạy, hoặc khởi động lại Antigravity ngay.',
     proxyUpdateLauncher: 'Cập nhật trình khởi chạy',

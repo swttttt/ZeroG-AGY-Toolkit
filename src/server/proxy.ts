@@ -1,10 +1,13 @@
 // Standalone proxy management (no TUN required): local proxy port detection,
 // connectivity & latency checks, HTTP/1.1 forcing, and auth-relay coordination.
 import { execFile } from 'node:child_process';
+import { randomInt } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { connect as netConnect, isIP } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
 import type { DetectedProxy, ProxySettings, ProxyStatusResponse, ProxyTestResult } from '../shared/api.js';
 import type { Logger } from './logger.js';
+import { writeFileAtomic } from './store/atomic.js';
 import { connectThroughProxy, maskProxyUrl, parseProxyUrl, ProxyRelay, type ParsedProxy } from './proxy-relay.js';
 
 export const DEFAULT_TEST_TARGET = 'https://www.googleapis.com/generate_204';
@@ -252,18 +255,55 @@ export async function testProxy(rawUrl: string, opts: TestProxyOptions = {}): Pr
   }
 }
 
+/**
+ * The relay's port is picked once from this range and kept: below the ranges Windows and macOS
+ * (49152–65535) and Linux (32768–60999) hand out for outgoing connections, so no connection of
+ * another program takes it while Antigravity is closed.
+ */
+export const RELAY_PORT_MIN = 20_000;
+export const RELAY_PORT_MAX = 32_767;
+/** Ports tried before falling back to any free one. */
+const RELAY_PORT_TRIES = 12;
+/** Listen errors that mean "this port cannot be ours", not "the relay cannot start". */
+const PORT_TAKEN = new Set(['EADDRINUSE', 'EACCES']);
+
+export interface RelayMove {
+  from: number;
+  to: number;
+}
+
 export interface ProxyManagerDeps {
   settings: () => ProxySettings;
   log: Logger;
   debugFlag: string;
   detect?: () => Promise<DetectedProxy[]>;
+  /**
+   * Where the relay's port is kept between starts (the sidecar's data folder), so the
+   * `--proxy-server` written into shortcuts and launchers stays valid. Without it the relay takes
+   * any free port on each start (dev and standalone servers, which never write launch flags).
+   */
+  stateFile?: string;
+  /** A candidate port within RELAY_PORT_MIN..RELAY_PORT_MAX (tests replace it). */
+  pickPort?: () => number;
+  /**
+   * The kept port was taken by another program, so the relay moved: launch flags written before
+   * point at the old port. Called without waiting for it.
+   */
+  onRelayMoved?: (move: RelayMove) => void | Promise<void>;
 }
+
+const randomRelayPort = () => RELAY_PORT_MIN + randomInt(RELAY_PORT_MAX - RELAY_PORT_MIN + 1);
+const validPort = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1024 && v <= 65_535;
 
 /** Coordinates ProxyRelay lifecycle with ZeroG settings and exposes effective launch flags. */
 export class ProxyManager {
   private readonly relay = new ProxyRelay();
   private relayError: string | undefined;
   private lastDetected: DetectedProxy[] = [];
+  /** The kept port: undefined until read from the state file, null when there is none yet. */
+  private keptPort: number | null | undefined;
+  private moved: (RelayMove & { at: string }) | undefined;
+  private queue: Promise<void> = Promise.resolve();
 
   constructor(private readonly deps: ProxyManagerDeps) {}
 
@@ -273,21 +313,76 @@ export class ProxyManager {
     return parseProxyUrl(s.url);
   }
 
-  /** Starts or stops the loopback credential relay to match current proxy settings. */
-  async sync(): Promise<void> {
+  /** Starts or stops the loopback credential relay to match current proxy settings (one at a time). */
+  sync(): Promise<void> {
+    const run = this.queue.then(() => this.syncNow());
+    this.queue = run.catch(() => {});
+    return run;
+  }
+
+  private async syncNow(): Promise<void> {
     const p = this.parsed();
     if (!p || !p.hasAuth) {
       this.relayError = undefined;
       await this.relay.stop();
       return;
     }
+    const wasRunning = this.relay.running;
     try {
-      const localUrl = await this.relay.start(p);
+      const localUrl = wasRunning || !this.deps.stateFile ? await this.relay.start(p) : await this.startOnKeptPort(p);
       this.relayError = undefined;
-      this.deps.log.info('proxy', `authenticated proxy relay listening on ${localUrl} → ${maskProxyUrl(p.rawUrl)}`);
+      if (!wasRunning) this.deps.log.info('proxy', `authenticated proxy relay listening on ${localUrl} → ${maskProxyUrl(p.rawUrl)}`);
     } catch (error) {
       this.relayError = (error as Error).message;
       this.deps.log.warn('proxy', `failed to start proxy relay: ${this.relayError}`);
+    }
+  }
+
+  private async readKeptPort(file: string): Promise<number | null> {
+    if (this.keptPort !== undefined) return this.keptPort;
+    try {
+      const port = (JSON.parse(await readFile(file, 'utf8')) as { port?: unknown }).port;
+      this.keptPort = validPort(port) ? port : null;
+    } catch {
+      this.keptPort = null;
+    }
+    return this.keptPort;
+  }
+
+  /** Listens on the kept port; when another program has it, on a new one that is kept from then on. */
+  private async startOnKeptPort(p: ParsedProxy): Promise<string> {
+    const file = this.deps.stateFile!;
+    const kept = await this.readKeptPort(file);
+    const pick = this.deps.pickPort ?? randomRelayPort;
+    const tried = new Set<number>();
+    for (let i = 0; i < RELAY_PORT_TRIES; i++) {
+      const port = i === 0 && kept ? kept : pick();
+      if (tried.has(port)) continue;
+      tried.add(port);
+      try {
+        const url = await this.relay.start(p, port);
+        if (port !== kept) await this.keep(file, port, kept);
+        return url;
+      } catch (error) {
+        if (!PORT_TAKEN.has((error as NodeJS.ErrnoException).code ?? '')) throw error;
+      }
+    }
+    // Every candidate was taken: any free port, kept from now on.
+    const url = await this.relay.start(p, 0);
+    await this.keep(file, this.relay.port!, kept);
+    return url;
+  }
+
+  private async keep(file: string, port: number, previous: number | null): Promise<void> {
+    this.keptPort = port;
+    await writeFileAtomic(file, `${JSON.stringify({ port }, null, 2)}\n`).catch((error: Error) => this.deps.log.warn('proxy', `relay port not saved: ${error.message}`));
+    if (!previous) return;
+    this.moved = { from: previous, to: port, at: new Date().toISOString() };
+    this.deps.log.warn('proxy', `relay port ${previous} is used by another program; the relay moved to ${port}`);
+    if (this.deps.onRelayMoved) {
+      void Promise.resolve()
+        .then(() => this.deps.onRelayMoved!({ from: previous, to: port }))
+        .catch((error: Error) => this.deps.log.warn('proxy', `launch flags not updated after the relay moved: ${error.message}`));
     }
   }
 
@@ -334,6 +429,8 @@ export class ProxyManager {
       relay: {
         running: this.relay.running,
         url: this.relay.url,
+        port: this.relay.port,
+        ...(this.moved ? { moved: this.moved } : {}),
         ...(this.relayError ? { error: this.relayError } : {}),
       },
       effectiveProxyUrl: this.effectiveProxyUrl(),
