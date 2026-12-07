@@ -254,6 +254,7 @@ describe('M3: in-window runtime features (happy-dom)', () => {
     const cfg: EnhanceConfig = enhanceConfig(
       {
         ...DEFAULT_SETTINGS,
+        language: 'zh-CN',
         quotaView: 'gemini-dual',
         nativeUi: {
           ...DEFAULT_SETTINGS.nativeUi,

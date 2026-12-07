@@ -409,7 +409,7 @@ describe('NativeBridge conflict detection and stand-down', () => {
       return {};
     });
     await writeFile(portFile, `${cdp.port}\n/devtools/browser/test\n`);
-    const settings: Settings = { ...DEFAULT_SETTINGS, nativeTranslate: true };
+    const settings: Settings = { ...DEFAULT_SETTINGS, nativeTranslate: true, language: 'zh-CN' };
     const bridge = new NativeBridge({ version: 't', dataDir: dir, settings: () => settings, log: quiet, env: { ZEROG_DEVTOOLS_PORT_FILE: portFile } });
     try {
       bridge.apply();
