@@ -53,6 +53,14 @@ export interface NativeRuntimeApi {
   dispose(): void;
   stats(): RuntimeStats;
   misses(): string[];
+  /**
+   * The text under `node` as Antigravity wrote it: ZeroG's translations taken back out. Lets the
+   * window components (same isolated world) recognise a label such as "Thought for 4s" in every
+   * language the interface is translated into.
+   */
+  source(node: Node): string;
+  /** An attribute's value as Antigravity wrote it, or null when the element has none. */
+  sourceAttr(el: Element, name: string): string | null;
 }
 
 export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
@@ -555,6 +563,25 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
     }
   }
 
+  function sourceText(node: Node): string {
+    if (node.nodeType === 3) {
+      const r = texts.get(node as Text);
+      return r && node.nodeValue === r.out ? r.orig : (node.nodeValue ?? '');
+    }
+    if (node.nodeType !== 1 && node.nodeType !== 9 && node.nodeType !== 11) return node.textContent ?? '';
+    const doc = node.ownerDocument ?? (node as Document);
+    const walker = doc.createTreeWalker(node, 0x4);
+    let out = '';
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) out += sourceText(n);
+    return out;
+  }
+
+  function sourceAttr(el: Element, name: string): string | null {
+    const current = el.getAttribute(name);
+    const r = attrs.get(el)?.get(name);
+    return r && current === r.out ? r.orig : current;
+  }
+
   function syncStats(): RuntimeStats {
     stats.lang = cfg.translate?.lang ?? null;
     stats.active = active;
@@ -578,6 +605,8 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
     },
     stats: syncStats,
     misses: () => [...missSet],
+    source: sourceText,
+    sourceAttr,
   };
   g.__zerogNative = api;
   load(initial);

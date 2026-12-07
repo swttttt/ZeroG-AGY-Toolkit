@@ -186,6 +186,25 @@ describe('native runtime', () => {
     expect(a.textContent).toBe('Hosted');
   });
 
+  it('gives the host’s own text and attributes back to ZeroG’s window components', () => {
+    document.body.innerHTML = '<div id="d"><button id="b">Thought for 4s</button><p id="p"></p><input id="i" placeholder="Search"></div>';
+    const p = document.getElementById('p')!;
+    p.append('3', ' tasks running');
+    inject(config());
+    const b = document.getElementById('b')!;
+    const i = document.getElementById('i')!;
+    expect(b.textContent).toBe('思考了 4 秒');
+    expect(p.textContent).toBe('3 个任务运行中');
+    expect(i.getAttribute('placeholder')).toBe('搜索');
+    expect(api()!.source(document.getElementById('d')!)).toBe('Thought for 4s3 tasks running');
+    expect(api()!.source(b.firstChild!)).toBe('Thought for 4s');
+    expect(api()!.sourceAttr(i, 'placeholder')).toBe('Search');
+    expect(api()!.sourceAttr(i, 'title')).toBeNull();
+    // Text the host writes after the translation is its own.
+    (b.firstChild as Text).nodeValue = 'Working';
+    expect(api()!.source(b)).toBe('Working');
+  });
+
   it('re-injection of the same version reconfigures instead of stacking', () => {
     document.body.innerHTML = '<span id="a">Settings</span>';
     inject(config());

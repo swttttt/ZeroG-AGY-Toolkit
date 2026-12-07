@@ -4,6 +4,9 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **Thinking blocks and conversation search with Antigravity translated.** While ZeroG translated Antigravity's interface, three features never found what they act on: auto-expanding thinking blocks, translating thinking, and adding full-text hits to Antigravity's conversation search. They recognised Antigravity's labels by their English or Simplified Chinese text, but the page showed the translation ("思考了 4 秒", "思考時間：4秒", "搜尋會話"). They now read Antigravity's own text under the translation, in every language. Auto-collapsing finished MCP cards reads its label the same way.
+
 ## [0.6.0-beta.2] — 2026-12-07 · Antigravity's own interface in 12 languages, in the system's language
 
 ### Added

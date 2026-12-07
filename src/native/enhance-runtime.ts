@@ -270,6 +270,38 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     return duration(Math.max(0, at - Date.now()));
   }
   const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
+  /**
+   * A host element's text, or an attribute, as Antigravity wrote it. When ZeroG translates
+   * Antigravity's interface (its translation runtime shares this isolated world), "Thought for 4s"
+   * reads "思考時間：4秒" on the page; matching the host's own English keeps every language working.
+   */
+  type HostSource = { source?: (node: Node) => string; sourceAttr?: (el: Element, name: string) => string | null };
+  const hostSource = () => g.__zerogNative as HostSource | undefined;
+  function hostText(node: Node | null | undefined): string {
+    if (!node) return '';
+    const read = hostSource()?.source;
+    if (typeof read === 'function') {
+      try {
+        return read(node);
+      } catch {
+        // fall back to the page's text
+      }
+    }
+    return node.textContent ?? '';
+  }
+  function hostAttr(elNode: Element, name: string): string {
+    const read = hostSource()?.sourceAttr;
+    if (typeof read === 'function') {
+      try {
+        return read(elNode, name) ?? '';
+      } catch {
+        // fall back to the page's attribute
+      }
+    }
+    return elNode.getAttribute(name) ?? '';
+  }
+  /** Antigravity's thinking blocks; the Chinese labels come from other plugins' translations. */
+  const THINKING_LABEL = /^(thought|thinking|已思考|思考过程|思考中|推理)/i;
 
   // ── DOM helpers ───────────────────────────────────────────────────────
   function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] {
@@ -2465,8 +2497,8 @@ body{background-color:#000000!important}
     for (const node of nodes) {
       if (translatedThink.has(node) || node.closest('[data-zg],[data-testid="worked-for-collapsible"]')) continue;
       const isDetails = node.tagName === 'DETAILS';
-      const headText = norm(isDetails ? (node.querySelector('summary')?.textContent ?? '') : (node.textContent ?? ''));
-      if (!/^(thought|thinking|已思考|思考过程|思考中|推理)/i.test(headText)) continue;
+      const headText = norm(hostText(isDetails ? node.querySelector('summary') : node));
+      if (!THINKING_LABEL.test(headText)) continue;
       const host = isDetails ? node : node.nextElementSibling;
       if (!host || host.querySelector('[data-zg="think-tr"]')) continue;
       const bodyText = norm(isDetails ? [...node.children].filter((c) => c.tagName !== 'SUMMARY').map((c) => c.textContent ?? '').join('\n') : (host.textContent ?? ''));
@@ -2535,8 +2567,8 @@ body{background-color:#000000!important}
       if (vp) {
         for (const node of vp.querySelectorAll('button[aria-expanded="false"],details:not([open])')) {
           if (autoToggled.has(node) || node.closest('[data-zg],[data-testid="worked-for-collapsible"]')) continue;
-          const label = norm(node.tagName === 'DETAILS' ? (node.querySelector('summary')?.textContent ?? '') : (node.textContent ?? ''));
-          if (/^(thought|thinking|已思考|思考过程|思考中|推理)/i.test(label)) {
+          const label = norm(hostText(node.tagName === 'DETAILS' ? node.querySelector('summary') : node));
+          if (THINKING_LABEL.test(label)) {
             autoToggled.add(node);
             if (node.tagName === 'DETAILS') (node as HTMLDetailsElement).open = true;
             else (node as HTMLButtonElement).click();
@@ -2548,7 +2580,7 @@ body{background-color:#000000!important}
       for (const box of document.querySelectorAll('[data-testid="turn-cards-container"]')) {
         for (const btn of box.querySelectorAll('button[aria-expanded="true"]')) {
           if (autoToggled.has(btn) || btn.closest('[data-zg]')) continue;
-          const label = norm(btn.textContent ?? '');
+          const label = norm(hostText(btn));
           if (!/\bmcp\b|mcp_/i.test(label)) continue;
           const card = btn.parentElement;
           if (card?.querySelector('[data-testid="status-loading-spinner"]')) continue;
@@ -4440,7 +4472,7 @@ body{background-color:#000000!important}
       if (dlg.hasAttribute('data-zg')) continue;
       const input = dlg.querySelector('input[type="search"],input[type="text"],input:not([type])') as HTMLInputElement | null;
       if (!input || input.closest('[data-zg]')) continue;
-      const hint = `${input.placeholder} ${input.getAttribute('aria-label') ?? ''}`;
+      const hint = `${hostAttr(input, 'placeholder')} ${hostAttr(input, 'aria-label')}`;
       if (input.type !== 'search' && !/search|find|搜索|查找|会话|conversation/i.test(hint)) continue;
       if (wiredSearchInputs.has(input)) continue;
       wiredSearchInputs.add(input);
