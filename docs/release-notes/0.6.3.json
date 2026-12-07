@@ -1,0 +1,104 @@
+{
+  "zh-CN": [
+    "输入框底栏常驻显示当前文件夹，Git 仓库同时显示当前分支",
+    "修复回复统计行在横向 flex 布局下挤占正文并拉出右侧灰块的问题",
+    "修复会话文件链接右键仍弹出原生灰色 Copy 菜单的问题",
+    "发布页安装说明改为优先列出各平台安装包，最后列通用压缩包"
+  ],
+  "zh-TW": [
+    "輸入框底欄常駐顯示目前資料夾，Git 儲存庫同時顯示目前分支",
+    "修復回覆統計列在橫向 flex 版面下擠壓正文並拉出右側灰塊的問題",
+    "修復對話檔案連結右鍵仍彈出原生灰色 Copy 選單的問題",
+    "發佈頁安裝說明改為優先列出各平台安裝包，最後列通用壓縮檔"
+  ],
+  "ja": [
+    "入力欄の下に現在のフォルダと Git ブランチを常時表示",
+    "横並び flex レイアウトで返信統計行が本文を圧迫する崩れを修正",
+    "会話内のファイルリンク右クリックで ZeroG のメニューが確実に開くよう修正",
+    "リリースページのインストール手順を各プラットフォームのインストーラー優先に変更"
+  ],
+  "ko": [
+    "입력창 하단에 현재 폴더와 Git 브랜치를 함께 표시",
+    "가로 flex 레이아웃에서 응답 통계 줄이 본문을 밀어내는 문제 수정",
+    "대화 파일 링크 우클릭 시 비활성 Copy 대신 ZeroG 메뉴가 열리도록 수정",
+    "릴리스 설치 안내에서 플랫폼별 설치 패키지를 압축 파일보다 먼저 안내"
+  ],
+  "es": [
+    "Muestra la carpeta actual junto a la rama de Git bajo el cuadro de entrada",
+    "Corrige el diseño cuando la línea de estadísticas comprime el texto en filas flex",
+    "El clic derecho en enlaces de archivo abre el menú de ZeroG en lugar de Copy desactivado",
+    "Las instrucciones de instalación muestran primero los instaladores nativos antes del zip"
+  ],
+  "fr": [
+    "Affiche le dossier actuel à côté de la branche Git sous le champ de saisie",
+    "Corrige la ligne de statistiques qui compressait le texte dans les conteneurs flex",
+    "Le clic droit sur un lien de fichier ouvre le menu ZeroG au lieu du Copy grisé",
+    "Les instructions d'installation listent d'abord les paquets natifs avant le zip"
+  ],
+  "de": [
+    "Zeigt den aktuellen Ordner neben dem Git-Branch unter dem Eingabefeld an",
+    "Behebt Layout-Fehler, bei denen die Antwortstatistik Text in Flex-Zeilen zusammendrückt",
+    "Rechtsklick auf Dateilinks öffnet nun das ZeroG-Menü statt eines grauen Copy-Menüs",
+    "Installationshinweise nennen die nativen Pakete nun vor dem Universal-ZIP"
+  ],
+  "pt-BR": [
+    "Exibe a pasta atual ao lado da branch Git abaixo da caixa de entrada",
+    "Corrige a linha de estatísticas que comprimia o texto em linhas flex",
+    "Clique direito em links de arquivo abre o menu do ZeroG em vez de Copy desativado",
+    "As instruções de instalação listam os instaladores nativos antes do zip"
+  ],
+  "ru": [
+    "Под полем ввода отображаются текущая папка и ветка Git рядом с ней",
+    "Исправлено сжатие текста строкой статистики ответа в flex-контейнерах",
+    "ПКМ по ссылкам на файлы открывает меню ZeroG вместо неактивного Copy",
+    "В инструкции по установке установщики систем теперь идут раньше архива zip"
+  ],
+  "it": [
+    "Mostra la cartella corrente accanto al branch Git sotto la casella di input",
+    "Corregge la riga statistiche che comprimeva il testo nei contenitori flex",
+    "Il clic destro sui link ai file apre il menu ZeroG invece di Copy disabilitato",
+    "Le istruzioni di installazione mostrano prima i pacchetti nativi rispetto allo zip"
+  ],
+  "vi": [
+    "Hiển thị thư mục hiện tại cùng nhánh Git ngay dưới ô nhập liệu",
+    "Sửa lỗi dòng thống kê phản hồi ép hẹp nội dung trong bố cục flex ngang",
+    "Nhấp chuột phải vào liên kết tệp mở menu ZeroG thay vì Copy bị mờ",
+    "Hướng dẫn cài đặt bản phát hành ưu tiên liệt kê gói cài đặt trước tệp zip"
+  ],
+  "tr": [
+    "Giriş kutusu altında geçerli klasör ve Git dalı birlikte gösterilir",
+    "Yanıt istatistik satırının flex düzeninde metni sıkıştırma sorunu giderildi",
+    "Dosya bağlantılarına sağ tıklayınca soluk Copy yerine ZeroG menüsü açılır",
+    "Sürüm kurulum yönergeleri önce yerel yükleyicileri, sonra zip paketini listeler"
+  ],
+  "pl": [
+    "Pod polem wpisywania widać bieżący folder oraz gałąź Git obok niego",
+    "Naprawiono ściskanie tekstu przez wiersz statystyk odpowiedzi w układzie flex",
+    "PPM na linku do pliku otwiera menu ZeroG zamiast nieaktywnego Copy",
+    "Instrukcje instalacji w wydaniu podają teraz najpierw instalatory, a potem zip"
+  ],
+  "cs": [
+    "Pod vstupním polem se zobrazuje aktuální složka a vedle ní větev Git",
+    "Opraveno mačkání textu řádkem statistik odpovědi v řádkovém flex rozložení",
+    "Pravý klik na odkaz souboru otevře nabídku ZeroG místo neaktivního Copy",
+    "Pokyny k instalaci vydání nyní uvádějí nativní balíčky před zip archivem"
+  ],
+  "ar": [
+    "عرض المجلد الحالي بجانب فرع Git أسفل مربع الإدخال",
+    "إصلاح ضغط النص بواسطة سطر إحصاءات الرد داخل حاويات flex الأفقية",
+    "النقر بزر الفأرة الأيمن على روابط الملفات يفتح قائمة ZeroG بدل Copy المعطّلة",
+    "تبدأ تعليمات التثبيت الآن بحزم التثبيت الأصلية قبل ملف zip"
+  ],
+  "id": [
+    "Menampilkan folder saat ini bersama cabang Git di bawah kotak input",
+    "Memperbaiki baris statistik balasan yang menyempitkan teks di tata letak flex",
+    "Klik kanan pada tautan file membuka menu ZeroG, bukan Copy yang nonaktif",
+    "Panduan instalasi rilis kini mendahulukan paket installer sebelum arsip zip"
+  ],
+  "th": [
+    "แสดงโฟลเดอร์ปัจจุบันคู่กับสาขา Git ใต้ช่องพิมพ์",
+    "แก้ปัญหาแถบสถิติคำตอบเบียดข้อความในเลย์เอาต์ flex แนวนอน",
+    "คลิกขวาที่ลิงก์ไฟล์จะเปิดเมนู ZeroG แทนเมนู Copy ที่เป็นสีเทา",
+    "คำแนะนำการติดตั้งในรุ่นใหม่แสดงตัวติดตั้งของแต่ละระบบก่อนไฟล์ zip"
+  ]
+}

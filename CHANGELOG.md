@@ -4,6 +4,15 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.3] — 2026-12-07 · Workspace folder beside Git branch, reply layout fix, and file right-click menu
+
+### Added
+- **Workspace folder alongside the Git branch under the input box** (enhanced mode). The footer row now shows the conversation's current folder (clickable to reveal in Finder/Explorer or copy the path), with the active Git branch and status right next to it whenever the folder is a Git repository.
+
+### Fixed
+- **Reply stats line no longer squeezes prose or stretches vertically in flex rows** (enhanced mode). When Antigravity renders a `[data-step-index]` block as a horizontal flex row, ZeroG's reply stats line now mounts inside the vertical response column (or wraps onto its own row) and never stretches into a tall grey area beside the message.
+- **Right-clicking conversation file links opens ZeroG's menu instead of a disabled Copy menu** (enhanced mode). File context menus now intercept `contextmenu` in capture phase on `window` and resolve text-node and composed targets, suppressing Electron's disabled `Copy` popup on local file links while leaving web links, the input box and regular text untouched.
+
 ### Changed
 - **A release's install instructions start with the packages**: the Windows setup, the macOS disk image or Homebrew, the Debian/Ubuntu package, and the universal zip last, with what to confirm on first start.
 
