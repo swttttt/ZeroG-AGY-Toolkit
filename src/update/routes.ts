@@ -16,7 +16,8 @@ async function input<T extends z.ZodType>(body: () => Promise<unknown>, schema: 
 export function registerUpdateRoutes(routes: Map<string, Handler>, manager: UpdateManager): void {
   routes.set('GET /api/update', async () => json(manager.status()));
   routes.set('POST /api/update/check', async () => json(await manager.check(true)));
-  routes.set('POST /api/update/start', async () => json(manager.startUpdate()));
+  // "Update now": installs, then restarts the ZeroG service into the new version by itself.
+  routes.set('POST /api/update/start', async () => json(manager.startUpdate({ restart: true })));
   routes.set('POST /api/update/cancel', async () => json(manager.cancel()));
   routes.set('POST /api/update/reload', async () => {
     const restart = await manager.reload();

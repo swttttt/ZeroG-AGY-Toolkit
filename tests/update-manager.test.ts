@@ -11,7 +11,7 @@ import { DEFAULT_UPDATE_SETTINGS, type UpdatePhase, type UpdateRelease, type Upd
 import { UpdateHistory } from '../src/update/history';
 import { UpdateManager, type UpdateManagerOptions } from '../src/update/manager';
 import { packageName } from '../src/update/select';
-import { chooseSlot, readPointer, writePointer } from '../src/update/slots';
+import { chooseSlot, readPointer } from '../src/update/slots';
 import { sha256 } from '../src/update/verify';
 import { installed, releaseZip } from './update-fixtures';
 
@@ -192,6 +192,48 @@ describe('checking for updates', () => {
     expect((await m.check(true)).available?.version).toBe('1.1.0');
   });
 
+  it('gives Antigravity’s title bar the version found, except while it is put off or skipped', async () => {
+    const clock = { t: Date.parse('2026-12-06T12:00:00Z') };
+    const feed = github([{ version: '1.1.0' }]);
+    const { m } = setup({ version: '1.0.0', feed, clock });
+    await m.load();
+    expect(m.forWindow()).toBeNull();
+    await m.check(false);
+    const offer = { version: '1.1.0', current: '1.0.0', state: 'available', installable: true };
+    expect(m.forWindow()).toEqual(offer);
+    m.later('1.1.0');
+    expect(m.forWindow()).toBeNull();
+    clock.t += 25 * 3_600_000;
+    expect(m.forWindow()).toEqual(offer);
+    m.skip('1.1.0');
+    expect(m.forWindow()).toBeNull();
+    // Looking by hand lists it in the panel again, but a skipped version stays out of the title bar.
+    await m.check(true);
+    expect(m.forWindow()).toBeNull();
+  });
+
+  it('checks hourly by default, and again at start-up whatever the interval, so a restart does not hide a release', async () => {
+    expect(DEFAULT_UPDATE_SETTINGS.intervalHours).toBe(1);
+    const clock = { t: Date.parse('2026-12-06T12:00:00Z') };
+    const feed = github([{ version: '1.1.0' }]);
+    const first = setup({ version: '1.0.0', feed, clock });
+    await first.m.load();
+    await first.m.check(false);
+    // Antigravity restarts ten minutes later: a new manager on the same data, well within the interval.
+    clock.t += 10 * 60_000;
+    const next = setup({ version: '1.0.0', feed, clock, dir: first.p, extra: { startupDelayMs: 0, tickMs: 3_600_000 } });
+    await next.m.load();
+    expect(next.m.forWindow()).toBeNull();
+    next.m.start();
+    const until = Date.now() + 5000;
+    while (!next.m.forWindow() && Date.now() < until) await new Promise((r) => setTimeout(r, 10));
+    next.m.stop();
+    expect(next.m.forWindow()).toMatchObject({ version: '1.1.0', state: 'available' });
+    expect(feed.hits.get(API)).toBe(2);
+    // The first check already notified for this version: the restart does not notify again.
+    expect(next.notified).toEqual([]);
+  });
+
   it('cannot install from a development copy', async () => {
     const feed = github([{ version: '1.1.0' }]);
     const { m } = setup({ version: '1.0.0', feed, extra: { hubDir: null } });
@@ -213,6 +255,8 @@ describe('installing an update', () => {
     const st = env.m.status();
     expect(st.error).toBeNull();
     expect(st).toMatchObject({ phase: 'ready', ready: { version: '1.1.0' }, progress: null });
+    // Antigravity's title bar keeps pointing at it until the restart.
+    expect(env.m.forWindow()).toEqual({ version: '1.1.0', current: '1.0.0', state: 'ready', installable: true });
     expect(st.steps.map((s) => `${s.id}:${s.state}`)).toEqual(['prepare:done', 'download:done', 'verify:done', 'backup:done', 'apply:done', 'validate:done']);
     expect(readPointer(env.p.hub)).toMatchObject({ version: '1.1.0', previous: '1.0.0', state: 'pending' });
     const [entry] = env.m.history();
@@ -231,9 +275,50 @@ describe('installing an update', () => {
     await next.m.reconcile();
     expect(readPointer(env.p.hub)).toMatchObject({ version: '1.1.0', state: 'ok' });
     expect(next.m.history()[0]).toMatchObject({ id: entry!.id, result: 'success' });
-    expect(next.m.status()).toMatchObject({ notice: { kind: 'updated', from: '1.0.0', to: '1.1.0' }, rollbackTo: '1.0.0' });
+    expect(next.m.status()).toMatchObject({ notice: { kind: 'updated', from: '1.0.0', to: '1.1.0' }, rollbackTo: null });
+    // Confirmed: the old version and what was kept to go back to it are gone; one full backup stays.
+    expect(existsSync(join(env.p.hub, 'app', '1.0.0'))).toBe(false);
+    expect(readdirSync(join(env.p.hub, 'app'))).toEqual(['1.1.0']);
+    expect(readPointer(env.p.hub)).not.toHaveProperty('previous');
+    expect(readdirSync(env.p.backups).filter((n) => n.startsWith('zerog-'))).toHaveLength(1);
+    // Antigravity's window says it is done, for a little while.
+    expect(next.m.forWindow()).toEqual({ version: '1.1.0', current: '1.1.0', state: 'updated', installable: false });
     // The download is removed once installed.
     expect(existsSync(join(env.p.updates, '1.1.0'))).toBe(false);
+  });
+
+  it('"update now" installs and then restarts into the new version by itself', async () => {
+    const feed = github([{ version: '1.1.0' }]);
+    const env = setup({ version: '1.0.0', feed });
+    await env.m.load();
+    await env.m.check(true);
+    // Put off earlier: asking now still installs it, and the window shows it going.
+    env.m.later('1.1.0');
+    expect(env.m.forWindow()).toBeNull();
+    const st = await env.m.updateNow();
+    expect(st.restartTo).toBe('1.1.0');
+    expect(env.m.forWindow()).toMatchObject({ version: '1.1.0', current: '1.0.0', state: 'updating' });
+    const until = Date.now() + 15_000;
+    while (!env.restarts.length && Date.now() < until) await new Promise((r) => setTimeout(r, 10));
+    // No second click: the ZeroG service restarts once the new version is installed and checked.
+    expect(env.restarts).toEqual(['1.1.0']);
+    expect(env.m.status()).toMatchObject({ phase: 'reloading', restartTo: '1.1.0', error: null, ready: { version: '1.1.0' } });
+    expect(env.m.forWindow()).toMatchObject({ state: 'updating' });
+    expect(readPointer(env.p.hub)).toMatchObject({ version: '1.1.0', state: 'pending' });
+  });
+
+  it('"update now" on a version installed in the background only restarts into it', async () => {
+    const feed = github([{ version: '1.1.0' }]);
+    const env = setup({ version: '1.0.0', feed });
+    await env.m.load();
+    await env.m.check(true);
+    env.m.startUpdate();
+    await settled(env.m);
+    expect(env.m.status()).toMatchObject({ phase: 'ready', restartTo: null });
+    expect(env.restarts).toEqual([]);
+    await env.m.updateNow();
+    expect(env.restarts).toEqual(['1.1.0']);
+    expect(env.m.history()).toHaveLength(1);
   });
 
   it('refuses a package whose SHA-256 does not match, and deletes it', async () => {
@@ -357,22 +442,25 @@ describe('after a restart', () => {
     expect(back.m.status()).toMatchObject({ notice: null, phase: 'idle' });
   });
 
-  it('goes back to the previous version on request', async () => {
+  it('keeps nothing to go back to once the new version has proven itself', async () => {
     const { env, feed } = await updatedTo110();
+    const before = readPointer(env.p.hub)!;
+    expect(before).toMatchObject({ version: '1.1.0', previous: '1.0.0', state: 'pending' });
+    expect(before.rootBackup && existsSync(before.rootBackup)).toBe(true);
     const next = setup({ version: '1.1.0', feed, dir: env.p });
     await next.m.load();
     await next.m.reconcile();
-    expect(next.m.status().rollbackTo).toBe('1.0.0');
+    const after = readPointer(env.p.hub)!;
+    expect(after).toMatchObject({ version: '1.1.0', state: 'ok' });
+    expect(after.previous).toBeUndefined();
+    expect(after.rootBackup).toBeUndefined();
+    expect(after.dataBackup).toBeUndefined();
+    expect(existsSync(before.rootBackup!)).toBe(false);
+    expect(next.m.status().rollbackTo).toBeNull();
+    // Nothing for a rollback by hand to go back to.
     await next.m.rollback();
-    expect(readPointer(env.p.hub)).toMatchObject({ version: '1.0.0' });
-    expect(next.restarts).toEqual(['1.0.0']);
-    expect(readFileSync(join(env.p.plugin, 'plugin.json'), 'utf8')).toContain('"1.0.0"');
-    const back = setup({ version: '1.0.0', feed, dir: env.p });
-    await back.m.load();
-    await back.m.reconcile();
-    expect(back.m.history()[0]).toMatchObject({ source: 'rollback', result: 'success' });
-    // A manual rollback is not reported as a failure.
-    expect(back.m.status().notice).toBeNull();
+    expect(next.restarts).toEqual([]);
+    expect(readPointer(env.p.hub)).toMatchObject({ version: '1.1.0', state: 'ok' });
   });
 
   it('marks an attempt that never finished as failed', async () => {
@@ -388,13 +476,11 @@ describe('after a restart', () => {
     expect(again.m.history()[0]).toMatchObject({ id: 'stale', result: 'failed', error: expect.stringMatching(/interrupted/) });
   });
 
-  it('keeps only the running and the previous version on disk', async () => {
+  it('keeps only the running version on disk once it has proven itself', async () => {
     const { env, feed } = await updatedTo110();
     const next = setup({ version: '1.1.0', feed, dir: env.p });
     await next.m.load();
     await next.m.reconcile();
-    writePointer(env.p.hub, { ...readPointer(env.p.hub)!, previous: '1.0.0' });
-    const slots = readdirSync(join(env.p.hub, 'app')).filter((n) => !n.startsWith('.'));
-    expect(slots.sort()).toEqual(['1.0.0', '1.1.0']);
+    expect(readdirSync(join(env.p.hub, 'app'))).toEqual(['1.1.0']);
   });
 });

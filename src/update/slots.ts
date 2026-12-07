@@ -269,7 +269,30 @@ export function markHealthy(hubDir: string, version: string, now = new Date()): 
   return next;
 }
 
-/** Old slots and leftovers: keeps the running slot, the one to fall back to and nothing else. */
+/**
+ * Once the running slot has proven itself, nothing is kept to go back to: the pointer forgets the
+ * previous version and the files kept for restoring it, and every other slot and leftover goes.
+ * (A full copy of the plugin folder stays in the backup folder for `install --restore`.)
+ */
+export function retirePrevious(hubDir: string, version: string, now = new Date()): string[] {
+  const pointer = readPointer(hubDir);
+  if (!pointer || pointer.version !== version || pointer.state !== 'ok') return [];
+  if (pointer.previous || pointer.rootBackup || pointer.dataBackup) {
+    const next: SlotPointer = { ...pointer, updatedAt: now.toISOString() };
+    delete next.previous;
+    delete next.rootBackup;
+    delete next.dataBackup;
+    try {
+      writePointer(hubDir, next);
+    } catch {
+      // A read-only plugin folder: the old slot stays too (pruneSlots keeps the pointer's root backup).
+      return [];
+    }
+  }
+  return pruneSlots(hubDir, [version]);
+}
+
+/** Old slots and leftovers: keeps the slots named and the running pointer's root backup, nothing else. */
 export function pruneSlots(hubDir: string, keep: readonly (string | undefined)[]): string[] {
   const removed: string[] = [];
   let names: string[];

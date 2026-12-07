@@ -1,14 +1,47 @@
 import { ArrowUpCircle, CircleCheck, Clock, Download, FileText, RefreshCw, TriangleAlert, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../components/ui';
 import { useI18n, type MessageKey } from '../i18n';
 import { useFmt } from '../lib/hooks';
 import { navigate, useRoute } from '../lib/router';
 import { useToast } from '../lib/toast';
-import { useUpdate } from '../lib/update';
+import { useUpdate, waitForRestart } from '../lib/update';
+import type { UpdateStatus } from '../../../src/shared/update';
 import { useRestart } from '../pages/Updates';
 
 const SEEN_KEY = 'zerog.update.cardDismissed';
+const RELOADED_KEY = 'zerog.update.reloadedFor';
+declare const __ZEROG_VERSION__: string;
+/** The version this panel was built as; null where the build does not say. */
+const PANEL_VERSION = typeof __ZEROG_VERSION__ === 'string' ? __ZEROG_VERSION__ : null;
+
+/**
+ * The panel follows ZeroG's restarts: after "update now" it waits for the new version and loads
+ * afresh from it; a panel older than the service it talks to (updated from Antigravity's window
+ * while this page was idle) loads afresh once.
+ */
+function useFollowUpdate(s: UpdateStatus | undefined): void {
+  const target = s?.restartTo ?? null;
+  useEffect(() => {
+    if (!target) return;
+    let live = true;
+    void waitForRestart(target, 15 * 60_000, () => !live);
+    return () => {
+      live = false;
+    };
+  }, [target]);
+  const running = s?.current ?? null;
+  useEffect(() => {
+    if (!running || !PANEL_VERSION || running === PANEL_VERSION || /-dev$/.test(running) || /-dev$/.test(PANEL_VERSION)) return;
+    try {
+      if (sessionStorage.getItem(RELOADED_KEY) === running) return;
+      sessionStorage.setItem(RELOADED_KEY, running);
+    } catch {
+      return;
+    }
+    window.location.reload();
+  }, [running]);
+}
 
 function dismissedFor(): string | null {
   try {
@@ -39,6 +72,7 @@ export function UpdateWatcher() {
   const restart = useRestart();
   const [dismissed, setDismissed] = useState(dismissedFor);
   const s = u.status;
+  useFollowUpdate(s);
   if (!s) return null;
   const onCenter = route.page === 'updates';
   const close = (version: string) => {

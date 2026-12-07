@@ -1551,6 +1551,98 @@ describe('sidebar and title bar: subagents, unread count, today, quiet dots', ()
     expect(document.title).toBe('Report - proj - Antigravity');
   });
 
+  it('offers a newer ZeroG in the title bar and opens its card by itself once you are here: update now, then progress, then done', async () => {
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    const offer = (u: Partial<NonNullable<NativeFeed['update']>> = {}): NativeFeed => ({ ...FEED, at: String(Math.random()), update: { version: '9.9.9', current: '0.4.4', state: 'available', installable: true, ...u } });
+    inject(config());
+    api().feed(offer());
+    await wait();
+    const btn = zg('upd')[0] as HTMLElement;
+    const holder = document.querySelector('[data-testid="pane-titlebar-toolbar"] > div')!;
+    // Today's usage, quick actions, then the update; Antigravity's own buttons stay after them.
+    expect([...holder.children].map((e) => e.getAttribute('data-zg') ?? e.textContent)).toEqual(['today', 'qa', 'upd', 'native']);
+    expect(btn.textContent).toBe('v9.9.9');
+    expect(btn.title).toBe('ZeroG 有新版本: ZeroG v9.9.9 已发布，在 ZeroG 面板中一键更新');
+    expect(btn.getAttribute('translate')).toBe('no');
+    // In the background the system notification speaks; the card waits until you are back.
+    expect(document.querySelector('.zg-upd')).toBeNull();
+    focus.mockReturnValue(true);
+    api().feed(offer());
+    await wait();
+    const card = () => document.querySelector('.zg-upd') as HTMLElement | null;
+    expect(card()!.querySelector('.zg-pop__title')!.textContent).toBe('ZeroG 有新版本');
+    expect(card()!.querySelector('.zg-upd__line')!.textContent).toBe('v0.4.4 → v9.9.9');
+    const buttons = () => [...card()!.querySelectorAll('.zg-actions button')] as HTMLButtonElement[];
+    expect(buttons().map((b) => b.textContent)).toEqual(['稍后', '立即更新']);
+
+    buttons()[1]!.click();
+    expect(sent.find((m) => m.op === 'updateNow')).toBeTruthy();
+    await wait();
+    // Busy at once, before ZeroG answers.
+    expect(buttons().map((b) => [b.textContent, b.disabled])).toEqual([['正在更新…', true]]);
+    expect(btn.textContent).toBe('正在更新…');
+    api().reply((sent.find((m) => m.op === 'updateNow') as { id: number }).id, true, { ok: true });
+    api().feed(offer({ state: 'updating', progress: 0.42 }));
+    await wait();
+    expect(btn.textContent).toBe('正在更新… 42%');
+    expect(buttons()[0]!.textContent).toBe('正在更新… 42%');
+    // Closed, it stays closed while the update goes on; the button still shows how far it got.
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    api().feed(offer({ state: 'updating', progress: 0.8 }));
+    await wait();
+    expect(card()).toBeNull();
+    expect(btn.textContent).toBe('正在更新… 80%');
+    // The new version runs: said once, and the button is gone.
+    api().feed({ ...FEED, at: 'done', update: { version: '9.9.9', current: '9.9.9', state: 'updated', installable: false } });
+    await wait();
+    expect(zg('upd')).toHaveLength(0);
+    expect(card()).toBeNull();
+    expect(document.querySelector('.zg-toast')!.textContent).toBe('ZeroG 已更新到 v9.9.9');
+    document.querySelector('.zg-toast')!.remove();
+    api().feed({ ...FEED, at: 'done2', update: { version: '9.9.9', current: '9.9.9', state: 'updated', installable: false } });
+    await wait();
+    expect(document.querySelector('.zg-toast')).toBeNull();
+    focus.mockRestore();
+  });
+
+  it('puts the update off with "later", offers no install it cannot do, and lets an installed one restart', async () => {
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    inject(config());
+    api().feed({ ...FEED, update: { version: '9.9.9', current: '0.4.4', state: 'available', installable: true } });
+    await wait();
+    const card = () => document.querySelector('.zg-upd') as HTMLElement | null;
+    (card()!.querySelector('.zg-actions button') as HTMLElement).click();
+    expect(sent.find((m) => m.op === 'updateLater')).toMatchObject({ args: { version: '9.9.9' } });
+    await wait();
+    // Gone here at once, before the next feed.
+    expect(card()).toBeNull();
+    expect(zg('upd')).toHaveLength(0);
+    api().feed({ ...FEED, at: 'later' });
+    await wait();
+    expect(zg('upd')).toHaveLength(0);
+
+    // Not installable here (a development copy, or a version that was rolled back): later only, plus the way to the panel.
+    api().feed({ ...FEED, at: 'x', update: { version: '9.9.10', current: '0.4.4', state: 'available', installable: false, error: 'the release signature does not match' } });
+    await wait();
+    expect([...card()!.querySelectorAll('.zg-actions button')].map((b) => b.textContent)).toEqual(['稍后']);
+    expect(card()!.querySelector('.zg-upd__err')!.textContent).toContain('the release signature does not match');
+    (card()!.querySelector('.zg-pop__more') as HTMLElement).click();
+    expect(sent.find((m) => m.op === 'openZeroG')).toMatchObject({ args: { route: 'updates' } });
+
+    // Installed in the background: the card opens again, and "update now" restarts into it.
+    api().feed({ ...FEED, at: 'y', update: { version: '9.9.10', current: '0.4.4', state: 'ready', installable: true } });
+    await wait();
+    const now = [...card()!.querySelectorAll('.zg-actions button')].find((b) => b.textContent === '立即更新') as HTMLElement;
+    now.click();
+    expect(sent.filter((m) => m.op === 'updateNow')).toHaveLength(1);
+    // A failed request says so and offers the buttons again.
+    api().reply((sent.find((m) => m.op === 'updateNow') as { id: number }).id, false, 'restart refused');
+    await wait();
+    expect(document.querySelector('.zg-toast')!.textContent).toContain('restart refused');
+    expect([...card()!.querySelectorAll('.zg-actions button')].map((b) => b.textContent)).toEqual(['稍后', '立即更新']);
+    focus.mockRestore();
+  });
+
   it('shows today’s estimated cost in the title bar, with the figures and the last 7 days in its card', async () => {
     inject(config());
     api().feed(FEED);

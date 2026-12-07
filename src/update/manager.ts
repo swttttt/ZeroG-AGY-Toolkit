@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { Logger } from '../server/logger.js';
 import { readJson, writeFileAtomic } from '../server/store/atomic.js';
 import type { PlatformAdapter, RestartResult } from '../platform/adapter.js';
+import type { NativeUpdate } from '../shared/api.js';
 import type {
   UpdateErrorCode,
   UpdateErrorInfo,
@@ -30,7 +31,7 @@ import type { UpdateHistory } from './history.js';
 import { openPluginPackage } from './package.js';
 import { selectUpdate, type Candidate } from './select.js';
 import { isNewer } from './semver.js';
-import { LEGACY, markHealthy, pruneSlots, readPointer } from './slots.js';
+import { LEGACY, markHealthy, readPointer, retirePrevious } from './slots.js';
 import { parseChecksums, sha256File, verifySignature } from './verify.js';
 import { ZipError } from './zip.js';
 
@@ -38,6 +39,8 @@ const STEPS: UpdateStepId[] = ['prepare', 'download', 'verify', 'backup', 'apply
 const BUSY: UpdatePhase[] = ['downloading', 'verifying', 'backing-up', 'applying', 'validating', 'reloading', 'rolling-back'];
 const MIN = 60_000;
 const SMALL_FILE = 1024 * 1024;
+/** How long after a switch Antigravity's window may still say "updated to …". */
+const JUST_UPDATED_MS = 2 * MIN;
 
 interface State {
   feed?: FeedCache;
@@ -112,8 +115,12 @@ export class UpdateManager {
   private steps: UpdateStep[] = [];
   private error: UpdateErrorInfo | null = null;
   private ready: { version: string } | null = null;
+  /** Set by "update now": the version the ZeroG service restarts into once it is installed. */
+  private restartTo: string | null = null;
   private checking: Promise<UpdateStatus> | null = null;
   private job: Promise<void> | null = null;
+  /** What the running job does: a full install, or a download in the background. */
+  private jobMode: 'full' | 'download' | null = null;
   private abort: AbortController | null = null;
   private timers: NodeJS.Timeout[] = [];
   private unsubscribe: (() => void) | null = null;
@@ -149,9 +156,10 @@ export class UpdateManager {
   /** Records how the last switch went, then starts the background checks. Call once the server listens. */
   start(): void {
     void this.reconcile().catch((error) => this.opts.log.warn('update', `start-up check failed: ${(error as Error).message}`));
-    const tick = () => void this.tick();
-    this.timers.push(setTimeout(tick, this.opts.startupDelayMs ?? 90_000));
-    this.timers.push(setInterval(tick, this.opts.tickMs ?? 5 * MIN));
+    // What the last check found is not kept across restarts: the first tick asks GitHub again
+    // whatever the interval, so a known or new version is back in the title bar right away.
+    this.timers.push(setTimeout(() => void this.tick(true), this.opts.startupDelayMs ?? 90_000));
+    this.timers.push(setInterval(() => void this.tick(), this.opts.tickMs ?? 5 * MIN));
     for (const t of this.timers) t.unref?.();
     this.unsubscribe =
       this.opts.subscribe?.((next, prev) => {
@@ -227,6 +235,7 @@ export class UpdateManager {
       progress: this.progress,
       steps: this.steps.map((st) => ({ ...st })),
       ready: this.ready,
+      restartTo: this.restartTo,
       error: this.error,
       snoozed: snooze,
       skipped: [...this.state.skipped],
@@ -235,6 +244,43 @@ export class UpdateManager {
       platform: this.opts.adapter.info,
       rollbackTo: pointer?.state === 'ok' && pointer.previous && pointer.previous !== LEGACY && pointer.version === this.opts.version ? pointer.previous : null,
     };
+  }
+
+  /**
+   * What Antigravity's window shows: a version installed and waiting for a restart; else one being
+   * installed; else the version found, unless the user put it off or skipped it; else, for a little
+   * while after a switch, the version now running. Cheap: the window asks every few seconds.
+   */
+  forWindow(): NativeUpdate | null {
+    const current = this.opts.version;
+    if (this.ready) {
+      const restarting = this.restartTo === this.ready.version || this.phase === 'reloading';
+      return { version: this.ready.version, current, state: restarting ? 'updating' : 'ready', installable: true };
+    }
+    const c = this.candidate;
+    if (c) {
+      const version = c.release.version;
+      const updating = this.jobMode === 'full' || this.phase === 'reloading' || this.restartTo === version;
+      if (!updating) {
+        const snooze = this.state.snooze;
+        if (snooze?.version === version && Date.parse(snooze.until) > this.now().getTime()) return null;
+        if (this.state.skipped.includes(version)) return null;
+      }
+      const p = this.progress;
+      return {
+        version,
+        current,
+        state: updating ? 'updating' : 'available',
+        installable: !this.applyBlocked && this.release(c).installable && !this.state.failed.includes(version),
+        ...(updating && p?.total ? { progress: Math.min(1, p.bytes / p.total) } : {}),
+        ...(!updating && this.phase === 'failed' && this.error ? { error: this.error.message } : {}),
+      };
+    }
+    const n = this.state.notice;
+    if (n?.kind === 'updated' && n.to === current && this.now().getTime() - Date.parse(n.at) < JUST_UPDATED_MS) {
+      return { version: current, current, state: 'updated', installable: false };
+    }
+    return null;
   }
 
   history(limit?: number): UpdateHistoryEntry[] {
@@ -256,13 +302,13 @@ export class UpdateManager {
 
   // ── checking ───────────────────────────────────────────────────────────
 
-  private async tick(): Promise<void> {
+  private async tick(startup = false): Promise<void> {
     const s = this.opts.settings();
     if (!s.autoCheck || !this.opts.repo || this.checking || BUSY.includes(this.phase)) return;
     const now = this.now().getTime();
     if (this.state.backoffUntil && now < this.state.backoffUntil) return;
     const last = this.state.lastCheckAt ? Date.parse(this.state.lastCheckAt) : 0;
-    if (now - last < s.intervalHours * 3_600_000) return;
+    if (!startup && now - last < s.intervalHours * 3_600_000) return;
     await this.check(false);
   }
 
@@ -348,8 +394,11 @@ export class UpdateManager {
 
   // ── installing ─────────────────────────────────────────────────────────
 
-  /** "Update now": download, verify, back up, install. The ZeroG service restart waits for reload(). */
-  startUpdate(): UpdateStatus {
+  /**
+   * Download, verify, back up, install. With `restart` (the user's "update now"), the ZeroG service
+   * then restarts into the new version by itself; without it the restart waits for reload().
+   */
+  startUpdate(opts: { restart?: boolean } = {}): UpdateStatus {
     const c = this.candidate;
     if (this.job || BUSY.includes(this.phase)) return this.status();
     if (!c) {
@@ -361,10 +410,42 @@ export class UpdateManager {
       this.fail('unsupported', blocked === 'dev' ? 'this copy of ZeroG is not an installed plugin and cannot update itself' : 'updates cannot be installed here');
       return this.status();
     }
-    this.job = this.pipeline(c, 'full').finally(() => {
-      this.job = null;
-    });
+    const version = c.release.version;
+    if (opts.restart) this.restartTo = version;
+    let restarting = false;
+    this.job = this.pipeline(c, 'full')
+      .then(async () => {
+        if (opts.restart && this.phase === 'ready' && this.ready?.version === version) restarting = (await this.reload()).ok;
+      })
+      .finally(() => {
+        this.job = null;
+        // A restart ends this process; when there was none, the panel stops waiting for one.
+        if (!restarting) this.restartTo = null;
+      });
     return this.status();
+  }
+
+  /**
+   * "Update now" from Antigravity's window or the panel: an installed version is switched to at once,
+   * anything else is installed first. Either way the ZeroG service restarts by itself.
+   */
+  async updateNow(): Promise<UpdateStatus> {
+    if (this.ready && this.phase === 'ready' && !this.job) {
+      this.restartTo = this.ready.version;
+      let ok = false;
+      try {
+        ok = (await this.reload()).ok;
+      } finally {
+        if (!ok) this.restartTo = null;
+      }
+      return this.status();
+    }
+    return this.startUpdate({ restart: true });
+  }
+
+  /** "Later" from Antigravity's window: the same as the panel's, a day without reminders of this version. */
+  later(version: string): UpdateStatus {
+    return this.snooze(version, 24);
   }
 
   cancel(): UpdateStatus {
@@ -391,6 +472,7 @@ export class UpdateManager {
     this.error = null;
     this.steps = STEPS.map((sid) => ({ id: sid, state: 'pending' }));
     this.abort = new AbortController();
+    this.jobMode = mode;
     let current: UpdateStepId = 'prepare';
     const reuse = this.state.downloaded?.version === version ? this.state.downloaded : undefined;
     try {
@@ -535,6 +617,7 @@ export class UpdateManager {
       await this.save();
     } finally {
       this.abort = null;
+      this.jobMode = null;
     }
   }
 
@@ -683,8 +766,12 @@ export class UpdateManager {
       this.opts.log.info('update', `now running ZeroG ${this.opts.version}${pointer.previous ? ` (was ${pointer.previous})` : ''}`);
       await this.save();
     }
-    // Keep the running version and the one to go back to; drop older slots and leftovers.
+    // The running version has proven itself: the old one and what was kept to go back to it are
+    // removed (one full backup of the plugin folder stays in the backup folder).
     const fresh = readPointer(hub);
-    if (fresh?.state === 'ok') pruneSlots(hub, [this.opts.version, fresh.previous]);
+    if (fresh?.state === 'ok' && fresh.version === this.opts.version) {
+      const removed = retirePrevious(hub, this.opts.version, now);
+      if (removed.length) this.opts.log.info('update', `removed older versions and leftovers: ${removed.join(', ')}`);
+    }
   }
 }

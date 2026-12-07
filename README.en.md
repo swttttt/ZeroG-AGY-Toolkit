@@ -213,14 +213,14 @@ Without `--target`, the installer explains and stops when Antigravity is only on
 
 ### Update and uninstall
 
-**Updates** (from 0.4.0): about 90 seconds after it starts and then every 6 hours, ZeroG checks the official GitHub Releases. A new version shows "New version" at the bottom right of the panel with **Update now**, **Remind me later** and **View changelog**; you can also check by hand in the sidebar → Update center or Settings → Updates. An update downloads → verifies SHA-256 (and the signature) → backs up → installs next to the running version → restarts only the ZeroG service. If the new version cannot load, crashes on startup or fails its own checks, the previous version comes back automatically. Roll back by hand in Settings → Updates → Roll back, or:
+**Updates** (from 0.4.0): about 90 seconds after it starts and then every hour, ZeroG checks the official GitHub Releases. A new version shows "New version" at the bottom right of the panel with **Update now**, **Remind me later** and **View changelog**; you can also check by hand in the sidebar → Update center or Settings → Updates. In Antigravity's window a new version also appears as a button in the title bar, with a card that opens once by itself: **Update now** installs it and restarts the ZeroG service without a second click, **Later** hides it for a day. An update downloads → verifies SHA-256 (and the signature) → backs up → installs next to the running version → restarts only the ZeroG service. If the new version cannot load, crashes on startup or fails its own checks, the previous version comes back automatically. Once the new version has started, the old one is deleted and a single full backup is kept in `~/.zerog/backups`; to go back by hand, reinstall that backup:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Rollback
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restore
 ```
 
 ```sh
-./install.sh --rollback
+./install.sh --restore
 ```
 
 0.3.x has no built-in updater: install 0.4.0 once as above. How updates work, every setting and what happens on failure: [docs/UPDATE.md](docs/UPDATE.md).
@@ -265,7 +265,7 @@ Everything is on ZeroG's **Settings** page: searchable across sections; an impor
 | Agent rules | Off | Progress updates, efficient search and reading |
 | Cost estimates | Built-in official prices | Price basis, your own price table, 16 currencies and rates (typed in, or ECB reference rates on request) |
 | Privacy and data | Local | Local search index, usage across devices (off), system notifications |
-| Updates | Automatic, Stable, 6 hours | Channel (Stable / Beta), interval, ask before downloading, install after download (off), roll back on failure (on), update history |
+| Updates | Automatic, Stable, 1 hour | Channel (Stable / Beta), interval, ask before downloading, install after download (off), roll back on failure (on), update history |
 | Diagnostics | — | Connection checks, compatibility, performance, diagnostics export (no conversations, prompts, e-mail addresses or credentials) |
 
 Where things live: the plugin in `~/.gemini/config/plugins/zerog`; ZeroG's settings and records in `~/.gemini/antigravity/sidecar_data/zerog`; backups, update downloads and enhanced-mode state in `~/.zerog`.

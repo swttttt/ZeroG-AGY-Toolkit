@@ -14,9 +14,9 @@ import { sha256 } from './verify.js';
 
 export const HUB = 'sidecars/hub';
 export const SLOT_PREFIX = `${HUB}/${SLOTS_DIR}/`;
-/** Full copies of the plugin folder and of ZeroG's data kept in the backup folder. */
-export const KEEP_PLUGIN_BACKUPS = 3;
-export const KEEP_DATA_BACKUPS = 3;
+/** Full copies of the plugin folder and of ZeroG's data kept in the backup folder: the latest of each. */
+export const KEEP_PLUGIN_BACKUPS = 1;
+export const KEEP_DATA_BACKUPS = 1;
 /** Data files above this size (caches) are not copied into the pre-update backup. */
 const DATA_FILE_LIMIT = 32 * 1024 * 1024;
 

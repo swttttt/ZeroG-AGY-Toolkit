@@ -23,7 +23,7 @@ ZeroG is a plugin for **Google Antigravity**. It is installed into Antigravity's
 
 1. Checks every file of the package against its SHA-256 manifest (`zerog-manifest.json`).
 2. Copies the package next to Antigravity's plugin folder (never inside it), checks it again, and only then moves it into `plugins/zerog`.
-3. Keeps a full copy of the version it replaces in `~/.zerog/backups` (the newest 3).
+3. Keeps a full copy of the version it replaces in `~/.zerog/backups` (the newest 3; an update in the app keeps only the newest).
 4. Starts the new version once in a throw-away profile and checks that it answers; if it does not, the previous version is put back.
 5. If Antigravity is running and has the plugin folder open, the new version is installed **next to** the running one (`sidecars/hub/app/<version>/`) and Antigravity is asked to restart only the ZeroG service. Antigravity and its agents keep running. A version that fails to start is switched back automatically.
 
@@ -58,7 +58,7 @@ Or by hand: download `ZeroG-AGY-Toolkit-vX.Y.Z-universal.zip` and `SHA256SUMS.tx
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-Options: `-Doctor` (check, change nothing), `-Restore` (reinstall the newest backup), `-Rollback` (back to the version before the last update), `-Doctor -Json`.
+Options: `-Doctor` (check, change nothing), `-Restore` (reinstall the newest backup), `-Rollback` (back to the version before the last update, until the new one has confirmed itself), `-Doctor -Json`.
 
 ## macOS
 
@@ -134,7 +134,7 @@ Running the installer again (same or newer version) is an update:
 
 - ZeroG's settings and records are kept (they live in `~/.gemini/antigravity/sidecar_data/zerog`, not in the plugin folder).
 - Antigravity's conversations, settings and other plugins are not touched.
-- The replaced version is kept in `~/.zerog/backups`; `-Restore` / `--restore` puts the newest backup back, `-Rollback` / `--rollback` switches back to the version that ran before the last update.
+- The replaced version is kept in `~/.zerog/backups`; `-Restore` / `--restore` puts the newest backup back, `-Rollback` / `--rollback` switches back to the version that ran before the last update, until the new one has confirmed itself; after that only the backup is left.
 - A downgrade through the in-app updater is refused; reinstalling an older package with the installer is allowed (it is what `-Restore` does).
 - Antigravity does not need a restart: the ZeroG service is restarted through Antigravity. If that is not possible, the installer says so, and the new version starts the next time Antigravity starts the service.
 

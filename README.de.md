@@ -213,14 +213,14 @@ Ohne `--target` erklärt das Installationsprogramm die Lage und bricht ab, wenn 
 
 ### Update und Deinstallation
 
-**Updates** (ab 0.4.0): Etwa 90 Sekunden nach dem Start und danach alle 6 Stunden prüft ZeroG die offiziellen GitHub Releases. Eine neue Version erscheint unten rechts im Panel als „Neue Version verfügbar“ mit **Jetzt aktualisieren**, **Später erinnern** und **Änderungsprotokoll anzeigen**; Sie können auch von Hand prüfen, über die Seitenleiste → Update-Center oder über Einstellungen → Updates. Ein Update lädt herunter → prüft SHA-256 (und die Signatur) → sichert → installiert neben der laufenden Version → startet nur den ZeroG-Dienst neu. Lässt sich die neue Version nicht laden, stürzt sie beim Start ab oder besteht sie ihre eigenen Prüfungen nicht, kehrt die vorherige Version automatisch zurück. Von Hand zurücksetzen lässt es sich unter Einstellungen → Updates → Auf v… zurücksetzen, oder so:
+**Updates** (ab 0.4.0): Etwa 90 Sekunden nach dem Start und danach stündlich prüft ZeroG die offiziellen GitHub Releases. Eine neue Version erscheint unten rechts im Panel als „Neue Version verfügbar“ mit **Jetzt aktualisieren**, **Später erinnern** und **Änderungsprotokoll anzeigen**; Sie können auch von Hand prüfen, über die Seitenleiste → Update-Center oder über Einstellungen → Updates. Im Fenster von Antigravity erscheint eine neue Version außerdem als Schaltfläche in der Titelleiste, mit einer Karte, die sich einmal von selbst öffnet: **Jetzt aktualisieren** installiert sie und startet den ZeroG-Dienst ohne zweiten Klick neu, **Später** blendet sie für einen Tag aus. Ein Update lädt herunter → prüft SHA-256 (und die Signatur) → sichert → installiert neben der laufenden Version → startet nur den ZeroG-Dienst neu. Lässt sich die neue Version nicht laden, stürzt sie beim Start ab oder besteht sie ihre eigenen Prüfungen nicht, kehrt die vorherige Version automatisch zurück. Sobald die neue Version gestartet ist, wird die alte gelöscht und eine einzige vollständige Sicherung in `~/.zerog/backups` behalten; um von Hand zurückzugehen, installieren Sie diese Sicherung neu:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Rollback
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restore
 ```
 
 ```sh
-./install.sh --rollback
+./install.sh --restore
 ```
 
 0.3.x hat keinen integrierten Updater: Installieren Sie 0.4.0 einmal wie oben beschrieben. Wie Updates funktionieren, alle Einstellungen und was bei Fehlern passiert: [docs/UPDATE.md](docs/UPDATE.md).
@@ -265,7 +265,7 @@ Alles befindet sich auf der Seite **Einstellungen** von ZeroG: über alle Abschn
 | Agentenregeln | Aus | Zwischenstände, effizientes Suchen und Lesen |
 | Kostenschätzungen | Integrierte offizielle Preise | Preisbasis, eigene Preistabelle, 16 Währungen und Kurse (selbst eingegeben oder auf Wunsch EZB-Referenzkurse) |
 | Datenschutz & Daten | Lokal | Lokaler Suchindex, Nutzung über Geräte (aus), Systembenachrichtigungen |
-| Updates | Automatisch, Stabil, 6 Stunden | Kanal (Stabil / Beta), Intervall, vor dem Herunterladen fragen, nach dem Download installieren (aus), bei Fehlern zurücksetzen (an), Update-Verlauf |
+| Updates | Automatisch, Stabil, 1 Stunde | Kanal (Stabil / Beta), Intervall, vor dem Herunterladen fragen, nach dem Download installieren (aus), bei Fehlern zurücksetzen (an), Update-Verlauf |
 | Diagnose | — | Verbindungsprüfungen, Kompatibilität, Leistung, Diagnose-Export (keine Konversationen, Prompts, E-Mail-Adressen oder Zugangsdaten) |
 
 Speicherorte: das Plugin in `~/.gemini/config/plugins/zerog`; Einstellungen und Daten von ZeroG in `~/.gemini/antigravity/sidecar_data/zerog`; Sicherungen, Update-Downloads und der Zustand des erweiterten Modus in `~/.zerog`.

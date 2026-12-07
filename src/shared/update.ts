@@ -44,7 +44,8 @@ export const UPDATE_INTERVALS = [1, 3, 6, 12, 24, 72, 168] as const;
 export const DEFAULT_UPDATE_SETTINGS: UpdateSettings = {
   autoCheck: true,
   channel: 'stable',
-  intervalHours: 6,
+  // Hourly, so a new release reaches Antigravity's title bar soon after it is published (a 304 when nothing changed).
+  intervalHours: 1,
   notifyBeforeDownload: true,
   autoApply: false,
   autoRollback: true,
@@ -171,6 +172,8 @@ export interface UpdateStatus {
   steps: UpdateStep[];
   /** Switched and waiting for the ZeroG service to restart. */
   ready: { version: string } | null;
+  /** "Update now" is running: once installed, the ZeroG service restarts into this version by itself. */
+  restartTo: string | null;
   error: UpdateErrorInfo | null;
   snoozed: { version: string; until: string } | null;
   skipped: string[];

@@ -213,14 +213,14 @@ Sans `--target`, l’installateur explique la situation et s’arrête quand Ant
 
 ### Mise à jour et désinstallation
 
-**Mises à jour** (à partir de la 0.4.0) : environ 90 secondes après son démarrage, puis toutes les 6 heures, ZeroG consulte les GitHub Releases officielles. Une nouvelle version affiche « Nouvelle version disponible » en bas à droite du panneau, avec **Mettre à jour maintenant**, **Me le rappeler plus tard** et **Voir le journal des modifications** ; vous pouvez aussi vérifier manuellement dans la barre latérale → Centre de mises à jour, ou dans Réglages → Mises à jour. Une mise à jour télécharge → vérifie le SHA-256 (et la signature) → sauvegarde → installe à côté de la version en cours → redémarre uniquement le service ZeroG. Si la nouvelle version ne peut pas se charger, plante au démarrage ou échoue à ses propres vérifications, la version précédente revient automatiquement. Pour revenir en arrière manuellement : Réglages → Mises à jour → Revenir à v…, ou :
+**Mises à jour** (à partir de la 0.4.0) : environ 90 secondes après son démarrage, puis toutes les heures, ZeroG consulte les GitHub Releases officielles. Une nouvelle version affiche « Nouvelle version disponible » en bas à droite du panneau, avec **Mettre à jour maintenant**, **Me le rappeler plus tard** et **Voir le journal des modifications** ; vous pouvez aussi vérifier manuellement dans la barre latérale → Centre de mises à jour, ou dans Réglages → Mises à jour. Dans la fenêtre d’Antigravity, une nouvelle version apparaît aussi sous forme de bouton dans la barre de titre, avec une carte qui s’ouvre d’elle-même une fois : **Mettre à jour** l’installe et redémarre le service ZeroG sans second clic, **Plus tard** la masque pendant un jour. Une mise à jour télécharge → vérifie le SHA-256 (et la signature) → sauvegarde → installe à côté de la version en cours → redémarre uniquement le service ZeroG. Si la nouvelle version ne peut pas se charger, plante au démarrage ou échoue à ses propres vérifications, la version précédente revient automatiquement. Une fois la nouvelle version démarrée, l’ancienne est supprimée et une seule sauvegarde complète est conservée dans `~/.zerog/backups` ; pour revenir en arrière manuellement, réinstallez cette sauvegarde :
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Rollback
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restore
 ```
 
 ```sh
-./install.sh --rollback
+./install.sh --restore
 ```
 
 La 0.3.x n’a pas de programme de mise à jour intégré : installez une fois la 0.4.0 comme ci-dessus. Fonctionnement des mises à jour, chaque réglage et ce qui se passe en cas d’échec : [docs/UPDATE.md](docs/UPDATE.md).
@@ -265,7 +265,7 @@ Tout se trouve sur la page **Réglages** de ZeroG : recherche dans toutes les se
 | Règles de l’agent | Désactivées | Points d’étape, recherche et lecture efficaces |
 | Estimations de coût | Prix officiels intégrés | Base de prix, votre propre table de prix, 16 devises et taux (saisis, ou taux de référence de la BCE à la demande) |
 | Confidentialité | En local | Index de recherche local, usage sur plusieurs appareils (désactivé), notifications système |
-| Mises à jour | Automatiques, Stable, 6 heures | Canal (Stable / Bêta), intervalle, demander avant de télécharger, installer après le téléchargement (désactivé), retour arrière en cas d’échec (activé), historique des mises à jour |
+| Mises à jour | Automatiques, Stable, 1 heure | Canal (Stable / Bêta), intervalle, demander avant de télécharger, installer après le téléchargement (désactivé), retour arrière en cas d’échec (activé), historique des mises à jour |
 | Diagnostic | — | Vérifications de connexion, compatibilité, performances, export du diagnostic (sans conversations, prompts, adresses e-mail ni identifiants) |
 
 Où se trouvent les fichiers : le plugin dans `~/.gemini/config/plugins/zerog` ; les réglages et données de ZeroG dans `~/.gemini/antigravity/sidecar_data/zerog` ; les sauvegardes, téléchargements de mises à jour et l’état du mode avancé dans `~/.zerog`.

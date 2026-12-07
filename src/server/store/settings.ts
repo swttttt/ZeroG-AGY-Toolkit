@@ -162,7 +162,7 @@ export const SettingsSchema = z.object({
   sessionIndex: Fields.sessionIndex.default(true),
   // In-window components follow Antigravity's look; typography stays Antigravity's until the user changes it.
   nativeUi: Fields.nativeUi.default(DEFAULT_NATIVE_UI),
-  // Checks GitHub every six hours on the stable channel; installing always waits for the user.
+  // Checks GitHub every hour on the stable channel; installing always waits for the user.
   updates: Fields.updates.default(DEFAULT_UPDATE_SETTINGS),
 });
 

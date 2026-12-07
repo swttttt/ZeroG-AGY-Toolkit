@@ -11,7 +11,7 @@ From **0.4.0** on, ZeroG updates itself from the project's official GitHub Relea
 
 ## When ZeroG checks
 
-- About 90 seconds after the ZeroG service starts, then every 6 hours (1, 3, 6, 12, 24, 72 or 168 hours in settings).
+- About 90 seconds after every start of the ZeroG service, then every hour (1, 3, 6, 12, 24, 72 or 168 hours in settings).
 - The release list is cached with its ETag, so an unchanged list costs GitHub nothing. Failures back off (5 minutes, doubling, at most 6 hours); a GitHub rate limit is waited out until the time GitHub names.
 - "Check now" in the update center checks immediately.
 - Turning automatic checks off stops all background requests; ZeroG then contacts GitHub only when you click "Check now".
@@ -21,7 +21,8 @@ From **0.4.0** on, ZeroG updates itself from the project's official GitHub Relea
 | Where | What |
 |---|---|
 | A card at the bottom right of the ZeroG panel | **发现新版本** / New version — "ZeroG vX.Y.Z is now available." with **Update now**, **Remind me later** (24 hours) and **View changelog**. Shown once per version and session; never a pop-up dialog. |
-| Antigravity's window (enhanced mode) | A short notification while the panel is in the background. |
+| Antigravity's title bar (enhanced mode) | A button with the new version, and a card that opens by itself once per version while the window is in front and nothing else is open: **Update now** or **Later** (24 hours). While it updates, the button shows the progress; afterwards "ZeroG updated to vX.Y.Z". |
+| Antigravity's window (enhanced mode) | A short system notification while the window is in the background. |
 | Sidebar | A badge on **Update center** while an update is available or ready. |
 | Settings → Updates | The full status, the settings and the history. |
 | Settings → About | Current version and whether an update is available. |
@@ -31,22 +32,25 @@ From **0.4.0** on, ZeroG updates itself from the project's official GitHub Relea
 
 ## What "Update now" does
 
+One click, in the title bar or in the panel: ZeroG goes through every step below and restarts its own service by itself.
+
 | Step | |
 |---|---|
 | Prepare | Checks free disk space and that this copy can update itself (an installed plugin, not a development build). |
 | Download | The release zip, with progress, speed and time left; an interrupted download resumes; size limits apply. |
 | Verify | SHA-256 against the release's `SHA256SUMS.txt`; when the build carries a signing key, the Ed25519 signature `SHA256SUMS.txt.sig` too. The package's own manifest must name the expected version, and every file is checked against it. The zip is read strictly: absolute paths, `..`, links, duplicate names and compression bombs are refused. |
-| Back up | A full copy of the plugin folder and of ZeroG's data folder goes to `~/.zerog/backups`. |
+| Back up | A full copy of the plugin folder and of ZeroG's data folder goes to `~/.zerog/backups`; only the newest copy of each is kept. |
 | Install | The new version is unpacked into its own folder **next to** the running one (`sidecars/hub/app/<version>/`), and the version pointer (`sidecars/hub/active.json`) names it as *pending*. The running version keeps running untouched. |
 | Validate | Every installed file is checked against the package manifest again; on any difference the pointer goes back at once. |
 | Restart | ZeroG asks Antigravity to restart **only the ZeroG service** (the same action as the restart button in Customizations). Antigravity, its window and running agents keep running. The new version checks its own panel and API, then confirms itself; the panel reloads when it answers. |
+| Clean up | Once the new version has confirmed itself, the previous version's folder and anything an unfinished update left behind are deleted. The backup from Back up stays. |
 
-With **Install after download** off (the default), the update stops after Validate with "Restart now" — you choose the moment.
+A version installed in the background (**Install after download** on) stops after Validate and waits for you: **Update now** in the title bar or "Restart now" in the panel restarts into it.
 
 ## When something goes wrong
 
 - Any failure before the switch leaves the running version exactly as it was; the downloaded files are deleted.
-- After the switch, the new version must confirm itself. If it cannot be loaded, the boot loader goes back to the previous version in the same start. If it crashes on startup, it gets two more starts, then the previous version comes back.
+- After the switch, the new version must confirm itself. The previous version stays until then. If the new one cannot be loaded, the boot loader goes back to the previous version in the same start. If it crashes on startup, it gets two more starts, then the previous version comes back.
 - After it starts, ZeroG checks its own panel and API; if that fails and **Roll back on failure** is on (the default), it switches back and restores the data backup.
 - A version that had to be rolled back is never installed automatically again; you can still install it by hand.
 - Every case is recorded in the update history and shown as a notice.
@@ -57,7 +61,7 @@ With **Install after download** off (the default), the update stops after Valida
 |---|---|---|
 | Check automatically | On | Off: no background requests at all. |
 | Channel | Stable | Beta adds pre-releases. |
-| Check interval | 6 hours | 1 hour to 7 days. |
+| Check interval | 1 hour | 1 hour to 7 days. |
 | Ask before downloading | On | Off: new versions are downloaded and verified in the background; you are asked before installing. |
 | Install after download | Off | On: a downloaded, verified version is installed in the background; the restart still waits for you. |
 | Roll back on failure | On | Go back when the new version fails its own checks after starting. |
@@ -66,20 +70,9 @@ With **Install after download** off (the default), the update stops after Valida
 
 Settings → Updates → History lists every update, rollback and failure — time, from and to version, channel, source (GitHub release, installer, rollback), checksum and signature result, and the reason when it failed. It stays on this computer.
 
-## Rolling back
+## Going back to the previous version
 
-- In the app: Settings → Updates → **Roll back to vX.Y.Z** (the version that ran before the last update), with confirmation.
-- From the command line, in an unpacked release folder:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Rollback
-```
-
-```sh
-./install.sh --rollback
-```
-
-- To put back the newest full backup instead (for example after an uninstall):
+The previous version is deleted once the new one has confirmed itself, so the app has no rollback button. The full backup taken just before the update stays in `~/.zerog/backups`; reinstall it from an unpacked release folder (this also works after an uninstall):
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restore
@@ -88,6 +81,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restore
 ```sh
 ./install.sh --restore
 ```
+
+`-Rollback` / `--rollback` switches back only while the previous version is still there, that is, before the new one has confirmed itself.
 
 ## Updating by hand
 

@@ -9,9 +9,9 @@
 // ManageSidecar RESTART call of its language server.
 //
 // Scenarios, in order, on one installation:
-//   1. update to the next version: check → download → verify → back up → install → restart → confirmed
+//   1. "update now": check → download → verify → back up → install → restarts by itself → confirmed
 //   2. ZeroG's settings and Antigravity's own files survive the update
-//   3. manual rollback to the previous version
+//   3. once confirmed, the old version is gone: nothing but one full backup is kept
 //   4. a package whose SHA-256 does not match is refused and deleted
 //   5. a new version that cannot even be loaded is undone by the boot loader at once
 //   6. a new version that keeps crashing after start is undone after its probation starts
@@ -44,6 +44,9 @@ const [maj, min, pat] = current.split(/[.-]/).map(Number);
 const next = `${maj}.${min}.${pat + 1}`;
 const broken = `${maj}.${min}.${pat + 2}`; // cannot be loaded at all
 const crashing = `${maj}.${min}.${pat + 3}`; // loads, then exits: never becomes healthy
+// Published only to be refused before it is installed (after scenario 1 the next version is the
+// one running, so it is no longer an update).
+const refused = `${maj}.${min}.${pat + 4}`;
 const older = `${maj}.${min}.${Math.max(0, pat - 1)}-old`;
 
 const work = mkdtempSync(join(tmpdir(), 'zerog-e2e-'));
@@ -100,6 +103,7 @@ function variant(ver, serverSource) {
 
 const brokenZip = variant(broken, "throw new Error('e2e: this build cannot be loaded');\n");
 const crashingZip = variant(crashing, "console.error('e2e: starting and crashing');\nsetTimeout(() => process.exit(1), 300);\n");
+const refusedZip = variant(refused, "throw new Error('e2e: this build is never installed');\n");
 
 say(`building ${current} (installed first)`);
 run(process.execPath, ['scripts/build.mjs']);
@@ -187,6 +191,8 @@ const sidecarEnv = JSON.parse(readFileSync(join(hub, 'sidecar.json'), 'utf8')).e
 let child = null;
 let stopping = false;
 let starts = 0;
+/** RESTART calls the host answered: how ZeroG restarts itself after "update now". */
+let lsRestarts = 0;
 let output = '';
 function startSidecar() {
   starts++;
@@ -232,6 +238,7 @@ const ls = createServer((req, res) => {
       res.writeHead(400);
       return res.end('{}');
     }
+    lsRestarts++;
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end('{}');
     // Like the language server: stop the sidecar, start it again.
@@ -273,7 +280,7 @@ async function until(what, fn, timeoutMs = 60_000) {
   throw new Error(`timed out waiting for ${what} (last: ${typeof last === 'string' ? last : JSON.stringify(last)?.slice(0, 300)})`);
 }
 const runningVersion = () => api('GET', '/api/meta').then((m) => m.version);
-const waitForVersion = (v) => until(`ZeroG ${v} to answer`, async () => (await runningVersion()) === v);
+const waitForVersion = (v, timeoutMs) => until(`ZeroG ${v} to answer`, async () => (await runningVersion()) === v, timeoutMs);
 const pointer = () => JSON.parse(readFileSync(join(hub, 'active.json'), 'utf8'));
 const settledStatus = () => until('the update to finish', async () => {
   const s = await api('GET', '/api/update');
@@ -303,17 +310,12 @@ try {
   st = await api('POST', '/api/update/check');
   assert(st.available?.version === next && st.available.installable, `update not found: ${JSON.stringify(st.available)}`);
   say(`found ${next} (${st.available.size} bytes, checksum published: ${st.available.checksum})`);
-  await api('POST', '/api/update/start');
-  st = await settledStatus();
-  assert(st.phase === 'ready', `update did not get ready: ${JSON.stringify(st.error)}`);
-  assert(st.steps.every((s) => s.state === 'done'), `steps: ${JSON.stringify(st.steps)}`);
-  assert(pointer().version === next && pointer().state === 'pending', `pointer: ${JSON.stringify(pointer())}`);
-  assert(existsSync(join(hub, 'app', current, 'server.mjs')), 'the running version was removed');
-  assert(readdirSync(join(home, '.zerog', 'backups')).some((n) => n.startsWith('zerog-')), 'no plugin backup');
-  say(`${next} installed next to ${current}; restarting the ZeroG service through the host`);
-  const reload = await api('POST', '/api/update/reload');
-  assert(reload.restart.via === 'host' && reload.restart.ok, `restart: ${JSON.stringify(reload.restart)}`);
-  await waitForVersion(next);
+  const lsBefore1 = lsRestarts;
+  st = await api('POST', '/api/update/start');
+  assert(st.restartTo === next, `restartTo: ${st.restartTo}`);
+  say(`"update now" for ${next}: no second click, the ZeroG service restarts into it by itself`);
+  await waitForVersion(next, 120_000);
+  assert(lsRestarts === lsBefore1 + 1, `restarts through the host: ${lsRestarts - lsBefore1}`);
   st = await until('the new version to confirm itself', async () => {
     const s = await api('GET', '/api/update');
     return s.notice?.kind === 'updated' ? s : null;
@@ -321,48 +323,45 @@ try {
   assert(pointer().state === 'ok', 'pointer not confirmed');
   let history = (await api('GET', '/api/update/history')).entries;
   assert(history[0].to === next && history[0].result === 'success' && history[0].checksum === 'ok', `history: ${JSON.stringify(history[0])}`);
-  assert(st.rollbackTo === current, `rollbackTo: ${st.rollbackTo}`);
   await api('POST', '/api/update/ack', { id: st.notice.id });
   say(`${next} runs and confirmed itself; history: ${history[0].result}`);
+
+  // ── scenario 3: nothing kept to go back to
+  await until(`${current} to be removed`, async () => !existsSync(join(hub, 'app', current)));
+  assert(readdirSync(join(hub, 'app')).join() === next, `slots left: ${readdirSync(join(hub, 'app')).join()}`);
+  assert(!('previous' in pointer()) && !('rootBackup' in pointer()) && !('dataBackup' in pointer()), `pointer: ${JSON.stringify(pointer())}`);
+  assert((await api('GET', '/api/update')).rollbackTo === null, 'a rollback is still offered');
+  const backups = readdirSync(join(home, '.zerog', 'backups'));
+  assert(backups.filter((n) => n.startsWith('zerog-')).length === 1, `plugin backups: ${backups.join()}`);
+  assert(backups.filter((n) => n.startsWith('data-')).length <= 1, `data backups: ${backups.join()}`);
+  say(`${current} and what was kept to go back to it are gone; one full backup stays`);
 
   // ── scenario 2: data survived
   assert((await api('GET', '/api/settings')).updates.intervalHours === marker, 'ZeroG settings were lost');
   assert(untouchable() === before, "Antigravity's files or another plugin were changed");
   say('ZeroG settings, conversations, config.json and other plugins unchanged');
 
-  // ── scenario 3: manual rollback
-  await api('POST', '/api/update/rollback');
-  await waitForVersion(current);
-  await until('the rollback to be recorded', async () => (await api('GET', '/api/update/history')).entries[0]?.result === 'success');
-  history = (await api('GET', '/api/update/history')).entries;
-  assert(history[0].source === 'rollback' && history[0].to === current, `history: ${JSON.stringify(history[0])}`);
-  assert((await api('GET', '/api/settings')).updates.intervalHours === marker, 'settings lost on rollback');
-  say(`rolled back to ${current} on request`);
-
   // ── scenario 4: damaged download
-  publish(next, nextZip, { checksum: 'f'.repeat(64) });
+  publish(refused, refusedZip, { checksum: 'f'.repeat(64) });
   st = await api('POST', '/api/update/check');
-  assert(st.available?.version === next, 'update not offered again');
+  assert(st.available?.version === refused, 'the damaged release was not offered');
   await api('POST', '/api/update/start');
   st = await settledStatus();
   assert(st.phase === 'failed' && st.error?.code === 'checksum', `expected a checksum failure: ${JSON.stringify(st.error)}`);
-  assert(!existsSync(join(home, '.zerog', 'updates', next, `${PRODUCT}-v${next}-universal.zip`)), 'the damaged download was kept');
-  assert(pointer().version === current, 'switched despite a bad checksum');
+  assert(!existsSync(join(home, '.zerog', 'updates', refused, `${PRODUCT}-v${refused}-universal.zip`)), 'the damaged download was kept');
+  assert(pointer().version === next, 'switched despite a bad checksum');
   await api('POST', '/api/update/ack', { id: 'none' });
-  unpublish(next);
+  unpublish(refused);
   say('a package with the wrong SHA-256 was refused and deleted');
 
   // ── scenario 5: a version that cannot be loaded
   publish(broken, brokenZip);
   st = await api('POST', '/api/update/check');
   assert(st.available?.version === broken, `expected ${broken}: ${JSON.stringify(st.available)}`);
+  const lsBefore = lsRestarts;
   await api('POST', '/api/update/start');
-  st = await settledStatus();
-  assert(st.phase === 'ready', `broken build did not install: ${JSON.stringify(st.error)}`);
-  const startsBefore = starts;
-  await api('POST', '/api/update/reload');
-  await until('a restart', async () => starts > startsBefore);
-  await waitForVersion(current);
+  await until('the restart into the broken build', async () => lsRestarts > lsBefore, 120_000);
+  await waitForVersion(next, 120_000);
   st = await until('the rollback notice', async () => {
     const s = await api('GET', '/api/update');
     return s.notice?.kind === 'rolled-back' ? s : null;
@@ -371,7 +370,7 @@ try {
   history = (await api('GET', '/api/update/history')).entries;
   assert(history[0].to === broken && history[0].result === 'rolled-back', `history: ${JSON.stringify(history[0])}`);
   await api('POST', '/api/update/ack', { id: st.notice.id });
-  say(`${broken} could not be loaded; the boot loader went back to ${current} in the same start`);
+  say(`${broken} could not be loaded; the boot loader went back to ${next} in the same start`);
 
   // ── scenario 7: never automatically again
   await api('POST', '/api/settings', { updates: { ...(await api('GET', '/api/settings')).updates, notifyBeforeDownload: false, autoApply: true } });
@@ -388,19 +387,16 @@ try {
   publish(crashing, crashingZip);
   st = await api('POST', '/api/update/check');
   assert(st.available?.version === crashing, `expected ${crashing}`);
-  await api('POST', '/api/update/start');
-  st = await settledStatus();
-  assert(st.phase === 'ready', `crashing build did not install: ${JSON.stringify(st.error)}`);
   const startsBefore2 = starts;
-  await api('POST', '/api/update/reload');
-  await until('the probation starts', async () => starts >= startsBefore2 + 3, 90_000);
-  await waitForVersion(current);
+  await api('POST', '/api/update/start');
+  await until('the probation starts', async () => starts >= startsBefore2 + 3, 150_000);
+  await waitForVersion(next, 120_000);
   st = await until('the rollback notice', async () => {
     const s = await api('GET', '/api/update');
     return s.notice?.kind === 'rolled-back' ? s : null;
   });
   assert(st.notice.from === crashing && st.notice.reason === 'start_failed', `notice: ${JSON.stringify(st.notice)}`);
-  say(`${crashing} kept crashing; after ${starts - startsBefore2} starts the boot loader went back to ${current}`);
+  say(`${crashing} kept crashing; after ${starts - startsBefore2} starts the boot loader went back to ${next}`);
 
   assert((await api('GET', '/api/settings')).updates.intervalHours === marker, 'settings lost');
   assert(untouchable() === before, "Antigravity's files or another plugin were changed");

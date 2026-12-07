@@ -46,6 +46,7 @@ import {
   type NativeRowState,
   type NativeTurnSummary,
   type NativeTurnUsage,
+  type NativeUpdate,
   type PromptHistoryResponse,
   type PromptsResponse,
   type SessionSummary,
@@ -60,6 +61,7 @@ import { accountHash, type QuotaHistory } from './store/quota-history.js';
 import type { SessionIndex } from './store/session-index.js';
 import type { SessionMeta } from './store/session-meta.js';
 import type { SettingsStore } from './store/settings.js';
+import { isSemver } from '../update/semver.js';
 
 export interface NativeServiceDeps {
   paths: HostPaths;
@@ -81,6 +83,15 @@ export interface NativeServiceDeps {
   downloadsDir?: string;
   /** Shows a file in the system's file manager; tests replace it so nothing opens. */
   reveal?: (path: string) => Promise<'ok' | 'missing'>;
+  /** The update manager, once it exists; without it the window shows no updates. */
+  updates?: () => NativeUpdater | null;
+}
+
+/** What Antigravity's window may do with ZeroG's updates: see them, install now, put off. */
+export interface NativeUpdater {
+  forWindow(): NativeUpdate | null;
+  updateNow(): Promise<unknown>;
+  later(version: string): unknown;
 }
 
 /** Turn summaries sent to a window: enough for the visible page and the palette. */
@@ -734,12 +745,19 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
         settings.get().nativeUi.titleUnread ? unreadFor(list, conversationId).catch(() => undefined) : Promise.resolve(undefined),
       ]);
       const current = conversationId ? list.find((s) => s.id === conversationId) : undefined;
+      let update: NativeUpdate | null = null;
+      try {
+        update = deps.updates?.()?.forWindow() ?? null;
+      } catch (error) {
+        log.debug('native', `update: ${(error as Error).message}`);
+      }
       return {
         quota: q,
         rows,
         groups: groupsFor(list),
         ...(accounts ? { accounts } : {}),
         ...(unread !== undefined ? { unread } : {}),
+        ...(update ? { update } : {}),
         conversation: current ? await conversationCached(current, list).catch((error) => {
           log.debug('native', `feed ${current.id.slice(0, 8)}: ${(error as Error).message}`);
           return null;
@@ -927,6 +945,20 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
           const value = args.value === 'compact' ? 'compact' : args.value === 'native' ? 'native' : null;
           if (!value) throw new Error('bad density');
           await settings.update({ nativeUi: { ...settings.get().nativeUi, density: value } });
+          return { ok: true };
+        }
+        case 'updateNow': {
+          const updates = deps.updates?.();
+          if (!updates) throw new Error('updates are not available here');
+          await updates.updateNow();
+          return { ok: true };
+        }
+        case 'updateLater': {
+          const updates = deps.updates?.();
+          const version = typeof args.version === 'string' ? args.version.slice(0, 64) : '';
+          if (!updates) throw new Error('updates are not available here');
+          if (!isSemver(version)) throw new Error('version must be a version number');
+          updates.later(version);
           return { ok: true };
         }
         default:

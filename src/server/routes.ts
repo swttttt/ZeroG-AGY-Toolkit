@@ -59,7 +59,7 @@ import { registerPromptRoutes } from './prompt-routes.js';
 import type { PromptStore } from './store/prompts.js';
 import { registerExplorerRoutes, type ExplorerStores } from './explorer-routes.js';
 import type { AccountBook } from './store/accounts.js';
-import { createNativeServices } from './native-services.js';
+import { createNativeServices, type NativeUpdater } from './native-services.js';
 import { SystemNotifier } from './notifier.js';
 import type { Logger } from './logger.js';
 import type { ActionLog } from './store/actions.js';
@@ -105,6 +105,8 @@ export interface RouteDeps {
   fonts?: FontCatalog;
   /** Optional agent rules in the plugin's rules folder; without it the routes are not registered. */
   agentRules?: AgentRules;
+  /** The update manager for Antigravity's window, once it exists. */
+  updates?: () => NativeUpdater | null;
 }
 
 const REQUEST_FLAGS: readonly UsageRequestFlag[] = ['retried', 'cacheDrop', 'compaction'];
@@ -776,6 +778,7 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
       meta: deps.explorer?.meta,
       index: deps.explorer?.index,
       quotaHistory: deps.quotaHistory,
+      updates: deps.updates,
     }),
   );
   if (deps.native && deps.systemNotify) {

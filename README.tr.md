@@ -213,14 +213,14 @@ unzip -q "ZeroG-AGY-Toolkit-$TAG-universal.zip"
 
 ### Güncelleme ve kaldırma
 
-**Güncellemeler** (0.4.0’dan itibaren): ZeroG, başladıktan yaklaşık 90 saniye sonra ve ardından 6 saatte bir resmî GitHub Releases sayfasını denetler. Yeni bir sürüm, panelin sağ alt köşesinde "Yeni sürüm mevcut" olarak **Şimdi güncelle**, **Daha sonra hatırlat** ve **Değişiklik günlüğünü görüntüle** düğmeleriyle görünür; kenar çubuğu → Güncelleme merkezi veya Ayarlar → Güncellemeler üzerinden elle de denetleyebilirsiniz. Bir güncelleme şöyle ilerler: indirir → SHA-256’yı (ve imzayı) doğrular → yedekler → çalışan sürümün yanına kurar → yalnızca ZeroG hizmetini yeniden başlatır. Yeni sürüm yüklenemezse, başlangıçta çökerse veya kendi denetimlerinden geçemezse önceki sürüm otomatik olarak geri gelir. Elle geri almak için Ayarlar → Güncellemeler → Geri dön yolunu kullanın veya:
+**Güncellemeler** (0.4.0’dan itibaren): ZeroG, başladıktan yaklaşık 90 saniye sonra ve ardından saatte bir resmî GitHub Releases sayfasını denetler. Yeni bir sürüm, panelin sağ alt köşesinde "Yeni sürüm mevcut" olarak **Şimdi güncelle**, **Daha sonra hatırlat** ve **Değişiklik günlüğünü görüntüle** düğmeleriyle görünür; kenar çubuğu → Güncelleme merkezi veya Ayarlar → Güncellemeler üzerinden elle de denetleyebilirsiniz. Antigravity penceresinde yeni sürüm ayrıca başlık çubuğunda bir düğme olarak görünür ve bir kart bir kez kendiliğinden açılır: **Şimdi güncelle** sürümü kurar ve ikinci bir tıklama olmadan ZeroG hizmetini yeniden başlatır, **Daha sonra** bir gün gizler. Bir güncelleme şöyle ilerler: indirir → SHA-256’yı (ve imzayı) doğrular → yedekler → çalışan sürümün yanına kurar → yalnızca ZeroG hizmetini yeniden başlatır. Yeni sürüm yüklenemezse, başlangıçta çökerse veya kendi denetimlerinden geçemezse önceki sürüm otomatik olarak geri gelir. Yeni sürüm başladıktan sonra eski sürüm silinir ve `~/.zerog/backups` içinde tek bir tam yedek tutulur; elle geri dönmek için bu yedeği yeniden kurun:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Rollback
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restore
 ```
 
 ```sh
-./install.sh --rollback
+./install.sh --restore
 ```
 
 0.3.x’te yerleşik güncelleyici yoktur: 0.4.0’ı bir kez yukarıdaki gibi kurun. Güncellemelerin nasıl çalıştığı, tüm ayarlar ve hata durumunda ne olduğu: [docs/UPDATE.md](docs/UPDATE.md).
@@ -265,7 +265,7 @@ Her şey ZeroG’nin **Ayarlar** sayfasındadır: bölümler arasında aranabili
 | Ajan kuralları | Kapalı | İlerleme bildirimleri, verimli arama ve okuma |
 | Maliyet tahminleri | Yerleşik resmî fiyatlar | Fiyat dayanağı, kendi fiyat tablonuz, 16 para birimi ve kurlar (elle girilen veya istek üzerine Avrupa Merkez Bankası referans kurları) |
 | Gizlilik ve veriler | Yerel | Yerel arama dizini, cihazlar arası kullanım (kapalı), sistem bildirimleri |
-| Güncellemeler | Otomatik, Kararlı, 6 saat | Kanal (Kararlı / Beta), aralık, indirmeden önce sor, indirdikten sonra kur (kapalı), hata olursa geri al (açık), güncelleme geçmişi |
+| Güncellemeler | Otomatik, Kararlı, 1 saat | Kanal (Kararlı / Beta), aralık, indirmeden önce sor, indirdikten sonra kur (kapalı), hata olursa geri al (açık), güncelleme geçmişi |
 | Tanılama | — | Bağlantı denetimleri, uyumluluk, performans, tanılama dışa aktarma (konuşmalar, istemler, e-posta adresleri veya kimlik bilgileri içermez) |
 
 Dosyaların yeri: eklenti `~/.gemini/config/plugins/zerog` içinde; ZeroG’nin ayarları ve kayıtları `~/.gemini/antigravity/sidecar_data/zerog` içinde; yedekler, güncelleme indirmeleri ve gelişmiş mod durumu `~/.zerog` içinde.

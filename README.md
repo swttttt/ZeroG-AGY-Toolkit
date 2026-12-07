@@ -213,14 +213,14 @@ unzip -q "ZeroG-AGY-Toolkit-$TAG-universal.zip"
 
 ### 更新与卸载
 
-**更新**（0.4.0 起）：ZeroG 启动约 90 秒后、之后每 6 小时检查一次官方 GitHub Releases。发现新版本时面板右下角提示「发现新版本」，可以 **立即更新**、**稍后提醒** 或 **查看更新日志**；也可以在 侧栏 → 更新中心 或 设置 → 更新 里手动检查。更新会下载 → 校验 SHA-256（和签名）→ 备份 → 装在正在运行的版本旁边 → 只重启 ZeroG 服务；新版本无法加载、启动后崩溃或自检失败时自动回到上一版本。手动回滚：设置 → 更新 → 回滚，或：
+**更新**（0.4.0 起）：ZeroG 启动约 90 秒后、之后每小时检查一次官方 GitHub Releases。发现新版本时面板右下角提示「发现新版本」，可以 **立即更新**、**稍后提醒** 或 **查看更新日志**；也可以在 侧栏 → 更新中心 或 设置 → 更新 里手动检查。在 Antigravity 窗口里，新版本还会以按钮出现在标题栏，并自动弹出一次卡片：**立即更新** 一键装好并自动重启 ZeroG 服务，**稍后** 隐藏一天。更新会下载 → 校验 SHA-256（和签名）→ 备份 → 装在正在运行的版本旁边 → 只重启 ZeroG 服务；新版本无法加载、启动后崩溃或自检失败时自动回到上一版本。新版本启动成功后，旧版本会被删除，只在 `~/.zerog/backups` 保留一份完整备份；要手动回到旧版本，重新安装这份备份：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Rollback
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restore
 ```
 
 ```sh
-./install.sh --rollback
+./install.sh --restore
 ```
 
 0.3.x 没有内置更新，请按上面的方式手动安装一次 0.4.0。更新机制、设置项和失败处理见 [docs/UPDATE.md](docs/UPDATE.md)。
@@ -265,7 +265,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 | 智能体规则 | 关闭 | 阶段汇报、高效检索与读取 |
 | 费用估算 | 内置官方价 | 价格口径、自定义价格表、16 种币种与汇率（手填或按需获取欧洲央行参考汇率） |
 | 隐私与数据 | 本地 | 本地搜索索引、多设备汇总（默认关闭）、系统通知 |
-| 更新 | 自动检查、稳定版、6 小时 | 渠道（稳定版 / 测试版）、间隔、下载前提醒、下载后自动安装（关闭）、失败自动回滚（开启）、更新历史 |
+| 更新 | 自动检查、稳定版、1 小时 | 渠道（稳定版 / 测试版）、间隔、下载前提醒、下载后自动安装（关闭）、失败自动回滚（开启）、更新历史 |
 | 诊断 | — | 连接检查、兼容性、性能、导出诊断包（不含对话、提示词、邮箱和凭据） |
 
 数据位置：插件 `~/.gemini/config/plugins/zerog`；ZeroG 的设置与记录 `~/.gemini/antigravity/sidecar_data/zerog`；备份、更新下载与增强模式状态 `~/.zerog`。

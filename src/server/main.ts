@@ -117,6 +117,8 @@ async function main(): Promise<void> {
       accountAt: () => accountTimeline([...accounts.history(1000)].reverse()).at,
     },
   });
+  // Set once the update manager below exists; until then the title bar shows no update.
+  let updatesRef: UpdateManager | null = null;
   const routes = createRoutes({
     version: VERSION,
     startedAt: new Date().toISOString(),
@@ -138,6 +140,7 @@ async function main(): Promise<void> {
     meter,
     share,
     agentRules,
+    updates: () => updatesRef,
   });
 
   // In-app updates from the official GitHub releases, installed as a new version slot next to this one.
@@ -175,10 +178,12 @@ async function main(): Promise<void> {
       const body = meta.ok ? ((await meta.json()) as { version?: string }) : null;
       if (body?.version !== VERSION) throw new Error(`the API answered HTTP ${meta.status} with version ${body?.version ?? 'none'}`);
     },
-    // Shown by Antigravity's window while it is in the background; the panel shows its own card.
+    // Shown by Antigravity's window while it is in the background; in front, its title bar offers
+    // the version with "update now" and "later" (forWindow), and the panel shows its own card.
     onAvailable: (release) => void bridge.notify([{ kind: 'update', version: release.version }]).catch(() => 'failed'),
   });
   await updates.load().catch((error) => log.warn('update', `state not loaded: ${(error as Error).message}`));
+  updatesRef = updates;
   registerUpdateRoutes(routes, updates);
 
   const server = await startServer({

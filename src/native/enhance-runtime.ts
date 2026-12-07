@@ -29,6 +29,7 @@ import type {
   NativeTaskFeed,
   NativeTodayReply,
   NativeTurnSummary,
+  NativeUpdate,
   SystemNotice,
   ToolKind,
 } from '../shared/api.js';
@@ -141,6 +142,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     chevron: '<path d="m9 6 6 6-6 6"/>',
     user: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
     plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+    up: '<circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4"/><path d="M12 16V8"/>',
     history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
   };
 
@@ -408,6 +410,16 @@ html[data-zg-quiet] [data-testid="conversation-row-sidebar"]:has(> [data-zg="row
 [data-zg="today"]:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
 [data-zg="today"] svg{flex:none}
 [data-zg="today"] .zg-t:empty{display:none}
+[data-zg="upd"]{display:inline-flex;align-items:center;gap:5px;height:24px;margin:0 2px;padding:0 9px;border-radius:9999px;border:0;background:color-mix(in srgb,var(--primary) 14%,transparent);color:var(--primary);font:inherit;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}
+[data-zg="upd"]:hover{background:color-mix(in srgb,var(--primary) 24%,transparent)}
+[data-zg="upd"]:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+[data-zg="upd"] svg{flex:none}
+[data-zg="upd"][data-busy]{cursor:progress}
+[data-zg="upd"][data-busy] svg{animation:zg-pulse 1.4s ease-in-out infinite}
+.zg-upd__line{margin-top:2px;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.zg-upd__err{margin-top:8px;color:var(--error);overflow-wrap:anywhere}
+.zg-upd .zg-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+@media (prefers-reduced-motion: reduce){[data-zg="upd"][data-busy] svg{animation:none}}
 .zg-week{margin-top:16px}
 .zg-week .zg-chart rect[data-k="day"]{fill:color-mix(in srgb,var(--foreground) 16%,transparent)}
 .zg-week .zg-chart rect[data-k="today"]{fill:var(--primary)}
@@ -886,7 +898,7 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     box.appendChild(dl);
   }
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
-  function toast(text: string, tone: 'ok' | 'bad' = 'ok', action?: { label: string; run: () => void }): void {
+  function toast(text: string, tone: 'ok' | 'bad' = 'ok', action?: { label: string; run: () => void }, ms?: number): void {
     const r = ensureRoot();
     r.querySelector('.zg-toast')?.remove();
     const box = el('div', { class: 'zg-toast', role: 'status', 'data-tone': tone }, action ? undefined : text);
@@ -907,7 +919,7 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     }
     r.appendChild(box);
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => box.remove(), action ? 10_000 : tone === 'bad' ? 6000 : 3200);
+    toastTimer = setTimeout(() => box.remove(), ms ?? (action ? 10_000 : tone === 'bad' ? 6000 : 3200));
   }
   function confirmBox(title: string, body: string | string[], ok: string): Promise<boolean> {
     return new Promise((resolve) => {
@@ -3616,6 +3628,138 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     keyWalk(svg, days.length, () => on, show);
   }
 
+  // ── the title bar: a newer ZeroG, "update now" and "later" ────────────
+  /** What this window already opened the card for by itself: once per version and state while it stays open. */
+  const updOffered = new Set<string>();
+  /** "Update now" was clicked here: the card stays busy until ZeroG's answer shows in the feed. */
+  let updAsking: { at: number; done: boolean } | null = null;
+  /** "Later" was clicked for this version: hidden here before the feed catches up. */
+  let updPutOff: string | null = null;
+  function updLabel(u: NativeUpdate): string {
+    if (u.state !== 'updating' && !updAsking) return `v${u.version}`;
+    return u.progress !== undefined && u.progress < 1 ? `${t('updUpdating')} ${pct(u.progress)}` : t('updUpdating');
+  }
+  const updSig = (u: NativeUpdate) => [u.state, u.version, u.installable, u.error ?? '', u.progress === undefined ? '' : Math.round(u.progress * 100), updAsking ? 1 : 0].join('|');
+  async function updNow(): Promise<void> {
+    const ask = { at: Date.now(), done: false };
+    updAsking = ask;
+    schedule();
+    try {
+      await rpc('updateNow', {}, 30_000);
+      ask.done = true;
+    } catch (e) {
+      if (updAsking === ask) updAsking = null;
+      toast(t('actionFailed', { error: errText(e) }), 'bad');
+    }
+    schedule();
+  }
+  async function updLater(u: NativeUpdate): Promise<void> {
+    closePop();
+    // Installed already: nothing to put off, the button stays until the restart.
+    if (u.state !== 'available') return;
+    updPutOff = u.version;
+    schedule();
+    try {
+      await rpc('updateLater', { version: u.version });
+    } catch (e) {
+      updPutOff = null;
+      toast(t('actionFailed', { error: errText(e) }), 'bad');
+      schedule();
+    }
+  }
+  function updCard(box: HTMLElement): void {
+    const u = feedData?.update;
+    if (!u || u.state === 'updated') return;
+    box.classList.add('zg-upd');
+    box.setAttribute('data-sig', updSig(u));
+    head(box, t('notifyUpdate'), { label: t('popMore'), run: () => void openZeroG('updates') });
+    box.appendChild(el('div', { class: 'zg-upd__line' }, `v${u.current} → v${u.version}`));
+    if (u.error && u.state === 'available' && !updAsking) box.appendChild(el('div', { class: 'zg-upd__err' }, t('actionFailed', { error: u.error.slice(0, 160) })));
+    const actions = el('div', { class: 'zg-actions' });
+    if (u.state === 'updating' || updAsking) {
+      actions.appendChild(el('button', { class: 'zg-btn zg-btn--primary', type: 'button', disabled: '', 'aria-busy': 'true' }, updLabel(u)));
+    } else {
+      const later = el('button', { class: 'zg-btn', type: 'button' }, t('updLater'));
+      later.addEventListener('click', (e) => {
+        e.stopPropagation();
+        void updLater(u);
+      });
+      actions.appendChild(later);
+      if (u.installable) {
+        const now = el('button', { class: 'zg-btn zg-btn--primary', type: 'button' }, t('updNow'));
+        now.addEventListener('click', (e) => {
+          e.stopPropagation();
+          void updNow();
+        });
+        actions.appendChild(now);
+      }
+    }
+    box.appendChild(actions);
+  }
+  function renderUpdate(): void {
+    const bar = document.querySelector('[data-testid="pane-titlebar-toolbar"]');
+    let btn = document.querySelector('[data-zg="upd"]') as HTMLElement | null;
+    let u = feedData?.update;
+    if (updAsking && ((updAsking.done && (u?.state !== 'available' || u.error)) || Date.now() - updAsking.at > 15_000)) updAsking = null;
+    if (u && u.state === 'available' && u.version === updPutOff) u = undefined;
+    else if (updPutOff && u?.version !== updPutOff) updPutOff = null;
+    // Just switched to a new version: said once, where you are looking; no button.
+    if (u?.state === 'updated') {
+      if (!updOffered.has(`updated:${u.version}`) && !document.hidden && document.hasFocus()) {
+        updOffered.add(`updated:${u.version}`);
+        toast(t('updDone', { version: u.version }), 'ok', undefined, 6000);
+      }
+      u = undefined;
+    }
+    if (!u || !bar) {
+      if (pop?.owner === 'upd') closePop();
+      btn?.remove();
+      return;
+    }
+    const holder = bar.firstElementChild ?? bar;
+    if (!btn || btn.parentElement !== holder) {
+      btn?.remove();
+      btn = mark(el('button', { type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }), 'upd');
+      btn.append(icon('up', 14), el('span', { class: 'zg-t' }));
+      const self = btn;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (pop?.owner === 'upd') closePop();
+        else openPop(self, 'upd', updCard, { pinned: true, prefer: 'below' });
+      });
+    }
+    // Right after ZeroG's other title bar buttons (today's usage, then quick actions), so neither moves for it.
+    const prev = holder.querySelector(':scope > [data-zg="qa"]') ?? holder.querySelector(':scope > [data-zg="today"]');
+    if (prev ? btn.previousElementSibling !== prev : btn !== holder.firstElementChild) {
+      if (prev) prev.after(btn);
+      else holder.insertBefore(btn, holder.firstChild);
+    }
+    const busy = u.state === 'updating' || !!updAsking;
+    btn.toggleAttribute('data-busy', busy);
+    setText(btn.querySelector('.zg-t') as HTMLElement, updLabel(u));
+    const label = busy ? t('updUpdating') : `${t('notifyUpdate')}: ${t('notifyUpdateBody', { version: u.version })}`;
+    if (btn.getAttribute('aria-label') !== label) {
+      btn.setAttribute('aria-label', label);
+      btn.title = label;
+    }
+    // An open card follows the update as it goes.
+    if (pop?.owner === 'upd') {
+      if (pop.anchor !== btn) closePop();
+      else if (pop.el.getAttribute('data-sig') !== updSig(u)) {
+        const p = pop;
+        p.el.replaceChildren();
+        updCard(p.el);
+        place(p.el, p.anchor, p.prefer);
+      }
+    }
+    // Found while you are in this window: the card opens by itself, once (the system notification is for when you are not).
+    const key = `${u.state}:${u.version}`;
+    if ((u.state === 'available' || u.state === 'ready') && !updOffered.has(key) && !pop && !palette && !modal && !document.hidden && document.hasFocus()) {
+      updOffered.add(key);
+      openPop(btn, 'upd', updCard, { pinned: true, prefer: 'below' });
+    }
+  }
+
   // ── the window title: how many conversations are unread ───────────────
   /** The prefix ZeroG put on the title; only that is ever taken off again. */
   let titlePrefix = '';
@@ -4226,6 +4370,7 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
     safe('menu', renderModelMenu);
     safe('quick', renderQuick);
     safe('today', renderToday);
+    safe('update', renderUpdate);
     safe('title', renderTitle);
     safe('quiet', applyQuiet);
     safe('keys', collectHostKeys);

@@ -1510,6 +1510,26 @@ export interface NativeFeed {
    * them), idle, listed in the sidebar, other than the one open in this window. Absent when unknown.
    */
   unread?: number;
+  /** A newer ZeroG for the title bar; absent when there is none, or the user put it off or skipped it. */
+  update?: NativeUpdate;
+}
+
+export interface NativeUpdate {
+  /** The newer version; for "updated", the version now running. */
+  version: string;
+  /** The version running now. */
+  current: string;
+  /**
+   * available: found, not installed. updating: being installed; ZeroG restarts into it by itself.
+   * ready: installed, a restart of the ZeroG service finishes it. updated: just switched to it.
+   */
+  state: 'available' | 'updating' | 'ready' | 'updated';
+  /** One click can install it here: an installed copy, a package for this system, not rolled back before. */
+  installable: boolean;
+  /** Download progress, 0–1, while updating. */
+  progress?: number;
+  /** Why the last attempt failed (technical, English). */
+  error?: string;
 }
 
 /** Today's usage for the title bar, from the same records as the Usage page. */

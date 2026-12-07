@@ -96,11 +96,12 @@ export function errorText(err: UpdateErrorInfo, t: (key: MessageKey, params?: Pa
  * After the ZeroG service was asked to restart: wait until the server answers with the new
  * version (or answers again at all), then load the panel afresh from it.
  */
-export async function waitForRestart(target: string | null, timeoutMs = 90_000): Promise<boolean> {
+export async function waitForRestart(target: string | null, timeoutMs = 90_000, stop?: () => boolean): Promise<boolean> {
   const until = Date.now() + timeoutMs;
   let wentAway = false;
   await new Promise((r) => setTimeout(r, 1200));
   while (Date.now() < until) {
+    if (stop?.()) return false;
     try {
       const meta = await request<{ version?: string }>('/api/meta');
       if ((target && meta.version === target) || (!target && wentAway)) {

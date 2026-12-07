@@ -213,14 +213,14 @@ Nếu không có `--target`, khi Antigravity chỉ có trên Windows, trình cà
 
 ### Cập nhật và gỡ cài đặt
 
-**Cập nhật** (từ 0.4.0): khoảng 90 giây sau khi khởi động và sau đó cứ mỗi 6 giờ, ZeroG kiểm tra GitHub Releases chính thức. Khi có phiên bản mới, góc dưới bên phải của bảng hiện “Có phiên bản mới” cùng các nút **Cập nhật ngay**, **Nhắc lại sau** và **Xem nhật ký thay đổi**; bạn cũng có thể kiểm tra thủ công qua thanh bên → Cập nhật (Trung tâm cập nhật) hoặc Cài đặt → Cập nhật. Một lần cập nhật sẽ tải xuống → xác minh SHA-256 (và chữ ký) → sao lưu → cài bên cạnh phiên bản đang chạy → chỉ khởi động lại dịch vụ ZeroG. Nếu phiên bản mới không tải được, bị lỗi khi khởi động hoặc không vượt qua các bước kiểm tra của chính nó, phiên bản trước sẽ tự động quay lại. Hoàn nguyên thủ công trong Cài đặt → Cập nhật → Hoàn nguyên về v…, hoặc:
+**Cập nhật** (từ 0.4.0): khoảng 90 giây sau khi khởi động và sau đó cứ mỗi giờ, ZeroG kiểm tra GitHub Releases chính thức. Khi có phiên bản mới, góc dưới bên phải của bảng hiện “Có phiên bản mới” cùng các nút **Cập nhật ngay**, **Nhắc lại sau** và **Xem nhật ký thay đổi**; bạn cũng có thể kiểm tra thủ công qua thanh bên → Cập nhật (Trung tâm cập nhật) hoặc Cài đặt → Cập nhật. Trong cửa sổ Antigravity, phiên bản mới còn hiện thành một nút trên thanh tiêu đề, kèm một thẻ tự mở một lần: **Cập nhật ngay** cài đặt và tự khởi động lại dịch vụ ZeroG mà không cần bấm lần nữa, **Để sau** ẩn nó trong một ngày. Một lần cập nhật sẽ tải xuống → xác minh SHA-256 (và chữ ký) → sao lưu → cài bên cạnh phiên bản đang chạy → chỉ khởi động lại dịch vụ ZeroG. Nếu phiên bản mới không tải được, bị lỗi khi khởi động hoặc không vượt qua các bước kiểm tra của chính nó, phiên bản trước sẽ tự động quay lại. Khi phiên bản mới đã khởi động, phiên bản cũ bị xóa và chỉ giữ lại một bản sao lưu đầy đủ trong `~/.zerog/backups`; để quay lại thủ công, hãy cài lại bản sao lưu đó:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Rollback
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restore
 ```
 
 ```sh
-./install.sh --rollback
+./install.sh --restore
 ```
 
 0.3.x không có trình cập nhật tích hợp: hãy cài 0.4.0 một lần như hướng dẫn ở trên. Cách cập nhật hoạt động, mọi cài đặt liên quan và điều gì xảy ra khi thất bại: [docs/UPDATE.md](docs/UPDATE.md).
@@ -265,7 +265,7 @@ Mọi thứ nằm trên trang **Cài đặt** của ZeroG: tìm kiếm được 
 | Quy tắc cho agent | Tắt | Báo cáo tiến độ, tìm kiếm và đọc hiệu quả |
 | Ước tính chi phí | Bảng giá chính thức tích hợp sẵn | Cơ sở giá, bảng giá của riêng bạn, 16 loại tiền tệ và tỷ giá (tự nhập, hoặc tỷ giá tham chiếu của ECB khi bạn yêu cầu) |
 | Quyền riêng tư và dữ liệu | Cục bộ | Chỉ mục tìm kiếm cục bộ, mức sử dụng trên nhiều thiết bị (tắt), thông báo hệ thống |
-| Cập nhật | Tự động, Ổn định, 6 giờ | Kênh (Ổn định / Beta), khoảng thời gian kiểm tra, hỏi trước khi tải xuống, cài đặt sau khi tải xuống (tắt), hoàn nguyên khi thất bại (bật), lịch sử cập nhật |
+| Cập nhật | Tự động, Ổn định, 1 giờ | Kênh (Ổn định / Beta), khoảng thời gian kiểm tra, hỏi trước khi tải xuống, cài đặt sau khi tải xuống (tắt), hoàn nguyên khi thất bại (bật), lịch sử cập nhật |
 | Chẩn đoán | — | Kiểm tra kết nối, tương thích, hiệu năng, xuất chẩn đoán (không có cuộc trò chuyện, prompt, địa chỉ e-mail hay thông tin xác thực) |
 
 Vị trí lưu trữ: plugin ở `~/.gemini/config/plugins/zerog`; cài đặt và bản ghi của ZeroG ở `~/.gemini/antigravity/sidecar_data/zerog`; bản sao lưu, tệp cập nhật đã tải và trạng thái chế độ nâng cao ở `~/.zerog`.

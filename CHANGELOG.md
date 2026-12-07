@@ -4,6 +4,12 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **New versions show up in Antigravity's title bar** (enhanced mode): a button with the version, and a card that opens by itself once per version while the window is in front and nothing else is open, with **Update now** and **Later** (24 hours). While it updates, the button shows the progress; afterwards "ZeroG updated to vX.Y.Z". ZeroG checks shortly after every start, then every hour on new installs (was 6 hours; an interval already saved is kept).
+
+### Changed
+- **"Update now" takes one click**, in the title bar and in the panel: download, verification and install, then the ZeroG service restarts into the new version by itself (Antigravity keeps running) and an open panel reloads. Once the new version has confirmed itself, the previous version and anything an unfinished update left behind are deleted, and only the newest full backup of the plugin and of ZeroG's data is kept (was 3 each). Settings → Updates therefore no longer offers "Roll back"; reinstall that backup with `install.ps1 -Restore` / `./install.sh --restore`. A new version that cannot start still goes back to the previous one automatically.
+
 ### Fixed
 - **Antigravity's window no longer freezes while another plugin or an earlier ZeroG writes the window title too** ([#1](https://github.com/swttttt/ZeroG-AGY-Toolkit/issues/1)). The unread count before the title took off only the exact prefix it had written itself. When something else also put a count on the title (an earlier ZeroG install, another plugin that draws in Antigravity's window, Antigravity itself), each one answered the other's change with its own count, endlessly and inside one task: the title grew to thousands of characters, the window stopped painting and taking clicks, and the renderer ran at full CPU. ZeroG now leaves the title alone while someone else's count is first and adds its own once that one is gone, writes the title at most ten times a second, and gives the count up (until its settings change) when something keeps undoing it. If your window froze on 0.4.4: quit Antigravity, update ZeroG, then start Antigravity again.
 - A window that does not answer while ZeroG connects to it is asked again after 10, 20, then 30 seconds instead of every 5.
