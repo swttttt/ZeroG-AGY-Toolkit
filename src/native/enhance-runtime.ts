@@ -762,9 +762,11 @@ html[data-zg-quiet] [data-testid="conversation-row-sidebar"]:has(> [data-zg="row
 .zg-fill .zg-actions{align-items:center}
 .zg-fill__hint{margin-right:auto;font-size:11.5px;color:var(--muted-foreground)}
 .zg-pal__foot{display:flex;justify-content:space-between;gap:8px;padding:6px 12px;border-top:1px solid var(--border);color:var(--muted-foreground);font-size:11.5px}
-[data-zg="reply"]{display:flex;margin:6px 0 2px;font-size:12px;line-height:18px;color:var(--muted-foreground);font-variant-numeric:tabular-nums;opacity:.78;transition:opacity .15s}
-[data-step-index]:hover > [data-zg="reply"],[data-zg="reply"]:focus-within{opacity:1}
-[data-zg="reply"] button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;padding:1px 6px;margin-left:-6px;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden}
+[data-zg="reply"]{display:flex;align-items:center;align-self:flex-start;flex:0 0 auto;width:100%;max-width:100%;grid-column:1 / -1;height:auto;margin:6px 0 2px;font-size:12px;line-height:18px;color:var(--muted-foreground);font-variant-numeric:tabular-nums;opacity:.78;transition:opacity .15s}
+[data-zg-rwrap]{flex-wrap:wrap!important}
+[data-zg-rwrap] > [data-zg="reply"]{flex:0 0 100%}
+[data-step-index]:hover [data-zg="reply"],[data-zg="reply"]:focus-within{opacity:1}
+[data-zg="reply"] button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;align-self:center;height:auto;gap:6px;min-width:0;max-width:100%;padding:2px 6px;margin-left:-6px;border-radius:6px;cursor:pointer;white-space:nowrap;overflow:hidden}
 [data-zg="reply"] button:hover{background:var(--secondary);color:var(--foreground)}
 [data-zg="reply"] button:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
 [data-zg="reply"] .zg-sep{opacity:.5}
@@ -869,7 +871,7 @@ html[data-zg-quiet] [data-testid="conversation-row-sidebar"]:has(> [data-zg="row
 .zg-preview__doc h1,.zg-preview__doc h2,.zg-preview__doc h3{margin:12px 0 6px;font-weight:600}
 .zg-preview__doc p{margin:6px 0}
 .zg-preview__frame{width:100%;height:70vh;border:1px solid var(--border);border-radius:6px;background:#fff}
-[data-zg="msg-edit"]{all:unset;display:inline-flex;align-items:center;gap:3px;margin-top:4px;padding:2px 7px;border-radius:6px;font-size:11px;color:var(--muted-foreground);cursor:pointer;opacity:0;transition:opacity .15s,background-color .15s}
+[data-zg="msg-edit"]{all:unset;display:inline-flex;align-items:center;align-self:flex-start;flex:0 0 auto;height:auto;gap:3px;margin-top:4px;padding:2px 7px;border-radius:6px;font-size:11px;color:var(--muted-foreground);cursor:pointer;opacity:0;transition:opacity .15s,background-color .15s}
 [data-testid="user-message"]:hover [data-zg="msg-edit"],[data-zg="msg-edit"]:focus-visible{opacity:1}
 [data-zg="msg-edit"]:hover{background:var(--secondary);color:var(--foreground)}
 .zg-editbox{margin-top:8px;padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--card);display:flex;flex-direction:column;gap:6px}
@@ -2312,10 +2314,45 @@ body{background-color:#000000!important}
     // Never pull the stats out from under their open card: the next feed redraws them.
     if (pop && host.contains(pop.anchor)) return;
     host.setAttribute('data-sig', sig);
-    // One quiet row under the box, right-aligned like Antigravity's own status text. The folder
-    // name alone would only repeat what Antigravity's sidebar already shows, so the left part
-    // appears only in a Git repository: branch and uncommitted changes, the folder on hover.
+    // One quiet row under the box, right-aligned like Antigravity's own status text:
+    // current workspace folder (clickable for reveal/copy), Git branch when inside a repo, and turn stats.
     const parts: HTMLElement[] = [];
+    const ws = conv.workspace;
+    if (ws?.name) {
+      const dirChip = el('button', { type: 'button', class: 'zg-foot-dir' });
+      dirChip.append(icon('folder', 12), el('span', { class: 'zg-trunc' }, ws.name));
+      const revealLabel = t(/^([a-zA-Z]:\\|\\\\)/.test(ws.path) ? 'fileRevealWin' : cfg.mac ? 'fileRevealMac' : 'fileRevealLinux');
+      dirChip.title = `${ws.path}\n${t('copyPath')}`;
+      dirChip.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openPop(
+          dirChip,
+          'dir',
+          (box) =>
+            fillMenu(
+              box,
+              [
+                {
+                  icon: 'folder',
+                  label: revealLabel,
+                  run: async () => {
+                    const r = await rpc<{ ok: boolean }>('reveal', { path: ws.path });
+                    if (!r.ok) toast(t('fileMissing'), 'bad');
+                  },
+                },
+                {
+                  icon: 'copy',
+                  label: t('fileCopyPath'),
+                  run: () => copy(ws.path).then(() => toast(t('copiedPath'))),
+                },
+              ],
+              dirChip,
+            ),
+          { pinned: true, prefer: 'above', menu: true },
+        );
+      });
+      parts.push(dirChip);
+    }
     const git = conv.git;
     if (git && !('error' in git)) {
       const chip = el('button', { type: 'button', class: 'zg-foot-git' });
@@ -2327,9 +2364,8 @@ body{background-color:#000000!important}
       if (git.behind) extra.push(`↓${num(git.behind)}`);
       if (extra.length) chip.appendChild(el('span', { class: git.conflicts ? 'zg-bad' : git.changed ? 'zg-warn' : '' }, extra.join(' ')));
       const title = [t('gitTitle', { branch: name }), git.changed ? t('gitChanged', { n: num(git.changed) }) : t('gitClean'), git.ahead ? t('gitAhead', { n: num(git.ahead) }) : '', git.behind ? t('gitBehind', { n: num(git.behind) }) : '', git.conflicts ? t('gitConflicts', { n: num(git.conflicts) }) : ''].filter(Boolean);
-      if (conv.workspace) title.push('', conv.workspace.path, t('copyPath'));
+      if (ws) title.push('', ws.path, t('copyPath'));
       chip.title = title.join('\n');
-      const ws = conv.workspace;
       chip.addEventListener('click', (e) => {
         e.stopPropagation();
         openPop(
@@ -3711,11 +3747,37 @@ body{background-color:#000000!important}
    * Antigravity numbers every agent message with its step (data-step-index); ZeroG's turns carry
    * the same numbers, so each turn's line goes under its last message without matching text.
    */
+  function isHorizontalFlex(node: Element): boolean {
+    const cs = getComputedStyle(node);
+    return (cs.display === 'flex' || cs.display === 'inline-flex') && !cs.flexDirection.startsWith('column');
+  }
+  /**
+   * Picks the vertical container inside a `[data-step-index]` block where the reply line belongs.
+   * When Antigravity renders `[data-step-index]` as a horizontal flex row, appending directly onto
+   * it places the line beside the reply text, squeezing prose left and stretching the button tall.
+   */
+  function replyMount(host: Element): { target: Element; wrap: boolean } {
+    if (!isHorizontalFlex(host)) return { target: host, wrap: false };
+    const response = host.querySelector('[data-testid="planner-response-text"]');
+    if (response) {
+      let cur: Element | null = response;
+      let vertical: Element | null = null;
+      while (cur && cur !== host) {
+        if (!isHorizontalFlex(cur)) vertical = cur;
+        cur = cur.parentElement;
+      }
+      if (vertical) return { target: vertical, wrap: false };
+    }
+    const kids = [...host.children].filter((c) => !c.hasAttribute('data-zg'));
+    if (kids.length === 1 && !isHorizontalFlex(kids[0]!)) return { target: kids[0]!, wrap: false };
+    return { target: host, wrap: true };
+  }
   function renderReplies(): void {
     const conv = currentConv();
     const lines = [...document.querySelectorAll('[data-zg="reply"]')];
     if (!cfg.features.replyStats || !conv || !conv.summaries.some((s) => s.usage)) {
       for (const l of lines) l.remove();
+      for (const e of document.querySelectorAll('[data-zg-rwrap]')) e.removeAttribute('data-zg-rwrap');
       return;
     }
     const blocks: Array<[number, Element]> = [];
@@ -3730,6 +3792,7 @@ body{background-color:#000000!important}
     const busy = conv.state === 'running' || conv.state === 'waiting';
     const last = conv.summaries[conv.summaries.length - 1];
     const keep = new Set<Element>();
+    const wrapped = new Set<Element>();
     for (const s of conv.summaries) {
       const u = s.usage;
       // The turn still running gets its line once it is done: its figures change with every call.
@@ -3743,9 +3806,14 @@ body{background-color:#000000!important}
         }
       }
       if (!host) continue;
-      let line = host.querySelector(':scope > [data-zg="reply"]') as HTMLElement | null;
+      const { target, wrap } = replyMount(host);
+      if (wrap) {
+        target.setAttribute('data-zg-rwrap', '');
+        wrapped.add(target);
+      }
+      let line = ([...target.children].find((c) => c.getAttribute('data-zg') === 'reply') as HTMLElement | undefined) ?? null;
       if (!line) line = mark(el('div'), 'reply');
-      if (host.lastElementChild !== line) host.appendChild(line);
+      if (target.lastElementChild !== line) target.appendChild(line);
       keep.add(line);
       const sig = JSON.stringify([conv.id, s.index, u]);
       if (line.getAttribute('data-sig') === sig) continue;
@@ -3776,6 +3844,7 @@ body{background-color:#000000!important}
       line.replaceChildren(btn);
     }
     for (const l of lines) if (!keep.has(l)) l.remove();
+    for (const e of document.querySelectorAll('[data-zg-rwrap]')) if (!wrapped.has(e)) e.removeAttribute('data-zg-rwrap');
   }
   function miniBar(fraction: number): HTMLElement {
     const bar = el('i', { class: 'zg-mini', 'aria-hidden': 'true' });
@@ -4037,11 +4106,22 @@ body{background-color:#000000!important}
     }, 240);
   }
   /** Finds a conversation file pill or file:// link under `target`, excluding ZeroG UI and the composer. */
-  function fileTarget(target: EventTarget | null): HTMLElement | null {
-    const elNode = target instanceof Element ? target : null;
-    const pill = elNode?.closest?.(FILE_TARGET_SEL) as HTMLElement | null;
-    if (!pill || pill.closest('[data-zg], [data-testid="agent-input-box"]')) return null;
-    return pill;
+  function fileTarget(target: EventTarget | null, ev?: Event): HTMLElement | null {
+    const fromNode = (n: unknown): HTMLElement | null => {
+      const elNode = n instanceof Element ? n : n instanceof Node ? n.parentElement : null;
+      const pill = elNode?.closest?.(FILE_TARGET_SEL) as HTMLElement | null;
+      if (!pill || pill.closest('[data-zg], [data-testid="agent-input-box"]')) return null;
+      return pill;
+    };
+    const direct = fromNode(target);
+    if (direct) return direct;
+    if (ev && typeof ev.composedPath === 'function') {
+      for (const node of ev.composedPath()) {
+        const hit = fromNode(node);
+        if (hit) return hit;
+      }
+    }
+    return null;
   }
   function fileBaseName(path: string): string {
     const seg = path.split(/[\\/]/).filter(Boolean).pop();
@@ -4308,16 +4388,17 @@ body{background-color:#000000!important}
     pill.setAttribute('data-zg-open', '');
     if (at && (at.x || at.y)) placeAt(pop.el, at.x + 2, at.y + 2);
   }
-  /** Right-click on a file pill or file:// link in the conversation. */
+  /** Right-click on a file pill or file:// link in the conversation (capture phase on window so Electron's disabled Copy menu is suppressed). */
   function onContextMenu(ev: Event): void {
-    if (!cfg.features.fileMenu || ev.defaultPrevented) return;
-    const pill = fileTarget(ev.target);
+    if (!cfg.features.fileMenu) return;
+    const pill = fileTarget(ev.target, ev);
     if (!pill) return;
     try {
       const file = pillFile(pill);
       if (!file) return;
       ev.preventDefault();
       ev.stopPropagation();
+      ev.stopImmediatePropagation();
       const m = ev as MouseEvent;
       openFileMenu(pill, file, { x: m.clientX, y: m.clientY });
     } catch (error) {
@@ -5935,7 +6016,7 @@ body{background-color:#000000!important}
     on(document, 'pointerdown', onTogglePointer, true);
     on(document, 'input', onInput, true);
     on(document, 'mousedown', onDocClick, true);
-    on(document, 'contextmenu', onContextMenu);
+    on(window, 'contextmenu', onContextMenu, true);
     on(document, 'mouseover', onFileHover, true);
     on(document, 'mouseout', onFileLeave, true);
     on(window, 'paste', onPaste, true);
@@ -6024,6 +6105,7 @@ body{background-color:#000000!important}
     try {
       for (const e of document.querySelectorAll('[data-zg]')) e.remove();
       for (const e of document.querySelectorAll('[data-zg-tall]')) e.removeAttribute('data-zg-tall');
+      for (const e of document.querySelectorAll('[data-zg-rwrap]')) e.removeAttribute('data-zg-rwrap');
     } catch {
       // best effort: cleanup never throws into the host
     }

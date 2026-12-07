@@ -86,12 +86,14 @@ describe('in-window components', () => {
     // Plenty of room, and 上下文 is in the overview panel: no ring here. The quota battery shows its number.
     expect(document.querySelector('[data-zg-chip="context"]')).toBeNull();
     expect(input.textContent).toContain('42%');
-    // The folder name alone would repeat Antigravity's sidebar: only the Git branch shows, the folder on hover.
+    // Footer shows current folder, Git branch when inside a repo, and turn stats.
+    const dirChip = zg('footer')[0]!.querySelector('.zg-foot-dir') as HTMLElement;
+    expect(dirChip.textContent).toContain('proj');
+    expect(dirChip.title).toContain('proj');
     const gitChip = zg('footer')[0]!.querySelector('.zg-foot-git') as HTMLElement;
     expect(gitChip.textContent).toContain('main');
     expect(gitChip.title).toContain('proj');
-    expect(zg('footer')[0]!.textContent).not.toContain('proj');
-    // The footer is one short row: the branch, then one summary whose card holds the rest.
+    // The footer is one short row: folder, branch, then one summary whose card holds the rest.
     const stats = zg('footer')[0]!.querySelector('.zg-foot-stats') as HTMLElement;
     expect(stats.textContent).toBe('4 步 · 6,500 Token');
     expect(zg('footer')[0]!.lastElementChild).toBe(stats);
@@ -705,13 +707,20 @@ describe('in-window components', () => {
     expect(zg('glow')).toHaveLength(1);
   });
 
-  it('shows no folder name in the line under the box outside a Git repository', async () => {
+  it('shows the current folder name even outside a Git repository, and hides Git chip', async () => {
     inject(config());
     api().feed({ ...FEED, conversation: { ...FEED.conversation!, git: undefined } as never });
     await wait();
     const footer = zg('footer')[0]!;
     expect(footer.querySelector('.zg-foot-git')).toBeNull();
-    expect(footer.textContent).not.toContain('proj');
+    const dirChip = footer.querySelector('.zg-foot-dir') as HTMLElement;
+    expect(dirChip).not.toBeNull();
+    expect(dirChip.textContent).toContain('proj');
+    expect(footer.children).toHaveLength(2);
+    // When there is no workspace at all, only stats remain.
+    api().feed({ ...FEED, conversation: { ...FEED.conversation!, workspace: undefined, git: undefined } as never });
+    await wait();
+    expect(footer.querySelector('.zg-foot-dir')).toBeNull();
     expect(footer.children).toHaveLength(1);
   });
 
@@ -1065,6 +1074,37 @@ describe('turn figures, charts and the quota halo', () => {
     api().configure(config({ features: { ...config().features, replyStats: false } }));
     await wait();
     expect(zg('reply')).toHaveLength(0);
+  });
+
+  it('mounts the reply line inside the vertical column when [data-step-index] is a horizontal flex row', async () => {
+    chat();
+    const step4 = document.querySelector('.px-2[data-step-index="4"]') as HTMLElement;
+    step4.style.display = 'flex';
+    step4.style.flexDirection = 'row';
+    step4.innerHTML = '<div id="col-wrap" style="display:flex;flex-direction:column"><div data-testid="planner-response-text">Answer body</div></div>';
+    const step6 = document.querySelector('.px-2[data-step-index="6"]') as HTMLElement;
+    step6.style.display = 'flex';
+    step6.style.flexDirection = 'row';
+    step6.innerHTML = '<span style="display:inline-flex">A</span><span style="display:inline-flex">B</span>';
+
+    inject(config());
+    const conversation = { ...FEED.conversation!, state: 'idle' as const, turns: 2, summaries: [turn(0, 0, 4, usage()), turn(1, 5, 6, usage())] };
+    api().feed({ ...FEED, conversation });
+    await wait();
+
+    // Descends into the vertical flex-col wrapper so prose is never squeezed sideways.
+    const colWrap = document.getElementById('col-wrap')!;
+    expect(colWrap.lastElementChild?.getAttribute('data-zg')).toBe('reply');
+    expect(step4.hasAttribute('data-zg-rwrap')).toBe(false);
+
+    // Fallback: when a horizontal flex step has no single vertical child, wrap onto a new row.
+    expect(step6.lastElementChild?.getAttribute('data-zg')).toBe('reply');
+    expect(step6.hasAttribute('data-zg-rwrap')).toBe(true);
+
+    // Turning replyStats off cleans up both the reply nodes and the wrap attribute.
+    api().configure(config({ features: { ...config().features, replyStats: false } }));
+    await wait();
+    expect(step6.hasAttribute('data-zg-rwrap')).toBe(false);
   });
 
   it('keeps a hover card open while the pointer moves onto it, and closes it once the pointer leaves both', async () => {
@@ -2054,16 +2094,24 @@ describe('files in replies and long pastes', () => {
     }
   });
 
-  it('leaves web links, the input box, Antigravity’s own menus and a turned-off menu alone', async () => {
+  it('leaves web links, the input box and a turned-off menu alone, while overriding host contextmenu on local file pills (including Text node targets)', async () => {
     inject(config());
     api().feed(withWorkspace);
     await wait();
     expect(rightClick(pill('https://example.com/a.ts')).defaultPrevented).toBe(false);
     expect(rightClick(pill('file:///d%3A/work/app/a.ts', '[data-testid="agent-input-box"]')).defaultPrevented).toBe(false);
+    // Capture-phase interception on window runs before a host listener on the pill, so Electron's greyed-out Copy menu never blocks ZeroG's file menu.
     const own = pill('file:///d%3A/work/app/b.ts');
-    own.addEventListener('contextmenu', (e) => e.preventDefault());
-    rightClick(own);
-    expect(menu()).toHaveLength(0);
+    let hostFired = false;
+    own.addEventListener('contextmenu', () => {
+      hostFired = true;
+    });
+    const textNode = own.firstChild!;
+    const textEv = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    textNode.dispatchEvent(textEv);
+    expect(textEv.defaultPrevented).toBe(true);
+    expect(hostFired).toBe(false);
+    expect(menu().length).toBeGreaterThanOrEqual(5);
     api().configure(config({ features: { ...config().features, fileMenu: false } }));
     expect(rightClick(pill('file:///d%3A/work/app/c.ts')).defaultPrevented).toBe(false);
   });
