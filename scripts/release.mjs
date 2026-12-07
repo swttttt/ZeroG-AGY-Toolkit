@@ -58,6 +58,16 @@ const zipPath = join(outDir, zipName);
 const beta = version.includes('-');
 
 const say = (msg) => console.log(`[release] ${msg}`);
+
+/** docs/release-notes/<version>.json as release.json's "highlights", when the version has one. */
+function releaseHighlights() {
+  const file = join(root, 'docs', 'release-notes', `${version}.json`);
+  if (!existsSync(file)) return {};
+  const highlights = JSON.parse(readFileSync(file, 'utf8'));
+  const ok = highlights && typeof highlights === 'object' && Object.values(highlights).every((v) => Array.isArray(v) && v.every((s) => typeof s === 'string' && s.trim()));
+  if (!ok) throw new Error(`docs/release-notes/${version}.json must map each language to a list of non-empty lines`);
+  return { highlights };
+}
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 const kib = (n) => `${(n / 1024).toFixed(0)} KiB`;
 
@@ -232,6 +242,9 @@ async function buildZip() {
     arch: ['x64', 'arm64'],
     node: pkg.engines?.node ?? '>=22.13',
     pluginLayout: 2,
+    // The notes' entry leads in the other interface languages, for the update card in Antigravity's
+    // window (tests/release-notes.test.ts checks them against CHANGELOG.md).
+    ...releaseHighlights(),
   };
   writeFileSync(join(outDir, 'release.json'), `${JSON.stringify(meta, null, 2)}\n`);
 

@@ -29,6 +29,8 @@ interface Published {
   /** Sign SHA256SUMS.txt with this key. */
   signWith?: import('node:crypto').KeyObject;
   draft?: boolean;
+  /** Publish a release.json bringing these translated leads. */
+  highlights?: Record<string, string[]>;
 }
 
 /** A fake GitHub: the releases API plus the release download URLs. */
@@ -47,6 +49,11 @@ function github(published: Published[]) {
       { name, size: zip.length, browser_download_url: dl(tag, name), state: 'uploaded' },
       { name: 'SHA256SUMS.txt', size: sums.length, browser_download_url: dl(tag, 'SHA256SUMS.txt'), state: 'uploaded' },
     ];
+    if (p.highlights) {
+      const meta = Buffer.from(JSON.stringify({ name: 'ZeroG-AGY-Toolkit', version: p.version, highlights: p.highlights }));
+      files.set(dl(tag, 'release.json'), meta);
+      assets.push({ name: 'release.json', size: meta.length, browser_download_url: dl(tag, 'release.json'), state: 'uploaded' });
+    }
     if (p.signWith) {
       const sig = Buffer.from(`${sign(null, Buffer.from(sums), p.signWith).toString('base64')}\n`);
       files.set(dl(tag, 'SHA256SUMS.txt.sig'), sig);
@@ -223,6 +230,52 @@ describe('checking for updates', () => {
     // Looking by hand lists it in the panel again, but a skipped version stays out of the title bar.
     await m.check(true);
     expect(m.forWindow()).toBeNull();
+  });
+
+  it('shows what is new in the interface language when the release brings it', async () => {
+    const feed = github([{ version: '1.1.0', highlights: { 'zh-CN': ['改动'], 'ja': ['変更'], xx: ['?'] } }]);
+    let lang = 'zh-CN';
+    const env = setup({ version: '1.0.0', feed, extra: { language: () => lang } });
+    await env.m.load();
+    await env.m.check(false);
+    // As written until release.json has been read in the background, then in Chinese.
+    expect(env.m.forWindow()?.notes).toEqual([{ kind: 'changed', text: 'changes' }]);
+    const until = Date.now() + 2000;
+    while (env.m.forWindow()?.notes?.[0]?.text !== '改动' && Date.now() < until) await new Promise((r) => setTimeout(r, 10));
+    expect(env.m.forWindow()).toMatchObject({ notes: [{ kind: 'changed', text: '改动' }], noteCount: 1 });
+    lang = 'ja';
+    expect(env.m.forWindow()?.notes).toEqual([{ kind: 'changed', text: '変更' }]);
+    // A language the release does not bring, and English, read the notes as written.
+    lang = 'ko';
+    expect(env.m.forWindow()?.notes).toEqual([{ kind: 'changed', text: 'changes' }]);
+    lang = 'en';
+    expect(env.m.forWindow()?.notes).toEqual([{ kind: 'changed', text: 'changes' }]);
+    // Read once, kept with the update state (only ZeroG's languages), so a restart does not ask again.
+    expect(feed.hits.get(dl('v1.1.0', 'release.json'))).toBe(1);
+    const saved = JSON.parse(readFileSync(join(env.p.data, 'update-state.json'), 'utf8'));
+    expect(saved.highlights).toEqual({ '1.1.0': { 'zh-CN': ['改动'], ja: ['変更'] } });
+    lang = 'zh-CN';
+    const next = setup({ version: '1.0.0', feed, dir: env.p, extra: { language: () => lang } });
+    await next.m.load();
+    await next.m.check(false);
+    expect(next.m.forWindow()?.notes).toEqual([{ kind: 'changed', text: '改动' }]);
+    expect(feed.hits.get(dl('v1.1.0', 'release.json'))).toBe(1);
+  });
+
+  it('never reads release.json for English, nor for a release without one', async () => {
+    const feed = github([{ version: '1.1.0', highlights: { 'zh-CN': ['改动'] } }]);
+    const en = setup({ version: '1.0.0', feed, extra: { language: () => 'en' } });
+    await en.m.load();
+    await en.m.check(false);
+    expect(en.m.forWindow()?.notes).toEqual([{ kind: 'changed', text: 'changes' }]);
+    const plain = github([{ version: '1.1.0' }]);
+    const zh = setup({ version: '1.0.0', feed: plain, extra: { language: () => 'zh-CN' } });
+    await zh.m.load();
+    await zh.m.check(false);
+    expect(zh.m.forWindow()?.notes).toEqual([{ kind: 'changed', text: 'changes' }]);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(feed.hits.get(dl('v1.1.0', 'release.json'))).toBeUndefined();
+    expect(zh.m.forWindow()?.notes).toEqual([{ kind: 'changed', text: 'changes' }]);
   });
 
   it('checks hourly by default, and again at start-up whatever the interval, so a restart does not hide a release', async () => {

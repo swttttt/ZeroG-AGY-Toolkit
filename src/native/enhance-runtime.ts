@@ -4896,7 +4896,8 @@ body{background-color:#000000!important}
   }
   /** What makes the card look different; progress and time left are updated in place. */
   const updSig = (u: NativeUpdate) =>
-    [u.state, u.version, u.current, u.installable, u.error ?? '', u.stage ?? '', (u.notes ?? []).length, u.noteCount ?? 0, updAsking ? 1 : 0, cfg.lang].join('|');
+    // The notes' text too: their translation can arrive after the card opened.
+    [u.state, u.version, u.current, u.installable, u.error ?? '', u.stage ?? '', (u.notes ?? []).map((n) => n.text).join('\u0001'), u.noteCount ?? 0, updAsking ? 1 : 0, cfg.lang].join('|');
   /** A failure in the window's words; the technical message stays in the tooltip. */
   function updErrLine(u: NativeUpdate): string {
     const code = u.errorCode ?? '';

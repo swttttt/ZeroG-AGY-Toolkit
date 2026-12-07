@@ -59,9 +59,14 @@ pnpm e2e            # end-to-end update test: real builds, loopback release feed
 ## Releases (maintainers)
 
 1. Move the `[Unreleased]` entries in `CHANGELOG.md` under `## [X.Y.Z] — YYYY-MM-DD`; set `version` in `package.json` (`X.Y.Z-beta.N` for a beta).
-2. Merge to `main`, wait for CI to pass.
-3. Tag the commit on `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-4. The release workflow checks the tag against the version, runs every test on three systems, builds the package, writes `SHA256SUMS.txt` and signs it with the `ZEROG_SIGNING_KEY` secret (the workflow stops before anything is built or published when that secret is missing or does not match `keys/update-signing.pub`), publishes the GitHub release and downloads it again to verify. Only then do installed copies see the update.
+2. Write `docs/release-notes/X.Y.Z.json`: for each interface language but English (`LOCALES` in `src/shared/api.ts`), the lead of every entry of that section, in the order written, without the entries "For maintainers", at most 110 characters each:
+   ```json
+   { "zh-CN": ["子代理的用量在 Antigravity 卸载后仍会计入", "…"], "ja": ["…", "…"], "…": [] }
+   ```
+   The release puts it into `release.json`, and the update card in Antigravity's window shows these lines in the interface language (English when a release has none). `tests/release-notes.test.ts` fails while a language or an entry is missing.
+3. Merge to `main`, wait for CI to pass.
+4. Tag the commit on `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+5. The release workflow checks the tag against the version, runs every test on three systems, builds the package, writes `SHA256SUMS.txt` and signs it with the `ZEROG_SIGNING_KEY` secret (the workflow stops before anything is built or published when that secret is missing or does not match `keys/update-signing.pub`), publishes the GitHub release and downloads it again to verify. Only then do installed copies see the update.
 
 Only versions that passed the full release workflow are published as stable; anything less is a beta (pre-release).
 

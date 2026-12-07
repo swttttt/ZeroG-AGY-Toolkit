@@ -5,12 +5,14 @@
 // waits on it, and nothing it does can stop ZeroG or Antigravity from working.
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { z } from 'zod';
 import type { Logger } from '../server/logger.js';
 import { readJson, writeFileAtomic } from '../server/store/atomic.js';
 import type { PlatformAdapter, RestartResult } from '../platform/adapter.js';
-import type { NativeUpdate } from '../shared/api.js';
+import { LOCALES, type NativeUpdate } from '../shared/api.js';
 import type {
   UpdateErrorCode,
   UpdateErrorInfo,
@@ -26,7 +28,7 @@ import type {
 } from '../shared/update.js';
 import { ApplyError, applyPackage, rollbackSlot, verifySlot } from './apply.js';
 import { DownloadError, download } from './download.js';
-import { fetchReleases, FeedError, type FeedCache } from './github.js';
+import { fetchReleases, FeedError, type FeedCache, type ReleaseInfo } from './github.js';
 import type { UpdateHistory } from './history.js';
 import { openPluginPackage } from './package.js';
 import { selectUpdate, type Candidate } from './select.js';
@@ -42,6 +44,21 @@ const MIN = 60_000;
 const SMALL_FILE = 1024 * 1024;
 /** How long after a switch Antigravity's window may still say "updated to …". */
 const JUST_UPDATED_MS = 2 * MIN;
+/** The release's metadata file; from 0.6.2 on it brings the notes' leads in other languages. */
+const RELEASE_META = 'release.json';
+/** Versions whose translated leads are kept: the one found and the one running are enough. */
+const HIGHLIGHT_VERSIONS = 4;
+const Highlights = z.record(z.string(), z.array(z.string().max(500)).max(100));
+const ReleaseMeta = z.object({ version: z.string(), highlights: Highlights.optional() });
+type Highlights = Record<string, string[]>;
+
+/** The languages ZeroG has, each with a list of strings; anything else is dropped. */
+function cleanHighlights(raw: unknown): Highlights | null {
+  const parsed = Highlights.safeParse(raw);
+  if (!parsed.success) return null;
+  const out = Object.fromEntries(Object.entries(parsed.data).filter(([lang]) => (LOCALES as readonly string[]).includes(lang) && lang !== 'en'));
+  return Object.keys(out).length ? out : null;
+}
 
 interface State {
   feed?: FeedCache;
@@ -61,6 +78,8 @@ interface State {
   failed: string[];
   /** A downloaded package that passed every check, ready to install. */
   downloaded?: { version: string; path: string; sha256: string; bytes: number; signature: 'ok' | 'unsigned' };
+  /** Per version, the notes' entry leads in other languages, from its release.json. */
+  highlights?: Record<string, Highlights>;
 }
 
 export interface UpdateManagerOptions {
@@ -90,6 +109,8 @@ export interface UpdateManagerOptions {
   settleMs?: number;
   /** A new version was found: shown once per version as a system notification. */
   onAvailable?: (release: UpdateRelease) => void;
+  /** The interface language: Antigravity's window shows what is new in it when the release brings it. */
+  language?: () => string;
 }
 
 class StepError extends Error {
@@ -116,8 +137,10 @@ export class UpdateManager {
   private steps: UpdateStep[] = [];
   private error: UpdateErrorInfo | null = null;
   private ready: { version: string } | null = null;
-  /** The last release notes read for the title bar (see highlights). */
-  private notesCache: { version: string; notes: ReturnType<typeof noteHighlights> } | null = null;
+  /** The last release notes read for the title bar, by version and language (see highlights). */
+  private notesCache: { key: string; notes: ReturnType<typeof noteHighlights> } | null = null;
+  /** Versions whose release.json was asked for in this run. */
+  private highlightsAsked = new Set<string>();
   /** Set by "update now": the version the ZeroG service restarts into once it is installed. */
   private restartTo: string | null = null;
   private checking: Promise<UpdateStatus> | null = null;
@@ -149,6 +172,12 @@ export class UpdateManager {
         handled: Array.isArray(raw.handled) ? raw.handled.slice(-50) : [],
         failed: Array.isArray(raw.failed) ? raw.failed.filter((v) => typeof v === 'string').slice(-20) : [],
       };
+      const kept = Object.entries(raw.highlights && typeof raw.highlights === 'object' ? raw.highlights : {}).flatMap(([version, h]) => {
+        const clean = cleanHighlights(h);
+        return clean ? [[version, clean] as const] : [];
+      });
+      if (kept.length) this.state.highlights = Object.fromEntries(kept.slice(-HIGHLIGHT_VERSIONS));
+      else delete this.state.highlights;
     }
     await this.opts.history.load();
     if (this.state.downloaded && !existsSync(this.state.downloaded.path)) delete this.state.downloaded;
@@ -320,7 +349,7 @@ export class UpdateManager {
   /** What the title bar shows about a release besides its number. */
   private aboutRelease(c: Candidate): Partial<NativeUpdate> {
     const r = c.release;
-    const notes = this.highlights(r.version, r.notes);
+    const notes = this.highlights(r);
     return {
       channel: c.channel,
       importance: c.importance,
@@ -336,17 +365,49 @@ export class UpdateManager {
   private aboutVersion(version: string): Partial<NativeUpdate> {
     const r = this.state.feed?.releases?.find((x) => x.version === version);
     if (!r) return {};
-    const notes = this.highlights(r.version, r.notes);
+    const notes = this.highlights(r);
     return { ...(r.publishedAt ? { publishedAt: r.publishedAt } : {}), ...(notes.total ? { notes: notes.items, noteCount: notes.total } : {}) };
   }
 
-  /** Release notes read once per version: the window asks every two seconds. */
-  private highlights(version: string, markdown: string): ReturnType<typeof noteHighlights> {
-    const hit = this.notesCache?.version === version ? this.notesCache.notes : null;
-    if (hit) return hit;
-    const notes = noteHighlights(markdown);
-    this.notesCache = { version, notes };
+  /**
+   * Release notes read once per version and language: the window asks every two seconds.
+   * In another language than English, the entries' leads in it come from the release's
+   * release.json (read in the background); until then, or when the release has none, the
+   * notes stay as written.
+   */
+  private highlights(r: ReleaseInfo): ReturnType<typeof noteHighlights> {
+    const lang = this.opts.language?.() ?? 'en';
+    const translated = lang === 'en' ? undefined : this.state.highlights?.[r.version];
+    if (lang !== 'en' && !translated) this.loadHighlights(r);
+    const leads = translated?.[lang];
+    const key = `${r.version}|${leads ? lang : 'en'}`;
+    if (this.notesCache?.key === key) return this.notesCache.notes;
+    const notes = noteHighlights(r.notes, 3, leads);
+    this.notesCache = { key, notes };
     return notes;
+  }
+
+  /** Reads a release's release.json once per run and keeps the leads it brings in other languages. */
+  private loadHighlights(r: ReleaseInfo): void {
+    if (this.highlightsAsked.has(r.version)) return;
+    this.highlightsAsked.add(r.version);
+    const asset = r.assets.find((a) => a.name === RELEASE_META);
+    if (!asset || asset.size > SMALL_FILE) return;
+    void (async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'zerog-release-'));
+      try {
+        const dest = join(dir, RELEASE_META);
+        await download({ url: asset.url, dest, maxBytes: SMALL_FILE, ...(this.opts.fetchImpl ? { fetchImpl: this.opts.fetchImpl } : {}), allowLoopback: !!this.opts.allowLoopback });
+        const meta = ReleaseMeta.safeParse(JSON.parse(await readFile(dest, 'utf8')));
+        const leads = meta.success && meta.data.version === r.version ? cleanHighlights(meta.data.highlights) : null;
+        if (!leads) return;
+        const others = Object.entries(this.state.highlights ?? {}).filter(([v]) => v !== r.version);
+        this.state.highlights = Object.fromEntries([...others.slice(-(HIGHLIGHT_VERSIONS - 1)), [r.version, leads]]);
+        await this.save();
+      } finally {
+        await rm(dir, { recursive: true, force: true }).catch(() => {});
+      }
+    })().catch((error) => this.opts.log.debug('update', `${RELEASE_META} of ${r.version} not read: ${(error as Error).message}`));
   }
 
   history(limit?: number): UpdateHistoryEntry[] {

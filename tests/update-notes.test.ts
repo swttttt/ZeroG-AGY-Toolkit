@@ -70,6 +70,26 @@ describe('release note highlights', () => {
     expect(items[0]!.text.endsWith('…')).toBe(true);
   });
 
+  it('shows the leads in the reader’s language when the release has one for every entry', () => {
+    // In the order written, maintainers' entry left out; security still comes first.
+    const zh = ['**Antigravity 支持 12 种语言。**', '跨平台一键切换账号', '界面语言跟随系统', '其他插件写标题时窗口不再卡住', '安装前按签名密钥校验发布包。'];
+    expect(noteHighlights(BODY, 3, zh)).toEqual({
+      items: [
+        { kind: 'security', text: '安装前按签名密钥校验发布包' },
+        { kind: 'added', text: 'Antigravity 支持 12 种语言' },
+        { kind: 'added', text: '跨平台一键切换账号' },
+      ],
+      total: 5,
+    });
+    // One line too few or too many could pair a line with the wrong kind: the notes stay as written.
+    expect(noteHighlights(BODY, 3, zh.slice(1)).items[0]!.text).toBe('Release packages are checked against the signing key');
+    expect(noteHighlights(BODY, 3, [...zh, 'extra']).items[1]!.text).toBe('Antigravity in 12 languages');
+    // An empty line keeps the entry's own text; a long one is shortened like any other.
+    const mixed = noteHighlights(BODY, 10, ['', '长'.repeat(200), 'c', 'd', 'e']).items;
+    expect(mixed[1]!.text).toBe('Antigravity in 12 languages');
+    expect(mixed[2]!.text).toHaveLength(110);
+  });
+
   it('has nothing to show for an empty or free-text body', () => {
     expect(noteHighlights('')).toEqual({ items: [], total: 0 });
     expect(noteHighlights('Just a paragraph about the release.')).toEqual({ items: [], total: 0 });

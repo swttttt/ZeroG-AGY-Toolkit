@@ -229,6 +229,7 @@ async function main(): Promise<void> {
     dataDir: paths.dataDir,
     adapter: platform,
     settings: () => settings.get().updates,
+    language: () => settings.get().language,
     subscribe: (fn) =>
       settings.subscribe((next, prev) => {
         if (!sameUpdates(next.updates, prev.updates)) fn(next.updates, prev.updates);

@@ -4,6 +4,9 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **What is new on the update card follows the interface language** (enhanced mode). The entries the card in Antigravity's window shows about a new version, and after an update about the version now running, were always in English. Every release now brings each entry's lead in ZeroG's 17 other languages, and the card shows them in the interface language, which follows the system unless you picked one. A release without them, or a language it does not bring, shows the notes as written. The translations come in the release's `release.json`, read once per version.
+
 ## [0.6.1] — 2026-12-07 · Subagents count in usage, and the sidebar panel after updates
 
 ### Fixed

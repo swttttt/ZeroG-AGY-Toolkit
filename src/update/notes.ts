@@ -29,20 +29,27 @@ function plain(s: string): string {
     .trim();
 }
 
+/** A line for the card: no trailing stop, at most MAX_TEXT characters. */
+function shorten(text: string): string {
+  const t = text.replace(/[\s:：.。,，;；]+$/, '');
+  return t.length > MAX_TEXT ? `${t.slice(0, MAX_TEXT - 1).trimEnd()}…` : t;
+}
+
 /** An entry's line: its bold lead when it has one, else its first sentence. */
 function lead(item: string): string {
   const bold = /^\*\*(.+?)\*\*/.exec(item);
   // A Latin sentence ends at a stop and a space; a Chinese or Japanese one at its full stop alone.
-  let text = bold ? plain(bold[1]!) : plain(item).split(/(?<=[.!?])\s|(?<=[。！？])/)[0]!;
-  text = text.replace(/[\s:：.。,，;；]+$/, '');
-  return text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT - 1).trimEnd()}…` : text;
+  return shorten(bold ? plain(bold[1]!) : plain(item).split(/(?<=[.!?])\s|(?<=[。！？])/)[0]!);
 }
 
 /**
  * The entries of a release's notes, security fixes first, then in the order written.
- * Entries for maintainers are left out; `total` counts the rest.
+ * Entries for maintainers are left out; `total` counts the rest. `leads` are the same
+ * entries' leads in the reader's language (release.json "highlights", see
+ * docs/release-notes/): used only when there is one for every entry, so a line never
+ * stands next to the wrong kind.
  */
-export function noteHighlights(markdown: string, max = 3): { items: NativeNote[]; total: number } {
+export function noteHighlights(markdown: string, max = 3, leads?: readonly string[]): { items: NativeNote[]; total: number } {
   const all: NativeNote[] = [];
   let kind: NativeNoteKind = 'changed';
   for (const raw of markdown.replace(/\r\n?/g, '\n').split('\n')) {
@@ -65,6 +72,12 @@ export function noteHighlights(markdown: string, max = 3): { items: NativeNote[]
     if (/^(?:\*\*)?for maintainers\b|^(?:\*\*)?维护者/i.test(text)) continue;
     const short = lead(text);
     if (short) all.push({ kind, text: short });
+  }
+  if (leads && leads.length === all.length) {
+    all.forEach((note, i) => {
+      const text = shorten(plain(leads[i] ?? ''));
+      if (text) note.text = text;
+    });
   }
   const ordered = [...all.filter((n) => n.kind === 'security'), ...all.filter((n) => n.kind !== 'security')];
   return { items: ordered.slice(0, Math.max(0, max)), total: all.length };
