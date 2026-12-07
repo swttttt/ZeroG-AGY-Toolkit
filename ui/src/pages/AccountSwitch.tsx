@@ -106,6 +106,7 @@ export function SwitchDialog({ open, data, initial, onClose }: { open: boolean; 
   const [pick, setPick] = useState<Pick | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [accept, setAccept] = useState(false);
+  const [acceptHost, setAcceptHost] = useState(false);
   const [busy, setBusy] = useState(false);
   const check = useResource<AccountSwitchCheck>(open && confirming ? '/api/accounts/switch-check' : null, { maxAgeMs: 0 });
   const saved = useMemo(() => new Set(data.vault.saved), [data.vault.saved]);
@@ -115,6 +116,7 @@ export function SwitchDialog({ open, data, initial, onClose }: { open: boolean; 
   useEffect(() => {
     if (!open) return;
     setAccept(false);
+    setAcceptHost(false);
     setBusy(false);
     if (initial && typeof initial === 'object') {
       setPick('add' in initial ? { mode: 'add' } : { mode: 'restore', to: initial.restore });
@@ -137,6 +139,9 @@ export function SwitchDialog({ open, data, initial, onClose }: { open: boolean; 
     [data.accounts, cur, saved],
   );
   const running = check.data?.tasks ?? [];
+  // On an Antigravity version nobody has cleared for switching, the user allows it first.
+  const host = check.data?.host;
+  const hostBlocked = !!host && !host.allowed;
   const fromLabel = accountLabel(cur ? byId.get(cur) : undefined, t('accounts.thisAccount'));
   const target = pick && pick.mode !== 'add' && pick.to ? byId.get(pick.to) : undefined;
 
@@ -144,7 +149,7 @@ export function SwitchDialog({ open, data, initial, onClose }: { open: boolean; 
     if (!pick) return;
     setBusy(true);
     try {
-      await postJson('/api/accounts/switch', { mode: pick.mode, ...(pick.mode === 'switch' ? { to: pick.to } : {}), confirm: true, force: running.length > 0 && accept });
+      await postJson('/api/accounts/switch', { mode: pick.mode, ...(pick.mode === 'switch' ? { to: pick.to } : {}), confirm: true, force: running.length > 0 && accept, allowHost: hostBlocked && acceptHost });
       invalidate('/api/accounts');
       toast(t('accounts.started'));
       onClose();
@@ -152,6 +157,11 @@ export function SwitchDialog({ open, data, initial, onClose }: { open: boolean; 
       if (e instanceof ApiError && e.code === 'tasks_running') {
         // A task started after the dialog opened: show it and ask again.
         setAccept(false);
+        check.reload();
+      }
+      if (e instanceof ApiError && e.code === 'host_unverified') {
+        // Antigravity changed version after the dialog opened: show that and ask again.
+        setAcceptHost(false);
         check.reload();
       }
       toast(errorText(e), 'bad');
@@ -170,9 +180,9 @@ export function SwitchDialog({ open, data, initial, onClose }: { open: boolean; 
         title={add ? t('accounts.confirmAddTitle') : back ? t('accounts.confirmBackTitle', { account: toLabel }) : t('accounts.confirmTitle', { account: toLabel })}
         confirmLabel={add ? t('accounts.confirmAddGo') : t('accounts.confirmGo')}
         cancelLabel={initial ? t('common.cancel') : t('accounts.back')}
-        danger={running.length > 0}
+        danger={running.length > 0 || hostBlocked}
         busy={busy}
-        confirmDisabled={check.loading || (running.length > 0 && !accept)}
+        confirmDisabled={check.loading || (running.length > 0 && !accept) || (hostBlocked && !acceptHost)}
         onConfirm={() => void go()}
         onClose={() => (initial ? onClose() : setConfirming(false))}
       >
@@ -194,6 +204,18 @@ export function SwitchDialog({ open, data, initial, onClose }: { open: boolean; 
           {back ? <li>{t('accounts.confirmBack')}</li> : cur && <li>{t('accounts.confirmKeep', { account: fromLabel })}</li>}
           {add && <li>{t('accounts.confirmAdd')}</li>}
         </ul>
+        {!check.loading && hostBlocked && (
+          <>
+            <div className="callout callout--warn">
+              <ShieldAlert />
+              <p>{host.version ? t('accounts.confirmHost', { version: host.version }) : t('accounts.confirmHostUnknown')}</p>
+            </div>
+            <label className="check">
+              <input type="checkbox" checked={acceptHost} onChange={(e) => setAcceptHost(e.target.checked)} disabled={busy} />
+              <span>{t('accounts.confirmHostAccept')}</span>
+            </label>
+          </>
+        )}
         {check.loading ? (
           <SkeletonRows rows={1} />
         ) : running.length > 0 ? (

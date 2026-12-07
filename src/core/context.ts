@@ -1,4 +1,5 @@
 import type { ContextAdvice, ContextCompaction, ContextGroup, ContextPart, ContextReport, ContextSeverity, SessionSummary } from '../shared/api.js';
+import { hostEnums } from '../host/enums.js';
 import type { GeneratorMetadata } from '../host/schemas.js';
 import type { CompactStep } from '../agents/steps.js';
 
@@ -86,7 +87,7 @@ export function buildContextReport(session: SessionSummary, metadata: GeneratorM
     const head = children.slice(0, MAX_CHILDREN);
     const rest = children.slice(MAX_CHILDREN).reduce((s, c) => s + c.tokens, 0);
     if (rest > 0) head.push({ name: `+${children.length - MAX_CHILDREN}`, tokens: rest });
-    return { name: g.name ?? '', type: (g.type ?? '').replace(/^TOKEN_TYPE_/, ''), tokens: g.numTokens, children: head };
+    return { name: g.name ?? '', type: hostEnums.note('tokenType', g.type), tokens: g.numTokens, children: head };
   });
 
   const chat = (ctx.tokenBreakdown?.groups ?? []).find((g) => g.type === CHAT_TYPE);

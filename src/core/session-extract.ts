@@ -1,6 +1,7 @@
 import type { FindKind, SessionTurn, ToolKind } from '../shared/api.js';
 import { parseDurationMs, type RawStep } from '../host/schemas.js';
 import { stepState, toolKind, uriToDisplay } from '../agents/steps.js';
+import { hostEnums } from '../host/enums.js';
 
 /**
  * What the local search index keeps from a conversation: the user's
@@ -70,7 +71,7 @@ export function extractItems(steps: readonly RawStep[], base = 0): IndexItem[] {
   for (let j = 0; j < steps.length; j++) {
     const i = base + j;
     const step = steps[j] as Obj;
-    const type = (str(step.type) ?? '').replace(/^CORTEX_STEP_TYPE_/, '');
+    const type = hostEnums.note('stepType', str(step.type));
     const at = str(obj(step.metadata)?.createdAt);
     const push = (k: FindKind, t: string | undefined, x?: string) => {
       if (t && t.trim()) items.push({ k, s: i, t: cap(t, k), ...(at ? { a: at } : {}), ...(x ? { x } : {}) });
@@ -154,7 +155,7 @@ export function extractTurns(steps: readonly RawStep[], base = 0, first = 0): Se
   steps.forEach((raw, j) => {
     const i = base + j;
     const step = raw as Obj;
-    const type = (str(step.type) ?? '').replace(/^CORTEX_STEP_TYPE_/, '');
+    const type = hostEnums.note('stepType', str(step.type));
     const meta = obj(step.metadata);
     const at = str(meta?.createdAt);
     if (type === 'USER_INPUT') {
@@ -237,7 +238,7 @@ export interface ExportOptions {
 function exportStep(raw: RawStep, i: number): ExportedStep {
   const step = raw as Obj;
   const meta = obj(step.metadata);
-  const type = (str(step.type) ?? 'UNKNOWN').replace(/^CORTEX_STEP_TYPE_/, '');
+  const type = hostEnums.note('stepType', str(step.type)) || 'UNKNOWN';
   const out: ExportedStep = { step: i, type, state: stepState(str(step.status)) };
   const at = str(meta?.createdAt);
   if (at) out.at = at;

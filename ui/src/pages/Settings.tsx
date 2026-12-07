@@ -356,15 +356,55 @@ function Privacy({ meta }: { meta: MetaResponse | undefined }) {
 }
 
 const ANCHOR_ICON = { ok: CircleCheck, missing: TriangleAlert, unseen: CircleDashed } as const;
+const CHECK_ICON = { ok: CircleCheck, failed: CircleX, skipped: CircleDashed } as const;
+const SWITCH_STATE = {
+  verified: 'settings.compatSwitchVerified',
+  checked: 'settings.compatSwitchChecked',
+  user: 'settings.compatSwitchUser',
+  unchecked: 'settings.compatSwitchPaused',
+  failed: 'settings.compatSwitchPaused',
+  unknown: 'settings.compatSwitchPaused',
+} as const satisfies Record<CompatReport['switching']['reason'], MessageKey>;
 
-function CompatCard({ c }: { c: CompatReport }) {
+function CompatCard({ c, onChecked }: { c: CompatReport; onChecked: () => void }) {
   const { t, tx } = useI18n();
+  const fmt = useFmt();
+  const toast = useToast();
+  const [checking, setChecking] = useState(false);
   const v = c.host.version;
-  const verified = v !== null && v === c.host.verified;
+  // A version checked by hand, or (once the check has run) the newest of them; older verified ones are listed in shared/host-anchors.
+  const verified = v !== null && (v === c.host.verified || c.switching.reason === 'verified');
   const changed = c.rpc.filter((m) => m.changed || (m.lastCode !== null && m.fails > 0));
   const answering = c.rpc.filter((m) => m.lastCode === null).length;
+  const feature = (f: string) => tx(`native.c_${f}`, undefined, tx(`native.${f}`, undefined, f));
+  // Switching is only offered where ZeroG can read the sign-in: the check then has a credential item.
+  const switching = c.check?.items.some((i) => i.id === 'credential') || c.switching.reason === 'user';
+  const runCheck = async () => {
+    setChecking(true);
+    try {
+      await postJson('/api/compat/check', {});
+      onChecked();
+    } catch (e) {
+      toast((e as Error).message, 'bad');
+    } finally {
+      setChecking(false);
+    }
+  };
   return (
-    <Card id="compat" title={t('settings.compat')} icon={Puzzle} className="mt" footer={<span>{t('settings.compatHint')}</span>}>
+    <Card
+      id="compat"
+      title={t('settings.compat')}
+      icon={Puzzle}
+      className="mt"
+      footer={<span>{t('settings.compatHint')}</span>}
+      actions={
+        v ? (
+          <Button size="sm" icon={Stethoscope} loading={checking} onClick={() => void runCheck()}>
+            {t('settings.compatCheckRun')}
+          </Button>
+        ) : undefined
+      }
+    >
       <div className="compat-head">
         {v ? (
           <>
@@ -373,10 +413,10 @@ function CompatCard({ c }: { c: CompatReport }) {
             {!verified && <span className="subtle">{t('settings.compatVerifiedWith', { version: c.host.verified })}</span>}
             {c.host.previous && <span className="subtle">{t('settings.compatPrevious', { version: c.host.previous })}</span>}
           </>
-        ) : (
-          <span className="subtle">{t('settings.compatNoWindow')}</span>
-        )}
+        ) : null}
+        {!c.host.window && <span className="subtle">{t('settings.compatNoWindow')}</span>}
       </div>
+      {c.host.window && (
       <ul className="check-table check-table--compat">
         {c.anchors.map((a) => {
           const Icon = ANCHOR_ICON[a.state];
@@ -384,7 +424,7 @@ function CompatCard({ c }: { c: CompatReport }) {
             <li key={a.id} className={`is-${a.state}`}>
               <Icon className={a.state === 'ok' ? 'ok' : a.state === 'missing' ? 'warn' : 'subtle'} />
               <span className="check-table__name">{tx(`settings.anchor_${a.id}`, undefined, a.id)}</span>
-              <span className="check-table__detail truncate">{a.features.map((f) => tx(`native.c_${f}`, undefined, f)).join(' · ')}</span>
+              <span className="check-table__detail truncate">{a.features.map(feature).join(' · ')}</span>
               <span className="check-table__state" title={a.state === 'missing' && a.seenIn ? t('settings.anchorMissingTitle', { version: a.seenIn }) : undefined}>
                 {a.state === 'ok' ? t('settings.anchorOk') : a.state === 'missing' ? t('settings.anchorMissing') : t('settings.anchorUnseen')}
               </span>
@@ -392,6 +432,48 @@ function CompatCard({ c }: { c: CompatReport }) {
           );
         })}
       </ul>
+      )}
+      {v && (
+        <>
+          <div className="compat-sub">
+            <span>{t('settings.compatCheck')}</span>
+            <span className="subtle">{c.check ? t('settings.compatCheckAt', { time: fmt.relative(c.check.at) }) : t('settings.compatCheckNever')}</span>
+          </div>
+          {c.check && (
+            <ul className="check-table check-table--compat">
+              {c.check.items.map((i) => {
+                const Icon = CHECK_ICON[i.state];
+                return (
+                  <li key={i.id} className={i.state === 'failed' ? 'is-bad' : i.state === 'skipped' ? 'is-unseen' : ''}>
+                    <Icon className={i.state === 'ok' ? 'ok' : i.state === 'failed' ? 'bad' : 'subtle'} />
+                    <span className={`check-table__name truncate${i.kind === 'rpc' ? ' mono' : ''}`}>{i.kind === 'rpc' ? i.id : tx(`settings.check_${i.id}`, undefined, i.id)}</span>
+                    <span className="check-table__detail truncate" title={i.detail}>
+                      {i.detail}
+                    </span>
+                    <span className="check-table__state">{i.state === 'ok' ? t('settings.anchorOk') : i.state === 'failed' ? t('settings.compatCheckFailed') : t('settings.compatCheckSkipped')}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {switching && (
+            <ul className="check-table check-table--compat">
+              <li className={c.switching.allowed ? '' : 'is-missing'}>
+                {c.switching.allowed ? <CircleCheck className="ok" /> : <TriangleAlert className="warn" />}
+                <span className="check-table__name">{t('settings.compatSwitch')}</span>
+                <span className="check-table__detail truncate mono">{c.switching.problems.join(' · ')}</span>
+                <span className="check-table__state">{t(SWITCH_STATE[c.switching.reason])}</span>
+              </li>
+            </ul>
+          )}
+          {c.enums.length > 0 && (
+            <p className="compat-enums subtle">
+              <TriangleAlert className="warn" />
+              <span className="mono">{t('settings.compatEnums', { list: c.enums.map((e) => `${e.kind}: ${e.values.join(', ')}`).join(' · ') })}</span>
+            </p>
+          )}
+        </>
+      )}
       <ul className="check-table check-table--compat compat-rpc">
         {changed.map((m) => (
           <li key={m.method} className={m.changed ? 'is-missing' : 'is-bad'}>
@@ -529,7 +611,7 @@ function Diagnostics() {
           </ul>
         )}
       </Card>
-      {d?.compat && <CompatCard c={d.compat} />}
+      {d?.compat && <CompatCard c={d.compat} onChecked={diag.reload} />}
       {d?.perf && <PerfCard p={d.perf} />}
       <Card id="logs" title={t('settings.logs')} className="mt" bodyClass="card__body--flush">
         {!d?.logs.length ? (

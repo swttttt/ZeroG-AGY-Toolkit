@@ -4,6 +4,13 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **A check after every Antigravity update.** When Antigravity runs a version ZeroG has not seen, ZeroG checks it once, read-only: the language server's calls, the conversation folders and a transcript, the plugin folder and the stored sign-in. Settings → Diagnostics → Compatibility shows the result, a **Check now** button, the window parts not seen since the update and enum values the new version added. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md#when-antigravity-updates).
+- For maintainers: `pnpm compat:scan` checks a new Antigravity build against everything ZeroG uses before anyone runs it, and lists new interface text for the translation; `--save` records the version's baseline and redacted answers in `tests/fixtures/agy/<version>/`, which the tests replay.
+
+### Changed
+- **Account switching waits on an Antigravity version not yet verified** until the automatic check passed for everything switching needs, or until you allow it on the Accounts page for that version. Reading never waits.
+
 ## [0.5.0] — 2026-12-07 · Every account at hand: switching on every system, a tray icon, a command line and installers
 
 ### Added

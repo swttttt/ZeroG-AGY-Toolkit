@@ -1,0 +1,83 @@
+{
+  "trajectorySummaries": {
+    "00000000-0000-4000-8000-000000000001": {
+      "summary": "redacted",
+      "stepCount": 6,
+      "lastModifiedTime": "2026-12-06T16:31:43.317635200Z",
+      "status": "CASCADE_RUN_STATUS_IDLE",
+      "createdTime": "2026-12-06T16:27:27.724589900Z",
+      "lastUserInputTime": "2026-12-06T16:31:36.743364800Z",
+      "annotations": {
+        "title": "redacted",
+        "lastUserViewTime": "2026-12-06T16:32:02.857Z"
+      },
+      "trajectoryMetadata": {
+        "rootConversationId": "00000000-0000-4000-8000-000000000001",
+        "projectId": "redacted"
+      }
+    },
+    "00000000-0000-4000-8000-000000000004": {
+      "summary": "redacted",
+      "stepCount": 8,
+      "lastModifiedTime": "2026-12-06T07:38:10.675469900Z",
+      "status": "CASCADE_RUN_STATUS_IDLE",
+      "createdTime": "2026-12-06T07:34:11.665645400Z",
+      "workspaces": [
+        {
+          "workspaceFolderAbsoluteUri": "file:///workspace/p1"
+        }
+      ],
+      "lastUserInputTime": "2026-12-06T07:37:35.732973900Z",
+      "annotations": {
+        "title": "redacted",
+        "lastUserViewTime": "2026-12-06T15:59:16.062Z"
+      },
+      "trajectoryMetadata": {
+        "rootConversationId": "00000000-0000-4000-8000-000000000004",
+        "projectId": "00000000-0000-4000-8000-000000000019"
+      }
+    },
+    "00000000-0000-4000-8000-000000000002": {
+      "summary": "redacted",
+      "stepCount": 97,
+      "lastModifiedTime": "2026-12-06T16:27:02.256806300Z",
+      "status": "CASCADE_RUN_STATUS_IDLE",
+      "createdTime": "2026-12-06T15:59:54.796681800Z",
+      "workspaces": [
+        {
+          "workspaceFolderAbsoluteUri": "file:///workspace/p2"
+        }
+      ],
+      "lastUserInputTime": "2026-12-06T16:02:49.836636400Z",
+      "annotations": {
+        "title": "redacted",
+        "lastUserViewTime": "2026-12-06T16:33:55.623Z"
+      },
+      "trajectoryMetadata": {
+        "rootConversationId": "00000000-0000-4000-8000-000000000002",
+        "projectId": "00000000-0000-4000-8000-000000000020"
+      }
+    },
+    "00000000-0000-4000-8000-000000000003": {
+      "summary": "redacted",
+      "stepCount": 184,
+      "lastModifiedTime": "2026-12-06T15:18:27.212690400Z",
+      "status": "CASCADE_RUN_STATUS_IDLE",
+      "createdTime": "2026-12-06T03:22:48.180009100Z",
+      "workspaces": [
+        {
+          "workspaceFolderAbsoluteUri": "file:///workspace/p1"
+        }
+      ],
+      "lastUserInputTime": "2026-12-06T15:13:28.337301800Z",
+      "annotations": {
+        "title": "redacted",
+        "lastUserViewTime": "2026-12-06T16:00:51.994Z"
+      },
+      "trajectoryMetadata": {
+        "rootConversationId": "00000000-0000-4000-8000-000000000003",
+        "projectId": "00000000-0000-4000-8000-000000000019"
+      }
+    }
+  }
+}

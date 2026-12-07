@@ -28,7 +28,7 @@ ZeroG says exactly how well each system is tested. The same level is shown by th
 | Version | Status |
 |---|---|
 | 2.38.0 | Verified (Windows 11). |
-| Later 2.x | Expected to work. After an Antigravity update, Settings → Diagnostics → Compatibility shows any interface element or API that changed; components that depend on a missing element turn themselves off instead of breaking the window. |
+| Later 2.x | Expected to work. After an Antigravity update ZeroG checks the new version by itself (see [When Antigravity updates](#when-antigravity-updates)); components that depend on a missing element turn themselves off instead of breaking the window. |
 | Before 2.38 | Not supported. |
 
 ### Runtime
@@ -62,6 +62,28 @@ ZeroG says exactly how well each system is tested. The same level is shown by th
 | Agent rules, usage, quota, context, sessions, tasks, prompts | ✓ | ✓ | ✓ | ✓ |
 
 ✓ = available. On systems below **Verified**, "available" means implemented and covered by tests, not run with Antigravity there. "Experimental" in a cell: implemented and tested against stand-ins for the Keychain, the keyring and Antigravity, never with a real Antigravity on that system. Sign-in on SSH hosts needs a remote machine with a POSIX `sh` (it writes into `~/.gemini` there). Since Antigravity 2.6 every instance shares the one Google sign-in kept in the system credential store, so instances separate projects and settings, not accounts. The rows new in 0.5 (from switching `agy` along to the command line) are implemented and covered by tests on Windows, macOS and Linux; on Windows the tray icon has also been run for real, the others not yet against a real Antigravity and agy.
+
+## When Antigravity updates
+
+### What ZeroG does by itself
+
+- **Reading goes on, writing waits.** When Antigravity runs a version ZeroG has not seen before, ZeroG checks it once, read-only, a little after the start: the language server's read-only calls, the conversation folders and one transcript, the plugin folder and whether Antigravity's stored sign-in is still readable (and, on Windows, its scope file). The result is in Settings → Diagnostics → Compatibility, with **Check now** to run it again; a failed check is repeated every hour.
+- **Account switching** rewrites Antigravity's sign-in, so on a version not yet verified by hand it waits until the check passed for everything switching needs (the account calls, the stored sign-in, the scope file). Until then the Accounts page says why and offers to switch anyway, once you tick that you accept it for this version. Quota, usage, sessions and every other page never wait.
+- **Window components** look for the parts of Antigravity's window they attach to; one that is gone is listed as "not seen since the update" with the components that need it, and those turn themselves off.
+- **New enum values** (a step status, a step type, a model provider… that the earlier version never sent) are listed too: ZeroG maps the values it knows and a new one falls back to a default, so the list says where a mapping may need a look.
+
+Only ids, enum names, versions and times are kept for this (in `compat.json` in ZeroG's data folder), nothing from conversations.
+
+### Maintainers: the routine for a new Antigravity version
+
+Everything ZeroG uses from Antigravity is named in one place: the window parts and theme variables in [`src/shared/host-anchors.ts`](../src/shared/host-anchors.ts), the language-server methods, enum families and values, request values, paths and the credential name in [`src/host/contract.ts`](../src/host/contract.ts). `tests/host-contract.test.ts` fails when code uses one that is not registered there, so the list stays complete.
+
+1. Update Antigravity and start it.
+2. Run `pnpm compat:scan`. Read-only: it fetches the window's code from the running language server and reads the language server's binary, then reports every registered item that is missing (exit code 1), enum values added or removed since the last recorded version, translation entries whose English text is gone, and new interface text the translation does not cover. `--json` gives everything; `--install <folder>` points it at another installation.
+3. Fix what it reports: selectors in `host-anchors.ts`, methods and enum values in `contract.ts`, the mappings in `src/agents/steps.ts` and `src/host/adapter.ts`, the translation in `src/native/i18n/`.
+4. Run `pnpm compat:scan --save`. It writes `tests/fixtures/agy/<version>/scan.json` (what this version has; interface text only as hashes) and records the language server's answers to ZeroG's read-only calls plus the start of one transcript in `rpc/*.json` and `transcript.jsonl`. These come from **your own** Antigravity: only the fields ZeroG reads are kept, and every name, e-mail address, title, message, path, model name and id is replaced, but read the files before committing them.
+5. Run `pnpm test`. `tests/host-fixtures.test.ts` replays every recorded version through the code that reads it (account, quota, models, sessions, sidecars, MCP servers, plugin rules, steps, token use, the context window, transcripts), so a future change that breaks an older version fails here.
+6. Once the version has been used day to day, add it to `VERIFIED_HOST_VERSIONS` in `host-anchors.ts` and to the table above. Account switching then runs on it without waiting for the check.
 
 ## What CI runs
 

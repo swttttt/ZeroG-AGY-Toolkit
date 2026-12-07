@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { chmod, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { AccountSwitchJob, HostSnapshot, SessionSummary } from '../shared/api.js';
+import type { AccountSwitchJob, HostGate, HostSnapshot, SessionSummary } from '../shared/api.js';
 import { cleanEnv, plistValue, startDetachedScript } from '../native/launch.js';
 import { ACCOUNT_ID, parseSwitchLog, SWITCH_SCRIPT, WindowsVault, type AccountVault, type SwitchLog } from './account-vault.js';
 import { POSIX_SWITCH_SCRIPT, PosixVault, type PosixTargets } from './vault-posix.js';
@@ -54,6 +54,12 @@ export interface SwitcherDeps {
   runtime?: string;
   serverFile?: string;
   platform?: NodeJS.Platform;
+  /**
+   * Whether the running Antigravity version is cleared for switching (server/host-check.ts);
+   * without it every version is. `allowHost` records the user's go-ahead for this version.
+   */
+  gate?: () => Promise<HostGate>;
+  allowHost?: () => Promise<unknown>;
 }
 
 export interface StartOptions {
@@ -61,6 +67,8 @@ export interface StartOptions {
   to?: string;
   /** The user saw the running tasks and wants to go on. */
   force?: boolean;
+  /** The user was told this Antigravity version is not cleared for switching and allows it. */
+  allowHost?: boolean;
 }
 
 const FINAL = new Set<AccountSwitchJob['state']>(['done', 'aborted', 'failed', 'mismatch', 'expired']);
@@ -216,6 +224,15 @@ export class AccountSwitcher {
       to = opts.to;
     } else if (opts.mode === 'restore') {
       if (!(await vault.list(0)).backup) throw new HttpError(404, 'there is no earlier sign-in to go back to', 'no_backup');
+    }
+    // Switching rewrites Antigravity's sign-in: on a version nobody has cleared, ask first.
+    // Automatic switching never passes allowHost, so it waits for a check or the user.
+    if (this.deps.gate) {
+      const gate = await this.deps.gate();
+      if (!gate.allowed && opts.allowHost !== true) {
+        throw new HttpError(409, `account switching is not cleared for Antigravity ${gate.version ?? '(unknown version)'}${gate.problems.length ? `: ${gate.problems.join(', ')}` : ''}`, 'host_unverified');
+      }
+      if (!gate.allowed) await this.deps.allowHost?.();
     }
     const running = (await this.deps.sessions().catch(() => [] as SessionSummary[])).filter((s) => s.running);
     if (running.length && opts.force !== true) {

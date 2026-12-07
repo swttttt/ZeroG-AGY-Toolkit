@@ -77,7 +77,7 @@ export function enhanceConfig(settings: Settings, version: string, platform: Nod
     effects: { level: u.effectLevel, palette: u.effectPalette, speed: u.effectSpeed, hideSpinner: u.rowGlowHideSpinner },
     shortcuts: { ...u.shortcuts },
     strings: { ...ENHANCE_STRINGS[settings.language] },
-    anchors: HOST_ANCHORS.map(({ id, selector }) => ({ id, selector })),
+    anchors: HOST_ANCHORS.map(({ id, selector, vars }) => ({ id, selector, ...(vars ? { vars } : {}) })),
   };
 }
 

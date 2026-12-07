@@ -16,6 +16,7 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { hostRpcUrl } from '../host/contract.js';
 import { freeBytes } from '../update/apply.js';
 import { detectPlatform, type PlatformInfo } from './detect.js';
 
@@ -88,7 +89,7 @@ export function installedPluginDir(hubDir: string | null | undefined, configDir:
  */
 export async function hostRestartSidecar(endpoint: { address: string; csrfToken: string }, fetchImpl: typeof fetch = fetch, sidecarId = SIDECAR_ID): Promise<RestartResult> {
   try {
-    const res = await fetchImpl(`http://${endpoint.address.replace(/^https?:\/\//, '')}/exa.language_server_pb.LanguageServerService/ManageSidecar`, {
+    const res = await fetchImpl(hostRpcUrl(endpoint.address, 'ManageSidecar'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-codeium-csrf-token': endpoint.csrfToken },
       body: JSON.stringify({ sidecarId, action: 'SIDECAR_ACTION_RESTART' }),

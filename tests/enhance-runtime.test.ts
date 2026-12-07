@@ -965,7 +965,7 @@ describe('compatibility report from the window', () => {
     api().feed(FEED);
     await wait();
     const reported = () => sent.filter((m) => m.op === 'anchors').flatMap((m) => m.ids as string[]);
-    expect(reported().sort()).toEqual(['chatViewport', 'composer', 'modelTrigger', 'newConversation', 'sidebarRow', 'titlebarToolbar', 'userMessage', 'workedFor']);
+    expect(reported().sort()).toEqual(['chatViewport', 'composer', 'modelTrigger', 'newConversation', 'sidebarRow', 'titlebarToolbar', 'userMessage', 'userMessageText', 'workedFor']);
     const panel = document.createElement('div');
     panel.setAttribute('data-testid', 'model-selector-panel');
     document.body.append(panel);

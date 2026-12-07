@@ -1,0 +1,6 @@
+{"step_index":0,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-12-06T16:27:27Z","content":"redacted"}
+{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-06T16:27:27Z","model":"redacted","input_tokens":10702,"cache_read_tokens":10194,"output_tokens":18,"content":"redacted"}
+{"step_index":2,"source":"USER_EXPLICIT","type":"USER_INPUT","status":"DONE","created_at":"2026-12-06T16:31:36Z","content":"redacted"}
+{"step_index":3,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-06T16:31:36Z","model":"redacted","input_tokens":377,"cache_read_tokens":20624,"output_tokens":65,"tool_calls":[{"name":"redacted","args":{"query":"redacted"}}]}
+{"step_index":4,"source":"MODEL","type":"GENERIC","status":"DONE","created_at":"2026-12-06T16:31:38Z","content":"redacted"}
+{"step_index":5,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-06T16:31:40Z","model":"redacted","input_tokens":865,"cache_read_tokens":20910,"output_tokens":129,"content":"redacted"}

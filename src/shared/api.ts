@@ -187,6 +187,8 @@ export interface AccountSwitchCheck {
   hostConnected: boolean;
   /** Running conversations a switch would interrupt (at most 8). */
   tasks?: { id: string; title: string }[];
+  /** Whether switching is allowed on the running Antigravity version without asking. */
+  host?: HostGate;
 }
 
 /**
@@ -959,9 +961,52 @@ export interface CompatReport {
     previous: string | null;
     /** First time ZeroG saw the running version. */
     since: string | null;
+    /** ZeroG is attached to an Antigravity window, so the parts of the window are being looked for. */
+    window: boolean;
   };
   anchors: CompatAnchor[];
   rpc: CompatRpc[];
+  /** The automatic check of the running version, once it has run. */
+  check: HostCheckResult | null;
+  /** Account switching on the running version. */
+  switching: HostGate;
+  /** Enum values the running version sent that no earlier version did. */
+  enums: { kind: string; values: string[] }[];
+}
+
+/**
+ * One thing the host check looked at after Antigravity changed version: a
+ * read-only method (by name), a folder or file (brain, transcript, plugins,
+ * scope) or the stored sign-in (credential).
+ */
+export interface HostCheckItem {
+  id: string;
+  kind: 'rpc' | 'file' | 'credential';
+  /** skipped: nothing to look at here (signed out, no conversations yet, another system). */
+  state: 'ok' | 'failed' | 'skipped';
+  detail?: string;
+}
+
+export interface HostCheckResult {
+  version: string;
+  at: string;
+  /** No item failed. */
+  ok: boolean;
+  items: HostCheckItem[];
+}
+
+/**
+ * verified: a version checked by hand; checked: the automatic check passed;
+ * user: the user allowed it on this version; unchecked / failed / unknown: held back.
+ */
+export type HostGateReason = 'verified' | 'checked' | 'user' | 'unchecked' | 'failed' | 'unknown';
+
+export interface HostGate {
+  version: string | null;
+  allowed: boolean;
+  reason: HostGateReason;
+  /** Ids of the check items that failed and switching needs. */
+  problems: string[];
 }
 
 export interface PerfSample {

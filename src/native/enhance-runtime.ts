@@ -78,7 +78,7 @@ export interface EnhanceConfig {
   shortcuts: Record<string, string>;
   strings: Record<string, string>;
   /** Parts of Antigravity's window to watch for (compatibility check); see shared/host-anchors. */
-  anchors?: { id: string; selector: string }[];
+  anchors?: { id: string; selector: string; vars?: string[] }[];
   /** How the running effects look; see shared/comet. */
   effects?: { level: EffectLevel; palette: EffectPalette; speed: number; hideSpinner?: boolean };
   /** Quota halo: one line (the window with the least left) or two (short window inside, long one outside). */
@@ -4332,6 +4332,11 @@ body{font-family:var(--font-sans,${s.fontFamily});font-weight:${w}}`);
       let found: Element | null = null;
       try {
         found = document.querySelector(a.selector);
+        // Theme variables count only when every one of them has a value there.
+        if (found && a.vars?.length) {
+          const style = getComputedStyle(found);
+          if (!a.vars.every((v) => style.getPropertyValue(v).trim())) found = null;
+        }
       } catch {
         // A selector this engine rejects counts as not found.
       }

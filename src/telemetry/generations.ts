@@ -1,3 +1,4 @@
+import { hostEnums } from '../host/enums.js';
 import type { GeneratorMetadata } from '../host/schemas.js';
 
 /**
@@ -85,7 +86,7 @@ export function normaliseGenerations(
       time: stepTimes.get(stepIndex),
       model: cm.responseModel || cm.usage.model || 'unknown',
       modelLabel: cm.modelDisplayName,
-      provider: cm.usage.apiProvider?.replace(/^API_PROVIDER_/, ''),
+      provider: cm.usage.apiProvider === undefined ? undefined : hostEnums.note('apiProvider', cm.usage.apiProvider),
       input: cm.usage.inputTokens,
       cacheRead: cm.usage.cacheReadTokens,
       output: cm.usage.outputTokens,

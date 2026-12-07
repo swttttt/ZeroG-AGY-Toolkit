@@ -1,13 +1,16 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { HostAdapter } from '../src/host/adapter';
+import { appVersionOf } from '../src/host/contract';
 import { RpcError, RpcHealth } from '../src/host/ls-client';
+import { HostWatch, runHostCheck } from '../src/server/host-check';
 import { NativeBridge } from '../src/native/bridge';
 import { createLogger } from '../src/server/logger';
 import { ProcessMeter } from '../src/server/perf';
 import { createRoutes, scrubHome, type RouteDeps } from '../src/server/routes';
-import { CompatLog } from '../src/server/store/compat';
+import { CompatLog, switchGate } from '../src/server/store/compat';
 import { DEFAULT_SETTINGS } from '../src/server/store/settings';
 import { HOST_ANCHORS, VERIFIED_HOST_VERSION, hostVersionOf } from '../src/shared/host-anchors';
 
@@ -238,5 +241,150 @@ describe('atomic writes', () => {
     const { renameWhenFree } = await import('../src/server/store/atomic');
     const dir = mkdtempSync(join(tmpdir(), 'zerog-busy-'));
     await expect(renameWhenFree(join(dir, 'missing'), join(dir, 'x'), 2)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+});
+
+describe('after an Antigravity update', () => {
+  const item = (id: string, state: 'ok' | 'failed' | 'skipped', kind: 'rpc' | 'file' | 'credential' = 'rpc') => ({ id, kind, state });
+  const check = (version: string, items: ReturnType<typeof item>[]) => ({ version, at: at(0).toISOString(), ok: items.every((i) => i.state !== 'failed'), items });
+  const passing = ['GetUserStatus', 'GetAuthStatus'].map((m) => item(m, 'ok')).concat([item('credential', 'ok', 'credential'), item('scope', 'ok', 'file')]);
+
+  it('clears switching on a verified version, after a passing check, or once the user allowed it', () => {
+    expect(switchGate(VERIFIED_HOST_VERSION, null)).toMatchObject({ allowed: true, reason: 'verified' });
+    expect(switchGate('9.0.0', null)).toMatchObject({ allowed: false, reason: 'unchecked' });
+    expect(switchGate('9.0.0', check('9.0.0', passing))).toMatchObject({ allowed: true, reason: 'checked', problems: [] });
+    // The sign-in no longer recognised: held back, and the reason named.
+    const broken = check('9.0.0', passing.map((i) => (i.id === 'credential' ? { ...i, state: 'failed' as const } : i)));
+    expect(switchGate('9.0.0', broken)).toMatchObject({ allowed: false, reason: 'failed', problems: ['credential'] });
+    // Signed out: nothing vouches for the sign-in yet.
+    expect(switchGate('9.0.0', check('9.0.0', passing.map((i) => (i.id === 'credential' ? { ...i, state: 'skipped' as const } : i))))).toMatchObject({ allowed: false });
+    // Not on Windows: no scope item at all, and that is fine.
+    expect(switchGate('9.0.0', check('9.0.0', passing.filter((i) => i.id !== 'scope')))).toMatchObject({ allowed: true });
+    expect(switchGate('9.0.0', broken, at(1).toISOString())).toMatchObject({ allowed: true, reason: 'user', problems: ['credential'] });
+    expect(switchGate(null, null)).toMatchObject({ allowed: false, reason: 'unknown' });
+  });
+
+  it('keeps the check, the user’s go-ahead and enum values per version, and lists values new since the last one', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'zerog-compat-c-'));
+    const log = new CompatLog(dir);
+    log.enums('2.38.0', { stepStatus: ['DONE', 'RUNNING'], bogus: ['X'] }, at(0));
+    log.enums('2.39.0', { stepStatus: ['DONE', 'RUNNING', 'PAUSED'], runStatus: ['IDLE'], stepType: ['user text'] }, at(30));
+    log.setCheck(check('2.39.0', passing));
+    log.allowSwitch('2.39.0', at(31));
+    await log.flush();
+    const again = new CompatLog(dir);
+    await again.load();
+    const r = again.report('2.39.0', [], false);
+    // runStatus has nothing to compare with yet; free text is never kept.
+    expect(r.enums).toEqual([{ kind: 'stepStatus', values: ['PAUSED'] }]);
+    expect(r.check?.items).toHaveLength(4);
+    expect(r.switching).toMatchObject({ allowed: true, reason: 'user' });
+    expect(r.host.window).toBe(false);
+    expect(JSON.stringify(JSON.parse(readFileSync(join(dir, 'compat.json'), 'utf8')))).not.toMatch(/bogus|user text/);
+  });
+
+  it('reads the version from the page Antigravity’s language server serves, else from the hub file', async () => {
+    expect(appVersionOf('<script>window.__APP_CONFIG__ = {"productName":"antigravity","appVersion":"2.38.0","devMode":false};</script>')).toBe('2.38.0');
+    expect(appVersionOf('<html></html>')).toBeNull();
+    const page = (html: string | null) => vi.fn(async () => (html === null ? Promise.reject(new Error('down')) : new Response(html)));
+    const env = { ANTIGRAVITY_LS_ADDRESS: '127.0.0.1:5', ANTIGRAVITY_CSRF_TOKEN: 'token-123' };
+    const ok = page('{"appVersion":"2.39.1"}');
+    const adapter = new HostAdapter({ appDataDir: '/none', configDir: '/none', dataDir: '/none' }, quiet, env, ok as unknown as typeof fetch);
+    expect(await adapter.hostVersion()).toBe('2.39.1');
+    expect(await adapter.hostVersion()).toBe('2.39.1');
+    expect(ok).toHaveBeenCalledTimes(1);
+    expect(String((ok.mock.calls[0] as unknown[])[0])).toBe('http://127.0.0.1:5/');
+    const down = new HostAdapter({ appDataDir: '/none', configDir: '/none', dataDir: '/none' }, quiet, env, page(null) as unknown as typeof fetch);
+    expect(await down.hostVersion()).toBeNull();
+  });
+
+  function hostDirs(opts: { transcript?: string; plugins?: boolean } = {}) {
+    const root = mkdtempSync(join(tmpdir(), 'zerog-hostcheck-'));
+    const appDataDir = join(root, 'antigravity');
+    const configDir = join(root, 'config');
+    mkdirSync(join(appDataDir, 'brain'), { recursive: true });
+    if (opts.plugins !== false) mkdirSync(join(configDir, 'plugins'), { recursive: true });
+    if (opts.transcript !== undefined) {
+      const id = '11111111-2222-4333-8444-555555555555';
+      mkdirSync(join(appDataDir, 'brain', id, '.system_generated', 'logs'), { recursive: true });
+      writeFileSync(join(appDataDir, 'brain', id, '.system_generated', 'logs', 'transcript.jsonl'), opts.transcript);
+    }
+    return { appDataDir, configDir, root };
+  }
+  const healthOf = (failing: Record<string, string> = {}) => {
+    const h = new RpcHealth();
+    return {
+      health: h,
+      adapter: {
+        probes: () => ({
+          account: async () => {
+            h.record('GetUserStatus', failing.GetUserStatus ? new RpcError('schema', 'GetUserStatus', failing.GetUserStatus) : null);
+          },
+          quota: async () => h.record('RetrieveUserQuotaSummary', null),
+        }),
+        authStatus: async () => h.record('GetAuthStatus', null),
+      },
+    };
+  };
+
+  it('looks at the calls, folders, transcripts and sign-in ZeroG reads, and changes nothing', async () => {
+    const paths = hostDirs({ transcript: '{"step_index":0,"type":"USER_INPUT","created_at":"2026-12-06T10:00:00Z"}\n' });
+    const vault = { supported: true, activeId: async () => 'abcdefabcdef' as string | null | undefined, targets: { scopeFile: join(paths.root, 'scope') } };
+    writeFileSync(vault.targets.scopeFile, 'x');
+    const { adapter, health } = healthOf();
+    const r = await runHostCheck('2.39.0', { adapter, health, paths, vault, platform: 'win32' });
+    const state = Object.fromEntries(r.items.map((i) => [i.id, i.state]));
+    expect(state).toMatchObject({ GetUserStatus: 'ok', GetAuthStatus: 'ok', RetrieveUserQuotaSummary: 'ok', GetAvailableModels: 'skipped', brain: 'ok', transcript: 'ok', plugins: 'ok', credential: 'ok', scope: 'ok' });
+    expect(r.ok).toBe(true);
+
+    // A changed response shape, an unreadable transcript, a sign-in ZeroG no longer recognises.
+    const broken = hostDirs({ transcript: 'not json\n', plugins: false });
+    const bad = healthOf({ GetUserStatus: 'userStatus: expected object' });
+    const r2 = await runHostCheck('2.40.0', { ...bad, paths: broken, vault: { supported: true, activeId: async () => null }, platform: 'linux' });
+    const failed = r2.items.filter((i) => i.state === 'failed').map((i) => i.id);
+    expect(failed).toEqual(['GetUserStatus', 'transcript', 'plugins', 'credential']);
+    expect(r2.items.find((i) => i.id === 'GetUserStatus')?.detail).toMatch(/^schema: /);
+    expect(r2.items.some((i) => i.id === 'scope')).toBe(false);
+    expect(r2.ok).toBe(false);
+
+    // No conversations yet and signed out: nothing to look at, which is not a failure.
+    const fresh = hostDirs();
+    const r3 = await runHostCheck('2.40.0', { ...healthOf(), paths: fresh, vault: { supported: true, activeId: async () => undefined } });
+    expect(r3.items.filter((i) => i.state === 'skipped').map((i) => i.id)).toEqual(expect.arrayContaining(['transcript', 'credential']));
+    expect(r3.ok).toBe(true);
+  });
+
+  it('checks a version once when it first runs, records its enum values, and looks again at a failed check after an hour', async () => {
+    const paths = hostDirs({ transcript: '{"type":"USER_INPUT"}\n' });
+    let version: string | null = '2.39.0';
+    let clock = at(0);
+    const compat = new CompatLog(null);
+    const { adapter, health } = healthOf();
+    const probes = vi.spyOn(adapter, 'probes');
+    const enums = { take: vi.fn(() => ({ stepStatus: ['DONE'] })) };
+    const watch = new HostWatch({ compat, version: async () => version, adapter, health, paths, log: quiet, enums, now: () => clock });
+    await watch.tick();
+    await watch.tick();
+    expect(probes).toHaveBeenCalledTimes(1);
+    expect(compat.checkOf('2.39.0')?.ok).toBe(true);
+    expect(compat.gate('2.39.0')).toMatchObject({ allowed: true, reason: 'checked' });
+
+    // A newer version whose plugin folder is gone: checked, failed, checked again only an hour later.
+    version = '2.40.0';
+    rmSync(join(paths.configDir, 'plugins'), { recursive: true });
+    await watch.tick();
+    expect(compat.checkOf('2.40.0')?.ok).toBe(false);
+    clock = at(30);
+    await watch.tick();
+    expect(probes).toHaveBeenCalledTimes(2);
+    clock = at(90);
+    await watch.tick();
+    expect(probes).toHaveBeenCalledTimes(3);
+    expect(compat.report('2.40.0', []).enums).toEqual([]);
+
+    // Antigravity not answering: the last version seen stands, and the user's go-ahead lands on it.
+    version = null;
+    expect(await watch.allowSwitch()).toBe('2.40.0');
+    expect(compat.gate('2.40.0')).toMatchObject({ allowed: true, reason: 'user' });
   });
 });

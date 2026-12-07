@@ -77,6 +77,7 @@ import type { ActionLog } from './store/actions.js';
 import { accountHash, type QuotaHistory } from './store/quota-history.js';
 import { exportSettings, planImport, SettingsFileError, type SettingsStore } from './store/settings.js';
 import { CompatLog } from './store/compat.js';
+import type { HostWatch } from './host-check.js';
 import { ProcessMeter } from './perf.js';
 import { rpcHealth } from '../host/ls-client.js';
 import { hostVersionOf } from '../shared/host-anchors.js';
@@ -127,6 +128,8 @@ export interface RouteDeps {
   systemNotify?: boolean;
   /** Per-Antigravity-version record of the window parts the components found. */
   compat?: CompatLog;
+  /** Notices an Antigravity update, checks it, and clears account switching on it. */
+  hostWatch?: HostWatch;
   /** Multi-device usage through a shared folder; without it the share routes are not registered. */
   share?: UsageShare;
   /** CPU and memory samples of this process. */
@@ -778,6 +781,7 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
           log,
           proxyFor: (id) => deps.accounts?.list().find((a) => a.id === id)?.proxy,
           ...(deps.serverFile ? { serverFile: deps.serverFile } : {}),
+          ...(deps.hostWatch ? { gate: () => deps.hostWatch!.gate(), allowHost: () => deps.hostWatch!.allowSwitch() } : {}),
         })
       : undefined;
     // A switch survives the restart it causes: pick it up again.
@@ -819,6 +823,7 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
       ...(switcher ? { switcher } : {}),
       ...(vault && deps.agy ? { agy: deps.agy } : {}),
       ...(auto ? { auto } : {}),
+      ...(switcher && deps.hostWatch ? { gate: () => deps.hostWatch!.gate() } : {}),
     });
     if (deps.hooks) deps.hooks.accountsBody = accountRoutes.body;
   }
@@ -1001,9 +1006,11 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
     });
     for (const [id, probe] of Object.entries(adapter.probes())) await time(id, probe);
     const native = deps.native ? await deps.native.bridge.status().catch(() => null) : null;
-    const hostVersion = hostVersionOf(native?.endpoint.browser);
+    // The window says which version it is; without one, the language server's page does.
+    const windowVersion = hostVersionOf(native?.endpoint.browser);
+    const hostVersion = windowVersion ?? (deps.hostWatch ? await deps.hostWatch.version() : null);
     // Windows report what they have seen so far, including anything from before the message channel was up.
-    if (hostVersion) for (const w of native?.windows ?? []) if (w.enhance?.anchors?.length) compat.seen(hostVersion, w.enhance.anchors);
+    if (windowVersion) for (const w of native?.windows ?? []) if (w.enhance?.anchors?.length) compat.seen(windowVersion, w.enhance.anchors);
     const windows: WindowPerf[] = (native?.windows ?? [])
       .filter((w) => w.enhance)
       .map((w) => {
@@ -1025,12 +1032,19 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
       checks,
       logs: log.recent(120),
       generatedAt: new Date().toISOString(),
-      compat: compat.report(hostVersion, rpcHealth.list()),
+      compat: compat.report(hostVersion, rpcHealth.list(), windowVersion !== null),
       perf: { server: meter.report(), windows },
     };
   };
 
   routes.set('GET /api/diagnostics', async () => json(await diagnostics()));
+
+  // Runs the host check on the running Antigravity version now (it changes nothing there).
+  routes.set('POST /api/compat/check', async () => {
+    if (!deps.hostWatch) throw new HttpError(501, 'the host check is not available here', 'unsupported');
+    if (!(await deps.hostWatch.check())) throw new HttpError(503, 'Antigravity is not answering', 'host_unavailable');
+    return json(await diagnostics());
+  });
 
   // One file to attach to a bug report. No conversation text, prompts, account
   // names or credentials: logs are already redacted, and the user's home folder

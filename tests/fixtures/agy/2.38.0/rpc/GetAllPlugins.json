@@ -1,0 +1,95 @@
+{
+  "plugins": [
+    {
+      "name": "zerog",
+      "path": "file:///workspace/p3",
+      "isGlobal": true,
+      "description": "redacted",
+      "readme": "redacted",
+      "logo": "file:///workspace/p4",
+      "sidecars": [
+        {
+          "sidecarId": "redacted",
+          "config": {
+            "command": "redacted",
+            "restartPolicy": "redacted",
+            "args": [
+              "redacted"
+            ],
+            "description": "redacted",
+            "hasWebUi": true,
+            "env": {
+              "NODE_USE_ENV_PROXY": "0",
+              "ZEROG_LOG_LEVEL": "redacted",
+              "ZEROG_VERSION": "redacted"
+            },
+            "displayName": "redacted",
+            "uiConfig": {
+              "displayName": "redacted",
+              "views": [
+                {
+                  "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+                  "path": "redacted",
+                  "title": "redacted"
+                }
+              ]
+            },
+            "agentPermissions": {}
+          }
+        }
+      ],
+      "version": "redacted",
+      "suggestedPrompts": [
+        "redacted",
+        "redacted",
+        "redacted"
+      ],
+      "displayName": "redacted",
+      "customizationScope": "CUSTOMIZATION_SCOPE_USER_GLOBAL"
+    },
+    {
+      "name": "redacted",
+      "path": "file:///workspace/p5",
+      "isGlobal": true,
+      "description": "redacted",
+      "readme": "redacted",
+      "logo": "file:///workspace/p6",
+      "sidecars": [
+        {
+          "sidecarId": "redacted",
+          "config": {
+            "command": "redacted",
+            "restartPolicy": "redacted",
+            "args": [
+              "redacted"
+            ],
+            "description": "redacted",
+            "hasWebUi": true,
+            "env": {
+              "SWARM_GRAPH_TAB": "redacted",
+              "SWARM_OVERVIEW": "redacted",
+              "SWARM_RAW_TAB": "redacted"
+            },
+            "displayName": "redacted",
+            "uiConfig": {
+              "displayName": "redacted",
+              "views": [
+                {
+                  "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+                  "path": "redacted",
+                  "title": "redacted"
+                }
+              ]
+            },
+            "agentPermissions": {}
+          }
+        }
+      ],
+      "userConfig": {
+        "enabled": true
+      },
+      "displayName": "redacted",
+      "isBuiltin": true
+    }
+  ]
+}

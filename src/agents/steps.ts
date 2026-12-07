@@ -3,6 +3,7 @@
 // A step can carry megabytes (file contents, command output). Only the fields
 // the Agent Command Center shows are kept: type, state, timing, tool name and
 // a short target (command line / path / query). Nothing here is persisted.
+import { hostEnums } from '../host/enums.js';
 import type { RawStep } from '../host/schemas.js';
 import type { PlanItem, StepState, ToolKind } from '../shared/api.js';
 
@@ -51,7 +52,7 @@ function clip(s: string | undefined, max: number): string | undefined {
 
 /** Maps CORTEX_STEP_STATUS_* (verified against Antigravity 2.38) to ZeroG step states. */
 export function stepState(status: string | undefined): StepState {
-  const s = (status ?? '').replace(/^CORTEX_STEP_STATUS_/, '');
+  const s = hostEnums.note('stepStatus', status);
   if (s === 'DONE' || s === 'COMPLETED' || s === 'CLEARED') return 'done';
   if (s === 'WAITING') return 'waiting';
   if (/CANCEL|HALTED|INTERRUPTED/.test(s)) return 'cancelled';
@@ -150,7 +151,7 @@ function errorMessage(step: Obj): string | undefined {
 
 export function compactStep(raw: RawStep, index: number): CompactStep {
   const step = raw as Obj;
-  const type = (str(step.type) ?? 'UNKNOWN').replace(/^CORTEX_STEP_TYPE_/, '');
+  const type = hostEnums.note('stepType', str(step.type)) || 'UNKNOWN';
   const meta = obj(step.metadata) ?? {};
   const out: CompactStep = {
     index,

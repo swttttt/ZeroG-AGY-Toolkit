@@ -1,5 +1,5 @@
 import type { HostAdapter } from '../host/adapter.js';
-import type { AccountHealth, AccountHealthCheck, AccountsResponse, AccountSwitchCheck, AccountVaultInfo, AgyInfo, AuthStatus, HostSnapshot, SessionSummary, Settings } from '../shared/api.js';
+import type { AccountHealth, AccountHealthCheck, AccountsResponse, AccountSwitchCheck, AccountVaultInfo, AgyInfo, AuthStatus, HostGate, HostSnapshot, SessionSummary, Settings } from '../shared/api.js';
 import type { AgyQuota } from './agy-quota.js';
 import type { AccountSwitcher } from './account-switch.js';
 import type { AutoSwitch } from './auto-switch.js';
@@ -21,6 +21,8 @@ export interface AccountRouteDeps {
   agy?: AgyQuota;
   /** Low-quota suggestions and automatic switching. */
   auto?: AutoSwitch;
+  /** Whether the running Antigravity version is cleared for switching. */
+  gate?: () => Promise<HostGate>;
 }
 
 const json = (data: unknown, status = 200): Reply => ({ kind: 'json', data, status });
@@ -146,12 +148,12 @@ export function registerAccountRoutes(routes: Map<string, Handler>, deps: Accoun
 
   // Closes Antigravity, puts the chosen sign-in in place and starts it again.
   routes.set('POST /api/accounts/switch', async ({ body }) => {
-    const input = (await body()) as { to?: unknown; mode?: unknown; confirm?: unknown; force?: unknown } | undefined;
+    const input = (await body()) as { to?: unknown; mode?: unknown; confirm?: unknown; force?: unknown; allowHost?: unknown } | undefined;
     confirmed(input, 'switching accounts');
     needVault();
     if (!switcher) throw new HttpError(501, 'switching is not available here', 'unsupported');
     const mode = input?.mode === 'add' ? 'add' : input?.mode === 'restore' ? 'restore' : 'switch';
-    const job = await switcher.start({ mode, ...(typeof input?.to === 'string' ? { to: input.to } : {}), force: input?.force === true });
+    const job = await switcher.start({ mode, ...(typeof input?.to === 'string' ? { to: input.to } : {}), force: input?.force === true, allowHost: input?.allowHost === true });
     return json({ job }, 202);
   });
 
@@ -213,7 +215,8 @@ export function registerAccountRoutes(routes: Map<string, Handler>, deps: Accoun
   routes.set('GET /api/accounts/switch-check', async () => {
     const connected = (await adapter.connection()).connected;
     const list = connected ? (await deps.sessions().catch(() => [])).filter((s) => s.running) : [];
-    const body: AccountSwitchCheck = { running: list.length, hostConnected: connected, tasks: list.slice(0, 8).map((s) => ({ id: s.id, title: s.title || s.id.slice(0, 8) })) };
+    const host = deps.gate ? await deps.gate().catch(() => undefined) : undefined;
+    const body: AccountSwitchCheck = { running: list.length, hostConnected: connected, tasks: list.slice(0, 8).map((s) => ({ id: s.id, title: s.title || s.id.slice(0, 8) })), ...(host ? { host } : {}) };
     return json(body);
   });
   return { body: accountsBody };

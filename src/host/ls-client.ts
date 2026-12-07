@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { hostRpcUrl, type HostRpcMethod } from './contract.js';
 import type { LsEndpoint } from './discovery.js';
 
 export type RpcErrorCode = 'unreachable' | 'timeout' | 'http' | 'unimplemented' | 'schema';
@@ -14,8 +15,6 @@ export class RpcError extends Error {
     this.name = 'RpcError';
   }
 }
-
-const SERVICE = 'exa.language_server_pb.LanguageServerService';
 
 export interface RpcMethodHealth {
   method: string;
@@ -76,7 +75,7 @@ export class LsClient {
     private readonly health: RpcHealth = rpcHealth,
   ) {}
 
-  async call<S extends z.ZodType>(method: string, body: unknown, schema: S, options: CallOptions = {}): Promise<z.infer<S>> {
+  async call<S extends z.ZodType>(method: HostRpcMethod, body: unknown, schema: S, options: CallOptions = {}): Promise<z.infer<S>> {
     try {
       const data = await this.request(method, body, schema, options);
       this.health.record(method, null);
@@ -87,12 +86,12 @@ export class LsClient {
     }
   }
 
-  private async request<S extends z.ZodType>(method: string, body: unknown, schema: S, options: CallOptions): Promise<z.infer<S>> {
+  private async request<S extends z.ZodType>(method: HostRpcMethod, body: unknown, schema: S, options: CallOptions): Promise<z.infer<S>> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? this.defaultTimeoutMs);
     let response: Response;
     try {
-      response = await this.fetchImpl(`http://${this.endpoint.address}/${SERVICE}/${method}`, {
+      response = await this.fetchImpl(hostRpcUrl(this.endpoint.address, method), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

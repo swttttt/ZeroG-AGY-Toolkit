@@ -1,0 +1,467 @@
+{
+  "response": {
+    "models": {
+      "k1": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1000000,
+        "maxOutputTokens": 128000,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_ANTHROPIC_VERTEX",
+        "modelProvider": "MODEL_PROVIDER_ANTHROPIC"
+      },
+      "k2": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1000000,
+        "maxOutputTokens": 128000,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_ANTHROPIC_VERTEX",
+        "modelProvider": "MODEL_PROVIDER_ANTHROPIC"
+      },
+      "k3": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1000000,
+        "maxOutputTokens": 128000,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_ANTHROPIC_VERTEX",
+        "modelProvider": "MODEL_PROVIDER_ANTHROPIC"
+      },
+      "k4": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1000000,
+        "maxOutputTokens": 128000,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_ANTHROPIC_VERTEX",
+        "modelProvider": "MODEL_PROVIDER_ANTHROPIC"
+      },
+      "k5": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1000000,
+        "maxOutputTokens": 128000,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_ANTHROPIC_VERTEX",
+        "modelProvider": "MODEL_PROVIDER_ANTHROPIC"
+      },
+      "k6": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1000000,
+        "maxOutputTokens": 128000,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_ANTHROPIC_VERTEX",
+        "modelProvider": "MODEL_PROVIDER_ANTHROPIC"
+      },
+      "k7": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 65535,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k8": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 65535,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k9": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 65535,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k10": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 65536,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k11": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "maxTokens": 65536,
+        "maxOutputTokens": 65536,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k12": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 65535,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k13": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 65535,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k14": {
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 65536,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k15": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 262144,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k16": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 262144,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k17": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 262144,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k18": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 262144,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k19": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 262144,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k20": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 262144,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k21": {
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 65536,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k22": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 262144,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k23": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 262144,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k24": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 262144,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k25": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 262144,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k26": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 262144,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k27": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 262144,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k28": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 262144,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k29": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 262144,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k30": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 262144,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k31": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 65536,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "k32": {
+        "displayName": "redacted",
+        "supportsImages": true,
+        "supportsThinking": true,
+        "recommended": true,
+        "maxTokens": 1048576,
+        "maxOutputTokens": 262144,
+        "quotaInfo": {
+          "remainingFraction": 1,
+          "resetTime": "2026-12-07T09:05:11Z"
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "tab_flash_lite_preview": {
+        "maxTokens": 16384,
+        "maxOutputTokens": 4096,
+        "quotaInfo": {
+          "remainingFraction": 1
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      },
+      "tab_jump_flash_lite_preview": {
+        "maxTokens": 16384,
+        "maxOutputTokens": 4096,
+        "quotaInfo": {
+          "remainingFraction": 1
+        },
+        "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+        "modelProvider": "MODEL_PROVIDER_GOOGLE"
+      }
+    }
+  }
+}

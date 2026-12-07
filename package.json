@@ -51,6 +51,7 @@
     "smoke": "node scripts/smoke.mjs",
     "bench": "node scripts/bench.mjs",
     "bench:soak": "node scripts/soak.mjs",
+    "compat:scan": "node scripts/compat-scan.mjs",
     "release": "pnpm build && node scripts/release.mjs",
     "doctor": "node dist/installer/zerog-install.mjs doctor",
     "e2e": "node scripts/e2e-update.mjs"

@@ -1,0 +1,322 @@
+{
+  "generatorMetadata": [
+    {
+      "stepIndices": [
+        1
+      ],
+      "chatModel": {
+        "usage": {
+          "model": "MODEL_PLACEHOLDER_M404",
+          "inputTokens": "10702",
+          "outputTokens": "18",
+          "responseOutputTokens": "18",
+          "cacheReadTokens": "10194",
+          "apiProvider": "API_PROVIDER_ANTHROPIC_VERTEX"
+        },
+        "chatStartMetadata": {
+          "checkpointIndex": -1,
+          "contextWindowMetadata": {
+            "estimatedTokensUsed": 19723,
+            "maxContextTokens": 840000
+          }
+        },
+        "timeToFirstToken": "1.375040200s",
+        "streamingDuration": "0.547323500s",
+        "retryInfos": [
+          {
+            "usage": {
+              "model": "MODEL_PLACEHOLDER_M404",
+              "inputTokens": "10702",
+              "outputTokens": "18",
+              "responseOutputTokens": "18",
+              "cacheReadTokens": "10194",
+              "apiProvider": "API_PROVIDER_ANTHROPIC_VERTEX",
+              "messageId": "redacted",
+              "responseHeader": {
+                "sessionID": "0"
+              },
+              "responseId": "redacted",
+              "providerAssignedMessageId": "redacted"
+            },
+            "traceId": "redacted"
+          }
+        ],
+        "responseModel": "redacted",
+        "modelDisplayName": "redacted"
+      }
+    },
+    {
+      "stepIndices": [
+        3,
+        4
+      ],
+      "chatModel": {
+        "usage": {
+          "model": "MODEL_PLACEHOLDER_M404",
+          "inputTokens": "377",
+          "outputTokens": "65",
+          "responseOutputTokens": "65",
+          "cacheReadTokens": "20624",
+          "apiProvider": "API_PROVIDER_ANTHROPIC_VERTEX"
+        },
+        "chatStartMetadata": {
+          "checkpointIndex": -1,
+          "contextWindowMetadata": {
+            "estimatedTokensUsed": 19794,
+            "maxContextTokens": 840000
+          }
+        },
+        "timeToFirstToken": "1.302814900s",
+        "streamingDuration": "0.720855100s",
+        "retryInfos": [
+          {
+            "usage": {
+              "model": "MODEL_PLACEHOLDER_M404",
+              "inputTokens": "377",
+              "outputTokens": "65",
+              "responseOutputTokens": "65",
+              "cacheReadTokens": "20624",
+              "apiProvider": "API_PROVIDER_ANTHROPIC_VERTEX",
+              "messageId": "redacted",
+              "responseHeader": {
+                "sessionID": "0"
+              },
+              "responseId": "redacted",
+              "providerAssignedMessageId": "redacted"
+            },
+            "traceId": "redacted"
+          }
+        ],
+        "responseModel": "redacted",
+        "modelDisplayName": "redacted"
+      }
+    },
+    {
+      "stepIndices": [
+        5
+      ],
+      "chatModel": {
+        "usage": {
+          "model": "MODEL_PLACEHOLDER_M404",
+          "inputTokens": "865",
+          "outputTokens": "129",
+          "responseOutputTokens": "129",
+          "cacheReadTokens": "20910",
+          "apiProvider": "API_PROVIDER_ANTHROPIC_VERTEX"
+        },
+        "chatStartMetadata": {
+          "checkpointIndex": -1,
+          "contextWindowMetadata": {
+            "estimatedTokensUsed": 20263,
+            "tokenBreakdown": {
+              "groups": [
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_SYSTEM_PROMPT",
+                  "numTokens": 3395,
+                  "children": [
+                    {
+                      "name": "redacted",
+                      "numTokens": 99
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 1269
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 165
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 365
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 410
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 510
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 293
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 284
+                    }
+                  ]
+                },
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_SUBAGENTS",
+                  "numTokens": 2794,
+                  "children": [
+                    {
+                      "name": "redacted",
+                      "numTokens": 2794
+                    }
+                  ]
+                },
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_SKILLS",
+                  "numTokens": 2099,
+                  "children": [
+                    {
+                      "name": "redacted",
+                      "numTokens": 2099
+                    }
+                  ]
+                },
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_PLUGINS",
+                  "numTokens": 1647,
+                  "children": [
+                    {
+                      "name": "redacted",
+                      "numTokens": 1647
+                    }
+                  ]
+                },
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_TOOLS",
+                  "numTokens": 9639,
+                  "children": [
+                    {
+                      "name": "redacted",
+                      "numTokens": 247
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 793
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 300
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 280
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 311
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 811
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 146
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 681
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 526
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 314
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 236
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 562
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 949
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 127
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 582
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 703
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 1757
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 314
+                    }
+                  ]
+                },
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_CHAT_MESSAGES",
+                  "numTokens": 689,
+                  "children": [
+                    {
+                      "name": "0: USER_INPUT",
+                      "numTokens": 149
+                    },
+                    {
+                      "name": "1: PLANNER_RESPONSE",
+                      "numTokens": 18
+                    },
+                    {
+                      "name": "2: USER_INPUT",
+                      "numTokens": 53
+                    },
+                    {
+                      "name": "3: PLANNER_RESPONSE",
+                      "numTokens": 65
+                    },
+                    {
+                      "name": "4: GENERIC",
+                      "numTokens": 404
+                    }
+                  ]
+                }
+              ]
+            },
+            "maxContextTokens": 840000
+          }
+        },
+        "timeToFirstToken": "2.105190s",
+        "streamingDuration": "0.467352800s",
+        "retryInfos": [
+          {
+            "usage": {
+              "model": "MODEL_PLACEHOLDER_M404",
+              "inputTokens": "865",
+              "outputTokens": "129",
+              "responseOutputTokens": "129",
+              "cacheReadTokens": "20910",
+              "apiProvider": "API_PROVIDER_ANTHROPIC_VERTEX",
+              "messageId": "redacted",
+              "responseHeader": {
+                "sessionID": "0"
+              },
+              "responseId": "redacted",
+              "providerAssignedMessageId": "redacted"
+            },
+            "traceId": "redacted"
+          }
+        ],
+        "responseModel": "redacted",
+        "modelDisplayName": "redacted"
+      }
+    }
+  ]
+}

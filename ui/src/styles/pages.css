@@ -4930,6 +4930,40 @@ a.agent-row__title:hover {
   grid-column: 2 / -1;
   color: var(--fg-2);
 }
+.compat-sub {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--fg-1);
+}
+.compat-sub .subtle {
+  font-size: var(--text-xs);
+  font-weight: normal;
+}
+.check-table li .check-table__state:empty {
+  display: none;
+}
+.compat-enums {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+.compat-enums svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  color: var(--warn);
+}
 .perf-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

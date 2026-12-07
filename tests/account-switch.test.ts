@@ -9,7 +9,7 @@ import { HttpError } from '../src/server/http';
 import { createLogger } from '../src/server/logger';
 import { accountHash } from '../src/server/store/quota-history';
 import { runPowerShell } from '../src/native/launch';
-import type { HostSnapshot, SessionSummary } from '../src/shared/api';
+import type { HostGate, HostSnapshot, SessionSummary } from '../src/shared/api';
 
 const quiet = createLogger('error', 50, { ...console, log: () => {}, error: () => {}, warn: () => {}, info: () => {}, debug: () => {} });
 const ALICE = 'alice@example.com';
@@ -131,6 +131,39 @@ describe('account switcher', () => {
     expect(done).toMatchObject({ state: 'done', to: A });
     expect(done.finishedAt).toBeTruthy();
     after.stop();
+  });
+
+  it('holds back on an Antigravity version not cleared for switching until the user allows it there', async () => {
+    let gate: HostGate = { version: '2.40.0', allowed: false, reason: 'failed', problems: ['credential'] };
+    const allowed: string[] = [];
+    const sw = new AccountSwitcher({
+      vault: vault as unknown as AccountVault,
+      stateDir: dir,
+      host: async () => who,
+      sessions: async () => running,
+      exe: async () => 'C:\\Apps\\Antigravity\\Antigravity.exe',
+      enhanced: async () => true,
+      log: quiet,
+      start: async (jobFile) => {
+        started.push(jobFile);
+      },
+      now: () => clock,
+      gate: async () => gate,
+      allowHost: async () => {
+        allowed.push(gate.version!);
+        gate = { ...gate, allowed: true, reason: 'user' };
+      },
+    });
+    // What automatic switching does: no allowHost, so it is refused and nothing starts.
+    const refused = (await sw.start({ mode: 'switch', to: A }).catch((e) => e)) as HttpError;
+    expect(refused.code).toBe('host_unverified');
+    expect(refused.message).toMatch(/2\.40\.0: credential/);
+    expect(started).toHaveLength(0);
+    // The user ticked the box: the go-ahead is recorded for this version, then the switch runs.
+    await sw.start({ mode: 'switch', to: A, allowHost: true });
+    sw.stop();
+    expect(allowed).toEqual(['2.40.0']);
+    expect(started).toHaveLength(1);
   });
 
   it('reports a script that rolled back, and one that never started', async () => {

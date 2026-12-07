@@ -16,6 +16,7 @@ import { cp, mkdir, readdir, readFile, rename, rm, stat } from 'node:fs/promises
 import { homedir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { bootSidecar } from '../../scripts/boot.mjs';
+import { enumValue, hostRpcUrl } from '../host/contract.js';
 import { discoverLanguageServer } from '../host/discovery.js';
 import { hostRestartSidecar, SIDECAR_ID } from '../platform/adapter.js';
 import { detectPlatform } from '../platform/detect.js';
@@ -213,7 +214,7 @@ export async function serviceState(loc: Locations, fetchImpl: typeof fetch = fet
   const ls = discoverLanguageServer(loc.appData, {});
   if (!ls) return { host: false, status: null, running: false };
   try {
-    const res = await fetchImpl(`http://${ls.address}/exa.language_server_pb.LanguageServerService/GetSidecars`, {
+    const res = await fetchImpl(hostRpcUrl(ls.address, 'GetSidecars'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-codeium-csrf-token': ls.csrfToken },
       body: '{}',
@@ -221,7 +222,7 @@ export async function serviceState(loc: Locations, fetchImpl: typeof fetch = fet
     });
     const body = (await res.json()) as { sidecars?: { sidecarId?: string; status?: string }[] };
     const own = body.sidecars?.find((s) => s.sidecarId === SIDECAR_ID);
-    const status = own?.status?.replace(/^SIDECAR_STATUS_/, '') ?? null;
+    const status = own?.status === undefined ? null : enumValue('sidecarStatus', own.status);
     return { host: true, status, running: status === 'RUNNING' };
   } catch {
     return { host: false, status: null, running: false };

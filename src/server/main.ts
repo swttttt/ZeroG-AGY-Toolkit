@@ -34,6 +34,8 @@ import { startFxAuto } from './fx.js';
 import { UsageShare } from './usage-share.js';
 import { accountTimeline } from '../core/usage-requests.js';
 import { CompatLog } from './store/compat.js';
+import { HostWatch } from './host-check.js';
+import { rpcHealth } from '../host/ls-client.js';
 import { ProcessMeter } from './perf.js';
 import { AgentRules, resolvePluginDir, wantedRules } from './agent-rules.js';
 import { createPlatformAdapter } from '../platform/adapter.js';
@@ -129,6 +131,9 @@ async function main(): Promise<void> {
   // Saved sign-ins (one-click switching) and the quota of accounts that are not signed in, read through agy.
   const vault = await createAccountVault();
   const agy = vault.supported ? new AgyQuota({ vault, accounts, log }) : null;
+  // After an Antigravity update: record the new version, check what ZeroG reads, clear switching on it.
+  const hostWatch = new HostWatch({ compat, version: () => adapter.hostVersion(), adapter, health: rpcHealth, paths, vault, log });
+  hostWatch.start();
   const hooks: RouteHooks = {};
   // The `zerog` command line and MCP server: launchers in ~/.zerog/bin, written once the server listens.
   let shims: ShimResult | null = null;
@@ -158,6 +163,7 @@ async function main(): Promise<void> {
     prompts,
     systemNotify: true,
     compat,
+    hostWatch,
     meter,
     share,
     agentRules,
@@ -344,6 +350,7 @@ async function main(): Promise<void> {
     clearInterval(savedTimer);
     clearInterval(indexTimer);
     meter.stop();
+    hostWatch.stop();
     void compat.flush().catch(() => {});
     void quotaHistory.flush().catch(() => {});
     void accounts.flush().catch(() => {});

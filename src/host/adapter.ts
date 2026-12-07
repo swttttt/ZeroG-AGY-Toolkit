@@ -13,6 +13,8 @@ import type {
   HostRuleView,
 } from '../shared/api.js';
 import type { Logger } from '../server/logger.js';
+import { appVersionOf, HOST_APP_PAGE, type HostRpcMethod } from './contract.js';
+import { hostEnums } from './enums.js';
 import { discoverLanguageServer } from './discovery.js';
 import { LsClient, RpcError } from './ls-client.js';
 import type { HostPaths } from './paths.js';
@@ -44,15 +46,22 @@ export function pluginRulesFrom(res: z.infer<typeof PluginsResponse>, name: stri
   return (plugin.rules ?? []).flatMap((r): HostRuleView[] => {
     const where = r.scope?.projectScope?.absoluteFilePath ?? r.memoryId;
     if (!where) return [];
-    const trigger = r.scope?.projectScope?.trigger?.replace(/^CORTEX_MEMORY_TRIGGER_/, '').toLowerCase();
+    const raw = r.scope?.projectScope?.trigger;
+    const trigger = raw === undefined ? undefined : hostEnums.note('memoryTrigger', raw).toLowerCase();
     return [{ path: uriToPath(where), ...(trigger ? { trigger } : {}) }];
   });
 }
 
 const RUNNING_STATUS = /RUNNING|EXECUTING|GENERATING|BUSY/;
 
+function matchSourceOf(raw: string | undefined): SearchHit['matchSource'] {
+  if (!raw) return undefined;
+  const v = hostEnums.note('matchSource', raw);
+  return v === 'AGENT' ? 'agent' : v === 'USER' ? 'user' : 'other';
+}
+
 export function shortStatus(status: string | undefined): string {
-  return (status ?? 'UNKNOWN').replace(/^CASCADE_RUN_STATUS_/, '');
+  return status === undefined ? 'UNKNOWN' : hostEnums.note('runStatus', status);
 }
 
 function nonEmpty(s: string | undefined): string | undefined {
@@ -128,7 +137,32 @@ export class HostAdapter {
     return this.status;
   }
 
-  private async rpc<S extends z.ZodType>(method: string, body: unknown, schema: S, timeoutMs?: number): Promise<z.infer<S>> {
+  private versionCache: { address: string; at: number; version: string } | null = null;
+
+  /**
+   * The running Antigravity version, read from the page its language server
+   * serves (no window or enhanced mode needed); the hub file's version when the
+   * page does not say. Kept for `maxAgeMs` per language-server address.
+   */
+  async hostVersion(maxAgeMs = 10 * 60_000): Promise<string | null> {
+    const client = this.client ?? this.discover();
+    if (!client) return null;
+    const { address } = client.endpoint;
+    const c = this.versionCache;
+    if (c && c.address === address && Date.now() - c.at < maxAgeMs) return c.version;
+    let version: string | null = null;
+    try {
+      const res = await this.fetchImpl(`http://${address}${HOST_APP_PAGE}`, { signal: AbortSignal.timeout(3000) });
+      if (res.ok) version = appVersionOf(await res.text());
+    } catch {
+      // Not answering right now: the hub file may still say.
+    }
+    version ??= client.endpoint.lsVersion ?? null;
+    if (version) this.versionCache = { address, at: Date.now(), version };
+    return version;
+  }
+
+  private async rpc<S extends z.ZodType>(method: HostRpcMethod, body: unknown, schema: S, timeoutMs?: number): Promise<z.infer<S>> {
     let client = this.client ?? this.discover();
     if (!client) throw new RpcError('unreachable', method, 'language server not found');
     try {
@@ -186,7 +220,7 @@ export class HostAdapter {
       .map(([id, m]) => ({
         id,
         label: m.displayName ?? id,
-        provider: nonEmpty(m.modelProvider?.replace(/^MODEL_PROVIDER_/, '')),
+        provider: nonEmpty(m.modelProvider === undefined ? undefined : hostEnums.note('modelProvider', m.modelProvider)),
         maxContextTokens: m.maxTokens || undefined,
         maxOutputTokens: m.maxOutputTokens || undefined,
         supportsThinking: m.supportsThinking,
@@ -203,7 +237,7 @@ export class HostAdapter {
     return (res.sidecars ?? []).map((s) => ({
       id: s.sidecarId,
       name: s.config?.displayName ?? s.sidecarId,
-      status: (s.status ?? 'UNKNOWN').replace(/^SIDECAR_STATUS_/, ''),
+      status: s.status === undefined ? 'UNKNOWN' : hostEnums.note('sidecarStatus', s.status),
       running: s.status === 'SIDECAR_STATUS_RUNNING',
       bundled: Boolean(s.isBundled),
       startedAt: s.startTimeMs ? new Date(s.startTimeMs).toISOString() : undefined,
@@ -269,7 +303,7 @@ export class HostAdapter {
       workspace: nonEmpty(r.workspaceName),
       snippet: nonEmpty(r.snippet),
       matchedStepIndex: r.matchSource ? r.matchedStepIndex : undefined,
-      matchSource: r.matchSource === 'MATCH_SOURCE_AGENT' ? 'agent' : r.matchSource === 'MATCH_SOURCE_USER' ? 'user' : r.matchSource ? 'other' : undefined,
+      matchSource: matchSourceOf(r.matchSource),
       modifiedAt: nonEmpty(r.lastModifiedTime),
     }));
   }
@@ -290,7 +324,7 @@ export class HostAdapter {
   async mcpServers(): Promise<{ servers: McpServerInfo[]; loading: boolean }> {
     const res = await this.rpc('GetMcpServerStates', {}, McpServerStatesResponse);
     const servers = (res.states ?? []).map((s): McpServerInfo => {
-      const raw = (s.status ?? '').replace(/^MCP_SERVER_STATUS_/, '');
+      const raw = hostEnums.note('mcpStatus', s.status);
       const status = raw === 'READY' ? 'ready' : raw === 'PENDING' ? 'pending' : raw === 'ERROR' ? 'error' : raw.startsWith('DISABLED') ? 'disabled' : 'unknown';
       return {
         name: nonEmpty(s.spec?.serverName) ?? nonEmpty(s.spec?.name) ?? nonEmpty(s.serverInfo?.name) ?? '?',
