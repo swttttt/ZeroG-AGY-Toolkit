@@ -252,8 +252,17 @@ describe('checking for updates', () => {
     expect(env.m.forWindow()?.notes).toEqual([{ kind: 'changed', text: 'changes' }]);
     // Read once, kept with the update state (only ZeroG's languages), so a restart does not ask again.
     expect(feed.hits.get(dl('v1.1.0', 'release.json'))).toBe(1);
-    const saved = JSON.parse(readFileSync(join(env.p.data, 'update-state.json'), 'utf8'));
-    expect(saved.highlights).toEqual({ '1.1.0': { 'zh-CN': ['改动'], ja: ['変更'] } });
+    // The card uses them as soon as they are read; the state file is written a moment later.
+    const savedHighlights = () => {
+      try {
+        return JSON.parse(readFileSync(join(env.p.data, 'update-state.json'), 'utf8')).highlights;
+      } catch {
+        return undefined;
+      }
+    };
+    const saveBy = Date.now() + 5000;
+    while (!savedHighlights() && Date.now() < saveBy) await new Promise((r) => setTimeout(r, 10));
+    expect(savedHighlights()).toEqual({ '1.1.0': { 'zh-CN': ['改动'], ja: ['変更'] } });
     lang = 'zh-CN';
     const next = setup({ version: '1.0.0', feed, dir: env.p, extra: { language: () => lang } });
     await next.m.load();
