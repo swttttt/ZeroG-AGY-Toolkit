@@ -74,7 +74,7 @@ for (const file of files) {
 }
 
 // Every README offers every language, in the same order.
-const LANGUAGES = ['README.md', 'README.zh-TW.md', 'README.en.md', 'README.fr.md', 'README.ja.md', 'README.ko.md', 'README.de.md', 'README.es.md', 'README.ru.md', 'README.vi.md', 'README.pt-BR.md', 'README.tr.md', 'README.th.md'];
+const LANGUAGES = ['README.md', 'README.en.md', 'README.zh-TW.md', 'README.fr.md', 'README.ja.md', 'README.ko.md', 'README.de.md', 'README.es.md', 'README.ru.md', 'README.vi.md', 'README.pt-BR.md', 'README.tr.md', 'README.th.md'];
 const readmes = files.filter((f) => /^README(\.[\w-]+)?\.md$/.test(f));
 if (readmes.length > 1) {
   for (const f of readmes) {

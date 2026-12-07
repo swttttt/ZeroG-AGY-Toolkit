@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { startDetachedScript } from '../src/native/launch';
+import { redact } from '../src/server/logger';
 import { cleanName } from '../src/server/native-services';
 
 const root = join(__dirname, '..');
@@ -41,6 +42,34 @@ describe('security invariants (static)', () => {
     const http = files.find((f) => f.name.endsWith('http.ts'))!.text;
     expect(http).toMatch(/server\.listen\(opts\.port, '127\.0\.0\.1'/);
     expect(http).toMatch(/timingSafeEqual/);
+  });
+
+  it('binds the proxy credential relay to loopback only', () => {
+    const relay = files.find((f) => f.name.endsWith('proxy-relay.ts'))!.text;
+    expect(relay).toMatch(/server\.listen\([^,()]+, '127\.0\.0\.1'/);
+  });
+
+  it('shows previewed HTML only in an iframe with an empty sandbox', () => {
+    const runtime = files.find((f) => f.name.endsWith('enhance-runtime.ts'))!.text;
+    expect(runtime).toMatch(/el\('iframe', \{ class: 'zg-preview__frame', sandbox: ''/);
+  });
+
+  it('starts external subagents and dropped folders without ZeroG environment', () => {
+    const agent = files.find((f) => f.name.endsWith('external-agent.ts'))!.text;
+    expect(agent).toMatch(/const env = cleanEnv\(/);
+    const services = files.find((f) => f.name.endsWith('native-services.ts'))!.text;
+    expect(services.match(/env: cleanEnv\(process\.env\)/g)?.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('log redaction of AI provider keys', () => {
+  it('masks Google-style keys and auth header values', () => {
+    // A stand-in, shorter than a real key so the repository's secret scan stays quiet.
+    const key = `AIza${'FAKE0123456789abcdefghij'}`;
+    expect(redact(`calling with ${key}`)).not.toContain(key);
+    expect(redact('x-goog-api-key: not-a-real-key')).toBe('x-goog-api-key: ***');
+    expect(redact('x-api-key=not-a-real-key')).toBe('x-api-key=***');
+    expect(redact('Authorization: Bearer not-a-real-token')).toBe('Authorization: Bearer ***');
   });
 });
 

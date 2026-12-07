@@ -18,7 +18,10 @@ const next = rest.slice(3).search(/^## \[/m);
 const section = (next < 0 ? rest : rest.slice(0, next + 3)).trim();
 // The heading line becomes the release title; the body keeps the rest.
 const body = section.split('\n').slice(1).join('\n').trim();
-const zip = `${PRODUCT}-v${version}-universal.zip`;
+const top = `${PRODUCT}-v${version}`;
+const zip = `${top}-universal.zip`;
+const repo = process.env.GITHUB_REPOSITORY ?? 'swttttt/ZeroG-AGY-Toolkit';
+const docs = `https://github.com/${repo}/blob/v${version}/docs`;
 
 process.stdout.write(`${body}
 
@@ -26,8 +29,14 @@ process.stdout.write(`${body}
 
 ### Install or update
 
-- **Already installed (0.4.0 or later):** ZeroG finds this release by itself (Settings → 更新 / Update center) and installs it next to the running version after checking it.
-- **New install, or from 0.3.x:** download \`${zip}\`, unpack it, then run \`install.ps1\` (Windows) or \`./install.sh\` (macOS, Linux, WSL). See [docs/INSTALL.md](https://github.com/${process.env.GITHUB_REPOSITORY ?? 'OWNER/ZeroG-AGY-Toolkit'}/blob/v${version}/docs/INSTALL.md).
+- **Already installed (0.4.0 or later):** ZeroG finds this release by itself — the card in Antigravity's title bar, or Settings → Updates — and installs it next to the running version after checking it. Antigravity does not restart.
+- **New install, or from 0.3.x** — pick the file for your system:
+  - **Windows:** \`${top}-windows-setup.exe\`, double-click it.
+  - **macOS:** \`${top}-macos.dmg\`, open it and double-click \`Install ZeroG.command\`; or with Homebrew: \`brew tap ${repo.split('/')[0]}/zerog https://github.com/${repo} && brew install --cask zerog-agy-toolkit\`.
+  - **Debian / Ubuntu:** \`sudo apt install ./${top}-linux.deb\`, then each user runs \`zerog-agy-install\`.
+  - **Other Linux, WSL2, or by hand:** unpack \`${zip}\` and run \`install.ps1\` (Windows) or \`./install.sh\` (macOS, Linux, WSL).
+
+  The packages carry no Authenticode or Apple signature, so Windows or macOS asks you to confirm the first start. Details: [docs/INSTALL.md](${docs}/INSTALL.md#packages).
 
 ### Verify the download
 

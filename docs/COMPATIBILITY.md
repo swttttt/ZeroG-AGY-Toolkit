@@ -46,7 +46,10 @@ ZeroG says exactly how well each system is tested. The same level is shown by th
 | Installer, uninstaller, `--restore`, `--rollback`, `--doctor` | ✓ | ✓ | ✓ | `--target windows` / `--target linux` |
 | In-app updates and automatic rollback | ✓ | ✓ | ✓ | as the side it is installed on |
 | Restarting only the ZeroG service through Antigravity | ✓ | ✓ (same Antigravity API) | ✓ (same Antigravity API) | as installed |
-| Enhanced mode (components in Antigravity's window) | ✓ one-click restart, shortcut parameter | ✓ one-click restart, "Antigravity (ZeroG)" launcher — not yet tested on a Mac | start Antigravity with `antigravity --remote-debugging-port=0` — untested | as Linux, for Antigravity inside WSL |
+| Enhanced mode (components in Antigravity's window) | ✓ one-click restart, shortcut parameter | ✓ one-click restart, "Antigravity (ZeroG)" launcher, optional relaunch after a cold start (off by default) — not yet tested on a Mac | ✓ one-click restart, an XDG "Antigravity (ZeroG)" `.desktop` launcher in `~/.local/share/applications`, or start `antigravity --remote-debugging-port=0` by hand — not yet tested with Antigravity for Linux | as Linux, for Antigravity inside WSL |
+| Translation of Antigravity's interface (12 languages) | ✓ (the shortcuts get the flag) | ✓ through enhanced mode | ✓ through enhanced mode | as Linux |
+| Left-sidebar entry (MCP App `zerog_panel`) | ✓ | ✓ | ✓ | as installed |
+| Standalone proxy (relay, port detection, connection test, forced HTTP/1.1) | ✓ restart and shortcuts | ✓ restart and the launcher | ✓ restart and the `.desktop` launcher | as installed |
 | Packages ([INSTALL.md](INSTALL.md#packages)) | `…-windows-setup.exe`; `Install ZeroG.cmd` in the zip | `.dmg`; Homebrew cask; `Install ZeroG.command` in the zip | `.deb` (Debian, Ubuntu); other distributions: the zip | the zip, with `--target` |
 | One-click account switching | ✓ (Windows Credential Manager) | experimental: the login Keychain through `/usr/bin/security` | experimental: the Secret Service (GNOME Keyring, KWallet) through `secret-tool`; without a keyring, Antigravity's fallback file and owner-only copies in `~/.zerog/vault` | as the side it is installed on |
 | Switching the sign-in of Antigravity's CLI `agy` along | ✓ when `~/.gemini/antigravity-cli` exists | experimental, as switching | experimental, as switching | as installed |
@@ -59,9 +62,12 @@ ZeroG says exactly how well each system is tested. The same level is shown by th
 | `zerog` command line and `zerog-mcp` | ✓ (`.cmd` launchers) | ✓ | ✓ | as installed |
 | Local font picker | ✓ | ✓ (system, library, user and downloadable font folders) | ✓ (`/usr/share/fonts`, `~/.local/share/fonts`, …) | as Linux |
 | Reveal a file in the file manager | Explorer | Finder | opens the folder (`xdg-open`) | as Linux |
+| AI helpers and external subagents (Codex CLI, Claude Code CLI, custom providers) | ✓ | ✓ | ✓ | as installed |
+| SSH remote usage, cross-device settings sync | ✓ with the OpenSSH client | ✓ | ✓ (`ssh` installed) | as installed |
+| WSL2 distribution detection, sign-in sync, stopping the WSL-side server | ✓ (`wsl.exe`) | — | — | from the Windows side |
 | Agent rules, usage, quota, context, sessions, tasks, prompts | ✓ | ✓ | ✓ | ✓ |
 
-✓ = available. On systems below **Verified**, "available" means implemented and covered by tests, not run with Antigravity there. "Experimental" in a cell: implemented and tested against stand-ins for the Keychain, the keyring and Antigravity, never with a real Antigravity on that system. Sign-in on SSH hosts needs a remote machine with a POSIX `sh` (it writes into `~/.gemini` there). Since Antigravity 2.6 every instance shares the one Google sign-in kept in the system credential store, so instances separate projects and settings, not accounts. The rows new in 0.5 (from switching `agy` along to the command line) are implemented and covered by tests on Windows, macOS and Linux; on Windows the tray icon has also been run for real, the others not yet against a real Antigravity and agy.
+✓ = available. On systems below **Verified**, "available" means implemented and covered by tests, not run with Antigravity there. "Experimental" in a cell: implemented and tested against stand-ins for the Keychain, the keyring and Antigravity, never with a real Antigravity on that system. Sign-in on SSH hosts needs a remote machine with a POSIX `sh` (it writes into `~/.gemini` there). Since Antigravity 2.6 every instance shares the one Google sign-in kept in the system credential store, so instances separate projects and settings, not accounts. The rows new in 0.5 (from switching `agy` along to the command line) are implemented and covered by tests on Windows, macOS and Linux; on Windows the tray icon has also been run for real, the others not yet against a real Antigravity and agy. The rows new in 0.6 (the translation row, the left-sidebar entry, the standalone proxy, AI helpers, SSH remote usage and WSL2) are implemented and covered by tests; outside Windows they have not yet been run with a real Antigravity, and the WSL2 row not yet on a WSL2 machine.
 
 ## When Antigravity updates
 
