@@ -8,6 +8,7 @@ declare global {
   interface Window {
     sidecar?: SidecarBridge;
     __ANTIGRAVITY_SIDECAR_CONFIG__?: { token?: string };
+    __ZEROG_MCP_APP__?: boolean;
   }
 }
 

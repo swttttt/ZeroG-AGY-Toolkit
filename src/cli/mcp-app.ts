@@ -5,11 +5,13 @@
 // `text/html;profile=mcp-app`) and an app-only `zerog_api` bridge tool that
 // forwards UI requests to the running ZeroG sidecar on 127.0.0.1 using the
 // per-start token from ~/.zerog/endpoint.json.
+import { existsSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
-import { dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { LEGACY, listSlots, readPointer, SLOTS_DIR } from '../update/slots.js';
 import { CLI_VERSION, ClientError, ZeroGClient, type ClientOptions } from './client.js';
 
 declare const __ZEROG_CLI_ENTRY__: string;
@@ -87,6 +89,7 @@ export function normalizeBridgePath(raw: unknown): { kind: 'api'; path: string }
  */
 function buildBridgeScript(version: string): string {
   return `(function () {
+  window.__ZEROG_MCP_APP__ = true;
   var nextId = 1;
   var pending = new Map();
   function rpc(method, params) {
@@ -196,11 +199,41 @@ export async function buildAppHtml(uiDir: string, version = CLI_VERSION): Promis
 `;
 }
 
-function defaultUiDir(env: NodeJS.ProcessEnv): string {
-  if (env.ZEROG_UI_DIR) return env.ZEROG_UI_DIR;
-  if (env.ZEROG_SLOT_DIR) return join(env.ZEROG_SLOT_DIR, 'ui');
+function inferHubDir(env: NodeJS.ProcessEnv): string | null {
+  if (env.ZEROG_HUB_DIR) return resolve(env.ZEROG_HUB_DIR);
+  if (env.ZEROG_SLOT_DIR) {
+    const parent = dirname(resolve(env.ZEROG_SLOT_DIR));
+    if (basename(parent) === SLOTS_DIR) return dirname(parent);
+  }
+  const selfDir = dirname(fileURLToPath(import.meta.url));
+  const candidate = resolve(selfDir, '..', '..', '..');
+  if (basename(dirname(resolve(selfDir, '..'))) === SLOTS_DIR && existsSync(join(candidate, SLOTS_DIR))) return candidate;
+  return null;
+}
+
+/**
+ * Resolves the active UI directory dynamically so a long-lived `zerog_panel`
+ * MCP server keeps serving the latest slot after ZeroG updates in place and
+ * deletes the previous slot folder.
+ */
+export function resolveActiveUi(optsUiDir: string | undefined, env: NodeJS.ProcessEnv): { uiDir: string; version: string } {
+  if (optsUiDir) return { uiDir: resolve(optsUiDir), version: CLI_VERSION };
+  if (env.ZEROG_UI_DIR) return { uiDir: resolve(env.ZEROG_UI_DIR), version: CLI_VERSION };
+  const hubDir = inferHubDir(env);
+  if (hubDir) {
+    const pointer = readPointer(hubDir);
+    if (pointer && pointer.version !== LEGACY) {
+      const uiDir = join(hubDir, SLOTS_DIR, pointer.version, 'ui');
+      if (existsSync(join(uiDir, 'index.html'))) return { uiDir, version: pointer.version };
+    }
+    for (const ver of listSlots(hubDir)) {
+      const uiDir = join(hubDir, SLOTS_DIR, ver, 'ui');
+      if (existsSync(join(uiDir, 'index.html'))) return { uiDir, version: ver };
+    }
+  }
+  if (env.ZEROG_SLOT_DIR) return { uiDir: join(resolve(env.ZEROG_SLOT_DIR), 'ui'), version: env.ZEROG_SLOT || CLI_VERSION };
   // Built layout: sidecars/hub/app/<version>/bin/zerog-mcp-app.mjs → ../ui
-  return resolve(dirname(fileURLToPath(import.meta.url)), '..', 'ui');
+  return { uiDir: resolve(dirname(fileURLToPath(import.meta.url)), '..', 'ui'), version: CLI_VERSION };
 }
 
 async function forwardApi(client: ZeroGClient, method: string, path: string, body?: string, timeoutMs = 20_000): Promise<ApiBridgeResult> {
@@ -264,20 +297,21 @@ const isId = (v: unknown): v is string | number => typeof v === 'string' || (typ
 
 export function serveApp(input: NodeJS.ReadableStream, output: NodeJS.WritableStream, opts: ServeAppOptions = {}): Promise<void> {
   const env = opts.env ?? process.env;
-  const uiDir = resolve(opts.uiDir ?? defaultUiDir(env));
   const client = new ZeroGClient({ ...opts.client, env, ...(opts.home ? { home: opts.home } : {}) });
   const send = (msg: Reply | Reply[]) => void output.write(`${JSON.stringify(msg)}\n`);
 
-  let cachedHtml: { mtimeMs: number; html: string } | null = null;
+  let cachedHtml: { uiDir: string; mtimeMs: number; html: string } | null = null;
   async function loadHtml(): Promise<string> {
+    const { uiDir, version } = resolveActiveUi(opts.uiDir, env);
     const info = await stat(join(uiDir, 'index.html'));
-    if (cachedHtml && cachedHtml.mtimeMs === info.mtimeMs) return cachedHtml.html;
-    const html = await buildAppHtml(uiDir, CLI_VERSION);
-    cachedHtml = { mtimeMs: info.mtimeMs, html };
+    if (cachedHtml && cachedHtml.uiDir === uiDir && cachedHtml.mtimeMs === info.mtimeMs) return cachedHtml.html;
+    const html = await buildAppHtml(uiDir, version);
+    cachedHtml = { uiDir, mtimeMs: info.mtimeMs, html };
     return html;
   }
 
   async function readLocale(locale: string): Promise<ApiBridgeResult> {
+    const { uiDir } = resolveActiveUi(opts.uiDir, env);
     const dir = resolve(uiDir, 'locales');
     const file = resolve(dir, `${locale}.json`);
     if (!file.startsWith(dir + sep)) return { ok: false, status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'invalid locale' }) };

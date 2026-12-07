@@ -32,6 +32,7 @@ function useFollowUpdate(s: UpdateStatus | undefined): void {
   }, [target]);
   const running = s?.current ?? null;
   useEffect(() => {
+    if (window.__ZEROG_MCP_APP__) return;
     if (!running || !PANEL_VERSION || running === PANEL_VERSION || /-dev$/.test(running) || /-dev$/.test(PANEL_VERSION)) return;
     try {
       if (sessionStorage.getItem(RELOADED_KEY) === running) return;

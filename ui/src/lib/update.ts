@@ -105,7 +105,7 @@ export async function waitForRestart(target: string | null, timeoutMs = 90_000, 
     try {
       const meta = await request<{ version?: string }>('/api/meta');
       if ((target && meta.version === target) || (!target && wentAway)) {
-        window.location.reload();
+        if (!window.__ZEROG_MCP_APP__) window.location.reload();
         return true;
       }
     } catch {

@@ -138,4 +138,40 @@ describe('ZeroG native MCP App (left-sidebar global view)', () => {
       await session.close();
     }
   });
+
+  it('follows active.json across in-place slot upgrades even after the old slot folder is deleted', async () => {
+    const hub = join(dir, 'hub-live');
+    const mkSlot = async (ver: string, marker: string) => {
+      const ui = join(hub, 'app', ver, 'ui');
+      await mkdir(join(ui, 'assets'), { recursive: true });
+      await mkdir(join(ui, 'locales'), { recursive: true });
+      await writeFile(join(ui, 'index.html'), '<script defer src="./assets/app.js"></script><link rel="stylesheet" href="./assets/app.css">');
+      await writeFile(join(ui, 'assets', 'app.js'), `window.__VER=${JSON.stringify(marker)};`);
+      await writeFile(join(ui, 'assets', 'app.css'), 'body{}');
+      await writeFile(join(ui, 'locales', 'en.json'), JSON.stringify({ marker }));
+    };
+    await mkSlot('0.5.0', 'old-050');
+    await writeFile(join(hub, 'active.json'), JSON.stringify({ format: 1, version: '0.5.0', state: 'ok', attempts: 0, updatedAt: new Date().toISOString() }));
+
+    const session = makeSession({ env: { ZEROG_HUB_DIR: hub, ZEROG_SLOT_DIR: join(hub, 'app', '0.5.0'), ZEROG_ENDPOINT_FILE: join(dir, 'endpoint.json') } });
+    try {
+      const r1 = ((await session.rpc('resources/read', { uri: APP_RESOURCE_URI })).result as { contents: Array<{ text: string }> }).contents[0]!.text;
+      expect(r1).toContain('old-050');
+
+      // Simulate in-place upgrade: install 0.6.0, switch active.json, delete old 0.5.0 slot
+      await mkSlot('0.6.0', 'new-060');
+      await writeFile(join(hub, 'active.json'), JSON.stringify({ format: 1, version: '0.6.0', state: 'ok', attempts: 0, updatedAt: new Date().toISOString() }));
+      await rm(join(hub, 'app', '0.5.0'), { recursive: true, force: true });
+
+      const r2 = ((await session.rpc('resources/read', { uri: APP_RESOURCE_URI })).result as { contents: Array<{ text: string }> }).contents[0]!.text;
+      expect(r2).toContain('new-060');
+      expect(r2).toContain('__ZEROG_MCP_APP__');
+
+      const loc = (await session.rpc('tools/call', { name: 'zerog_api', arguments: { method: 'GET', path: './locales/en.json' } })).result as { structuredContent: { status: number; body: string } };
+      expect(loc.structuredContent.status).toBe(200);
+      expect(JSON.parse(loc.structuredContent.body)).toEqual({ marker: 'new-060' });
+    } finally {
+      await session.close();
+    }
+  });
 });
