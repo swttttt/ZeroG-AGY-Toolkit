@@ -35,6 +35,8 @@ export function cleanProxy(value: string): string | undefined | null {
     return null;
   }
   if (!['http:', 'https:', 'socks5:', 'socks5h:'].includes(u.protocol) || !u.hostname || /[\s"'`$\\]/.test(t) || t.length > 300) return null;
+  // ZeroG keeps no secrets in its files, and the proxy is passed to the switch on its command line.
+  if (u.username || u.password) return null;
   return t.replace(/\/+$/, '');
 }
 

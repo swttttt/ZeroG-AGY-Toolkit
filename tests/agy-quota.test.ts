@@ -189,3 +189,15 @@ describe('reading a saved account through agy', () => {
     expect(agy.lastRunAt).not.toBeNull();
   });
 });
+
+describe('account proxies', () => {
+  it('accepts plain proxies and turns away credentials and other schemes', async () => {
+    const { cleanProxy } = await import('../src/server/store/accounts');
+    expect(cleanProxy('socks5://127.0.0.1:1080/')).toBe('socks5://127.0.0.1:1080');
+    expect(cleanProxy('  ')).toBeUndefined();
+    expect(cleanProxy('http://user:secret@127.0.0.1:8080')).toBeNull();
+    expect(cleanProxy('http://user@127.0.0.1:8080')).toBeNull();
+    expect(cleanProxy('ftp://127.0.0.1:21')).toBeNull();
+    expect(cleanProxy('http://127.0.0.1:8080/$(x)')).toBeNull();
+  });
+});

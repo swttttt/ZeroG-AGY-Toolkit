@@ -167,7 +167,7 @@ export function registerAccountRoutes(routes: Map<string, Handler>, deps: Accoun
     try {
       rec = accounts.update(input.id, { note: text(input.note, 'note'), group: text(input.group, 'group'), proxy: text(input.proxy, 'proxy') });
     } catch (error) {
-      if ((error as Error).message === 'bad proxy') throw new HttpError(400, 'proxy must be http://, https://, socks5:// or socks5h:// host:port', 'bad_proxy');
+      if ((error as Error).message === 'bad proxy') throw new HttpError(400, 'proxy must be http://, https://, socks5:// or socks5h:// host:port, without a user name or password', 'bad_proxy');
       throw error;
     }
     if (!rec) throw new HttpError(404, 'no such account', 'not_found');
