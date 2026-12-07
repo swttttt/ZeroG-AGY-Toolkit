@@ -4,6 +4,19 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Removing an SSH host deletes what ZeroG pulled from it.** Each host in the SSH remote usage card of Settings has a remove button, hosts that are only cached too; it takes the host off the list and deletes its cached sessions and usage on this computer, after asking. Nothing on the host changes.
+
+### Changed
+- **Settings pulls show what they change first.** Pulling settings from the shared folder or from an SSH host now lists the settings it would change, and what it leaves out, in the same dialog as importing a settings file, and applies them only when you confirm, keeping a copy first that **Undo** puts back. If the file changes between the list and the click, ZeroG shows the new list instead of taking a file you did not see.
+- **WSL2 and SSH actions ask first.** Syncing or restoring a sign-in in a WSL2 distro, stopping its Antigravity server, and pushing settings to an SSH host each open a confirmation that says what will happen on that machine.
+- **The WSL2 "Restart server" button is now "Stop server",** in all 18 languages: it stops the Antigravity server in the distro and does not start it again; the next window that connects starts a fresh one.
+
+### Fixed
+- **Previews of local HTML could load from the network.** The sandboxed preview of a `.html` file blocked scripts but not the images, styles and fonts the page refers to, so opening it could reach the servers they name. The preview now carries a content security policy that allows only what the file holds inline (styles, `data:` and `blob:` images, fonts and media) and turns DNS prefetching off.
+- **A crafted `.xlsx` or `.docx` could make the preview inflate far more than its limit.** The 64 MiB limit for an archive was counted from the sizes its entries declare, which a zip bomb can understate. It is now counted on the bytes actually inflated, and each entry stops at 16 MiB whatever it declares.
+- `plugins/registry.json` lists the built-in panel at ZeroG's version (it said 0.5.0); a test keeps them in step.
+
 ## [0.6.3] — 2026-12-07 · Workspace folder beside Git branch, reply layout fix, and file right-click menu
 
 ### Added

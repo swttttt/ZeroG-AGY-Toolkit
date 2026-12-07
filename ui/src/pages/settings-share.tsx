@@ -1,6 +1,6 @@
 import { CircleCheck, CircleSlash, Download, FolderSync, Plus, RefreshCw, Server, Terminal, Trash2, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { ShareDevice, ShareProblem, ShareWriteError, SshRemoteStatusResponse, UsageShareStatus, WslStatusResponse } from '../../../src/shared/api';
+import type { SettingsPullPreview, SettingsPullResult, ShareDevice, ShareProblem, ShareWriteError, SshRemoteStatusResponse, UsageShareStatus, WslStatusResponse } from '../../../src/shared/api';
 import { ConfirmDialog } from '../components/dialog';
 import { Field } from '../components/field';
 import { SkeletonRows } from '../components/states';
@@ -11,6 +11,7 @@ import { useFmt } from '../lib/hooks';
 import { usePrefs } from '../lib/prefs';
 import { useResource } from '../lib/resource';
 import { useToast } from '../lib/toast';
+import { ImportPreview, useChangeRows, useSettingsChanged } from './settings-backup';
 
 const WRITE_ERROR: Record<ShareWriteError, MessageKey> = {
   not_absolute: 'settings.shareErrNotAbsolute',
@@ -32,6 +33,68 @@ const codeOf = (error: unknown): ShareWriteError | undefined => {
   const code = error instanceof ApiError ? error.code.replace(/^share_/, '') : '';
   return code in WRITE_ERROR ? (code as ShareWriteError) : undefined;
 };
+
+/**
+ * Settings from the shared folder or an SSH host are shown first, setting by setting, and taken
+ * only on confirm; the apply carries the preview's digest, so a file that changed in between is
+ * shown again instead of being taken unseen.
+ */
+function useSettingsPull(path: string, failed: (error: unknown) => string) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const changed = useSettingsChanged();
+  const [pull, setPull] = useState<SettingsPullPreview | null>(null);
+  const [busy, setBusy] = useState(false);
+  const read = (host?: string) => postJson<SettingsPullPreview>(path, host ? { host } : {});
+  const ask = async (host?: string) => {
+    try {
+      setPull(await read(host));
+    } catch (error) {
+      toast(failed(error), 'bad');
+    }
+  };
+  const confirm = async () => {
+    if (!pull) return;
+    setBusy(true);
+    try {
+      const r = await postJson<SettingsPullResult>(path, { ...(pull.host ? { host: pull.host } : {}), apply: true, expect: pull.digest });
+      setPull(null);
+      await changed(r);
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'settings_changed') {
+        toast(t('settings.shareSettingsChanged'), 'warn');
+        setPull(await read(pull.host).catch(() => null));
+      } else {
+        toast(failed(error), 'bad');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { pull, busy, ask, confirm, close: () => setPull(null) };
+}
+
+function PullDialog({ state }: { state: ReturnType<typeof useSettingsPull> }) {
+  const { t } = useI18n();
+  const { pull } = state;
+  const rows = useChangeRows(pull?.preview.changed ?? []);
+  return (
+    <ConfirmDialog
+      open={!!pull}
+      title={pull?.host ? `${t('settings.sshRemotePullSet')} · ${pull.host}` : t('settings.shareSettingsPull')}
+      confirmLabel={t('settings.importConfirm', { n: rows.length })}
+      cancelLabel={t('common.cancel')}
+      busy={state.busy}
+      confirmDisabled={!rows.length}
+      onConfirm={() => void state.confirm()}
+      onClose={state.close}
+    >
+      {pull && <ImportPreview preview={pull.preview} rows={rows} />}
+    </ConfirmDialog>
+  );
+}
+
+const messageOf = (error: unknown) => (error instanceof ApiError ? error.message : String(error));
 
 function DeviceRow({ d }: { d: ShareDevice }) {
   const { t } = useI18n();
@@ -126,14 +189,11 @@ export function ShareCard() {
       setBusy(null);
     }
   };
+  const sharePull = useSettingsPull('/api/share/settings/pull', () => t('settings.shareErrFailed'));
   const pullSettings = async () => {
     setBusy('pull-set');
     try {
-      await postJson('/api/share/settings/pull', { apply: true });
-      await reloadPrefs().catch(() => {});
-      toast(t('settings.shareSettingsPulled'), 'ok');
-    } catch {
-      toast(t('settings.shareErrFailed'), 'bad');
+      await sharePull.ask();
     } finally {
       setBusy(null);
     }
@@ -267,8 +327,15 @@ export function ShareCard() {
       >
         <p>{t('settings.shareRemoveBody')}</p>
       </ConfirmDialog>
+      <PullDialog state={sharePull} />
     </Card>
   );
+}
+
+/** A change on an SSH host or in a WSL2 distro (the target), or to what is kept of a host: each is asked first. */
+interface Ask {
+  kind: 'push' | 'remove' | 'wsl-sync' | 'wsl-restore' | 'wsl-stop';
+  target: string;
 }
 
 /** Local CLI / precheck usage, zero-install SSH remote usage & settings sync, and WSL2 automation. */
@@ -281,6 +348,8 @@ export function RemoteDataCard() {
   const wsl = useResource<WslStatusResponse>('/api/wsl/status', { pollMs: 60_000 });
   const [hostDraft, setHostDraft] = useState('');
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const sshPull = useSettingsPull('/api/ssh/settings/pull', messageOf);
 
   const addHost = async () => {
     const h = hostDraft.trim();
@@ -296,16 +365,6 @@ export function RemoteDataCard() {
       await sshRemote.reload();
     } catch (error) {
       toast(error instanceof ApiError ? error.message : String(error), 'bad');
-    } finally {
-      setBusyKey(null);
-    }
-  };
-
-  const removeHost = async (host: string) => {
-    setBusyKey(`rm:${host}`);
-    try {
-      await update({ sshUsageHosts: settings.sshUsageHosts.filter((x) => x !== host) });
-      await sshRemote.reload();
     } finally {
       setBusyKey(null);
     }
@@ -337,43 +396,57 @@ export function RemoteDataCard() {
     }
   };
 
-  const sshPushSettings = async (host: string) => {
-    setBusyKey(`spush:${host}`);
-    try {
-      await postJson('/api/ssh/settings/push', { host, confirm: true });
-      toast(t('settings.shareSettingsPushed'), 'ok');
-    } catch (error) {
-      toast(error instanceof ApiError ? error.message : String(error), 'bad');
-    } finally {
-      setBusyKey(null);
-    }
-  };
-
   const sshPullSettings = async (host: string) => {
     setBusyKey(`spull:${host}`);
     try {
-      await postJson('/api/ssh/settings/pull', { host, apply: true });
-      await reloadPrefs().catch(() => {});
-      toast(t('settings.shareSettingsPulled'), 'ok');
-    } catch (error) {
-      toast(error instanceof ApiError ? error.message : String(error), 'bad');
+      await sshPull.ask(host);
     } finally {
       setBusyKey(null);
     }
   };
 
-  const wslAction = async (path: string, distro: string) => {
-    setBusyKey(`wsl:${path}:${distro}`);
+  /** Runs what the dialog asked about; the dialog stays open when it fails. */
+  const runAsk = async () => {
+    if (!ask) return;
+    setBusyKey('ask');
     try {
-      await postJson(path, { distro, confirm: true });
-      toast(t('common.done'), 'ok');
-      await wsl.reload();
+      if (ask.kind === 'push') {
+        await postJson('/api/ssh/settings/push', { host: ask.target, confirm: true });
+        toast(t('settings.shareSettingsPushed'), 'ok');
+      } else if (ask.kind === 'remove') {
+        await postJson('/api/ssh/remote/remove', { host: ask.target });
+        await Promise.all([reloadPrefs().catch(() => {}), sshRemote.reload()]);
+      } else {
+        const path = ask.kind === 'wsl-sync' ? '/api/wsl/sync-auth' : ask.kind === 'wsl-restore' ? '/api/wsl/restore-auth' : '/api/wsl/restart-server';
+        await postJson(path, { distro: ask.target, confirm: true });
+        toast(t('common.done'), 'ok');
+        await wsl.reload();
+      }
+      setAsk(null);
     } catch (error) {
-      toast(error instanceof ApiError ? error.message : String(error), 'bad');
+      toast(messageOf(error), 'bad');
     } finally {
       setBusyKey(null);
     }
   };
+
+  const askText = ((): { title: string; body: string; confirm: string; danger?: boolean } | null => {
+    if (!ask) return null;
+    const { target } = ask;
+    switch (ask.kind) {
+      case 'push':
+        return { title: `${t('settings.sshRemotePushSet')} · ${target}`, body: t('settings.sshRemotePushSetBody', { host: target }), confirm: t('settings.sshRemotePushSet') };
+      case 'remove':
+        return { title: t('settings.sshRemoteRemoveTitle', { host: target }), body: t('settings.sshRemoteRemoveBody', { host: target }), confirm: t('common.remove'), danger: true };
+      case 'wsl-sync':
+        return { title: `${t('settings.wslSyncAuth')} · ${target}`, body: t('settings.wslSyncBody', { distro: target }), confirm: t('settings.wslSyncAuth') };
+      case 'wsl-restore':
+        // The same script as an SSH host's restore and stop, so the same words.
+        return { title: `${t('settings.wslRestoreAuth')} · ${target}`, body: t('accounts.sshRestoreBody', { host: target }), confirm: t('settings.wslRestoreAuth') };
+      case 'wsl-stop':
+        return { title: `${t('settings.wslStop')} · ${target}`, body: t('accounts.sshStopBody', { host: target }), confirm: t('settings.wslStop'), danger: true };
+    }
+  })();
 
   return (
     <>
@@ -434,15 +507,13 @@ export function RemoteDataCard() {
                   <Button size="sm" variant="ghost" icon={RefreshCw} loading={busyKey === `pull:${h.host}`} disabled={!!busyKey} onClick={() => void pullHost(h.host)}>
                     {t('settings.sshRemotePull')}
                   </Button>
-                  <Button size="sm" variant="ghost" icon={Upload} loading={busyKey === `spush:${h.host}`} disabled={!!busyKey} onClick={() => void sshPushSettings(h.host)} title={t('settings.sshRemotePushSet')}>
+                  <Button size="sm" variant="ghost" icon={Upload} disabled={!!busyKey} onClick={() => setAsk({ kind: 'push', target: h.host })} title={t('settings.sshRemotePushSet')}>
                     {t('settings.sshRemotePushSet')}
                   </Button>
                   <Button size="sm" variant="ghost" icon={Download} loading={busyKey === `spull:${h.host}`} disabled={!!busyKey} onClick={() => void sshPullSettings(h.host)} title={t('settings.sshRemotePullSet')}>
                     {t('settings.sshRemotePullSet')}
                   </Button>
-                  {h.configured && (
-                    <Button size="sm" variant="ghost" iconOnly icon={Trash2} disabled={!!busyKey} onClick={() => void removeHost(h.host)} aria-label={t('common.remove')} />
-                  )}
+                  <Button size="sm" variant="ghost" iconOnly icon={Trash2} disabled={!!busyKey} onClick={() => setAsk({ kind: 'remove', target: h.host })} aria-label={t('settings.sshRemoteRemoveTitle', { host: h.host })} title={t('settings.sshRemoteRemoveTitle', { host: h.host })} />
                 </div>
               </li>
             ))}
@@ -471,14 +542,14 @@ export function RemoteDataCard() {
                   <span className="subtle">{`WSL${d.version} · ${d.state}`}</span>
                 </div>
                 <div className="native-buttons">
-                  <Button size="sm" variant="ghost" disabled={!!busyKey} loading={busyKey === `wsl:/api/wsl/sync-auth:${d.name}`} onClick={() => void wslAction('/api/wsl/sync-auth', d.name)}>
+                  <Button size="sm" variant="ghost" disabled={!!busyKey} onClick={() => setAsk({ kind: 'wsl-sync', target: d.name })}>
                     {t('settings.wslSyncAuth')}
                   </Button>
-                  <Button size="sm" variant="ghost" disabled={!!busyKey} loading={busyKey === `wsl:/api/wsl/restore-auth:${d.name}`} onClick={() => void wslAction('/api/wsl/restore-auth', d.name)}>
+                  <Button size="sm" variant="ghost" disabled={!!busyKey} onClick={() => setAsk({ kind: 'wsl-restore', target: d.name })}>
                     {t('settings.wslRestoreAuth')}
                   </Button>
-                  <Button size="sm" variant="ghost" disabled={!!busyKey} loading={busyKey === `wsl:/api/wsl/restart-server:${d.name}`} onClick={() => void wslAction('/api/wsl/restart-server', d.name)}>
-                    {t('settings.wslRestart')}
+                  <Button size="sm" variant="ghost" disabled={!!busyKey} onClick={() => setAsk({ kind: 'wsl-stop', target: d.name })}>
+                    {t('settings.wslStop')}
                   </Button>
                 </div>
               </li>
@@ -486,6 +557,20 @@ export function RemoteDataCard() {
           </ul>
         )}
       </Card>
+
+      <ConfirmDialog
+        open={!!ask}
+        title={askText?.title ?? ''}
+        confirmLabel={askText?.confirm ?? ''}
+        cancelLabel={t('common.cancel')}
+        danger={askText?.danger}
+        busy={busyKey === 'ask'}
+        onConfirm={() => void runAsk()}
+        onClose={() => setAsk(null)}
+      >
+        <p>{askText?.body}</p>
+      </ConfirmDialog>
+      <PullDialog state={sshPull} />
     </>
   );
 }

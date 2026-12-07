@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { EFFECT_SPEED_MAX, EFFECT_SPEED_MIN } from '../../shared/comet.js';
@@ -304,6 +305,13 @@ export function exportSettings(settings: Settings, app: string, now = new Date()
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(settings)) if (!LOCAL.has(k)) out[k] = v;
   return { format: SETTINGS_FILE_FORMAT, version: SCHEMA_VERSION, exportedAt: now.toISOString(), app, settings: out as Partial<Settings> };
+}
+
+/** A fingerprint of a settings file as it was read, so that a pull applies only the file its preview showed. */
+export function settingsDigest(raw: unknown): string {
+  return createHash('sha256')
+    .update(JSON.stringify(raw) ?? '')
+    .digest('hex');
 }
 
 export interface ImportPlan extends SettingsImportPreview {

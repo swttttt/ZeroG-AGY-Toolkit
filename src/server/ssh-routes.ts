@@ -1,7 +1,8 @@
 import { HttpError, type Handler, type Reply } from './http.js';
+import { settingsPullReply } from './route-util.js';
 import { parseTarget, SshSyncError, type SshErrorCode, type SshHost, type SshRestoreResult, type SshStopResult, type SshSyncLogEntry, type SshSyncResult, type SshSyncService } from './ssh-sync.js';
 import type { SshRemoteService } from './ssh-remote.js';
-import { exportSettings, planImport, SettingsFileError, type SettingsStore } from './store/settings.js';
+import { exportSettings, SettingsFileError, type SettingsStore } from './store/settings.js';
 
 /**
  * Sign-in sync to SSH hosts. Everything that changes a remote machine needs `confirm: true`;
@@ -160,6 +161,15 @@ export function registerSshRoutes(routes: Map<string, Handler>, deps: SshRouteDe
       return json({ results });
     });
 
+    /** Forgets a host: out of the configured list, and the sessions and usage cached from it deleted. Nothing on the host changes. */
+    routes.set('POST /api/ssh/remote/remove', async ({ body }) => {
+      const input = (await body()) as { host?: unknown } | undefined;
+      const host = hostOf(input?.host);
+      const configured = deps.settings?.get().sshUsageHosts ?? [];
+      if (deps.settings && configured.includes(host)) await deps.settings.update({ sshUsageHosts: configured.filter((h) => h !== host) });
+      return json({ ok: true, host, removed: await remote.removeCache(host) });
+    });
+
     routes.set('GET /api/ssh/remote/sessions', async ({ url }) => {
       const host = hostOf(url.searchParams.get('host'));
       const snap = await remote.cachedSnapshot(host);
@@ -178,17 +188,13 @@ export function registerSshRoutes(routes: Map<string, Handler>, deps: SshRouteDe
         return json(await guarded(() => remote.pushSettings(host, exported)));
       });
 
+      // Without apply: what the host's file would change, and its digest. With apply and that digest: takes it.
       routes.set('POST /api/ssh/settings/pull', async ({ body }) => {
-        const input = (await body()) as { host?: unknown; apply?: unknown } | undefined;
+        const input = (await body()) as { host?: unknown; apply?: unknown; expect?: unknown } | undefined;
         const host = hostOf(input?.host);
         const file = await guarded(() => remote.pullSettings(host));
         try {
-          if (input?.apply !== true) {
-            const { patch: _patch, ...preview } = planImport(file, settings.get());
-            return json({ host, preview });
-          }
-          const result = await settings.import(file);
-          return json({ host, applied: true, ...result });
+          return json({ host, ...(await settingsPullReply(settings, file, input)) });
         } catch (error) {
           if (error instanceof SettingsFileError) throw new HttpError(400, error.message, 'not_settings');
           throw error;

@@ -7,13 +7,16 @@ import { inflateRawSync } from 'node:zlib';
  * and local HTML (.html, .htm).
  *
  * Uses only Node's built-in `zlib.inflateRawSync` with a strict ZIP Central Directory reader
- * (capped in entry size and count to prevent zip-bombs). Never executes embedded macros or JS.
+ * (capped per entry and in total by the bytes it actually inflates, so a zip bomb that declares
+ * small sizes is stopped too). Never executes embedded macros or JS.
  */
 
 export const PREVIEWABLE_EXTS = new Set(['.csv', '.tsv', '.xlsx', '.docx', '.html', '.htm']);
 const MAX_FILE_BYTES = 16 * 1024 * 1024;
 const MAX_HTML_BYTES = 2 * 1024 * 1024;
 const MAX_ZIP_ENTRY_BYTES = 16 * 1024 * 1024;
+/** All entries of one archive together, counted in bytes actually inflated: the sizes an entry declares can lie. */
+const MAX_ZIP_TOTAL_BYTES = 4 * MAX_ZIP_ENTRY_BYTES;
 const MAX_ROWS = 500;
 const MAX_COLS = 60;
 const MAX_SHEETS = 10;
@@ -52,6 +55,16 @@ export function decodeXmlEntities(text: string): string {
     .replace(/&amp;/g, '&');
 }
 
+/** Inflates one entry, never past `limit` bytes whatever the entry declares. */
+function inflateEntry(data: Buffer, limit: number, overLimit: string): Buffer {
+  try {
+    return inflateRawSync(data, { maxOutputLength: limit });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') throw new Error(overLimit);
+    throw error;
+  }
+}
+
 /** Minimal, safe ZIP reader reading entries via the End of Central Directory record. */
 export function readZipEntries(buf: Buffer): Map<string, Buffer> {
   const entries = new Map<string, Buffer>();
@@ -69,7 +82,7 @@ export function readZipEntries(buf: Buffer): Map<string, Buffer> {
   const cdCount = buf.readUInt16LE(eocd + 10);
   const cdOffset = buf.readUInt32LE(eocd + 16);
   let pos = cdOffset;
-  let totalUncompressed = 0;
+  let total = 0;
 
   for (let i = 0; i < cdCount && pos + 46 <= buf.length; i++) {
     if (buf.readUInt32LE(pos) !== 0x02014b50) break;
@@ -83,9 +96,8 @@ export function readZipEntries(buf: Buffer): Map<string, Buffer> {
     const name = buf.subarray(pos + 46, pos + 46 + nameLen).toString('utf8');
     pos += 46 + nameLen + extraLen + commentLen;
 
+    // A declared size that is too big is believed (the entry is skipped); one that is small is not trusted.
     if (name.endsWith('/') || uncompSize > MAX_ZIP_ENTRY_BYTES) continue;
-    totalUncompressed += uncompSize;
-    if (totalUncompressed > MAX_ZIP_ENTRY_BYTES * 4) throw new Error('Archive exceeds preview safety limit');
 
     if (localOffset + 30 > buf.length || buf.readUInt32LE(localOffset) !== 0x04034b50) continue;
     const localNameLen = buf.readUInt16LE(localOffset + 26);
@@ -93,12 +105,21 @@ export function readZipEntries(buf: Buffer): Map<string, Buffer> {
     const dataStart = localOffset + 30 + localNameLen + localExtraLen;
     const slice = buf.subarray(dataStart, dataStart + compSize);
 
+    const room = MAX_ZIP_TOTAL_BYTES - total;
+    const limit = Math.min(MAX_ZIP_ENTRY_BYTES, room);
+    const overLimit = limit < MAX_ZIP_ENTRY_BYTES ? 'Archive exceeds preview safety limit' : 'Archive entry exceeds preview safety limit';
+    let data: Buffer;
     if (method === 0) {
-      entries.set(name, Buffer.from(slice));
+      if (slice.length > limit) throw new Error(overLimit);
+      data = Buffer.from(slice);
     } else if (method === 8) {
-      const inflated = inflateRawSync(slice, { maxOutputLength: MAX_ZIP_ENTRY_BYTES });
-      entries.set(name, inflated);
+      if (limit < 1) throw new Error(overLimit);
+      data = inflateEntry(slice, limit, overLimit);
+    } else {
+      continue;
     }
+    total += data.length;
+    entries.set(name, data);
   }
   return entries;
 }

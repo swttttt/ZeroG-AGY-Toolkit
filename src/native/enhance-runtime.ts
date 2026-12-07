@@ -4194,6 +4194,18 @@ body{background-color:#000000!important}
     return { rel, name, ref, revealLabel, doOpen, doReveal };
   }
   const PREVIEW_EXT = /\.(xlsx|csv|tsv|docx|html|htm)$/i;
+  /**
+   * What a previewed page may load: only what the file carries inline (styles, data:/blob: images,
+   * fonts and media), nothing from the network or from disk. The empty sandbox already stops
+   * scripts, forms, popups and refreshes; this policy stops the loads.
+   */
+  const PREVIEW_CSP = "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'";
+  function offlineSrcdoc(html: string): string {
+    const policy = `<meta http-equiv="Content-Security-Policy" content="${PREVIEW_CSP}"><meta http-equiv="x-dns-prefetch-control" content="off">`;
+    // Right after a doctype, so the page keeps standards mode; otherwise first, before anything that could load.
+    const doctype = /^\uFEFF?\s*<!doctype\b[^>]*>/i.exec(html)?.[0];
+    return doctype ? `${doctype}${policy}${html.slice(doctype.length)}` : `${policy}${html}`;
+  }
   function closePreview(): void {
     previewModal?.remove();
     previewModal = null;
@@ -4294,9 +4306,9 @@ body{background-color:#000000!important}
           bodyEl.replaceChildren(doc);
         } else {
           if (res.title) setText(titleEl, `${res.name} — ${res.title}`);
-          // Strict empty sandbox blocks all scripts, forms, popups and same-origin access.
+          // Strict empty sandbox blocks all scripts, forms, popups and same-origin access; the CSP blocks every load.
           const frame = el('iframe', { class: 'zg-preview__frame', sandbox: '', title: res.name });
-          frame.setAttribute('srcdoc', res.html);
+          frame.setAttribute('srcdoc', offlineSrcdoc(res.html));
           bodyEl.replaceChildren(frame);
         }
       })

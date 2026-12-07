@@ -1,10 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { Window } from 'happy-dom';
 import { afterEach, describe, expect, it } from 'vitest';
-import { isPreviewableFile, parseDelimited, parseDocx, parseXlsx, previewLocalFile } from '../src/core/file-preview';
+import { isPreviewableFile, parseDelimited, parseDocx, parseXlsx, previewLocalFile, readZipEntries } from '../src/core/file-preview';
 import { enhanceConfig, EXTERNAL_PLUGIN_ROOTS } from '../src/native/enhance';
 import { nativeEnhance, type EnhanceApi } from '../src/native/enhance-runtime';
 import { DEFAULT_SETTINGS } from '../src/server/store/settings';
@@ -13,15 +13,18 @@ import type { NativeFeed } from '../src/shared/api';
 
 const wait = (ms = 220) => new Promise((r) => setTimeout(r, ms));
 
-/** Builds a valid standard Deflate ZIP buffer in memory (for .xlsx and .docx tests). */
-function buildZip(files: Record<string, string>): Buffer {
+/**
+ * Builds a valid standard Deflate ZIP buffer in memory (for .xlsx and .docx tests).
+ * `declaredSize` writes that uncompressed size into the headers instead of the real one, as a zip bomb does.
+ */
+function buildZip(files: Record<string, string | Buffer>, declaredSize?: number): Buffer {
   const localParts: Buffer[] = [];
   const cdParts: Buffer[] = [];
   let offset = 0;
 
   for (const [name, content] of Object.entries(files)) {
     const nameBuf = Buffer.from(name, 'utf8');
-    const raw = Buffer.from(content, 'utf8');
+    const raw = typeof content === 'string' ? Buffer.from(content, 'utf8') : content;
     const comp = deflateRawSync(raw);
 
     const local = Buffer.alloc(30);
@@ -30,7 +33,7 @@ function buildZip(files: Record<string, string>): Buffer {
     local.writeUInt16LE(0, 6);
     local.writeUInt16LE(8, 8); // deflate
     local.writeUInt32LE(comp.length, 18);
-    local.writeUInt32LE(raw.length, 22);
+    local.writeUInt32LE(declaredSize ?? raw.length, 22);
     local.writeUInt16LE(nameBuf.length, 26);
     local.writeUInt16LE(0, 28);
     localParts.push(local, nameBuf, comp);
@@ -42,7 +45,7 @@ function buildZip(files: Record<string, string>): Buffer {
     cd.writeUInt16LE(0, 8);
     cd.writeUInt16LE(8, 10);
     cd.writeUInt32LE(comp.length, 20);
-    cd.writeUInt32LE(raw.length, 24);
+    cd.writeUInt32LE(declaredSize ?? raw.length, 24);
     cd.writeUInt16LE(nameBuf.length, 28);
     cd.writeUInt32LE(offset, 42);
     cdParts.push(cd, nameBuf);
@@ -127,6 +130,25 @@ describe('M5: offline Office (.xlsx/.csv/.tsv/.docx) and HTML preview', () => {
     expect(xlsxRes.kind).toBe('table');
     if (xlsxRes.kind === 'table') expect(xlsxRes.sheets).toHaveLength(2);
   });
+
+  it('stops a zip bomb by the bytes it inflates, not the sizes its entries declare', () => {
+    const MiB = 1024 * 1024;
+    // Five entries that each say they hold 1 byte but inflate to 15 MiB: 75 MiB in all, over the 64 MiB budget.
+    const big = Buffer.alloc(15 * MiB);
+    const bomb = buildZip(Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`xl/worksheets/sheet${i + 1}.xml`, big])), 1);
+    expect(bomb.length).toBeLessThan(MiB);
+    expect(() => readZipEntries(bomb)).toThrow(/safety limit/);
+    expect(() => parseXlsx(bomb)).toThrow(/safety limit/);
+    expect(() => parseDocx(buildZip({ 'word/document.xml': big, 'word/a.bin': big, 'word/b.bin': big, 'word/c.bin': big, 'word/d.bin': big }, 1))).toThrow(/safety limit/);
+
+    // One entry that says 1 byte but inflates past the 16 MiB a single entry may have.
+    expect(() => readZipEntries(buildZip({ 'word/document.xml': Buffer.alloc(17 * MiB) }, 1))).toThrow(/safety limit/);
+
+    // Honest archives under the budget still open, whatever sizes they declare.
+    const ok = readZipEntries(buildZip({ 'a.xml': Buffer.alloc(15 * MiB), 'b.xml': '<b/>' }, 0));
+    expect(ok.get('a.xml')?.length).toBe(15 * MiB);
+    expect(ok.get('b.xml')?.toString('utf8')).toBe('<b/>');
+  });
 });
 
 describe('M5: third-party extension registry & conflict-free contract', () => {
@@ -137,6 +159,13 @@ describe('M5: third-party extension registry & conflict-free contract', () => {
     expect(reg.conventions.themeVars).toEqual([...ZEROG_PUBLIC_THEME_VARS]);
     expect(reg.extensions.length).toBeGreaterThanOrEqual(1);
     expect(EXTERNAL_PLUGIN_ROOTS).toContain(`[${EXT_ROOT_ATTR}]`);
+  });
+
+  it('lists the built-in panel at the version in package.json', async () => {
+    const reg = await loadExtensionRegistry(join(process.cwd(), 'plugins', 'registry.json'));
+    const { version } = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as { version: string };
+    const panel = reg.extensions.find((e) => e.id === 'zerog-panel');
+    expect(panel?.version).toBe(version);
   });
 });
 
@@ -302,5 +331,77 @@ describe('M5: in-window native search, inline edit, sidebar project drop & offli
     const modalEl = document.querySelector('[data-zg="preview-modal"]');
     expect(modalEl?.textContent).toContain('ColA');
     expect(modalEl?.textContent).toContain('Val1');
+  });
+
+  it('previews local HTML offline: a CSP that blocks the network comes before anything the page loads', async () => {
+    win = new Window({ url: 'https://antigravity.local/' });
+    win.document.body.innerHTML = `
+      <div data-testid="planner-response-text">
+        <a id="with-doctype" href="file:///tmp/report.html">report.html</a>
+        <a id="no-doctype" href="file:///tmp/frag.htm">frag.htm</a>
+      </div>
+    `;
+    Object.assign(globalThis, {
+      window: win,
+      document: win.document,
+      location: win.location,
+      MutationObserver: win.MutationObserver,
+      Element: win.Element,
+      HTMLElement: win.HTMLElement,
+      Node: win.Node,
+      Event: win.Event,
+      getComputedStyle: win.getComputedStyle.bind(win),
+      requestAnimationFrame: win.requestAnimationFrame.bind(win),
+      cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
+      innerWidth: 1280,
+      innerHeight: 800,
+    });
+    const pages: Record<string, string> = {
+      '/tmp/report.html':
+        '<!DOCTYPE html>\n<html><head><title>Report</title><link rel="stylesheet" href="https://cdn.example/x.css"></head><body><img src="https://tracker.example/p.gif"></body></html>',
+      '/tmp/frag.htm': '<p style="color:red">Hi</p><img src="http://tracker.example/q.gif">',
+    };
+    (globalThis as unknown as Record<string, unknown>).__zerogSend = (raw: string) => {
+      const msg = JSON.parse(raw) as { id?: number; op: string; args?: { path?: string } };
+      if (msg.op !== 'previewFile' || !msg.id) return;
+      const path = msg.args?.path ?? '';
+      const api = (globalThis as unknown as { __zerogEnhance: EnhanceApi }).__zerogEnhance;
+      api.reply(msg.id, true, { kind: 'html', format: 'html', name: path.split('/').pop(), path, size: 100, html: pages[path], truncated: false });
+    };
+    nativeEnhance(enhanceConfig(DEFAULT_SETTINGS, '0.6.2', 'darwin')!);
+
+    const srcdocOf = async (linkId: string): Promise<string> => {
+      document.getElementById(linkId)!.dispatchEvent(new Event('mouseover', { bubbles: true }));
+      await wait(230);
+      (document.querySelector('[data-zg="filebar"] button') as HTMLButtonElement).click();
+      await wait(60);
+      const frame = document.querySelector('[data-zg="preview-modal"] iframe') as HTMLIFrameElement;
+      expect(frame.getAttribute('sandbox')).toBe('');
+      const doc = frame.getAttribute('srcdoc') ?? '';
+      document.dispatchEvent(new win!.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }) as unknown as Event);
+      document.querySelector('[data-zg="preview-modal"]')?.remove();
+      await wait(30);
+      return doc;
+    };
+    const cspOf = (doc: string) => /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(doc)?.[1] ?? '';
+
+    const full = await srcdocOf('with-doctype');
+    // After the doctype (so the page keeps standards mode), before the first thing that could load.
+    expect(full.startsWith('<!DOCTYPE html>')).toBe(true);
+    expect(full.indexOf('Content-Security-Policy')).toBeLessThan(full.indexOf('<html>'));
+    expect(full.indexOf('Content-Security-Policy')).toBeLessThan(full.indexOf('https://cdn.example'));
+    expect(full).toContain('<img src="https://tracker.example/p.gif">');
+    const policy = cspOf(full).split(';').map((d) => d.trim());
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).toContain('img-src data: blob:');
+    expect(policy).toContain("style-src 'unsafe-inline'");
+    expect(policy).toContain("base-uri 'none'");
+    expect(policy).toContain("form-action 'none'");
+    // Nothing that names a network scheme or host is allowed.
+    expect(cspOf(full)).not.toMatch(/https?:|\*|'self'/);
+
+    const frag = await srcdocOf('no-doctype');
+    expect(frag.startsWith('<meta http-equiv="Content-Security-Policy"')).toBe(true);
+    expect(frag).toContain('<p style="color:red">Hi</p>');
   });
 });

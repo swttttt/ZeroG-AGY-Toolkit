@@ -8,7 +8,7 @@ import { useI18n, type MessageKey } from '../i18n';
 import { download, postJson } from '../lib/api';
 import { useFmt } from '../lib/hooks';
 import { usePrefs } from '../lib/prefs';
-import { useResource } from '../lib/resource';
+import { invalidate, useResource } from '../lib/resource';
 import { useToast } from '../lib/toast';
 import { entryForKey, type SettingEntry } from './settings-index';
 
@@ -28,7 +28,7 @@ function useWhere() {
   };
 }
 
-interface ChangeRow {
+export interface ChangeRow {
   id: string;
   label: string;
   where: string;
@@ -36,7 +36,7 @@ interface ChangeRow {
 }
 
 /** One row per setting a change touches: keys stored together (a table and its note) are one setting. */
-function useChangeRows(keys: readonly string[]): ChangeRow[] {
+export function useChangeRows(keys: readonly string[]): ChangeRow[] {
   const { t } = useI18n();
   const where = useWhere();
   const seen = new Set<string>();
@@ -85,6 +85,55 @@ function Skipped({ skipped }: { skipped: readonly SettingsSkip[] }) {
       </ul>
     </details>
   );
+}
+
+/** What a settings file (imported, or pulled from another computer) would change, before anything is taken. */
+export function ImportPreview({ preview, rows }: { preview: SettingsImportPreview; rows: readonly ChangeRow[] }) {
+  const { t } = useI18n();
+  const fmt = useFmt();
+  return (
+    <>
+      {(preview.app || preview.exportedAt) && (
+        <p className="subtle set-from">{t('settings.importFrom', { app: preview.app ?? '?', time: preview.exportedAt ? fmt.dateTime(preview.exportedAt) : '—' })}</p>
+      )}
+      {rows.length ? (
+        <>
+          <p>{t('settings.importBody', { n: rows.length })}</p>
+          <ChangeList rows={rows} />
+        </>
+      ) : (
+        <p>{t('settings.importNone')}</p>
+      )}
+      <Skipped skipped={preview.skipped} />
+    </>
+  );
+}
+
+/** Says what a settings change did, with an undo from the copy taken first; reloads the settings. */
+export function useSettingsChanged() {
+  const { t } = useI18n();
+  const toast = useToast();
+  const { reload } = usePrefs();
+  return async (r: SettingsChangeResult, done: MessageKey = 'settings.importDone'): Promise<void> => {
+    await reload().catch(() => {});
+    invalidate('/api/settings/backups');
+    if (!r.changed.length) {
+      toast(t('settings.nothingChanged'));
+      return;
+    }
+    const backup = r.backup;
+    const undo = async () => {
+      try {
+        const back = await postJson<SettingsChangeResult>('/api/settings/restore', { id: backup!.id });
+        await reload().catch(() => {});
+        invalidate('/api/settings/backups');
+        toast(t('settings.undone', { n: back.changed.length }), 'ok');
+      } catch (error) {
+        toast((error as Error).message, 'bad');
+      }
+    };
+    toast(t(done, { n: r.changed.length }), 'ok', backup ? { label: t('settings.undo'), onClick: () => void undo() } : undefined);
+  };
 }
 
 /**
@@ -168,7 +217,6 @@ export function BackupCard() {
   };
 
   const changed = useChangeRows(pending ? (pending.kind === 'import' ? pending.preview.changed : pending.changed) : []);
-  const from = pending?.kind === 'import' ? pending.preview : null;
   const backups = list.data?.backups ?? [];
 
   return (
@@ -217,18 +265,16 @@ export function BackupCard() {
         onConfirm={confirm}
         onClose={() => setPending(null)}
       >
-        {from && (from.app || from.exportedAt) && (
-          <p className="subtle set-from">{t('settings.importFrom', { app: from.app ?? '?', time: from.exportedAt ? fmt.dateTime(from.exportedAt) : '—' })}</p>
-        )}
-        {changed.length ? (
+        {pending?.kind === 'import' ? (
+          <ImportPreview preview={pending.preview} rows={changed} />
+        ) : changed.length ? (
           <>
-            <p>{pending?.kind === 'reset' ? t('settings.resetBody', { n: changed.length }) : t('settings.importBody', { n: changed.length })}</p>
+            <p>{t('settings.resetBody', { n: changed.length })}</p>
             <ChangeList rows={changed} />
           </>
         ) : (
-          <p>{pending?.kind === 'reset' ? t('settings.resetNone') : t('settings.importNone')}</p>
+          <p>{t('settings.resetNone')}</p>
         )}
-        {from && <Skipped skipped={from.skipped} />}
       </ConfirmDialog>
     </Card>
   );

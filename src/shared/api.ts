@@ -727,6 +727,16 @@ export interface SettingsChangeResult {
   /** The copy taken first; null when nothing changed and nothing was saved. */
   backup: SettingsBackup | null;
 }
+/** A settings pull (shared folder or SSH host) without apply: what it would change. */
+export interface SettingsPullPreview {
+  /** The SSH host it was read from; absent for the shared folder. */
+  host?: string;
+  preview: SettingsImportPreview;
+  /** Sent back as `expect` with apply, so only the file that was shown is taken. */
+  digest: string;
+}
+/** A settings pull with apply. */
+export type SettingsPullResult = SettingsChangeResult & { applied: true; host?: string };
 
 export interface Settings {
   /** The interface language in use: the system's while languageFollowsSystem is on. */

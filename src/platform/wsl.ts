@@ -5,7 +5,7 @@ import { detectPlatform } from './detect.js';
 import { REMOTE_SCRIPT, SERVER_PATTERN, type ProcessRunner } from '../server/ssh-sync.js';
 
 /**
- * WSL2 cross-system discovery, credential isolation, and server restart automation.
+ * WSL2 cross-system discovery, credential isolation, and stopping the distro's Antigravity server.
  *
  * - On Windows (`win32`): enumerates WSL2 distros via `wsl.exe --list --verbose`,
  *   syncs/restores isolated OAuth token files into a target distro's Linux home via
@@ -197,13 +197,13 @@ export async function restoreWslCredentials(distro: string, deps: WslDeps = {}):
   };
 }
 
-/** Gracefully stops Antigravity server processes inside a WSL2 distro so the next window reconnects cleanly. */
+/** Stops the Antigravity server processes inside a WSL2 distro (it does not start them again): the next window that connects starts a fresh server. */
 export async function restartWslServer(distro: string, deps: WslDeps = {}): Promise<{ ok: true; distro: string; stopped: number }> {
   const script = `${REMOTE_SCRIPT}\nZEROG_OP=stop\nZEROG_CLI=0\nZEROG_PAYLOAD=''\nzerog_main\n`;
   const res = await execInWsl(distro, script, deps);
   const report = parseSshMarker(res.stdout);
   if (!report || report.ok !== true) {
-    throw new Error(String(report?.error ?? (res.stderr.trim().split('\n')[0] || 'WSL server restart failed')));
+    throw new Error(String(report?.error ?? (res.stderr.trim().split('\n')[0] || 'stopping the WSL server failed')));
   }
   return { ok: true, distro, stopped: Number(report.stopped ?? 0) };
 }

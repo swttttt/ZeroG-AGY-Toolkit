@@ -342,11 +342,17 @@ export class SshRemoteService {
     return out;
   }
 
+  /** Deletes what was pulled from a host; false when there was nothing to delete. */
   async removeCache(host: string): Promise<boolean> {
     const target = parseTarget(host);
     if (!target) return false;
-    await rm(this.cacheFile(target.label), { force: true });
-    return true;
+    try {
+      await rm(this.cacheFile(target.label));
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+      throw error;
+    }
   }
 
   /** Converts cached SSH snapshots into RemoteUsage merged into the unified Usage dashboard. */

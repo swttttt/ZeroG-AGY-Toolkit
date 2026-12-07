@@ -53,7 +53,7 @@ import type {
   UsageRequestsResponse,
 } from '../shared/api.js';
 import { HttpError, type Handler } from './http.js';
-import { hostError, intParam, json, memo } from './route-util.js';
+import { hostError, intParam, json, memo, settingsPullReply } from './route-util.js';
 import { registerAccountRoutes } from './account-routes.js';
 import { registerAgentRuleRoutes, type AgentRules } from './agent-rules.js';
 import { AccountSwitcher } from './account-switch.js';
@@ -1007,16 +1007,11 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
         throw error;
       }
     });
+    /** Without apply: what the shared file would change, and its digest. With apply and that digest: takes it. */
     routes.set('POST /api/share/settings/pull', async ({ body }) => {
-      const input = (await body()) as { apply?: unknown } | undefined;
+      const input = (await body()) as { apply?: unknown; expect?: unknown } | undefined;
       try {
-        const file = await share.readSharedSettings();
-        if (input?.apply !== true) {
-          const { patch: _patch, ...preview } = planImport(file, settings.get());
-          return json({ preview });
-        }
-        const result = await settings.import(file);
-        return json({ applied: true, ...result });
+        return json(await settingsPullReply(settings, await share.readSharedSettings(), input));
       } catch (error) {
         if (error instanceof ShareError) throw new HttpError(400, error.message, `share_${error.code}`);
         if (error instanceof SettingsFileError) throw new HttpError(400, error.message, 'not_settings');

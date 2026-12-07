@@ -35,10 +35,11 @@ export function registerWslRoutes(routes: Map<string, Handler>, deps: WslRouteDe
     return json(await restoreWslCredentials(input.distro, deps.wslDeps));
   });
 
+  // Stops the Antigravity server in the distro (it does not start it again): the next window that connects starts a fresh one.
   routes.set('POST /api/wsl/restart-server', async ({ body }) => {
     const input = (await body()) as { distro?: unknown; confirm?: unknown } | undefined;
     if (!isValidDistroName(input?.distro)) throw new HttpError(400, 'invalid WSL distro name', 'bad_param');
-    confirmed(input, 'restarting Antigravity server inside WSL2');
+    confirmed(input, 'stopping the Antigravity server inside WSL2');
     return json(await restartWslServer(input.distro, deps.wslDeps));
   });
 }
