@@ -47,12 +47,21 @@ ZeroG says exactly how well each system is tested. The same level is shown by th
 | In-app updates and automatic rollback | ✓ | ✓ | ✓ | as the side it is installed on |
 | Restarting only the ZeroG service through Antigravity | ✓ | ✓ (same Antigravity API) | ✓ (same Antigravity API) | as installed |
 | Enhanced mode (components in Antigravity's window) | ✓ one-click restart, shortcut parameter | ✓ one-click restart, "Antigravity (ZeroG)" launcher — not yet tested on a Mac | start Antigravity with `antigravity --remote-debugging-port=0` — untested | as Linux, for Antigravity inside WSL |
-| One-click account switching | ✓ (Windows Credential Manager) | — | — | — |
+| Packages ([INSTALL.md](INSTALL.md#packages)) | `…-windows-setup.exe`; `Install ZeroG.cmd` in the zip | `.dmg`; Homebrew cask; `Install ZeroG.command` in the zip | `.deb` (Debian, Ubuntu); other distributions: the zip | the zip, with `--target` |
+| One-click account switching | ✓ (Windows Credential Manager) | experimental: the login Keychain through `/usr/bin/security` | experimental: the Secret Service (GNOME Keyring, KWallet) through `secret-tool`; without a keyring, Antigravity's fallback file and owner-only copies in `~/.zerog/vault` | as the side it is installed on |
+| Switching the sign-in of Antigravity's CLI `agy` along | ✓ when `~/.gemini/antigravity-cli` exists | experimental, as switching | experimental, as switching | as installed |
+| Quota of saved accounts through `agy` (background readings, "read now") | ✓ with agy 1.5.22 or newer | ✓ with agy 1.5.22 or newer | ✓ with agy 1.5.22 or newer | as installed |
+| Low-quota suggestion; automatic switching | ✓ | ✓ suggestion; automatic switching experimental, as switching | ✓ suggestion; automatic switching experimental, as switching | as installed |
+| Proxy per account (when ZeroG starts Antigravity, and for agy) | ✓ | ✓ | ✓ | as installed |
+| Sign-in on SSH hosts | ✓ with the OpenSSH client (a Windows optional feature) | ✓ | ✓ (`ssh` installed) | as installed |
+| Instances (more Antigravity windows) | ✓ | ✓ | ✓ | as installed |
+| Tray / menu bar icon | ✓ system tray (PowerShell) | ✓ menu bar (`osascript`) | ✓ notification area, needs `yad` (and `curl` to switch from the menu) | as installed |
+| `zerog` command line and `zerog-mcp` | ✓ (`.cmd` launchers) | ✓ | ✓ | as installed |
 | Local font picker | ✓ | ✓ (system, library, user and downloadable font folders) | ✓ (`/usr/share/fonts`, `~/.local/share/fonts`, …) | as Linux |
 | Reveal a file in the file manager | Explorer | Finder | opens the folder (`xdg-open`) | as Linux |
 | Agent rules, usage, quota, context, sessions, tasks, prompts | ✓ | ✓ | ✓ | ✓ |
 
-✓ = available. On systems below **Verified**, "available" means implemented and covered by tests, not run with Antigravity there.
+✓ = available. On systems below **Verified**, "available" means implemented and covered by tests, not run with Antigravity there. "Experimental" in a cell: implemented and tested against stand-ins for the Keychain, the keyring and Antigravity, never with a real Antigravity on that system. Sign-in on SSH hosts needs a remote machine with a POSIX `sh` (it writes into `~/.gemini` there). Since Antigravity 2.6 every instance shares the one Google sign-in kept in the system credential store, so instances separate projects and settings, not accounts. The rows new in 0.5 (from switching `agy` along to the command line) are implemented and covered by tests on Windows, macOS and Linux; on Windows the tray icon has also been run for real, the others not yet against a real Antigravity and agy.
 
 ## What CI runs
 
@@ -68,6 +77,7 @@ A version tag additionally runs the release workflow ([release.yml](../.github/w
 Said plainly, so nobody relies on it by accident:
 
 - Antigravity on macOS and on Linux with ZeroG (installer and updater are CI-tested; the panel and enhanced mode have not been used with a real Antigravity there).
+- One-click account switching on macOS and Linux with a real Antigravity, its Keychain entry and a real keyring (only stand-ins so far).
 - Intel Macs, ARM Windows, ARM Linux.
 - WSL2 scenarios B and C on a real machine.
 - Antigravity versions other than 2.38.0.

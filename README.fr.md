@@ -79,11 +79,12 @@ Ces effets font partie du mode avancé : une fois le mode avancé activé, ils s
 | Quota | Chaque fenêtre de chaque groupe de quota avec le temps restant avant réinitialisation, historique, prévision d’épuisement d’après le rythme récent, alertes de quota bas |
 | Sessions | Recherche officielle d’Antigravity plus un index plein texte local, filtres, favoris / épingler / archiver, étiquettes et groupes, branche à partir de n’importe quel tour, export Markdown / JSON, actions groupées |
 | Centre des tâches | Agents et sous-agents natifs en cours, en attente d’approbation ou inactifs ; chronologie parallèle ; le plan rédigé par l’agent ; chronologie des appels d’outils et raisons des échecs ; MCP et tâches en arrière-plan ; arrêt via l’API officielle après confirmation |
-| Comptes | Compte actuel, comptes déjà vus avec leur dernier relevé de quota, notes et groupes, diagnostic, **changement de compte en un clic** (Windows) |
+| Comptes | Compte actuel, comptes déjà vus avec leur dernier relevé de quota, notes et groupes, diagnostic ; **changement de compte en un clic** (Windows ; expérimental sous macOS et Linux) ; relevé en arrière-plan du quota des comptes non connectés via la CLI officielle d’Antigravity, `agy` (désactivé par défaut) ; quand le compte connecté arrive à court, une suggestion ou une bascule automatique vers le compte enregistré qui a le plus de quota restant ; un proxy par compte ; connexion sur les hôtes SSH |
+| Instances | Plusieurs fenêtres d’Antigravity côte à côte, chacune avec son propre dossier de données (`--user-data-dir`), son nom, le dossier à ouvrir, son proxy et des arguments supplémentaires ; toutes partagent une seule connexion Google, elles séparent donc des projets et des réglages, pas des comptes |
 | Projets | Par espace de travail : conversations, tokens, coût estimé, commits Git et nombres de lignes, chronologie d’activité |
 | Prompts | 10 modèles de scénarios intégrés, vos propres modèles, `{{variables}}`, modèles par projet, historique des prompts ; insérés dans la zone de saisie, jamais envoyés à votre place |
 | Centre de mises à jour | Recherche les nouvelles versions sur GitHub Releases, mise à jour en un clic, progression, historique des mises à jour, retour arrière |
-| Réglages | 13 langues d’interface, thème, animations, densité, interface native, règles de l’agent, prix et devises, confidentialité, mises à jour, diagnostic, import / export des réglages et copies de sauvegarde |
+| Réglages | 18 langues d’interface, thème, animations, densité, icône dans la zone de notification / barre des menus, interface native, règles de l’agent, ligne de commande et MCP, prix et devises, confidentialité, mises à jour, diagnostic, import / export des réglages et copies de sauvegarde |
 
 `Ctrl/⌘ + K` ouvre la palette de commandes depuis n’importe où.
 
@@ -103,17 +104,23 @@ Chaque élément a son propre interrupteur, se désactive de lui-même en cas d�
 
 Deux habitudes de travail pour les agents d’Antigravity : « Points d’étape » et « Recherche et lecture efficaces ». Elles sont écrites, comme le décrit la documentation d’Antigravity, dans `rules/` du dossier de plugin propre à ZeroG, et supprimées une fois désactivées ; les requêtes et approbations d’Antigravity restent intactes.
 
+### Ligne de commande et MCP
+
+Pendant que ZeroG tourne, la commande `zerog` dans un terminal affiche l’état, le quota, les comptes, l’utilisation et les tâches en cours (`status`, `quota`, `accounts`, `usage`, `tasks`, chacune avec `--json`), et `zerog switch <compte> --yes` change de compte ; le serveur MCP en lecture seule `zerog-mcp` fournit les mêmes données aux autres agents de code et ne peut rien modifier. Les lanceurs se trouvent dans `~/.zerog/bin` (écrits par le ZeroG installé quand Antigravity le démarre) ; Réglages → Agent → Ligne de commande et MCP affiche leurs chemins et une configuration MCP à copier. ZeroG ne modifie jamais la configuration MCP d’Antigravity ni d’aucun autre programme.
+
 ## Pourquoi ZeroG
 
 - **Antigravity uniquement** : aucun autre agent ni aucune autre plateforme de modèles ; chaque chiffre provient de l’API et des fichiers locaux d’Antigravity lui-même.
 - **Des données fiables** : chaque nombre indique sa provenance — **Officiel** (renvoyé par le serveur de langage), **Journal** (extrait des journaux locaux), **Estimation** (avec sa base de calcul et sa fourchette). Aucun token, quota, coût ni avancement inventé.
 - **Local d’abord, sans télémétrie** : aucun historique de chat, code source ni donnée de compte ne quitte votre ordinateur.
-- **Ne casse jamais l’hôte** : les composants de fenêtre se désactivent d’eux-mêmes en cas d’erreur ; le dossier d’installation d’Antigravity, `config.json`, les conversations et la connexion ne sont jamais modifiés.
-- **Mises à jour automatiques sûres** : uniquement depuis les GitHub Releases officielles, vérification SHA-256 (signatures Ed25519 pour les versions signées), installation à côté de la version en cours, retour arrière automatique en cas d’échec ; ne ferme jamais Antigravity ni un agent en cours d’exécution.
+- **Ne casse jamais l’hôte** : les composants de fenêtre se désactivent d’eux-mêmes en cas d’erreur ; le dossier d’installation d’Antigravity, `config.json` et les conversations ne sont jamais modifiés, et la connexion ne change que lors d’un changement de compte (fait par vous, ou par la bascule automatique que vous avez activée).
+- **Mises à jour automatiques sûres** : uniquement depuis les GitHub Releases officielles, vérification SHA-256 et de la signature Ed25519 (une version sans signature valide n’est jamais installée), installation à côté de la version en cours, retour arrière automatique en cas d’échec ; ne ferme jamais Antigravity ni un agent en cours d’exécution.
 - **Léger** : le service d’arrière-plan utilise environ 0,1 % d’un cœur au repos et 60–90 Mo de mémoire ; les composants de fenêtre s’affichent en environ 1,6 ms ([mesures](docs/performance.md)).
-- **13 langues** : 简体中文, 繁體中文, English, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Italiano, Tiếng Việt, Türkçe.
+- **18 langues** : 简体中文, 繁體中文, English, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Italiano, Tiếng Việt, Türkçe, Polski, Čeština, العربية (mise en page de droite à gauche), Bahasa Indonesia, ไทย — dans le panneau et dans les composants de ZeroG dans la fenêtre d’Antigravity.
 
 ## Installation et désinstallation
+
+En plus des deux méthodes ci-dessous, il existe des paquets : un `…-windows-setup.exe` pour Windows, un `.dmg` pour macOS, un `.deb` pour Debian / Ubuntu (`sudo apt install`, puis chaque utilisateur lance `zerog-agy-install`), un cask Homebrew, et `Install ZeroG.cmd` / `Install ZeroG.command` à double-cliquer dans le zip. Tous lancent le même installateur ; leur utilisation et ce que le système demande à la première ouverture : [docs/INSTALL.md](docs/INSTALL.md#packages).
 
 ### Prérequis
 
@@ -213,7 +220,7 @@ Sans `--target`, l’installateur explique la situation et s’arrête quand Ant
 
 ### Mise à jour et désinstallation
 
-**Mises à jour** (à partir de la 0.4.0) : environ 90 secondes après son démarrage, puis toutes les heures, ZeroG consulte les GitHub Releases officielles. Une nouvelle version affiche « Nouvelle version disponible » en bas à droite du panneau, avec **Mettre à jour maintenant**, **Me le rappeler plus tard** et **Voir le journal des modifications** ; vous pouvez aussi vérifier manuellement dans la barre latérale → Centre de mises à jour, ou dans Réglages → Mises à jour. Dans la fenêtre d’Antigravity, une nouvelle version apparaît aussi sous forme de bouton dans la barre de titre, avec une carte qui s’ouvre d’elle-même une fois : **Mettre à jour** l’installe et redémarre le service ZeroG sans second clic, **Plus tard** la masque pendant un jour. Une mise à jour télécharge → vérifie le SHA-256 (et la signature) → sauvegarde → installe à côté de la version en cours → redémarre uniquement le service ZeroG. Si la nouvelle version ne peut pas se charger, plante au démarrage ou échoue à ses propres vérifications, la version précédente revient automatiquement. Une fois la nouvelle version démarrée, l’ancienne est supprimée et une seule sauvegarde complète est conservée dans `~/.zerog/backups` ; pour revenir en arrière manuellement, réinstallez cette sauvegarde :
+**Mises à jour** (à partir de la 0.4.0) : environ 90 secondes après son démarrage, puis toutes les heures, ZeroG consulte les GitHub Releases officielles. Une nouvelle version affiche « Nouvelle version disponible » en bas à droite du panneau, avec **Mettre à jour maintenant**, **Me le rappeler plus tard** et **Voir le journal des modifications** ; vous pouvez aussi vérifier manuellement dans la barre latérale → Centre de mises à jour, ou dans Réglages → Mises à jour. Dans la fenêtre d’Antigravity, une nouvelle version apparaît aussi sous forme de bouton dans la barre de titre, avec une carte qui s’ouvre d’elle-même une fois : **Mettre à jour** l’installe et redémarre le service ZeroG sans second clic, **Plus tard** la masque pendant un jour. Une mise à jour télécharge → vérifie le SHA-256 et la signature Ed25519 → sauvegarde → installe à côté de la version en cours → redémarre uniquement le service ZeroG. Si la nouvelle version ne peut pas se charger, plante au démarrage ou échoue à ses propres vérifications, la version précédente revient automatiquement. Une fois la nouvelle version démarrée, l’ancienne est supprimée et une seule sauvegarde complète est conservée dans `~/.zerog/backups` ; pour revenir en arrière manuellement, réinstallez cette sauvegarde :
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restore
@@ -238,7 +245,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 ./uninstall.sh --target windows    # WSL2 : supprime la copie installée côté Windows
 ```
 
-La désinstallation déplace le dossier du plugin vers `~/.zerog/backups` (récupérable avec `--restore`), rétablit les raccourcis d’Antigravity modifiés par ZeroG (Windows), supprime le lanceur créé par ZeroG (macOS) et efface les connexions enregistrées pour le changement de compte en un clic (`zerog-agy:*` dans le Gestionnaire d’identification de Windows). Elle **ne touche jamais** aux conversations d’Antigravity, à `config.json`, à sa propre connexion ni aux autres plugins. Détails : [docs/UNINSTALL.md](docs/UNINSTALL.md).
+La désinstallation déplace le dossier du plugin vers `~/.zerog/backups` (récupérable avec `--restore`), rétablit les raccourcis d’Antigravity modifiés par ZeroG (Windows), supprime le lanceur créé par ZeroG (macOS) et efface les connexions enregistrées pour le changement de compte en un clic (`zerog-agy:*` dans le Gestionnaire d’identification de Windows ; les entrées du service `zerog-agy` dans le trousseau macOS ou le trousseau de clés Linux ; `~/.zerog/vault` en l’absence de trousseau) ; elle ferme aussi l’icône de notification et supprime les lanceurs de ligne de commande de `~/.zerog/bin`. Elle **ne touche jamais** aux conversations d’Antigravity, à `config.json`, à sa propre connexion ni aux autres plugins. Détails : [docs/UNINSTALL.md](docs/UNINSTALL.md).
 
 ## Compatibilité
 
@@ -252,7 +259,7 @@ La désinstallation déplace le dossier du plugin vers `~/.zerog/backups` (récu
 | Autres Linux, ARM | Expérimental | |
 | WSL2 | Expérimental | Détection du scénario et `--target` implémentés, pas encore testés sur une machine WSL2 |
 
-**Vérifié** = utilisé par les mainteneurs avec un vrai Antigravity ; **CI** = l’installateur, les mises à jour dans l’application (de bout en bout) et le service ZeroG sont testés sur ce système dans GitHub Actions à chaque modification ; **Expérimental** = implémenté, non testé. Le changement de compte en un clic est pour l’instant réservé à Windows ; le mode avancé est implémenté mais non testé sous macOS, et sous Linux, Antigravity doit être lancé à la main avec l’option. Le tableau complet des fonctionnalités par système : [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+**Vérifié** = utilisé par les mainteneurs avec un vrai Antigravity ; **CI** = l’installateur, les mises à jour dans l’application (de bout en bout) et le service ZeroG sont testés sur ce système dans GitHub Actions à chaque modification ; **Expérimental** = implémenté, non testé. Le changement de compte en un clic est vérifié sous Windows et expérimental sous macOS et Linux (testé avec des substituts, pas encore avec un vrai Antigravity) ; le mode avancé est implémenté mais non testé sous macOS, et sous Linux, Antigravity doit être lancé à la main avec l’option. Le tableau complet des fonctionnalités par système : [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 ## Configuration
 
@@ -296,7 +303,7 @@ flowchart LR
 ```
 
 - **Service** : TypeScript sur Node.js 22.13+ (lancé avec le runtime fourni avec Antigravity), à l’écoute sur `127.0.0.1` uniquement, chaque requête portant le jeton de l’hôte ; données de l’hôte vérifiées avec des schémas zod tolérants, les changements d’API étant signalés sur la page de diagnostic.
-- **Interface** : React 19, Vite, graphiques en SVG simple, design tokens, 13 langues (la vérification de types garantit des clés identiques dans chaque langue).
+- **Interface** : React 19, Vite, graphiques en SVG simple, design tokens, 18 langues (la vérification de types garantit des clés identiques dans chaque langue).
 - **Mode avancé** : composants placés via le port de débogage d’Antigravity lui-même, dans un monde isolé ; les sélecteurs de l’interface d’Antigravity se trouvent dans `src/shared/host-anchors.ts`.
 - **Emplacements de version** : chaque version vit dans `sidecars/hub/app/<version>/` et le chargeur de démarrage lance celle indiquée dans `active.json` ; une nouvelle version reste en période probatoire jusqu’à ce qu’elle se confirme, sinon la précédente revient.
 - **Adaptateur de plateforme** (`src/platform/`) : détection du système, chemins, espace libre et redémarrage du service ZeroG, au même endroit.
@@ -306,10 +313,13 @@ Organisation : `src/host` (adaptateur d’hôte) · `src/core` (utilisation, con
 ## Confidentialité et sécurité
 
 - Fonctionne uniquement sur votre ordinateur, **sans télémétrie** ; aucun historique de chat, code source ni donnée de compte n’est envoyé.
-- Seulement deux types d’accès réseau : la recherche de mises à jour (liste publique des releases GitHub et fichiers des releases ; désactivable), et `api.frankfurter.dev` quand vous demandez les taux de change (codes de devise uniquement).
-- Les mises à jour proviennent uniquement des GitHub Releases de ce dépôt : SHA-256 vérifié (et la signature Ed25519 quand la release est signée), rétrogradations refusées, décompression stricte (pas de traversée de chemin, de liens ni de bombes de décompression), installation dans leur propre dossier de version, aucun script provenant d’un paquet n’est jamais exécuté, retour arrière automatique en cas d’échec.
-- Le service de ZeroG écoute uniquement sur `127.0.0.1` et exige le jeton de l’hôte pour chaque requête en mode plugin ; les journaux sont expurgés (jetons, clés, adresses e-mail) ; les fichiers sont écrits de façon atomique avec le mode 0600.
-- En lecture seule vis-à-vis d’Antigravity par défaut ; il n’écrit que lors d’actions que vous confirmez (arrêter un agent, favoris / archiver / créer une branche, insérer un prompt, mode avancé, changer de compte, règles de l’agent). ZeroG n’approuve jamais rien à votre place.
+- ZeroG lui-même n’a que deux types d’accès réseau : la recherche de mises à jour (liste publique des releases GitHub et fichiers des releases ; désactivable), et `api.frankfurter.dev` quand vous demandez les taux de change (codes de devise uniquement). Deux autres sont faits par d’autres programmes, seulement si vous les activez : avec les relevés en arrière-plan, la CLI officielle d’Antigravity, `agy`, lit le quota des autres comptes auprès de Google en tant que client d’Antigravity ; quand vous synchronisez une connexion vers un hôte SSH, votre propre `ssh` se connecte à l’hôte que vous indiquez.
+- Les mises à jour proviennent uniquement des GitHub Releases de ce dépôt : SHA-256 et signature Ed25519 vérifiés (une release sans signature valide n’est jamais installée), rétrogradations refusées, décompression stricte (pas de traversée de chemin, de liens ni de bombes de décompression), installation dans leur propre dossier de version, aucun script provenant d’un paquet n’est jamais exécuté, retour arrière automatique en cas d’échec.
+- Le service de ZeroG écoute uniquement sur `127.0.0.1` et exige le jeton de l’hôte ou le jeton local (voir plus bas) pour chaque requête en mode plugin ; les journaux sont expurgés (jetons, clés, adresses e-mail) ; les fichiers sont écrits de façon atomique avec le mode 0600.
+- En lecture seule vis-à-vis d’Antigravity par défaut ; il n’écrit que lors d’actions que vous confirmez (arrêter un agent, favoris / archiver / créer une branche, insérer un prompt, mode avancé, changer de compte, règles de l’agent) et pour la bascule automatique si vous l’activez. ZeroG n’approuve jamais rien à votre place.
+- Les connexions enregistrées pour le changement en un clic restent dans le magasin d’identifiants du système (Gestionnaire d’identification de Windows, trousseau « session » de macOS, Secret Service sous Linux) ; sous Linux sans trousseau de clés, ce sont des fichiers que vous seul pouvez lire (`~/.zerog/vault`). Pour les relevés en arrière-plan, `agy` tourne dans un dossier temporaire qui ne contient que la connexion de ce compte et qui est supprimé ensuite ; ZeroG ne détient aucun secret OAuth et ne contacte pas Google lui-même.
+- La ligne de commande, le serveur MCP et l’icône de notification joignent ZeroG sur `127.0.0.1` avec le jeton local de `~/.zerog/endpoint.json` : vous seul pouvez lire ce fichier, il est nouveau à chaque démarrage et supprimé à la sortie. Un programme de cet ordinateur qui peut le lire peut appeler toutes les routes de l’API de ZeroG, y compris le changement de compte ; seul le serveur MCP est en lecture seule.
+- La connexion sur les hôtes SSH passe par votre propre `ssh`, avec des clés ou ssh-agent uniquement (jamais de demande de mot de passe ; les clés d’hôte inconnues sont refusées) ; la connexion ne transite que par l’entrée standard de ssh, jamais sur une ligne de commande, ni ici ni là-bas. Chaque action demande une confirmation ; le journal local `~/.zerog/ssh-sync.json` ne contient jamais la connexion.
 - Le port de débogage du mode avancé n’écoute qu’en local et les pages web ne peuvent pas s’y connecter, mais les autres programmes de l’ordinateur le peuvent ; ne l’activez que si vous faites confiance aux logiciels installés sur votre ordinateur.
 
 L’audit complet : [docs/security.md](docs/security.md). Signaler une vulnérabilité : [SECURITY.md](SECURITY.md).
@@ -320,10 +330,10 @@ L’audit complet : [docs/security.md](docs/security.md). Signaler une vulnérab
 Non. ZeroG est un projet open source indépendant, ni affilié à Google ni approuvé par Google.
 
 **Envoie-t-il mes données ?**
-Non. Pas de télémétrie, pas de serveurs. Les seules requêtes réseau sont la recherche de mises à jour (désactivable) et les taux de change quand vous les demandez.
+Non. Pas de télémétrie, pas de serveurs. Les requêtes réseau de ZeroG lui-même sont la recherche de mises à jour (désactivable) et les taux de change quand vous les demandez ; avec les relevés en arrière-plan, `agy` contacte Google en tant que client d’Antigravity, et une synchronisation de connexion ne se connecte qu’à l’hôte SSH que vous indiquez.
 
 **Modifie-t-il Antigravity ?**
-Il ne modifie jamais le dossier d’installation d’Antigravity, `config.json`, les conversations ni la connexion. Les composants de fenêtre ne sont ajoutés à la page qu’en mode avancé et disparaissent une fois désactivés.
+Il ne modifie jamais le dossier d’installation d’Antigravity, `config.json` ni les conversations ; la connexion ne change que quand vous changez de compte (ou si vous avez activé la bascule automatique). Les composants de fenêtre ne sont ajoutés à la page qu’en mode avancé et disparaissent une fois désactivés.
 
 **Une mise à jour redémarre-t-elle Antigravity ?**
 Non. ZeroG demande à Antigravity de redémarrer uniquement le sidecar de ZeroG ; la fenêtre d’Antigravity et les agents en cours ne sont pas affectés.
@@ -332,7 +342,7 @@ Non. ZeroG demande à Antigravity de redémarrer uniquement le sidecar de ZeroG 
 La 0.3.x n’a pas de programme de mise à jour intégré : installez une fois la 0.4.0 via la [ligne de commande](#option-2--ligne-de-commande) ; les versions suivantes sont proposées dans l’application.
 
 **Fonctionne-t-il sous macOS et Linux ?**
-Il s’y installe et s’y exécute, et l’installateur ainsi que le module de mise à jour sont testés en CI, mais il n’a pas encore été utilisé avec un vrai Antigravity sur ces systèmes. Voir la [compatibilité](docs/COMPATIBILITY.md) — les retours sont les bienvenus.
+Il s’y installe et s’y exécute, et l’installateur ainsi que le module de mise à jour sont testés en CI, mais il n’a pas encore été utilisé avec un vrai Antigravity sur ces systèmes ; le changement de compte en un clic y est expérimental. Voir la [compatibilité](docs/COMPATIBILITY.md) — les retours sont les bienvenus.
 
 **Pourquoi les coûts sont-ils marqués « Estimation » ?**
 Antigravity ne communique pas les coûts. ZeroG les calcule à partir des prix publiés par les fournisseurs et du nombre réel de tokens, et indique la source et la base des prix.
@@ -342,7 +352,7 @@ Consultez [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md), puis ouvrez une [i
 
 ## Feuille de route
 
-Prochaines étapes : faire tourner ZeroG avec Antigravity sous macOS et Linux et marquer ces systèmes comme vérifiés, releases signées par défaut, changement de compte en un clic sous macOS, suivi des nouvelles versions d’Antigravity. À l’étude : un centre réseau, des règles d’automatisation, davantage de préréglages d’apparence. Le détail complet : [ROADMAP.md](ROADMAP.md).
+Prochaines étapes : faire tourner ZeroG avec Antigravity sous macOS et Linux (changement de compte en un clic compris) et marquer ces systèmes comme vérifiés, suivi des nouvelles versions d’Antigravity. À l’étude : un centre réseau, des règles d’automatisation, davantage de préréglages d’apparence. Le détail complet : [ROADMAP.md](ROADMAP.md).
 
 ## Contribuer
 

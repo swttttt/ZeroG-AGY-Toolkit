@@ -9,14 +9,13 @@ What ZeroG-AGY-Toolkit has, what comes next and what is being considered. Dates 
 | 0.1 – 0.2 | ZeroG panel as an Antigravity sidecar: dashboard, usage, context, quota, sessions, native task center; design system; 10 interface languages |
 | 0.3 | Enhanced mode (components in Antigravity's window), one-click account switching (Windows), projects, prompt studio, cost estimates with built-in prices, usage across devices, agent rules, font picker, macOS support, 13 languages |
 | 0.4 | Open-source release: ZeroG-AGY-Toolkit brand, in-app updates from GitHub Releases with verification and automatic rollback, installer for Windows, macOS, Linux and WSL, platform adapter, CI on three systems, release workflow |
+| 0.5 | One-click account switching on macOS and Linux (experimental), quota of saved accounts read through Antigravity's CLI `agy`, low-quota suggestions and automatic switching, a proxy per account, sign-in on SSH hosts, instances, tray / menu bar icon, `zerog` command line and read-only MCP server, 18 languages, packages (Windows setup, `.dmg`, `.deb`, Homebrew cask), updates offered in Antigravity's title bar and installed in one click, releases always signed |
 
 The details of every version are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Next
 
-- **Test with Antigravity on macOS and Linux** and move them from "CI" to "Verified" ([COMPATIBILITY.md](docs/COMPATIBILITY.md)); the same for WSL2 scenarios B and C.
-- **Signed releases by default**: an Ed25519 key built into every release, so the updater requires the signature.
-- **One-click account switching on macOS**, once it is clear where Antigravity keeps its sign-in in the Keychain.
+- **Test with Antigravity on macOS and Linux** and move them from "CI" to "Verified" ([COMPATIBILITY.md](docs/COMPATIBILITY.md)), one-click account switching included (experimental there until then); the same for WSL2 scenarios B and C.
 - **Antigravity version tracking**: verify each new Antigravity release and record it in the compatibility table.
 - **Native-speaker review** of the interface and README translations.
 

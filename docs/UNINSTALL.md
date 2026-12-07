@@ -25,6 +25,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 ./uninstall.sh                      # ZeroG was installed inside this WSL distribution
 ```
 
+**Installed from a package** ([INSTALL.md](INSTALL.md#packages)): with the `.deb`, run `zerog-agy-uninstall` as each user who installed ZeroG (same options as `uninstall.sh`, no `sudo`), then `sudo apt remove zerog-agy-toolkit`; with Homebrew, `brew uninstall --cask zerog-agy-toolkit` runs `uninstall.sh` (settings kept); the Windows `setup.exe` registers nothing in Windows' app list, so use `uninstall.ps1` from the zip.
+
 Antigravity can stay open. If it still lists ZeroG in Customizations afterwards, restart Antigravity when convenient; the entry disappears once the folder is gone.
 
 ## What is removed
@@ -35,12 +37,21 @@ Antigravity can stay open. If it still lists ZeroG in Customizations afterwards,
 | ZeroG's settings and records `~/.gemini/antigravity/sidecar_data/zerog` | only with `-RemoveData` / `--remove-data` | otherwise kept, so a reinstall continues where you left off |
 | Windows: Antigravity shortcuts ZeroG added `--remote-debugging-port=0` to (enhanced mode) | restored to their original state | |
 | macOS: the "Antigravity (ZeroG)" launcher in `~/Applications` | removed, only if ZeroG created it | |
-| Windows: sign-ins saved for one-click account switching (`zerog-agy:*` in Credential Manager) | removed | Antigravity's own sign-in (`gemini:antigravity`) |
+| Windows: sign-ins saved for one-click account switching (`zerog-agy:acct:*` and `zerog-agy:backup` in Credential Manager) | removed | Antigravity's own sign-in (`gemini:antigravity`) |
+| macOS: sign-ins saved for one-click account switching (login Keychain, service `zerog-agy`) | removed | Antigravity's own entry (service `gemini`, account `antigravity`) |
+| Linux: sign-ins saved for one-click account switching (Secret Service, service `zerog-agy`; without a keyring, the copies in `~/.zerog/vault`) | removed | Antigravity's own sign-in (keyring entry `gemini` / `antigravity`, or `~/.gemini/jetski-standalone-oauth-token`) |
+| Tray / menu bar icon: the helper, `~/.zerog/tray/`, `~/.zerog/tray-state.json` | the helper is asked to quit, then the files are removed | |
+| Command-line launchers `~/.zerog/bin` (`zerog`, `zerog-mcp`) | removed | MCP configurations you made in other programs (ZeroG never wrote them; remove the `zerog-mcp` entry yourself) |
+| `~/.zerog/endpoint.json` (the local token for the command line, MCP and tray) | removed by the ZeroG service itself when it stops, not by the uninstaller | |
+| Instances: `~/.zerog/instances.json` and the data folders in `~/.zerog/instances` | | kept (they hold each instance's Antigravity settings and open projects); folders you chose elsewhere are never touched |
+| Sign-in sync log `~/.zerog/ssh-sync.json` | | kept (no sign-ins in it); sign-ins written to SSH hosts and their `.zerog-bak` copies stay on those hosts |
 | Agent rules ZeroG wrote (`rules/zerog-*.md`) | removed with the plugin folder | your own `GEMINI.md` / `AGENTS.md` |
 
-**Never touched**: Antigravity's conversations and `brain/`, its `config.json` and install folder, its sign-in, other plugins.
+`-RemoveData` / `--remove-data` adds only ZeroG's settings and records; what the table lists as kept in `~/.zerog` stays either way.
 
-`~/.zerog` (backups and enhanced-mode state) stays after an uninstall so it can be undone. Delete it yourself when you no longer need the backups:
+**Never touched**: Antigravity's conversations and `brain/`, its `config.json` and install folder, its sign-in (and that of its CLI `agy`), other plugins.
+
+`~/.zerog` (backups, enhanced-mode state, instances and the sign-in sync log) stays after an uninstall so it can be undone. Delete it yourself when you no longer need the backups; this also deletes the data folders of instances kept in `~/.zerog/instances`:
 
 ```powershell
 Remove-Item -Recurse -Force "$HOME\.zerog"

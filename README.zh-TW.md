@@ -79,11 +79,12 @@
 | 額度 | 每個額度組各時間窗的剩餘量與重設時間、歷史、依最近速度的用完預測、低額度提醒 |
 | 工作階段 | Antigravity 官方搜尋 + 本機全文索引、篩選、星號 / 釘選 / 封存、標籤與群組、從任一輪建立分支、Markdown / JSON 匯出、批次管理 |
 | 任務中心 | 原生 Agent / 子 Agent 的執行中、等待核准、閒置狀態；平行時間軸；Agent 自己寫的計畫；工具呼叫時間軸與失敗原因；MCP 與背景任務；確認後透過官方 API 停止 |
-| 帳號 | 目前帳號、記錄過的帳號與上次額度讀數、備註與群組、健康診斷、**一鍵切換帳號**（Windows） |
+| 帳號 | 目前帳號、記錄過的帳號與上次額度讀數、備註與群組、健康診斷；**一鍵切換帳號**（Windows；macOS、Linux 為實驗性）；透過 Antigravity 官方 CLI `agy` 在背景讀取未登入帳號的額度（預設關閉）；額度偏低時提示或自動切換到剩餘最多的已儲存帳號；每個帳號各自的代理伺服器；把登入同步到 SSH 主機 |
+| 多開實例 | 並排執行多個 Antigravity 視窗，每個都有自己的資料目錄（`--user-data-dir`）、名稱、啟動時開啟的資料夾、代理伺服器和額外參數；所有實例共用同一個 Google 登入，分開的是專案和設定，不是帳號 |
 | 專案 | 依工作區彙總對話、Token、估算費用、Git 提交與增刪行數、活動時間軸 |
 | 提示詞 | 10 個內建情境範本、自訂範本、`{{變數}}`、專案專屬範本、歷史提示詞；只放進輸入框，從不替你送出 |
 | 更新中心 | 從 GitHub Releases 檢查新版本、一鍵更新、進度、更新記錄、回復 |
-| 設定 | 13 種介面語言、主題、動畫、密度、原生介面、代理規則、價格與幣別、隱私、更新、診斷、設定匯入匯出與備份 |
+| 設定 | 18 種介面語言、主題、動畫、密度、系統匣 / 選單列圖示、原生介面、代理規則、命令列與 MCP、價格與幣別、隱私、更新、診斷、設定匯入匯出與備份 |
 
 在任何地方按 `Ctrl/⌘ + K` 都能開啟命令面板。
 
@@ -103,17 +104,23 @@
 
 為 Antigravity 的代理加上兩個工作習慣：「階段回報」和「高效搜尋與讀取」。依照 Antigravity 文件的做法，寫在 ZeroG 自己外掛目錄的 `rules/` 裡，關閉即刪除；不改寫 Antigravity 的請求，也不影響核准流程。
 
+### 命令列與 MCP
+
+ZeroG 執行時，終端機裡的 `zerog` 指令可以查看狀態、額度、帳號、用量和執行中的任務（`status`、`quota`、`accounts`、`usage`、`tasks`，都可加 `--json`），`zerog switch <帳號> --yes` 切換帳號；唯讀的 MCP 伺服器 `zerog-mcp` 把同樣的資料提供給其他程式設計 Agent，不能做任何修改。啟動器在 `~/.zerog/bin`（由 Antigravity 啟動的已安裝 ZeroG 寫入）；設定 → 代理 → 命令列與 MCP 會顯示它們的路徑和一段可複製的 MCP 設定。ZeroG 從不修改 Antigravity 或其他程式的 MCP 設定。
+
 ## 產品優勢
 
 - **只為 Antigravity**：不串接其他 Agent 或模型平台，所有資料都來自 Antigravity 自己的 API 和本機檔案。
 - **資料可信**：每個數字都標明來源——**官方**（語言伺服器直接回傳）、**記錄**（解析本機記錄檔）、**估算**（寫明依據和範圍）。不捏造 Token、額度、費用或進度。
 - **本機優先、無遙測**：不上傳聊天記錄、原始碼或帳號資訊。
-- **不破壞宿主**：視窗元件出錯時自動停用；從不修改 Antigravity 的安裝目錄、`config.json`、對話或登入狀態。
-- **安全的自動更新**：只信任官方 GitHub Releases，以 SHA-256 檢查碼驗證（可選 Ed25519 簽章），安裝在正在執行的版本旁邊，失敗時自動回復，從不結束 Antigravity 或正在執行的 Agent。
+- **不破壞宿主**：視窗元件出錯時自動停用；從不修改 Antigravity 的安裝目錄、`config.json` 或對話，登入狀態只在切換帳號時更換（你手動切換，或你開啟的自動切換）。
+- **安全的自動更新**：只信任官方 GitHub Releases，以 SHA-256 檢查碼和 Ed25519 簽章驗證（沒有有效簽章的發行版本不安裝），安裝在正在執行的版本旁邊，失敗時自動回復，從不結束 Antigravity 或正在執行的 Agent。
 - **輕量**：背景程序閒置時約佔單核 0.1%，記憶體約 60–90 MB；視窗元件每次繪製約 1.6 ms（[實測資料](docs/performance.md)）。
-- **13 種語言**：简体中文、繁體中文、English、日本語、한국어、Español、Français、Deutsch、Português (Brasil)、Русский、Italiano、Tiếng Việt、Türkçe。
+- **18 種語言**：简体中文、繁體中文、English、日本語、한국어、Español、Français、Deutsch、Português (Brasil)、Русский、Italiano、Tiếng Việt、Türkçe、Polski、Čeština、العربية（由右至左排版）、Bahasa Indonesia、ไทย；面板和 Antigravity 視窗裡的元件都已翻譯。
 
 ## 安裝與解除安裝
+
+除了下面兩種方式，也可以使用安裝套件：Windows `…-windows-setup.exe`、macOS `.dmg`、Debian / Ubuntu `.deb`（以 `sudo apt install` 安裝後，每位使用者自行執行 `zerog-agy-install`）、Homebrew cask，或 zip 裡按兩下執行的 `Install ZeroG.cmd` / `Install ZeroG.command`。它們執行的是同一個安裝程式，用法和第一次開啟時的系統提示請見 [docs/INSTALL.md](docs/INSTALL.md#packages)。
 
 ### 環境需求
 
@@ -213,7 +220,7 @@ unzip -q "ZeroG-AGY-Toolkit-$TAG-universal.zip"
 
 ### 更新與解除安裝
 
-**更新**（0.4.0 起）：ZeroG 啟動約 90 秒後、之後每小時檢查一次官方 GitHub Releases。發現新版本時，面板右下角會顯示「有新版本可用」，可以選擇 **立即更新**、**稍後提醒** 或 **檢視變更記錄**；也可以在 側邊欄 → 更新中心 或 設定 → 更新 裡手動檢查。在 Antigravity 視窗裡，新版本還會以按鈕出現在標題列，並自動彈出一次卡片：**立即更新** 一鍵安裝並自動重新啟動 ZeroG 服務，**稍後** 隱藏一天。更新流程為：下載 → 驗證 SHA-256（和簽章）→ 備份 → 安裝在正在執行的版本旁邊 → 只重新啟動 ZeroG 服務；新版本無法載入、啟動後當機或自我檢查失敗時，會自動回到上一個版本。新版本啟動成功後，舊版本會被刪除，只在 `~/.zerog/backups` 保留一份完整備份；要手動回到舊版本，請重新安裝這份備份：
+**更新**（0.4.0 起）：ZeroG 啟動約 90 秒後、之後每小時檢查一次官方 GitHub Releases。發現新版本時，面板右下角會顯示「有新版本可用」，可以選擇 **立即更新**、**稍後提醒** 或 **檢視變更記錄**；也可以在 側邊欄 → 更新中心 或 設定 → 更新 裡手動檢查。在 Antigravity 視窗裡，新版本還會以按鈕出現在標題列，並自動彈出一次卡片：**立即更新** 一鍵安裝並自動重新啟動 ZeroG 服務，**稍後** 隱藏一天。更新流程為：下載 → 驗證 SHA-256 和 Ed25519 簽章→ 備份 → 安裝在正在執行的版本旁邊 → 只重新啟動 ZeroG 服務；新版本無法載入、啟動後當機或自我檢查失敗時，會自動回到上一個版本。新版本啟動成功後，舊版本會被刪除，只在 `~/.zerog/backups` 保留一份完整備份；要手動回到舊版本，請重新安裝這份備份：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restore
@@ -238,7 +245,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 ./uninstall.sh --target windows    # WSL2：解除安裝裝在 Windows 一側的 ZeroG
 ```
 
-解除安裝會把外掛目錄移到 `~/.zerog/backups`（可用 `--restore` 還原）、還原 ZeroG 改過的 Antigravity 捷徑（Windows）、刪除 ZeroG 建立的啟動器（macOS）、刪除一鍵切換所儲存的登入資訊（Windows 認證管理員裡的 `zerog-agy:*`）。**不會動到** Antigravity 的對話、`config.json`、它自己的登入狀態或其他外掛。詳見 [docs/UNINSTALL.md](docs/UNINSTALL.md)。
+解除安裝會把外掛目錄移到 `~/.zerog/backups`（可用 `--restore` 還原）、還原 ZeroG 改過的 Antigravity 捷徑（Windows）、刪除 ZeroG 建立的啟動器（macOS）、刪除一鍵切換所儲存的登入資訊（Windows 認證管理員裡的 `zerog-agy:*`；macOS 鑰匙圈和 Linux 金鑰圈裡服務名稱為 `zerog-agy` 的項目；沒有金鑰圈時的 `~/.zerog/vault`），並關閉系統匣圖示、刪除 `~/.zerog/bin` 裡的命令列啟動器。**不會動到** Antigravity 的對話、`config.json`、它自己的登入狀態或其他外掛。詳見 [docs/UNINSTALL.md](docs/UNINSTALL.md)。
 
 ## 系統相容性
 
@@ -252,7 +259,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 | 其他 Linux、ARM | 實驗性 | |
 | WSL2 | 實驗性 | 情境偵測與 `--target` 已實作，尚未在 WSL2 機器上實測 |
 
-**已驗證** = 維護者搭配真實的 Antigravity 使用；**CI** = 安裝程式、應用程式內更新（端對端）和 ZeroG 服務每次都會在 GitHub Actions 的該系統上測試；**實驗性** = 已實作、未測試。一鍵切換帳號目前只支援 Windows；增強模式在 macOS 上已實作但未實測，在 Linux 上需要手動帶參數啟動 Antigravity。依功能區分的完整對照表請見 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
+**已驗證** = 維護者搭配真實的 Antigravity 使用；**CI** = 安裝程式、應用程式內更新（端對端）和 ZeroG 服務每次都會在 GitHub Actions 的該系統上測試；**實驗性** = 已實作、未測試。一鍵切換帳號在 Windows 上已驗證，在 macOS 和 Linux 上為實驗性（只以模擬環境測試過，尚未搭配真實的 Antigravity 實測）；增強模式在 macOS 上已實作但未實測，在 Linux 上需要手動帶參數啟動 Antigravity。依功能區分的完整對照表請見 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。
 
 ## 設定說明
 
@@ -296,7 +303,7 @@ flowchart LR
 ```
 
 - **服務端**：TypeScript、Node.js 22.13+（由 Antigravity 內建的執行環境啟動），只監聽 `127.0.0.1`，每個請求都需要宿主核發的權杖；宿主資料經 zod 寬鬆模式驗證，相容性問題會在診斷頁標示出來。
-- **介面**：React 19、Vite、純 SVG 圖表、設計權杖、13 種語言（型別檢查確保每種語言的鍵完全一致）。
+- **介面**：React 19、Vite、純 SVG 圖表、設計權杖、18 種語言（型別檢查確保每種語言的鍵完全一致）。
 - **增強模式**：透過 Antigravity 自己的偵錯連接埠，在隔離環境（isolated world）中放入元件；介面元素的選擇器集中在 `src/shared/host-anchors.ts`。
 - **版本槽**：每個版本裝在 `sidecars/hub/app/<版本>/`，引導程式依 `active.json` 啟動；新版本會先進入觀察期，確認健康後才轉正，否則自動退回。
 - **平台適配層**（`src/platform/`）：系統偵測、路徑、磁碟空間、ZeroG 服務重新啟動都集中在一處。
@@ -306,10 +313,13 @@ flowchart LR
 ## 隱私與安全
 
 - 預設只在本機執行，**沒有遙測**；不上傳聊天記錄、原始碼或帳號資訊。
-- 只有兩種連網情況：檢查更新（GitHub 公開的發行清單與發行檔案，可關閉）；以及你主動取得匯率時連線到 `api.frankfurter.dev`（只帶幣別代碼）。
-- 更新只來自本儲存庫的 GitHub Releases：驗證 SHA-256 檢查碼（發行版本已簽署時再驗證 Ed25519 簽章）、拒絕降級、嚴格解壓縮（防範路徑穿越、符號連結、壓縮炸彈）、安裝在獨立的版本目錄、不執行套件裡的任何指令碼、失敗時自動回復。
-- ZeroG 自己的服務只監聽 `127.0.0.1`，外掛模式下每個請求都需要宿主權杖；記錄寫入前會遮蔽權杖、金鑰和電子郵件；檔案以原子方式寫入，權限為 0600。
-- 對 Antigravity 預設唯讀；只有你確認過的操作才會寫入（停止 Agent、星號 / 封存 / 分支、插入提示詞、增強模式、切換帳號、代理規則）。ZeroG 從不替你核准任何操作。
+- ZeroG 自己只有兩種連網情況：檢查更新（GitHub 公開的發行清單與發行檔案，可關閉）；以及你主動取得匯率時連線到 `api.frankfurter.dev`（只帶幣別代碼）。另有兩種由其他程式進行，只在你開啟時發生：開啟背景讀取後，Antigravity 的官方 CLI `agy` 以 Antigravity 自己的用戶端身分向 Google 讀取其他帳號的額度；同步 SSH 登入時，你自己的 `ssh` 連線到你指定的主機。
+- 更新只來自本儲存庫的 GitHub Releases：驗證 SHA-256 檢查碼和 Ed25519 簽章（沒有有效簽章的發行版本一律不安裝）、拒絕降級、嚴格解壓縮（防範路徑穿越、符號連結、壓縮炸彈）、安裝在獨立的版本目錄、不執行套件裡的任何指令碼、失敗時自動回復。
+- ZeroG 自己的服務只監聽 `127.0.0.1`，外掛模式下每個請求都需要宿主權杖或本機權杖（見下）；記錄寫入前會遮蔽權杖、金鑰和電子郵件；檔案以原子方式寫入，權限為 0600。
+- 對 Antigravity 預設唯讀；只有你確認過的操作（停止 Agent、星號 / 封存 / 分支、插入提示詞、增強模式、切換帳號、代理規則）和你開啟的自動切換才會寫入。ZeroG 從不替你核准任何操作。
+- 一鍵切換所儲存的登入資訊只放在系統的認證儲存區（Windows 認證管理員、macOS 登入鑰匙圈、Linux 的 Secret Service）；Linux 上沒有金鑰圈時，存成只有你能讀取的檔案（`~/.zerog/vault`）。背景讀取時，`agy` 在一個只放了該帳號登入資訊的暫存目錄裡執行，用完即刪；ZeroG 不持有 OAuth 密鑰，也不自己連線到 Google。
+- 命令列、MCP 伺服器和系統匣圖示以 `~/.zerog/endpoint.json` 裡的本機權杖連線到 `127.0.0.1` 上的 ZeroG；這個檔案只有你能讀取，每次啟動重新產生，結束時刪除。能讀到它的本機程式可以呼叫 ZeroG 的所有 API，包括切換帳號；其中只有 MCP 伺服器是唯讀的。
+- 同步 SSH 登入使用你自己的 `ssh`，只用金鑰或 ssh-agent（從不詢問密碼，拒絕未知的主機金鑰）；登入資訊只經由 ssh 的標準輸入傳送，不會出現在本機或遠端的命令列上。每個操作都需要確認；本機記錄 `~/.zerog/ssh-sync.json` 不含登入資訊。
 - 增強模式的偵錯連接埠只監聽本機，網頁無法連線；但本機的其他程式可以連線，請只在信任本機軟體時開啟。
 
 完整稽核請見 [docs/security.md](docs/security.md)，漏洞回報方式請見 [SECURITY.md](SECURITY.md)。
@@ -320,10 +330,10 @@ flowchart LR
 不是。ZeroG 是獨立的開源專案，與 Google 沒有隸屬或背書關係。
 
 **會上傳我的資料嗎？**
-不會。沒有遙測，也沒有伺服器。唯一的網路請求是檢查更新（可關閉）和你主動取得匯率。
+不會。沒有遙測，也沒有伺服器。ZeroG 自己的網路請求只有檢查更新（可關閉）和你主動取得匯率；開啟背景讀取時，`agy` 會以 Antigravity 自己的用戶端身分連線到 Google，同步 SSH 登入時只連線到你指定的主機。
 
 **會修改 Antigravity 嗎？**
-不會修改它的安裝目錄、`config.json`、對話或登入狀態。視窗元件只在增強模式下注入頁面，關閉即還原。
+不會修改它的安裝目錄、`config.json` 或對話；它的登入狀態只在你切換帳號（或開啟自動切換）時更換。視窗元件只在增強模式下注入頁面，關閉即還原。
 
 **更新時需要重新啟動 Antigravity 嗎？**
 不需要。ZeroG 只請 Antigravity 重新啟動 ZeroG 自己的 Sidecar；Antigravity 視窗和正在執行的 Agent 都不受影響。
@@ -332,7 +342,7 @@ flowchart LR
 0.3.x 沒有內建更新功能：請依 [命令列安裝](#方式二命令列安裝) 安裝一次 0.4.0，之後的版本會在應用程式內提示。
 
 **macOS / Linux 能用嗎？**
-可以安裝和使用，安裝程式與更新程式都在 CI 中測試；但還沒有在這些系統上搭配真實的 Antigravity 實測，請參考 [相容性](docs/COMPATIBILITY.md)，也歡迎回饋。
+可以安裝和使用，安裝程式與更新程式都在 CI 中測試；但還沒有在這些系統上搭配真實的 Antigravity 實測，一鍵切換帳號在這兩個系統上是實驗性的。請參考 [相容性](docs/COMPATIBILITY.md)，也歡迎回饋。
 
 **費用為什麼標示「估算」？**
 Antigravity 不會回傳費用。ZeroG 用官方公布的價格和實際的 Token 數計算，並寫明價格來源與計價基準。
@@ -342,7 +352,7 @@ Antigravity 不會回傳費用。ZeroG 用官方公布的價格和實際的 Toke
 
 ## Roadmap
 
-下一步：在 macOS 與 Linux 上搭配 Antigravity 實測並升級為「已驗證」、預設發行經過簽署的版本、macOS 一鍵切換帳號、跟進 Antigravity 新版本。考慮中：網路中心、自動化規則、更多外觀預設組合。完整內容請見 [ROADMAP.md](ROADMAP.md)。
+下一步：在 macOS 與 Linux 上搭配 Antigravity 實測（包括一鍵切換帳號）並升級為「已驗證」、跟進 Antigravity 新版本。考慮中：網路中心、自動化規則、更多外觀預設組合。完整內容請見 [ROADMAP.md](ROADMAP.md)。
 
 ## Contributing
 

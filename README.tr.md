@@ -79,11 +79,12 @@ Bu efektler gelişmiş modun parçasıdır: gelişmiş mod açıldığında heps
 | Kota | Her kota grubunun her penceresi, sıfırlanmaya kalan süre, geçmiş, son tüketim hızına göre tükenme tahmini, düşük kota uyarıları |
 | Oturumlar | Antigravity’nin resmî araması ve yerel tam metin dizini, filtreler, yıldızlama / sabitleme / arşivleme, etiketler ve gruplar, herhangi bir turdan dallandırma, Markdown / JSON dışa aktarma, toplu işlemler |
 | Görev Merkezi | Çalışan, onay bekleyen veya boşta olan yerleşik ajanlar ve alt ajanlar; paralel zaman çizelgesi; ajanın yazdığı plan; araç çağrısı zaman çizelgesi ve hata nedenleri; MCP ve arka plan görevleri; onaydan sonra resmî API üzerinden durdurma |
-| Hesaplar | Geçerli hesap, daha önce görülen hesaplar ve son kota ölçümleri, notlar ve gruplar, sağlık denetimi, **tek tıkla hesap değiştirme** (Windows) |
+| Hesaplar | Geçerli hesap, daha önce görülen hesaplar ve son kota ölçümleri, notlar ve gruplar, sağlık denetimi; **tek tıkla hesap değiştirme** (Windows; macOS ve Linux’ta deneysel); oturum açılmamış hesapların kotasının Antigravity’nin resmî CLI’ı `agy` ile arka planda okunması (varsayılan olarak kapalı); oturum açık hesabın kotası azaldığında en çok kotası kalan kayıtlı hesaba geçiş önerisi ya da otomatik geçiş; hesap başına proxy; SSH ana makinelerinde oturum |
+| Örnekler | Yan yana birden çok Antigravity penceresi; her birinin kendi veri klasörü (`--user-data-dir`), adı, açılacak klasörü, proxy’si ve ek bağımsız değişkenleri vardır; tüm örnekler tek bir Google oturumunu paylaşır, yani hesapları değil projeleri ve ayarları ayırır |
 | Projeler | Çalışma alanı başına: konuşmalar, tokenlar, tahmini maliyet, Git commit’leri ve satır sayıları, etkinlik zaman çizelgesi |
 | İstemler | 10 yerleşik senaryo şablonu, kendi şablonlarınız, `{{variables}}`, projeye özel şablonlar, istem geçmişi; giriş kutusuna eklenir, sizin yerinize asla gönderilmez |
 | Güncelleme merkezi | GitHub Releases üzerinden yeni sürümleri denetler, tek tıkla güncelleme, ilerleme, güncelleme geçmişi, geri alma |
-| Ayarlar | 13 arayüz dili, tema, hareket, yoğunluk, yerel arayüz, ajan kuralları, fiyatlar ve para birimleri, gizlilik, güncellemeler, tanılama, ayarları içe / dışa aktarma ve kopyalar |
+| Ayarlar | 18 arayüz dili, tema, hareket, yoğunluk, sistem tepsisi / menü çubuğu simgesi, yerel arayüz, ajan kuralları, komut satırı ve MCP, fiyatlar ve para birimleri, gizlilik, güncellemeler, tanılama, ayarları içe / dışa aktarma ve kopyalar |
 
 `Ctrl/⌘ + K` her yerden komut paletini açar.
 
@@ -103,17 +104,23 @@ Her öğenin kendi anahtarı vardır; hata olduğunda kendini kapatır ve kapat�
 
 Antigravity ajanları için iki çalışma alışkanlığı: "İlerleme bildirimleri" ve "Verimli arama ve okuma". Antigravity’nin belgelerinde açıklandığı şekilde ZeroG’nin kendi eklenti klasöründeki `rules/` içine yazılır ve kapatıldığında silinir; Antigravity’nin istekleri ve onayları değişmez.
 
+### Komut satırı ve MCP
+
+ZeroG çalışırken terminaldeki `zerog` komutu durumu, kotayı, hesapları, kullanımı ve çalışan görevleri gösterir (`status`, `quota`, `accounts`, `usage`, `tasks`, hepsi `--json` ile), `zerog switch <hesap> --yes` ise hesabı değiştirir; salt okunur MCP sunucusu `zerog-mcp` aynı verileri diğer kodlama ajanlarına sunar ve hiçbir şeyi değiştiremez. Başlatıcılar `~/.zerog/bin` içindedir (Antigravity’nin başlattığı kurulu ZeroG yazar); Ayarlar → Ajan → Komut satırı ve MCP, yollarını ve kopyalanacak bir MCP yapılandırmasını gösterir. ZeroG, Antigravity’nin veya başka bir programın MCP yapılandırmasını asla düzenlemez.
+
 ## Neden ZeroG
 
 - **Yalnızca Antigravity**: başka ajan veya model platformu yok; her rakam Antigravity’nin kendi API’sinden ve yerel dosyalarından gelir.
 - **Güvenilir veriler**: her sayı nereden geldiğini söyler — **Resmî** (dil sunucusunun döndürdüğü), **Günlük** (yerel günlüklerden çözümlenen), **Tahmin** (dayanağı ve aralığıyla). Uydurma token, kota, maliyet veya ilerleme yok.
 - **Önce yerel, telemetri yok**: sohbet geçmişi, kaynak kodu veya hesap verileri bilgisayarınızdan çıkmaz.
-- **Ana uygulamayı asla bozmaz**: pencere bileşenleri hata olduğunda kendilerini kapatır; Antigravity’nin kurulum klasörü, `config.json`, konuşmalar ve oturum açma bilgileri asla değiştirilmez.
-- **Güvenli otomatik güncellemeler**: yalnızca resmî GitHub Releases, SHA-256 doğrulaması (imzalıysa Ed25519 imzaları), çalışan sürümün yanına kurulum, hata olursa otomatik geri alma; Antigravity’yi veya çalışan bir ajanı asla kapatmaz.
+- **Ana uygulamayı asla bozmaz**: pencere bileşenleri hata olduğunda kendilerini kapatır; Antigravity’nin kurulum klasörü, `config.json` ve konuşmalar asla değiştirilmez; oturum açma bilgileri yalnızca hesap değiştirildiğinde (sizin tarafınızdan ya da açtığınız otomatik geçişle) değişir.
+- **Güvenli otomatik güncellemeler**: yalnızca resmî GitHub Releases, SHA-256 ve Ed25519 imza doğrulaması (geçerli imzası olmayan bir sürüm asla kurulmaz), çalışan sürümün yanına kurulum, hata olursa otomatik geri alma; Antigravity’yi veya çalışan bir ajanı asla kapatmaz.
 - **Hafif**: arka plan hizmeti boştayken bir çekirdeğin yaklaşık %0,1’ini ve 60–90 MB bellek kullanır; pencere bileşenleri yaklaşık 1,6 ms’de çizilir ([ölçümler](docs/performance.md)).
-- **13 dil**: 简体中文, 繁體中文, English, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Italiano, Tiếng Việt, Türkçe.
+- **18 dil**: 简体中文, 繁體中文, English, 日本語, 한국어, Español, Français, Deutsch, Português (Brasil), Русский, Italiano, Tiếng Việt, Türkçe, Polski, Čeština, العربية (sağdan sola düzen), Bahasa Indonesia, ไทย — panelde ve ZeroG’nin Antigravity penceresindeki bileşenlerinde.
 
 ## Kurulum ve kaldırma
+
+Aşağıdaki iki yolun yanında paketler de var: Windows için `…-windows-setup.exe`, macOS için `.dmg`, Debian / Ubuntu için `.deb` (`sudo apt install`, ardından her kullanıcı `zerog-agy-install` çalıştırır), bir Homebrew cask’i ve zip içinde çift tıklanacak `Install ZeroG.cmd` / `Install ZeroG.command`. Hepsi aynı yükleyiciyi çalıştırır; nasıl kullanılacakları ve ilk açılışta sistemin ne sorduğu: [docs/INSTALL.md](docs/INSTALL.md#packages).
 
 ### Gereksinimler
 
@@ -213,7 +220,7 @@ unzip -q "ZeroG-AGY-Toolkit-$TAG-universal.zip"
 
 ### Güncelleme ve kaldırma
 
-**Güncellemeler** (0.4.0’dan itibaren): ZeroG, başladıktan yaklaşık 90 saniye sonra ve ardından saatte bir resmî GitHub Releases sayfasını denetler. Yeni bir sürüm, panelin sağ alt köşesinde "Yeni sürüm mevcut" olarak **Şimdi güncelle**, **Daha sonra hatırlat** ve **Değişiklik günlüğünü görüntüle** düğmeleriyle görünür; kenar çubuğu → Güncelleme merkezi veya Ayarlar → Güncellemeler üzerinden elle de denetleyebilirsiniz. Antigravity penceresinde yeni sürüm ayrıca başlık çubuğunda bir düğme olarak görünür ve bir kart bir kez kendiliğinden açılır: **Şimdi güncelle** sürümü kurar ve ikinci bir tıklama olmadan ZeroG hizmetini yeniden başlatır, **Daha sonra** bir gün gizler. Bir güncelleme şöyle ilerler: indirir → SHA-256’yı (ve imzayı) doğrular → yedekler → çalışan sürümün yanına kurar → yalnızca ZeroG hizmetini yeniden başlatır. Yeni sürüm yüklenemezse, başlangıçta çökerse veya kendi denetimlerinden geçemezse önceki sürüm otomatik olarak geri gelir. Yeni sürüm başladıktan sonra eski sürüm silinir ve `~/.zerog/backups` içinde tek bir tam yedek tutulur; elle geri dönmek için bu yedeği yeniden kurun:
+**Güncellemeler** (0.4.0’dan itibaren): ZeroG, başladıktan yaklaşık 90 saniye sonra ve ardından saatte bir resmî GitHub Releases sayfasını denetler. Yeni bir sürüm, panelin sağ alt köşesinde "Yeni sürüm mevcut" olarak **Şimdi güncelle**, **Daha sonra hatırlat** ve **Değişiklik günlüğünü görüntüle** düğmeleriyle görünür; kenar çubuğu → Güncelleme merkezi veya Ayarlar → Güncellemeler üzerinden elle de denetleyebilirsiniz. Antigravity penceresinde yeni sürüm ayrıca başlık çubuğunda bir düğme olarak görünür ve bir kart bir kez kendiliğinden açılır: **Şimdi güncelle** sürümü kurar ve ikinci bir tıklama olmadan ZeroG hizmetini yeniden başlatır, **Daha sonra** bir gün gizler. Bir güncelleme şöyle ilerler: indirir → SHA-256’yı ve Ed25519 imzasını doğrular → yedekler → çalışan sürümün yanına kurar → yalnızca ZeroG hizmetini yeniden başlatır. Yeni sürüm yüklenemezse, başlangıçta çökerse veya kendi denetimlerinden geçemezse önceki sürüm otomatik olarak geri gelir. Yeni sürüm başladıktan sonra eski sürüm silinir ve `~/.zerog/backups` içinde tek bir tam yedek tutulur; elle geri dönmek için bu yedeği yeniden kurun:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Restore
@@ -238,7 +245,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall.ps1 -RemoveData 
 ./uninstall.sh --target windows    # WSL2: Windows tarafına kurulan kopyayı kaldırır
 ```
 
-Kaldırma işlemi eklenti klasörünü `~/.zerog/backups` klasörüne taşır (`--restore` ile geri getirebilirsiniz), ZeroG’nin değiştirdiği Antigravity kısayollarını eski hâline getirir (Windows), ZeroG’nin oluşturduğu başlatıcıyı kaldırır (macOS) ve tek tıkla geçiş için kaydedilen oturum açma bilgilerini siler (Windows Kimlik Bilgileri Yöneticisi’ndeki `zerog-agy:*`). Antigravity’nin konuşmalarına, `config.json` dosyasına, Antigravity’nin kendi oturum açma bilgilerine veya diğer eklentilere **asla dokunmaz**. Ayrıntılar: [docs/UNINSTALL.md](docs/UNINSTALL.md).
+Kaldırma işlemi eklenti klasörünü `~/.zerog/backups` klasörüne taşır (`--restore` ile geri getirebilirsiniz), ZeroG’nin değiştirdiği Antigravity kısayollarını eski hâline getirir (Windows), ZeroG’nin oluşturduğu başlatıcıyı kaldırır (macOS) ve tek tıkla geçiş için kaydedilen oturum açma bilgilerini siler (Windows Kimlik Bilgileri Yöneticisi’ndeki `zerog-agy:*`; macOS Anahtar Zinciri’nde veya Linux anahtarlığında `zerog-agy` hizmetine ait girdiler; anahtarlık yoksa `~/.zerog/vault`); ayrıca tepsi simgesini kapatır ve `~/.zerog/bin` içindeki komut satırı başlatıcılarını kaldırır. Antigravity’nin konuşmalarına, `config.json` dosyasına, Antigravity’nin kendi oturum açma bilgilerine veya diğer eklentilere **asla dokunmaz**. Ayrıntılar: [docs/UNINSTALL.md](docs/UNINSTALL.md).
 
 ## Uyumluluk
 
@@ -252,7 +259,7 @@ Kaldırma işlemi eklenti klasörünü `~/.zerog/backups` klasörüne taşır (`
 | Diğer Linux, ARM | Deneysel | |
 | WSL2 | Deneysel | Senaryo algılama ve `--target` uygulandı, henüz bir WSL2 makinesinde test edilmedi |
 
-**Doğrulandı** = bakımcılar tarafından gerçek bir Antigravity ile kullanıldı; **CI** = yükleyici, uygulama içi güncellemeler (uçtan uca) ve ZeroG hizmeti her değişiklikte GitHub Actions üzerinde o sistemde test edilir; **Deneysel** = uygulandı, test edilmedi. Tek tıkla hesap değiştirme şimdilik yalnızca Windows’ta var; gelişmiş mod uygulandı ancak macOS’te test edilmedi, Linux’ta ise Antigravity’nin bu bayrakla elle başlatılması gerekir. Sistem bazında tam özellik tablosu: [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+**Doğrulandı** = bakımcılar tarafından gerçek bir Antigravity ile kullanıldı; **CI** = yükleyici, uygulama içi güncellemeler (uçtan uca) ve ZeroG hizmeti her değişiklikte GitHub Actions üzerinde o sistemde test edilir; **Deneysel** = uygulandı, test edilmedi. Tek tıkla hesap değiştirme Windows’ta doğrulandı, macOS ve Linux’ta deneyseldir (yalnızca taklit ortamlarla test edildi, henüz gerçek bir Antigravity ile değil); gelişmiş mod uygulandı ancak macOS’te test edilmedi, Linux’ta ise Antigravity’nin bu bayrakla elle başlatılması gerekir. Sistem bazında tam özellik tablosu: [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 ## Yapılandırma
 
@@ -296,7 +303,7 @@ flowchart LR
 ```
 
 - **Hizmet**: Node.js 22.13+ üzerinde TypeScript (Antigravity’nin kendi çalışma zamanıyla başlatılır), yalnızca `127.0.0.1` üzerinde dinler, her istek ana uygulamanın belirtecini taşır; ana uygulamadan gelen veriler esnek zod şemalarıyla denetlenir, API değişiklikleri tanılama sayfasında işaretlenir.
-- **Arayüz**: React 19, Vite, sade SVG grafikleri, tasarım belirteçleri (design tokens), 13 dil (tür denetimi her dilin anahtarlarını birebir aynı tutar).
+- **Arayüz**: React 19, Vite, sade SVG grafikleri, tasarım belirteçleri (design tokens), 18 dil (tür denetimi her dilin anahtarlarını birebir aynı tutar).
 - **Gelişmiş mod**: bileşenler, Antigravity’nin kendi hata ayıklama bağlantı noktası üzerinden yalıtılmış bir ortamda (isolated world) yerleştirilir; Antigravity arayüzünün seçicileri `src/shared/host-anchors.ts` dosyasında bulunur.
 - **Sürüm yuvaları**: her sürüm `sidecars/hub/app/<version>/` içinde yer alır ve önyükleyici `active.json` dosyasında adı geçen sürümü başlatır; yeni bir sürüm kendini doğrulayana kadar deneme sürecindedir, aksi hâlde önceki sürüm geri gelir.
 - **Platform bağdaştırıcısı** (`src/platform/`): sistem algılama, yollar, boş alan ve ZeroG hizmetinin yeniden başlatılması tek bir yerde.
@@ -306,10 +313,13 @@ Düzen: `src/host` (ana uygulama bağdaştırıcısı) · `src/core` (kullanım,
 ## Gizlilik ve güvenlik
 
 - Yalnızca bilgisayarınızda çalışır, **telemetri yok**; sohbet geçmişi, kaynak kodu veya hesap verileri yüklenmez.
-- Yalnızca iki tür ağ erişimi vardır: güncelleme denetimleri (GitHub’ın herkese açık sürüm listesi ve sürüm dosyaları; kapatılabilir) ve döviz kuru istediğinizde `api.frankfurter.dev` (yalnızca para birimi kodları).
-- Güncellemeler yalnızca bu deponun GitHub Releases sayfasından gelir: SHA-256 doğrulanır (sürüm imzalıysa Ed25519 imzası da), sürüm düşürmeler reddedilir, paketler katı biçimde açılır (yol geçişi, bağlantılar veya sıkıştırma bombaları yok), kendi sürüm klasörlerine kurulur, paketteki hiçbir betik çalıştırılmaz, hata olursa otomatik olarak geri alınır.
-- ZeroG’nin kendi hizmeti yalnızca `127.0.0.1` üzerinde dinler ve eklenti modunda her istek için ana uygulamanın belirtecini ister; günlüklerdeki hassas bilgiler gizlenir (belirteçler, anahtarlar, e-posta adresleri); dosyalar 0600 izniyle atomik olarak yazılır.
-- Varsayılan olarak Antigravity’ye karşı salt okunurdur; yalnızca sizin onayladığınız işlemlerde yazar (bir ajanı durdurma, yıldızlama / arşivleme / dallandırma, istem ekleme, gelişmiş mod, hesap değiştirme, ajan kuralları). ZeroG sizin adınıza hiçbir şeyi onaylamaz.
+- ZeroG’nin kendisi yalnızca iki tür ağ erişimi yapar: güncelleme denetimleri (GitHub’ın herkese açık sürüm listesi ve sürüm dosyaları; kapatılabilir) ve döviz kuru istediğinizde `api.frankfurter.dev` (yalnızca para birimi kodları). İki erişimi ise yalnızca siz açtığınızda başka programlar yapar: arka plan okumaları açıkken Antigravity’nin resmî CLI’ı `agy`, Antigravity’nin kendi istemcisi olarak diğer hesapların kotasını Google’dan okur; bir oturumu SSH ana makinesine eşitlediğinizde kendi `ssh` programınız belirttiğiniz makineye bağlanır.
+- Güncellemeler yalnızca bu deponun GitHub Releases sayfasından gelir: SHA-256 ve Ed25519 imzası doğrulanır (geçerli imzası olmayan bir sürüm asla kurulmaz), sürüm düşürmeler reddedilir, paketler katı biçimde açılır (yol geçişi, bağlantılar veya sıkıştırma bombaları yok), kendi sürüm klasörlerine kurulur, paketteki hiçbir betik çalıştırılmaz, hata olursa otomatik olarak geri alınır.
+- ZeroG’nin kendi hizmeti yalnızca `127.0.0.1` üzerinde dinler ve eklenti modunda her istek için ana uygulamanın belirtecini ya da yerel belirteci (aşağıya bakın) ister; günlüklerdeki hassas bilgiler gizlenir (belirteçler, anahtarlar, e-posta adresleri); dosyalar 0600 izniyle atomik olarak yazılır.
+- Varsayılan olarak Antigravity’ye karşı salt okunurdur; yalnızca sizin onayladığınız işlemlerde (bir ajanı durdurma, yıldızlama / arşivleme / dallandırma, istem ekleme, gelişmiş mod, hesap değiştirme, ajan kuralları) ve açtığınız otomatik geçişte yazar. ZeroG sizin adınıza hiçbir şeyi onaylamaz.
+- Tek tıkla geçiş için kaydedilen oturumlar sistemin kimlik bilgisi deposunda kalır (Windows Kimlik Bilgileri Yöneticisi, macOS giriş anahtar zinciri, Linux’ta Secret Service); anahtarlığı olmayan Linux’ta yalnızca sizin okuyabildiğiniz dosyalardır (`~/.zerog/vault`). Arka plan okumalarında `agy`, yalnızca o hesabın oturumunu içeren ve sonra silinen geçici bir klasörde çalışır; ZeroG hiçbir OAuth sırrı tutmaz ve Google’a kendisi bağlanmaz.
+- Komut satırı, MCP sunucusu ve tepsi simgesi ZeroG’ye `127.0.0.1` üzerinden `~/.zerog/endpoint.json` içindeki yerel belirteçle ulaşır: dosyayı yalnızca siz okuyabilirsiniz, her başlangıçta yenilenir ve çıkışta silinir. Bu bilgisayarda onu okuyabilen bir program, hesap değiştirme dâhil ZeroG’nin tüm API yollarını çağırabilir; yalnızca MCP sunucusu salt okunurdur.
+- SSH ana makinelerinde oturum, kendi `ssh` programınızı yalnızca anahtarlarla veya ssh-agent ile kullanır (asla parola sormaz; bilinmeyen ana makine anahtarlarını reddeder); oturum bilgisi yalnızca ssh’nin standart girdisinden geçer, ne burada ne orada bir komut satırında görünür. Her işlem onay ister; yerel günlük `~/.zerog/ssh-sync.json` oturum bilgisini asla içermez.
 - Gelişmiş modun hata ayıklama bağlantı noktası yalnızca yerelde dinler ve web sayfaları ona bağlanamaz, ancak bilgisayardaki diğer programlar bağlanabilir; yalnızca bilgisayarınızdaki yazılımlara güveniyorsanız açın.
 
 Tam denetim raporu: [docs/security.md](docs/security.md). Güvenlik açığı bildirme: [SECURITY.md](SECURITY.md).
@@ -320,10 +330,10 @@ Tam denetim raporu: [docs/security.md](docs/security.md). Güvenlik açığı bi
 Hayır. ZeroG bağımsız bir açık kaynak projesidir; Google ile bağlantılı değildir ve Google tarafından onaylanmamıştır.
 
 **Verilerimi yüklüyor mu?**
-Hayır. Telemetri yok, sunucu yok. Tek ağ istekleri güncelleme denetimleri (kapatılabilir) ve istediğinizde döviz kurlarıdır.
+Hayır. Telemetri yok, sunucu yok. ZeroG’nin kendi ağ istekleri güncelleme denetimleri (kapatılabilir) ve istediğinizde döviz kurlarıdır; arka plan okumaları açıkken `agy`, Antigravity’nin kendi istemcisi olarak Google’a bağlanır, oturum eşitleme ise yalnızca belirttiğiniz SSH ana makinesine bağlanır.
 
 **Antigravity’yi değiştiriyor mu?**
-Antigravity’nin kurulum klasörünü, `config.json` dosyasını, konuşmalarını veya oturum açma bilgilerini asla değiştirmez. Pencere bileşenleri sayfaya yalnızca gelişmiş modda eklenir ve kapatıldığında kaybolur.
+Antigravity’nin kurulum klasörünü, `config.json` dosyasını veya konuşmalarını asla değiştirmez; oturum açma bilgileri yalnızca hesap değiştirdiğinizde (ya da otomatik geçişi açtıysanız) değişir. Pencere bileşenleri sayfaya yalnızca gelişmiş modda eklenir ve kapatıldığında kaybolur.
 
 **Bir güncelleme Antigravity’yi yeniden başlatır mı?**
 Hayır. ZeroG, Antigravity’den yalnızca ZeroG’nin kendi sidecar’ını yeniden başlatmasını ister; Antigravity’nin penceresi ve çalışan ajanlar etkilenmez.
@@ -332,7 +342,7 @@ Hayır. ZeroG, Antigravity’den yalnızca ZeroG’nin kendi sidecar’ını yen
 0.3.x’te yerleşik güncelleyici yoktur: 0.4.0’ı bir kez [komut satırıyla](#seçenek-2-komut-satırı) kurun; sonraki sürümler uygulama içinde sunulur.
 
 **macOS ve Linux’ta çalışıyor mu?**
-Bu sistemlerde kurulur ve çalışır, yükleyici ile güncelleyici de CI’da test edilir; ancak henüz bu sistemlerde gerçek bir Antigravity ile kullanılmadı. [Uyumluluk](docs/COMPATIBILITY.md) belgesine bakın — geri bildirimlerinizi bekliyoruz.
+Bu sistemlerde kurulur ve çalışır, yükleyici ile güncelleyici de CI’da test edilir; ancak henüz bu sistemlerde gerçek bir Antigravity ile kullanılmadı ve tek tıkla hesap değiştirme orada deneyseldir. [Uyumluluk](docs/COMPATIBILITY.md) belgesine bakın — geri bildirimlerinizi bekliyoruz.
 
 **Maliyetler neden "Tahmin" olarak işaretli?**
 Antigravity maliyet bildirmez. ZeroG bunları sağlayıcıların yayımladığı fiyatlardan ve gerçek token sayılarından hesaplar, fiyat kaynağını ve dayanağını da belirtir.
@@ -342,7 +352,7 @@ Antigravity maliyet bildirmez. ZeroG bunları sağlayıcıların yayımladığı
 
 ## Yol haritası
 
-Sırada: macOS ve Linux’ta Antigravity ile çalıştırıp doğrulandı olarak işaretlemek, varsayılan olarak imzalı sürümler, macOS’te tek tıkla hesap değiştirme, yeni Antigravity sürümlerine ayak uydurmak. Değerlendirilenler: bir ağ merkezi, otomasyon kuralları, daha fazla görünüm hazır ayarı. Tamamı: [ROADMAP.md](ROADMAP.md).
+Sırada: macOS ve Linux’ta Antigravity ile çalıştırıp (tek tıkla hesap değiştirme dâhil) doğrulandı olarak işaretlemek, yeni Antigravity sürümlerine ayak uydurmak. Değerlendirilenler: bir ağ merkezi, otomasyon kuralları, daha fazla görünüm hazır ayarı. Tamamı: [ROADMAP.md](ROADMAP.md).
 
 ## Katkıda bulunma
 

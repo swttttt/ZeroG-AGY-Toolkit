@@ -29,6 +29,44 @@ ZeroG is a plugin for **Google Antigravity**. It is installed into Antigravity's
 
 It never edits Antigravity's `config.json` or install folder and never touches conversations, Antigravity's own sign-in or other plugins. A folder named `zerog` that is not ZeroG is left alone (the installer stops).
 
+## Packages
+
+The quickest way: download one file from the [latest release](https://github.com/swttttt/ZeroG-AGY-Toolkit/releases/latest) and open it. Every package holds the same release, runs the same installer (everything in [What the installer does](#what-the-installer-does) applies), installs into your own profile without administrator rights, and is listed in the release's signed `SHA256SUMS.txt`.
+
+| System | File | Steps |
+|---|---|---|
+| Windows | `ZeroG-AGY-Toolkit-vX.Y.Z-windows-setup.exe` | Double-click. A console window shows the installer and waits for a key press at the end. |
+| macOS | `ZeroG-AGY-Toolkit-vX.Y.Z-macos.dmg` | Open it, double-click `Install ZeroG.command`, eject the disk image. |
+| macOS, Homebrew | — | `brew tap swttttt/zerog https://github.com/swttttt/ZeroG-AGY-Toolkit` then `brew install --cask zerog-agy-toolkit` |
+| Debian, Ubuntu | `ZeroG-AGY-Toolkit-vX.Y.Z-linux.deb` | `sudo apt install ./ZeroG-AGY-Toolkit-vX.Y.Z-linux.deb`, then, as yourself: `zerog-agy-install` |
+| Any | `ZeroG-AGY-Toolkit-vX.Y.Z-universal.zip` | Unpack it, then double-click `Install ZeroG.cmd` (Windows) or `Install ZeroG.command` (macOS), or use the commands in the sections below. |
+
+None of the packages carries an Authenticode or Apple signature (see [security.md](security.md) §7), so the first start asks you to confirm:
+
+- **Windows**: SmartScreen may say "Windows protected your PC": choose **More info → Run anyway**. Files unpacked from a downloaded zip may show "The publisher could not be verified": choose **Run**.
+- **macOS**: "cannot be opened because it is from an unidentified developer": Control-click the file, choose **Open**, then **Open** again. On macOS 15 and later: **System Settings → Privacy & Security → Open Anyway**.
+
+**Windows setup.exe.** A self-extracting package (IExpress, part of Windows): it unpacks the release into a temporary folder, runs `Install ZeroG.cmd` there and deletes the folder afterwards. It registers nothing in Windows' app list; remove ZeroG with `uninstall.ps1` from the zip ([UNINSTALL.md](UNINSTALL.md)). `setup.exe /Q` installs without the final key press; `setup.exe /C /T:C:\some\folder` only unpacks. Its exit code is always 0 (IExpress does not pass the installer's on), so scripts should check with `install.ps1 -Doctor` or run `install.ps1` from the zip.
+
+**macOS disk image.** The image is the unpacked release folder with `Install ZeroG.command` and a `README.txt` at the top. The installer only reads from it, so it runs straight from the mounted image; eject it afterwards.
+
+**Homebrew.** This repository is its own tap. The cask downloads `ZeroG-AGY-Toolkit-universal.zip` from the latest stable release (the same bytes as `ZeroG-AGY-Toolkit-vX.Y.Z-universal.zip`, under a name that does not change) and runs `install.sh` for you; `brew uninstall --cask zerog-agy-toolkit` runs `uninstall.sh`. The cask is `version :latest`, so Homebrew pins no checksum (`sha256 :no_check`): the installer still checks every file against the package manifest, and from then on ZeroG updates itself from signed releases only, so `brew upgrade` is not needed. Betas are not offered through Homebrew.
+
+**Debian / Ubuntu package.** Installs the release to `/opt/zerog-agy-toolkit` and two commands, `zerog-agy-install` and `zerog-agy-uninstall` (same options as `install.sh` / `uninstall.sh`). The package itself never writes into anyone's home folder: every user who wants ZeroG runs `zerog-agy-install` once, as themselves and without `sudo` (it refuses to run as root). ZeroG then updates itself in that profile; a newer `.deb` only replaces the installer files in `/opt`. To remove: `zerog-agy-uninstall` as each user, then `sudo apt remove zerog-agy-toolkit`. Other distributions: use the zip.
+
+**Double-click installers in the zip.** `Install ZeroG.cmd` runs `install.ps1` with `-NoProfile -ExecutionPolicy Bypass` (that one process only), shows the result, waits for a key press and passes the installer's exit code on (`"Install ZeroG.cmd" /nopause` skips the key press). `Install ZeroG.command` runs `./install.sh` in Terminal and waits for Enter. It must stay executable: Finder's Archive Utility keeps the permission; after a tool that drops it, run `chmod +x "Install ZeroG.command"`.
+
+**Checking a download yourself.** `SHA256SUMS.txt` lists every file of the release and `SHA256SUMS.txt.sig` is its Ed25519 signature, made with the key whose public half is [`keys/update-signing.pub`](https://github.com/swttttt/ZeroG-AGY-Toolkit/blob/main/keys/update-signing.pub). With OpenSSL 3 (Linux; on macOS `brew install openssl@3`):
+
+```sh
+sha256sum -c --ignore-missing SHA256SUMS.txt    # every file you downloaded must say OK
+curl -fLO https://raw.githubusercontent.com/swttttt/ZeroG-AGY-Toolkit/main/keys/update-signing.pub
+openssl base64 -d -A -in SHA256SUMS.txt.sig -out SHA256SUMS.txt.sig.bin
+openssl pkeyutl -verify -pubin -inkey update-signing.pub -rawin -in SHA256SUMS.txt -sigfile SHA256SUMS.txt.sig.bin
+```
+
+The last command must print `Signature Verified Successfully`; stop if it does not. The in-app updater makes the same check on its own before every update.
+
 ## Windows (PowerShell)
 
 Download, verify and install the latest stable release. Paste this into **Windows PowerShell** or **PowerShell 7**:

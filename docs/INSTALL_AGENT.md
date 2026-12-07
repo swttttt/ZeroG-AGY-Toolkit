@@ -75,7 +75,7 @@ grep "ZeroG-AGY-Toolkit-$TAG-universal.zip\$" SHA256SUMS.txt | shasum -a 256 -c 
 unzip -q "ZeroG-AGY-Toolkit-$TAG-universal.zip"
 ```
 
-The checksum command must report `OK` (Windows: no error). If the release also has `SHA256SUMS.txt.sig`, ZeroG's in-app updater checks that Ed25519 signature on its own; for a first install, the SHA-256 check above is the required one.
+The checksum command must report `OK` (Windows: no error). Every release also has `SHA256SUMS.txt.sig`, an Ed25519 signature of `SHA256SUMS.txt`; ZeroG's in-app updater checks it before every update and refuses a release without a valid one. For a first install, the SHA-256 check above is the required step; to check the signature as well, see [INSTALL.md](INSTALL.md#packages) ("Checking a download yourself").
 
 ### 5. Check, then install
 
