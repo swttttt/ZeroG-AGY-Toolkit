@@ -5,6 +5,9 @@ rem   "Install ZeroG.cmd" /nopause   the same, without waiting for a key press a
 rem The release package stores this file with CRLF line endings (scripts/release.mjs).
 setlocal
 cd /d "%~dp0"
+rem Started from PowerShell 7, the module path lists its modules, which Windows PowerShell 5.1
+rem cannot load (Expand-Archive fails): let powershell.exe build its own default path.
+set "PSModulePath="
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1"
 set "ZEROG_EXIT=%ERRORLEVEL%"
 echo.

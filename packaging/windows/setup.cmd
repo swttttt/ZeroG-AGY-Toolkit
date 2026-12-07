@@ -5,6 +5,9 @@ rem IExpress deletes the folder when this script ends. /nopause goes on to "Inst
 rem scripts/package/windows.mjs packs this file with CRLF line endings.
 setlocal
 cd /d "%~dp0"
+rem Started from PowerShell 7, the module path lists its modules, which Windows PowerShell 5.1
+rem cannot load (Expand-Archive fails): let powershell.exe build its own default path.
+set "PSModulePath="
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; Expand-Archive -LiteralPath 'payload.zip' -DestinationPath 'payload' -Force"
 if errorlevel 1 goto unpack_failed
 set "ZEROG_DIR="

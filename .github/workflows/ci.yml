@@ -123,6 +123,12 @@ jobs:
           node "scripts/package/$target.mjs" --try
           node scripts/release.mjs --sums
           cat release/SHA256SUMS.txt
+      # Started from PowerShell 7 the module path lists its own modules, which the setup's Windows
+      # PowerShell 5.1 cannot load; the release workflow runs the package step this way.
+      - name: Windows package started from PowerShell 7
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: node scripts/package/windows.mjs --try
       - name: Shell scripts pass shellcheck
         if: runner.os == 'Linux'
         run: shellcheck -S warning -s sh install.sh uninstall.sh scripts/node.sh "packaging/Install ZeroG.command" packaging/linux/zerog-agy-install packaging/linux/zerog-agy-uninstall packaging/linux/postinst
