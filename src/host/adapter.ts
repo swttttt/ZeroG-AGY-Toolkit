@@ -276,7 +276,8 @@ export class HostAdapter {
       const workspaces = (t.workspaces ?? []).map((w) => w.workspaceFolderAbsoluteUri).filter((u): u is string => Boolean(u)).map(uriToPath);
       byId.set(id, {
         id,
-        title: nonEmpty(t.annotations?.title) ?? nonEmpty(t.summary) ?? prev?.title ?? '',
+        // A subagent has neither title nor summary; its role says what it was for.
+        title: nonEmpty(t.annotations?.title) ?? nonEmpty(t.summary) ?? prev?.title ?? nonEmpty(t.trajectoryMetadata?.subagentSpec?.role) ?? '',
         status,
         running: RUNNING_STATUS.test(status),
         stepCount: t.stepCount,

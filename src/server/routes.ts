@@ -22,6 +22,7 @@ import { analyzeBuckets, planQuota, recoveries, WINDOW_HOURS } from '../core/quo
 import { GitError, baseName, childRepos, gitUserEmail, isAbsolutePath, isDirectory, readGitStatus, recentCommits, type GitCommit } from '../core/git.js';
 import { listProjects, projectReport } from '../core/projects.js';
 import type { TelemetryService } from '../core/telemetry-service.js';
+import type { StoredSubagents } from '../telemetry/subagents.js';
 import { registerNativeRoutes, type NativeRouteDeps } from '../native/routes.js';
 import type {
   AgentActionsResponse,
@@ -107,6 +108,8 @@ export interface RouteDeps {
   paths: HostPaths;
   adapter: HostAdapter;
   telemetry: TelemetryService;
+  /** Subagents the host no longer lists, whose calls usage still counts. */
+  subagents: StoredSubagents;
   settings: SettingsStore;
   actions: ActionLog;
   log: Logger;
@@ -267,14 +270,25 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
     }
   });
 
-  const usageFor = async (days: number) => {
-    const list = await loadSessions();
-    const since = Date.now() - days * 86_400_000;
+  /**
+   * The conversations whose calls count toward usage, with their calls since `since`: the
+   * host's list plus the subagents it has unloaded (telemetry/subagents.ts).
+   */
+  const usageSessions = async (since: number) => {
+    const known = await deps.subagents.complete(await loadSessions());
+    let list = known.sessions;
     // Sessions untouched inside the window cannot contribute calls to it.
     const relevant = list.filter((s) => !s.modifiedAt || Date.parse(s.modifiedAt) >= since);
     const { records, scanned, failed } = await telemetry.records(relevant);
+    // Reading an unloaded subagent's calls loads it; now the host says which conversation started it.
+    if (deps.subagents.ask(relevant.filter((s) => known.unnamed.has(s.id)).map((s) => s.id))) {
+      const relisted = await adapter.sessions().catch(() => null);
+      if (relisted) list = (await deps.subagents.complete(relisted)).sessions;
+    }
     return { list, records, scanned, failed };
   };
+
+  const usageFor = (days: number) => usageSessions(Date.now() - days * 86_400_000);
 
   /** Range, filters and calls behind every usage view, built in one place so the page, the list and the export agree. */
   const usageQuery = async (url: URL) => {
@@ -293,12 +307,10 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
     let range = resolve();
     const all = range.range === 'all';
     const filters = usageFilters(p);
-    const list = await loadSessions();
     // The analysis always looks back four weeks, even when a shorter range is shown.
     const since = all ? -Infinity : Math.min(range.from.getTime(), now.getTime() - LOOKBACK_DAYS * 86_400_000);
-    const relevant = list.filter((s) => !s.modifiedAt || Date.parse(s.modifiedAt) >= since);
-    const local = await telemetry.records(relevant);
-    const { scanned, failed } = local;
+    const local = await usageSessions(since);
+    const { list, scanned, failed } = local;
     // Local `agy` CLI and safety precheck calls (enabled by default).
     const cliData =
       deps.cliUsage && settings.get().includeCliUsage

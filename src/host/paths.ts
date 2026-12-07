@@ -31,6 +31,11 @@ export function transcriptPath(appDataDir: string, sessionId: string): string {
   return join(appDataDir, 'brain', sessionId, '.system_generated', 'logs', 'transcript.jsonl');
 }
 
+/** Where the host stores every conversation, subagents included, as `<id>.db`. */
+export function conversationsDir(appDataDir: string): string {
+  return join(appDataDir, 'conversations');
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Session ids reach file paths, so only canonical UUIDs are accepted. */

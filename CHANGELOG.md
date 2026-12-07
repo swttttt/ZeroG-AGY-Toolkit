@@ -4,6 +4,9 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **Usage left out subagents once Antigravity unloaded them.** Antigravity's conversation list never names a subagent, and its list of loaded conversations names one only while it is in memory. So the tokens, calls and cost of every subagent an agent started counted while it ran and vanished from Usage, Projects, Quota and the shared usage file when Antigravity unloaded it, typically after a restart. On a day with parallel research subagents that was 35 of 303 calls and 1.7M of 58.7M cache reads. ZeroG now also reads the conversations Antigravity stores but does not list, and remembers which conversation started each subagent, so its calls stay under that conversation's project. A subagent is named by the role its agent gave it.
+
 ## [0.6.0] — 2026-12-07 · Antigravity in 12 languages, a sidebar entry, a standalone proxy, remote SSH/WSL2, window enhancements, AI helpers and a clearer update card
 
 Everything since 0.5.0. Most of it was first published in the pre-releases 0.6.0-beta.1 and 0.6.0-beta.2.

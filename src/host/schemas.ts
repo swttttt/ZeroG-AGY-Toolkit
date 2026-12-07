@@ -143,7 +143,14 @@ export const TrajectoriesResponse = z.object({
         lastUserInputTime: z.string().optional(),
         workspaces: z.array(Workspace).optional(),
         annotations: z.object({ title: z.string().optional(), starred: z.boolean().optional(), pinned: z.boolean().optional(), archived: z.boolean().optional(), tags: z.array(z.string()).optional(), lastUserViewTime: z.string().optional() }).optional(),
-        trajectoryMetadata: z.object({ projectId: z.string().optional(), rootConversationId: z.string().optional() }).optional(),
+        trajectoryMetadata: z
+          .object({
+            projectId: z.string().optional(),
+            rootConversationId: z.string().optional(),
+            // Set on a subagent: the role the agent that started it gave it.
+            subagentSpec: z.object({ typeName: z.string().optional(), role: z.string().optional() }).optional(),
+          })
+          .optional(),
         forkParentConversationId: z.string().optional(),
       }),
     )

@@ -18,6 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { HostAdapter } from '../host/adapter.js';
 import { resolvePaths } from '../host/paths.js';
 import { TelemetryService } from '../core/telemetry-service.js';
+import { StoredSubagents } from '../telemetry/subagents.js';
 import { NativeBridge } from '../native/bridge.js';
 import { CustomDictionary } from '../native/custom-dict.js';
 import { AutoShortcuts, MacAutoRelaunch } from '../native/auto.js';
@@ -83,6 +84,7 @@ async function main(): Promise<void> {
   await settings.load();
   const adapter = new HostAdapter(paths, log, env);
   const telemetry = new TelemetryService(adapter, paths.appDataDir, paths.dataDir, log);
+  const subagents = new StoredSubagents(paths.appDataDir, paths.dataDir, log);
   const actions = new ActionLog(paths.dataDir);
   const quotaHistory = new QuotaHistory(paths.dataDir);
   await quotaHistory.load().catch((error) => log.warn('quota', `history not loaded: ${(error as Error).message}`));
@@ -155,7 +157,8 @@ async function main(): Promise<void> {
     settings,
     log,
     source: {
-      sessions: () => adapter.sessions(),
+      // Subagents Antigravity has unloaded count on the other computers too.
+      sessions: async () => (await subagents.complete(await adapter.sessions())).sessions,
       records: async (list) => (await telemetry.records(list)).records,
       accountAt: () => accountTimeline([...accounts.history(1000)].reverse()).at,
     },
@@ -177,6 +180,7 @@ async function main(): Promise<void> {
     paths,
     adapter,
     telemetry,
+    subagents,
     settings,
     actions,
     log,

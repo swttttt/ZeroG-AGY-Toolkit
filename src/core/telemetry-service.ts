@@ -19,6 +19,16 @@ interface Entry {
   records: GenerationRecord[];
 }
 
+/**
+ * Records read for a conversation at or after its last change are current. A subagent's
+ * change time comes from the host while it is loaded and from its stored file (written a
+ * moment later) once unloaded, so a loose comparison keeps it from being read again on
+ * every load and unload.
+ */
+export function cacheCurrent(readFor: string, modifiedAt: string): boolean {
+  return readFor === modifiedAt || Date.parse(readFor) >= Date.parse(modifiedAt);
+}
+
 async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let next = 0;
@@ -91,7 +101,7 @@ export class TelemetryService {
     const lists = await mapLimit(sessions, 3, async (s) => {
       const modifiedAt = s.modifiedAt ?? '';
       const cached = this.cache.get(s.id);
-      if (cached && cached.modifiedAt === modifiedAt && !s.running) return cached.records;
+      if (cached && cacheCurrent(cached.modifiedAt, modifiedAt) && !s.running) return cached.records;
       try {
         const { metadata, stepTimes } = await this.metadata(s.id, s.running ? 3000 : 60_000);
         const records = normaliseGenerations(s.id, metadata, stepTimes);

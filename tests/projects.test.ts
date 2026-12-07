@@ -11,6 +11,7 @@ import { createLogger } from '../src/server/logger';
 import { createRoutes, type RouteDeps } from '../src/server/routes';
 import type { ProjectDetail, ProjectsResponse } from '../src/shared/api';
 import type { GenerationRecord } from '../src/telemetry/generations';
+import { StoredSubagents } from '../src/telemetry/subagents';
 import { session } from './helpers';
 
 const A = '11111111-2222-4333-8444-555555555555';
@@ -151,7 +152,8 @@ describe('projects with real git', () => {
     const adapter = { sessions: vi.fn(async () => [session({ id: A, workspaces: [box], modifiedAt: now })]) } as unknown as HostAdapter;
     const quiet = createLogger('error', 50, { ...console, log: () => {}, error: () => {}, warn: () => {}, info: () => {}, debug: () => {} });
     const telemetry = { records: async () => ({ records: [rec(A, now)], scanned: 1, failed: 0 }) };
-    const routes = createRoutes({ adapter, log: quiet, telemetry, settings: { get: () => ({ pricing: [] }) }, paths: { appDataDir: root, dataDir: root }, version: 't', startedAt: now } as unknown as RouteDeps);
+    const subagents = new StoredSubagents(root, root, quiet);
+    const routes = createRoutes({ adapter, log: quiet, telemetry, subagents, settings: { get: () => ({ pricing: [] }) }, paths: { appDataDir: root, dataDir: root }, version: 't', startedAt: now } as unknown as RouteDeps);
     const get = async <T,>(path: string) => ((await routes.get(`GET ${path.split('?')[0]}`)!({ url: new URL(`http://x${path}`), method: 'GET', body: async () => undefined })) as { data: T }).data;
 
     const list = await get<ProjectsResponse>('/api/projects');
