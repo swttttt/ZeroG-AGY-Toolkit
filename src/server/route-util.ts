@@ -1,5 +1,6 @@
 import { RpcError } from '../host/ls-client.js';
 import { HttpError, type Reply } from './http.js';
+import { redactChangeResult } from './secrets.js';
 import { planImport, settingsDigest, type SettingsStore } from './store/settings.js';
 
 /** TTL memo with in-flight de-duplication: concurrent UI requests share one RPC. */
@@ -50,5 +51,6 @@ export async function settingsPullReply(settings: SettingsStore, file: unknown, 
   }
   if (typeof input.expect !== 'string') throw new HttpError(400, 'applying a settings pull needs expect: the digest its preview returned', 'expect_required');
   if (input.expect !== digest) throw new HttpError(409, 'the settings file changed after its preview; look at it again', 'settings_changed');
-  return { applied: true, ...(await settings.import(file)) };
+  // The applied settings go back masked, like every other response that carries them.
+  return { applied: true, ...redactChangeResult(await settings.import(file)) };
 }

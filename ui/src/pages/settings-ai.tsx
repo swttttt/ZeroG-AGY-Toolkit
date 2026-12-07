@@ -1,6 +1,7 @@
 import { Bot, CheckCircle2, Copy, Play, Plus, Sparkles, Star, Trash2, Wifi } from 'lucide-react';
 import { useState } from 'react';
 import type { AiProtocol, AiProviderSummary, AiStatusResponse, AiTestResult, ExternalSubagentTarget } from '../../../src/shared/api';
+import { ConfirmDialog } from '../components/dialog';
 import { Field } from '../components/field';
 import { Badge, Button, Card, Segmented } from '../components/ui';
 import { useI18n } from '../i18n';
@@ -17,6 +18,11 @@ const PROTOCOLS: readonly { value: AiProtocol; label: string; placeholderUrl: st
   { value: 'gemini', label: 'Gemini', placeholderUrl: 'https://generativelanguage.googleapis.com', placeholderModel: 'gemini-2.5-flash' },
 ];
 
+const RUNNERS: Record<ExternalSubagentTarget, string> = { provider: 'Custom Model', codex: 'Codex CLI', claude: 'Claude Code' };
+
+/** Where a provider's requests go (the server's rule: same protocol and same base URL keep the saved key). */
+const endpointOf = (protocol: AiProtocol, baseUrl: string) => `${protocol} ${baseUrl.trim().replace(/\/+$/, '') || (PROTOCOLS.find((p) => p.value === protocol) ?? PROTOCOLS[0]!).placeholderUrl}`;
+
 export function AiSettingsCard() {
   const { t } = useI18n();
   const fmt = useFmt();
@@ -27,6 +33,7 @@ export function AiSettingsCard() {
 
   // Provider form
   const [editId, setEditId] = useState('');
+  const [editing, setEditing] = useState<AiProviderSummary | null>(null);
   const [name, setName] = useState('');
   const [protocol, setProtocol] = useState<AiProtocol>('openai');
   const [baseUrl, setBaseUrl] = useState('');
@@ -41,11 +48,15 @@ export function AiSettingsCard() {
   const [subCwd, setSubCwd] = useState('');
   const [subPrompt, setSubPrompt] = useState('');
   const [runningSub, setRunningSub] = useState(false);
+  const [confirmRun, setConfirmRun] = useState(false);
 
   const protoMeta = PROTOCOLS.find((p) => p.value === protocol) ?? PROTOCOLS[0]!;
+  // A saved key is only reused for the address it was saved for: a new protocol or base URL needs the key again.
+  const keyAgain = !!editing?.hasKey && !apiKey.trim() && endpointOf(protocol, baseUrl) !== endpointOf(editing.protocol, editing.baseUrl);
 
   const resetForm = () => {
     setEditId('');
+    setEditing(null);
     setName('');
     setProtocol('openai');
     setBaseUrl('');
@@ -55,6 +66,7 @@ export function AiSettingsCard() {
 
   const startEdit = (p: AiProviderSummary) => {
     setEditId(p.id);
+    setEditing(p);
     setName(p.name);
     setProtocol(p.protocol);
     setBaseUrl(p.baseUrl);
@@ -63,7 +75,7 @@ export function AiSettingsCard() {
   };
 
   const saveProvider = async () => {
-    if (!name.trim() || !model.trim()) return;
+    if (!name.trim() || !model.trim() || keyAgain) return;
     setSaving(true);
     try {
       await postJson('/api/ai/providers/save', {
@@ -128,12 +140,15 @@ export function AiSettingsCard() {
 
   const runSubagent = async () => {
     if (!subPrompt.trim()) return;
+    setConfirmRun(false);
     setRunningSub(true);
     try {
       await postJson('/api/ai/subagents/run', {
         target,
         prompt: subPrompt.trim(),
-        ...(subCwd.trim() ? { cwd: subCwd.trim() } : {}),
+        ...(target !== 'provider' && subCwd.trim() ? { cwd: subCwd.trim() } : {}),
+        // Only after the user confirmed the dialog below; the server refuses a local CLI run without it.
+        ...(target !== 'provider' ? { confirm: true } : {}),
       });
       setSubPrompt('');
       await status.reload();
@@ -204,11 +219,18 @@ export function AiSettingsCard() {
         <Field id="ai.model" label={t('settings.aiModel')}>
           <input className="input mono" value={model} placeholder={protoMeta.placeholderModel} spellCheck={false} onChange={(e) => setModel(e.target.value)} />
         </Field>
-        <Field id="ai.apiKey" label={t('settings.aiApiKey')} hint={t('settings.aiApiKeyHint')}>
-          <input className="input mono" type="password" value={apiKey} placeholder={editId ? '•••••••• (leave blank to keep)' : 'sk-... / AIza...'} onChange={(e) => setApiKey(e.target.value)} />
+        <Field id="ai.apiKey" label={t('settings.aiApiKey')} hint={keyAgain ? t('settings.aiApiKeyAgain') : t('settings.aiApiKeyHint')}>
+          <input
+            className="input mono"
+            type="password"
+            value={apiKey}
+            placeholder={editing?.hasKey && !keyAgain ? t('settings.aiApiKeyKeep') : 'sk-... / AIza...'}
+            aria-invalid={keyAgain || undefined}
+            onChange={(e) => setApiKey(e.target.value)}
+          />
         </Field>
         <div className="native-buttons" style={{ marginTop: '8px' }}>
-          <Button size="sm" variant="primary" icon={Plus} loading={saving} disabled={!name.trim() || !model.trim()} onClick={() => void saveProvider()}>
+          <Button size="sm" variant="primary" icon={Plus} loading={saving} disabled={!name.trim() || !model.trim() || keyAgain} onClick={() => void saveProvider()}>
             {t('settings.aiAddProvider')}
           </Button>
           {editId && (
@@ -278,9 +300,9 @@ export function AiSettingsCard() {
             onChange={setTarget}
             label={t('settings.aiSubagentTarget')}
             options={[
-              { value: 'provider', label: 'Custom Model' },
-              { value: 'codex', label: 'Codex CLI' },
-              { value: 'claude', label: 'Claude Code' },
+              { value: 'provider', label: RUNNERS.provider },
+              { value: 'codex', label: RUNNERS.codex },
+              { value: 'claude', label: RUNNERS.claude },
             ]}
           />
         </Field>
@@ -293,7 +315,7 @@ export function AiSettingsCard() {
           <div className="custom-css-box">
             <textarea className="input custom-css-box__area" rows={3} value={subPrompt} onChange={(e) => setSubPrompt(e.target.value)} />
             <div className="native-buttons">
-              <Button size="sm" variant="primary" icon={Play} loading={runningSub} disabled={!subPrompt.trim()} onClick={() => void runSubagent()}>
+              <Button size="sm" variant="primary" icon={Play} loading={runningSub} disabled={!subPrompt.trim()} onClick={() => (target === 'provider' ? void runSubagent() : setConfirmRun(true))}>
                 {t(runningSub ? 'settings.aiSubagentRunning' : 'settings.aiSubagentRun')}
               </Button>
             </div>
@@ -326,6 +348,22 @@ export function AiSettingsCard() {
           </p>
         )}
       </Card>
+
+      <ConfirmDialog
+        open={confirmRun && target !== 'provider'}
+        title={t('settings.aiSubagentConfirmTitle', { runner: RUNNERS[target] })}
+        confirmLabel={t('settings.aiSubagentRun')}
+        cancelLabel={t('common.cancel')}
+        confirmDisabled={!subPrompt.trim()}
+        onConfirm={() => void runSubagent()}
+        onClose={() => setConfirmRun(false)}
+      >
+        <p>{t('settings.aiSubagentConfirmBody', { folder: subCwd.trim() || '~' })}</p>
+        {target !== 'provider' && data?.clis[target].path && <p className="mono subtle">{data.clis[target].path}</p>}
+        <pre className="mono" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: '180px', overflow: 'auto', margin: 0 }}>
+          {subPrompt.trim()}
+        </pre>
+      </ConfirmDialog>
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { posix, win32 } from 'node:path';
 import type { AiProviderConfig, ExternalCliInfo, ExternalSubagentRun, ExternalSubagentTarget } from '../shared/api.js';
@@ -10,17 +10,26 @@ import type { Logger } from './logger.js';
 
 /**
  * External subagent runner supporting:
- * - Local OpenAI Codex CLI (`codex exec ...`)
- * - Local Anthropic Claude Code CLI (`claude -p ... --output-format text`)
+ * - Local OpenAI Codex CLI (`codex exec --skip-git-repo-check -`)
+ * - Local Anthropic Claude Code CLI (`claude -p --output-format text`)
  * - Any configured custom LLM provider (`provider`)
  *
- * Every CLI runs directly with an argument array (no shell), clean environment,
- * bounded stdout/stderr cap, and cancelable child process handle.
+ * Every CLI runs with a fixed argument array and the task on stdin (argv is
+ * visible to other users in the process list), a clean environment, a bounded
+ * stdout/stderr cap, and a cancelable child process handle. On Windows an npm
+ * `.cmd` shim is started as `node <script>`; only when a shim cannot be read
+ * does it go through `cmd.exe`, with a quoted path and those fixed arguments.
  */
 
 const OUTPUT_CAP = 512 * 1024;
 const MAX_HISTORY = 50;
 const DEFAULT_CLI_TIMEOUT_MS = 10 * 60_000;
+
+/** Fixed arguments per CLI: `-` (Codex) and no prompt argument (Claude Code) read the task from stdin. */
+export const CLI_ARGS: Record<'codex' | 'claude', readonly string[]> = {
+  codex: ['exec', '--skip-git-repo-check', '-'],
+  claude: ['-p', '--output-format', 'text'],
+};
 
 export function findBinary(
   name: string,
@@ -47,6 +56,96 @@ export function findBinary(
   return null;
 }
 
+export interface CliSpawnPlan {
+  file: string;
+  args: string[];
+  /** Set only for the cmd.exe fallback, whose command line is built here the way Node builds its own for cmd.exe. */
+  windowsVerbatimArguments?: true;
+}
+
+export interface CliSpawnOptions {
+  platform?: NodeJS.Platform;
+  env?: NodeJS.ProcessEnv;
+  exists?: (p: string) => boolean;
+  readText?: (p: string) => string;
+}
+
+/** Case-insensitive environment lookup (Windows spells PATH as Path, SystemRoot as SYSTEMROOT, …). */
+function envValue(env: NodeJS.ProcessEnv, name: string): string | undefined {
+  const upper = name.toUpperCase();
+  for (const [k, v] of Object.entries(env)) if (k.toUpperCase() === upper && v) return v;
+  return undefined;
+}
+
+/** `"%dp0%\…"` / `"%~dp0\…"`: the paths an npm, pnpm or Yarn shim runs, relative to the shim's folder. */
+const SHIM_REF = /"%~?dp0%?\\?([^"%*?<>|\r\n]+)"/gi;
+const SHIM_MAX_BYTES = 64 * 1024;
+
+/** What an npm/pnpm/Yarn `.cmd` shim starts: a script for node, a program, or null when it cannot tell. */
+function shimTarget(shim: string, exists: (p: string) => boolean, readText: (p: string) => string, depth = 0): { script: string } | { program: string } | null {
+  let text: string;
+  try {
+    text = readText(shim);
+  } catch {
+    return null;
+  }
+  if (!text || text.length > SHIM_MAX_BYTES) return null;
+  const refs = [...text.matchAll(SHIM_REF)].map((m) => m[1]!.trim()).filter((r) => r && !/^node(\.exe)?$/i.test(r));
+  const rel = refs.at(-1);
+  if (!rel) return null;
+  const full = win32.resolve(win32.dirname(shim), rel);
+  if (!exists(full)) return null;
+  if (/\.(cmd|bat)$/i.test(full)) return depth < 2 ? shimTarget(full, exists, readText, depth + 1) : null;
+  if (/\.exe$/i.test(full)) return { program: full };
+  if (/\.[cm]?js$/i.test(full) || !win32.extname(full)) return { script: full };
+  return null;
+}
+
+/** The node.exe a shim would use: the one beside it, else the first on PATH. */
+function shimNode(shim: string, env: NodeJS.ProcessEnv, exists: (p: string) => boolean): string | null {
+  const beside = win32.join(win32.dirname(shim), 'node.exe');
+  if (exists(beside)) return beside;
+  for (const dir of (envValue(env, 'PATH') ?? '').split(';')) {
+    const clean = dir.trim().replace(/^"(.*)"$/, '$1');
+    if (!clean) continue;
+    const p = win32.join(clean, 'node.exe');
+    if (exists(p)) return p;
+  }
+  return null;
+}
+
+/** Fixed flags only: anything cmd.exe could read as an operator, a variable or a quote is refused. */
+const CMD_SAFE_ARG = /^[A-Za-z0-9_.:=/-]+$/;
+
+/**
+ * How to start a CLI that `findBinary` found, without a shell. Node refuses to
+ * spawn `.cmd`/`.bat` files directly (EINVAL since 18.20.2/20.12.2,
+ * CVE-2024-27980), so on Windows a shim is resolved to the program or
+ * `node <script>` it runs. A shim that cannot be read goes through
+ * `cmd.exe /d /s /v:off /c` with its path quoted and only fixed flags after it;
+ * a path containing `%` or `"` (which cmd.exe would expand or end on) is refused.
+ */
+export function planCliSpawn(binary: string, args: readonly string[], opts: CliSpawnOptions = {}): CliSpawnPlan {
+  const platform = opts.platform ?? process.platform;
+  if (platform !== 'win32' || !/\.(cmd|bat)$/i.test(binary)) return { file: binary, args: [...args] };
+  const exists = opts.exists ?? existsSync;
+  const readText = opts.readText ?? ((p: string) => readFileSync(p, 'utf8'));
+  const env = opts.env ?? process.env;
+
+  const target = shimTarget(binary, exists, readText);
+  if (target && 'program' in target) return { file: target.program, args: [...args] };
+  if (target) {
+    const node = shimNode(binary, env, exists);
+    if (node) return { file: node, args: [target.script, ...args] };
+  }
+
+  if (/["%\0\r\n]/.test(binary)) throw new Error(`${win32.basename(binary)} cannot be started through cmd.exe: its path contains % or "`);
+  for (const a of args) if (!CMD_SAFE_ARG.test(a)) throw new Error(`refusing to pass the argument ${JSON.stringify(a.slice(0, 40))} through cmd.exe`);
+  const systemRoot = envValue(env, 'SystemRoot');
+  const cmd = systemRoot ? win32.join(systemRoot, 'System32', 'cmd.exe') : (envValue(env, 'ComSpec') ?? 'cmd.exe');
+  return { file: cmd, args: ['/d', '/s', '/v:off', '/c', `""${binary}" ${args.join(' ')}"`], windowsVerbatimArguments: true };
+}
+
 export interface ExternalSubagentRunInput {
   target: ExternalSubagentTarget;
   prompt: string;
@@ -61,6 +160,7 @@ export interface ExternalSubagentDeps {
   platform?: NodeJS.Platform;
   home?: string;
   exists?: (p: string) => boolean;
+  readText?: (p: string) => string;
   spawnFn?: typeof spawn;
   fetchFn?: typeof fetch;
 }
@@ -161,8 +261,14 @@ export class ExternalSubagentManager {
       return record;
     }
 
-    const args = input.target === 'codex' ? ['exec', '--skip-git-repo-check', prompt] : ['-p', prompt, '--output-format', 'text'];
-    const cwd = input.cwd && existsSync(input.cwd) ? input.cwd : homedir();
+    // The folder the user confirmed, or the home folder when none was given; never a silent substitute.
+    if (input.cwd && !existsSync(input.cwd)) {
+      record.status = 'error';
+      record.error = 'The working folder was not found';
+      record.finishedAt = new Date().toISOString();
+      return record;
+    }
+    const cwd = input.cwd || homedir();
     const env = cleanEnv(this.deps.env ?? process.env);
     const timeoutMs = input.timeoutMs ?? DEFAULT_CLI_TIMEOUT_MS;
 
@@ -172,7 +278,22 @@ export class ExternalSubagentManager {
       let settled = false;
       let child: ChildProcess;
       try {
-        child = (this.deps.spawnFn ?? spawn)(cli.path!, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+        const plan = planCliSpawn(cli.path!, CLI_ARGS[input.target as 'codex' | 'claude'], {
+          platform: this.deps.platform,
+          env: this.deps.env,
+          exists: this.deps.exists,
+          readText: this.deps.readText,
+        });
+        child = (this.deps.spawnFn ?? spawn)(plan.file, plan.args, {
+          cwd,
+          env,
+          stdio: ['pipe', 'pipe', 'pipe'],
+          windowsHide: true,
+          ...(plan.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
+        });
+        // The task goes in on stdin, never on the command line; a CLI that exits early must not crash the sidecar.
+        child.stdin?.on('error', () => {});
+        child.stdin?.end(prompt);
       } catch (error) {
         record.status = 'error';
         record.error = (error as Error).message;
@@ -221,3 +342,4 @@ export class ExternalSubagentManager {
     return record;
   }
 }
+

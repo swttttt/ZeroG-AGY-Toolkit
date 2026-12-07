@@ -187,7 +187,7 @@ describe('M4: settings pulls show what they change first, and SSH remote caches 
     const dir = fresh('zerog-ssh-pull-');
     const store = new SettingsStore(dir);
     await store.load();
-    await store.update({ currency: 'USD' });
+    await store.update({ currency: 'USD', proxy: { ...store.get().proxy, url: 'http://me:pull-secret@127.0.0.1:8080' } });
     let remoteFile: unknown = exportSettings({ ...DEFAULT_SETTINGS, currency: 'EUR' }, '0.6.2');
     const remote = new SshRemoteService({
       dataDir: dir,
@@ -223,6 +223,9 @@ describe('M4: settings pulls show what they change first, and SSH remote caches 
     expect(applied).toMatchObject({ applied: true, changed: ['currency'] });
     expect(applied.backup).toBeTruthy();
     expect(store.get().currency).toBe('JPY');
+    // The applied settings come back masked, like every response that carries them.
+    expect(store.get().proxy.url).toContain('pull-secret');
+    expect(JSON.stringify(applied)).not.toContain('pull-secret');
     await expect(call('POST /api/ssh/settings/pull', { host: 'dev-box', apply: true, expect: 'nope' })).rejects.toMatchObject({ status: 409, code: 'settings_changed' });
   });
 

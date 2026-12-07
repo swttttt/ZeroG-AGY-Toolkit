@@ -54,6 +54,7 @@ import type {
 } from '../shared/api.js';
 import { HttpError, type Handler } from './http.js';
 import { hostError, intParam, json, memo, settingsPullReply } from './route-util.js';
+import { redactChangeResult, redactSettings, restoreSecrets } from './secrets.js';
 import { registerAccountRoutes } from './account-routes.js';
 import { registerAgentRuleRoutes, type AgentRules } from './agent-rules.js';
 import { AccountSwitcher } from './account-switch.js';
@@ -949,7 +950,7 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
     }).start();
   }
 
-  routes.set('GET /api/settings', async () => json(settings.get()));
+  routes.set('GET /api/settings', async () => json(redactSettings(settings.get())));
 
   // Installed fonts for the font picker: read from the font files on this computer, never sent anywhere.
   const fonts = deps.fonts ?? new FontCatalog();
@@ -1035,7 +1036,7 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
       }
       const result = await settings.import(input.file);
       log.info('settings', `imported a settings file: ${result.changed.length} changed, ${result.skipped.length} skipped`);
-      return json(result);
+      return json(redactChangeResult(result));
     } catch (error) {
       if (error instanceof SettingsFileError) throw new HttpError(400, error.message, 'not_settings');
       throw error;
@@ -1047,7 +1048,7 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
     if (input?.apply !== true) return json({ changed: settings.resetPlan(), skipped: [] });
     const result = await settings.reset();
     log.info('settings', `reset to defaults: ${result.changed.length} changed`);
-    return json(result);
+    return json(redactChangeResult(result));
   });
   routes.set('GET /api/settings/backups', async () => json({ backups: await settings.backups() }));
   routes.set('POST /api/settings/restore', async ({ body }) => {
@@ -1056,7 +1057,7 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
     try {
       const result = await settings.restore(input.id);
       log.info('settings', `restored the copy from ${input.id}: ${result.changed.length} changed`);
-      return json(result);
+      return json(redactChangeResult(result));
     } catch (error) {
       if (error instanceof SettingsFileError) throw new HttpError(404, error.message, 'no_backup');
       throw error;
@@ -1065,7 +1066,7 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
 
   routes.set('POST /api/settings', async ({ body }) => {
     try {
-      return json(await settings.update(await body()));
+      return json(redactSettings(await settings.update(restoreSecrets(await body(), settings.get()))));
     } catch (error) {
       if (error instanceof ZodError) {
         throw new HttpError(400, error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('; '), 'invalid_settings');

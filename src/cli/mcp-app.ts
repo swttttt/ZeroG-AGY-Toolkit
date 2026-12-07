@@ -86,21 +86,54 @@ export function normalizeBridgePath(raw: unknown): { kind: 'api'; path: string }
  * Self-contained SEP-1865 MCP App bridge script injected before ZeroG's UI bundle.
  * Completes `ui/initialize` → `ui/notifications/initialized`, syncs host theme
  * changes, and exposes `window.sidecar.fetch` backed by the app-only `zerog_api` tool.
+ * It accepts messages only from its host frame (pinned to the origin that answers
+ * `ui/initialize`) and addresses that origin whenever the host has an http(s) one.
  */
-function buildBridgeScript(version: string): string {
+export function bridgeScript(version: string): string {
   return `(function () {
   window.__ZEROG_MCP_APP__ = true;
+  // The view only ever talks to the frame that embeds it (the MCP Apps host).
+  // Messages from any other window are ignored; once the host has answered
+  // ui/initialize its origin is pinned and later messages must come from it.
+  // Outgoing messages name the host's origin when it is an http(s) origin;
+  // a sandboxed host with an opaque ("null") or custom-scheme origin cannot be
+  // addressed by origin, so only then is '*' used (the recipient is still
+  // window.parent and nothing else).
+  var host = window.parent;
+  var hostOrigin = null;
+  function addressable(origin) {
+    return typeof origin === 'string' && /^https?:\\/\\/[^\\/]+$/i.test(origin) ? origin : null;
+  }
+  function guessTarget() {
+    try {
+      var ancestors = location.ancestorOrigins;
+      if (ancestors && ancestors.length) return addressable(ancestors[0]) || '*';
+    } catch (e) {}
+    try {
+      if (document.referrer) return addressable(new URL(document.referrer).origin) || '*';
+    } catch (e) {}
+    return '*';
+  }
+  var target = guessTarget();
+  function post(msg) {
+    host.postMessage(msg, target);
+  }
+  function fromHost(ev) {
+    if (ev.source !== host) return false;
+    if (hostOrigin !== null) return ev.origin === hostOrigin;
+    return target === '*' || ev.origin === target;
+  }
   var nextId = 1;
   var pending = new Map();
   function rpc(method, params) {
     return new Promise(function (resolve, reject) {
       var id = nextId++;
-      pending.set(id, { resolve: resolve, reject: reject });
-      window.parent.postMessage({ jsonrpc: '2.0', id: id, method: method, params: params }, '*');
+      pending.set(id, { resolve: resolve, reject: reject, init: method === 'ui/initialize' });
+      post({ jsonrpc: '2.0', id: id, method: method, params: params });
     });
   }
   function notify(method, params) {
-    window.parent.postMessage({ jsonrpc: '2.0', method: method, params: params }, '*');
+    post({ jsonrpc: '2.0', method: method, params: params });
   }
   function applyCtx(ctx) {
     if (!ctx || typeof ctx !== 'object') return;
@@ -121,18 +154,23 @@ function buildBridgeScript(version: string): string {
     if (clean) location.hash = '#/' + clean;
   }
   window.addEventListener('message', function (ev) {
+    if (!fromHost(ev)) return;
     var m = ev.data;
     if (!m || typeof m !== 'object' || m.jsonrpc !== '2.0') return;
     if (m.id !== undefined && !m.method) {
       var p = pending.get(m.id);
       if (!p) return;
       pending.delete(m.id);
+      if (p.init && hostOrigin === null) {
+        hostOrigin = ev.origin;
+        target = addressable(ev.origin) || '*';
+      }
       if (m.error) p.reject(new Error(m.error.message || 'MCP App RPC error'));
       else p.resolve(m.result);
       return;
     }
     if (m.method === 'ping' && m.id !== undefined) {
-      window.parent.postMessage({ jsonrpc: '2.0', id: m.id, result: {} }, '*');
+      post({ jsonrpc: '2.0', id: m.id, result: {} });
       return;
     }
     if (m.method === 'ui/notifications/host-context-changed') applyCtx(m.params);
@@ -180,7 +218,7 @@ export async function buildAppHtml(uiDir: string, version = CLI_VERSION): Promis
   const styleRel = /<link[^>]+href="\.?\/?(assets\/[^"]+\.css)"/i.exec(indexHtml)?.[1];
   if (!scriptRel || !styleRel) throw new Error(`ZeroG UI assets were not found in ${uiDir}`);
   const [js, css] = await Promise.all([readFile(join(uiDir, scriptRel), 'utf8'), readFile(join(uiDir, styleRel), 'utf8')]);
-  const bridge = buildBridgeScript(version);
+  const bridge = bridgeScript(version);
   return `<!doctype html>
 <html lang="zh-CN" data-theme="dark">
   <head>

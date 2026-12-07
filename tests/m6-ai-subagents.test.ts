@@ -134,11 +134,12 @@ describe('M6: external subagents (Codex CLI, Claude Code CLI & custom provider)'
 
     const rCodex = await mgr.run({ target: 'codex', prompt: 'Audit tests' });
     expect(rCodex).toMatchObject({ target: 'codex', status: 'done', output: 'Done from /usr/local/bin/codex' });
-    expect(spawned[0]!.args).toEqual(['exec', '--skip-git-repo-check', 'Audit tests']);
+    // The task goes in on stdin, not on the command line.
+    expect(spawned[0]!.args).toEqual(['exec', '--skip-git-repo-check', '-']);
 
     const rClaude = await mgr.run({ target: 'claude', prompt: 'Explain diff' });
     expect(rClaude).toMatchObject({ target: 'claude', status: 'done', output: 'Done from /opt/homebrew/bin/claude' });
-    expect(spawned[1]!.args).toEqual(['-p', 'Explain diff', '--output-format', 'text']);
+    expect(spawned[1]!.args).toEqual(['-p', '--output-format', 'text']);
 
     const rProv = await mgr.run({
       target: 'provider',

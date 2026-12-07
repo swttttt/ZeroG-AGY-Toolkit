@@ -1,9 +1,18 @@
-import type { AiProviderConfig, AiStatusResponse, ExternalSubagentTarget } from '../shared/api.js';
+import type { AiProtocol, AiProviderConfig, AiStatusResponse, ExternalSubagentTarget } from '../shared/api.js';
 import { HttpError, type Handler } from './http.js';
 import { json } from './route-util.js';
 import { AiHelperService, maskApiKey, testProvider } from './ai-client.js';
 import type { ExternalSubagentManager } from './external-agent.js';
+import { keyFor } from './secrets.js';
 import type { SettingsStore } from './store/settings.js';
+
+const PROTOCOLS: readonly AiProtocol[] = ['openai', 'openai-responses', 'anthropic', 'gemini'];
+type AiFeature = 'translateThinking' | 'translateTitles' | 'tabComplete' | 'promptEnhance';
+
+/** The in-window helpers run only while their switch in Settings → AI is on, whoever calls. */
+function requireFeature(settings: SettingsStore, feature: AiFeature): void {
+  if (!settings.get().ai[feature]) throw new HttpError(409, `${feature} is turned off in Settings → AI`, 'feature_off');
+}
 
 export interface AiRouteDeps {
   settings: SettingsStore;
@@ -61,14 +70,18 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
     if (typeof input?.providerId === 'string' && input.providerId) {
       target = settings.get().ai.providers.find((p) => p.id === input.providerId) ?? null;
     } else if (input?.provider && typeof input.provider.model === 'string' && typeof input.provider.protocol === 'string') {
+      const protocol = input.provider.protocol as AiProtocol;
+      if (!PROTOCOLS.includes(protocol)) throw new HttpError(400, 'invalid protocol', 'bad_param');
+      const baseUrl = typeof input.provider.baseUrl === 'string' ? input.provider.baseUrl.trim() : '';
+      if (baseUrl && !/^https?:\/\//i.test(baseUrl)) throw new HttpError(400, 'baseUrl must start with http:// or https://', 'bad_param');
       const existing = typeof input.provider.id === 'string' ? settings.get().ai.providers.find((p) => p.id === input.provider!.id) : undefined;
-      const rawKey = typeof input.provider.apiKey === 'string' && !input.provider.apiKey.includes('•••') ? input.provider.apiKey : (existing?.apiKey ?? '');
       target = {
         id: String(input.provider.id ?? 'test'),
         name: String(input.provider.name ?? 'Test'),
-        protocol: input.provider.protocol as AiProviderConfig['protocol'],
-        baseUrl: String(input.provider.baseUrl ?? ''),
-        apiKey: rawKey,
+        protocol,
+        baseUrl,
+        // A blank or masked key means the saved one, and only for the address it was saved for.
+        apiKey: keyFor(input.provider.apiKey, existing, { protocol, baseUrl }),
         model: input.provider.model,
         enabled: true,
       };
@@ -82,9 +95,10 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
   routes.set('POST /api/ai/translate', async ({ body }) => {
     const input = (await body()) as { text?: unknown; targetLang?: unknown; kind?: unknown; providerId?: unknown } | undefined;
     if (typeof input?.text !== 'string' || !input.text.trim()) throw new HttpError(400, 'text is required', 'bad_param');
+    const kind = input.kind === 'title' ? 'title' : 'thinking';
+    requireFeature(settings, kind === 'title' ? 'translateTitles' : 'translateThinking');
     const provider = pickAiProvider(settings, typeof input.providerId === 'string' ? input.providerId : undefined);
     if (!provider) throw new HttpError(409, 'No enabled AI provider configured', 'no_provider');
-    const kind = input.kind === 'title' ? 'title' : 'thinking';
     const targetLang = typeof input.targetLang === 'string' && input.targetLang.trim() ? input.targetLang.trim() : settings.get().language;
     return json(await ai.translate(provider, { text: input.text, targetLang, kind }));
   });
@@ -92,6 +106,7 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
   routes.set('POST /api/ai/complete', async ({ body }) => {
     const input = (await body()) as { draft?: unknown; title?: unknown; lang?: unknown; providerId?: unknown } | undefined;
     if (typeof input?.draft !== 'string') throw new HttpError(400, 'draft is required', 'bad_param');
+    requireFeature(settings, 'tabComplete');
     const provider = pickAiProvider(settings, typeof input.providerId === 'string' ? input.providerId : undefined);
     if (!provider) throw new HttpError(409, 'No enabled AI provider configured', 'no_provider');
     const lang = typeof input.lang === 'string' && input.lang.trim() ? input.lang.trim() : settings.get().language;
@@ -101,6 +116,7 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
   routes.set('POST /api/ai/enhance-prompt', async ({ body }) => {
     const input = (await body()) as { draft?: unknown; lang?: unknown; providerId?: unknown } | undefined;
     if (typeof input?.draft !== 'string' || !input.draft.trim()) throw new HttpError(400, 'draft is required', 'bad_param');
+    requireFeature(settings, 'promptEnhance');
     const provider = pickAiProvider(settings, typeof input.providerId === 'string' ? input.providerId : undefined);
     if (!provider) throw new HttpError(409, 'No enabled AI provider configured', 'no_provider');
     const lang = typeof input.lang === 'string' && input.lang.trim() ? input.lang.trim() : settings.get().language;
@@ -110,10 +126,12 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
   routes.set('GET /api/ai/subagents', async () => json({ clis: subagents.detect(), runs: subagents.list() }));
 
   routes.set('POST /api/ai/subagents/run', async ({ body }) => {
-    const input = (await body()) as { target?: unknown; prompt?: unknown; cwd?: unknown; providerId?: unknown } | undefined;
+    const input = (await body()) as { target?: unknown; prompt?: unknown; cwd?: unknown; providerId?: unknown; confirm?: unknown } | undefined;
     const target = input?.target === 'codex' || input?.target === 'claude' || input?.target === 'provider' ? (input.target as ExternalSubagentTarget) : null;
     if (!target) throw new HttpError(400, 'target must be codex, claude or provider', 'bad_param');
     if (typeof input?.prompt !== 'string' || !input.prompt.trim()) throw new HttpError(400, 'prompt is required', 'bad_param');
+    // A local CLI acts on files in its working folder: the window asks first, and so must any other caller.
+    if (target !== 'provider' && input.confirm !== true) throw new HttpError(400, `running ${target} needs confirm: true`, 'confirm_required');
     const provider = target === 'provider' ? pickAiProvider(settings, typeof input.providerId === 'string' ? input.providerId : undefined) ?? undefined : undefined;
     if (target === 'provider' && !provider) throw new HttpError(409, 'No enabled AI provider configured', 'no_provider');
     const cwd = typeof input.cwd === 'string' && input.cwd.trim() ? input.cwd.trim() : undefined;
@@ -133,19 +151,20 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
       throw new HttpError(400, 'name and model are required', 'bad_param');
     }
     const protocol = input.protocol;
-    if (!protocol || !['openai', 'openai-responses', 'anthropic', 'gemini'].includes(protocol)) {
+    if (!protocol || !PROTOCOLS.includes(protocol)) {
       throw new HttpError(400, 'invalid protocol', 'bad_param');
     }
     const cur = settings.get().ai;
     const id = typeof input.id === 'string' && input.id.trim() ? input.id.trim() : `p-${Date.now().toString(36)}`;
     const existing = cur.providers.find((p) => p.id === id);
-    const incomingKey = typeof input.apiKey === 'string' ? input.apiKey.trim() : '';
-    const apiKey = incomingKey && !incomingKey.includes('•••') ? incomingKey : (existing?.apiKey ?? '');
+    const baseUrl = typeof input.baseUrl === 'string' ? input.baseUrl.trim() : '';
+    // A blank or masked key keeps the saved one, but only while protocol and address stay the same.
+    const apiKey = keyFor(input.apiKey, existing, { protocol, baseUrl });
     const nextProvider: AiProviderConfig = {
       id,
       name: input.name.trim(),
       protocol,
-      baseUrl: typeof input.baseUrl === 'string' ? input.baseUrl.trim() : '',
+      baseUrl,
       apiKey,
       model: input.model.trim(),
       enabled: input.enabled !== false,
