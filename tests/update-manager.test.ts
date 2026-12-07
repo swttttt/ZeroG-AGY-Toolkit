@@ -199,7 +199,20 @@ describe('checking for updates', () => {
     await m.load();
     expect(m.forWindow()).toBeNull();
     await m.check(false);
-    const offer = { version: '1.1.0', current: '1.0.0', state: 'available', installable: true };
+    // With what the card shows about it: the channel, the size, when it came out, and the release notes' entries.
+    const offer = {
+      version: '1.1.0',
+      current: '1.0.0',
+      state: 'available',
+      installable: true,
+      channel: 'stable',
+      importance: 'normal',
+      size: expect.any(Number),
+      signed: false,
+      publishedAt: '2026-12-01T00:00:00Z',
+      notes: [{ kind: 'changed', text: 'changes' }],
+      noteCount: 1,
+    };
     expect(m.forWindow()).toEqual(offer);
     m.later('1.1.0');
     expect(m.forWindow()).toBeNull();
@@ -256,7 +269,8 @@ describe('installing an update', () => {
     expect(st.error).toBeNull();
     expect(st).toMatchObject({ phase: 'ready', ready: { version: '1.1.0' }, progress: null });
     // Antigravity's title bar keeps pointing at it until the restart.
-    expect(env.m.forWindow()).toEqual({ version: '1.1.0', current: '1.0.0', state: 'ready', installable: true });
+    expect(env.m.forWindow()).toMatchObject({ version: '1.1.0', current: '1.0.0', state: 'ready', installable: true, notes: [{ kind: 'changed', text: 'changes' }] });
+    expect(env.m.forWindow()).not.toHaveProperty('stage');
     expect(st.steps.map((s) => `${s.id}:${s.state}`)).toEqual(['prepare:done', 'download:done', 'verify:done', 'backup:done', 'apply:done', 'validate:done']);
     expect(readPointer(env.p.hub)).toMatchObject({ version: '1.1.0', previous: '1.0.0', state: 'pending' });
     const [entry] = env.m.history();
@@ -281,8 +295,16 @@ describe('installing an update', () => {
     expect(readdirSync(join(env.p.hub, 'app'))).toEqual(['1.1.0']);
     expect(readPointer(env.p.hub)).not.toHaveProperty('previous');
     expect(readdirSync(env.p.backups).filter((n) => n.startsWith('zerog-'))).toHaveLength(1);
-    // Antigravity's window says it is done, for a little while.
-    expect(next.m.forWindow()).toEqual({ version: '1.1.0', current: '1.1.0', state: 'updated', installable: false });
+    // Antigravity's window says it is done, for a little while, with what is new from the release list it kept.
+    expect(next.m.forWindow()).toEqual({
+      version: '1.1.0',
+      current: '1.1.0',
+      state: 'updated',
+      installable: false,
+      publishedAt: '2026-12-01T00:00:00Z',
+      notes: [{ kind: 'changed', text: 'changes' }],
+      noteCount: 1,
+    });
     // The download is removed once installed.
     expect(existsSync(join(env.p.updates, '1.1.0'))).toBe(false);
   });
@@ -303,7 +325,7 @@ describe('installing an update', () => {
     // No second click: the ZeroG service restarts once the new version is installed and checked.
     expect(env.restarts).toEqual(['1.1.0']);
     expect(env.m.status()).toMatchObject({ phase: 'reloading', restartTo: '1.1.0', error: null, ready: { version: '1.1.0' } });
-    expect(env.m.forWindow()).toMatchObject({ state: 'updating' });
+    expect(env.m.forWindow()).toMatchObject({ state: 'updating', stage: 'restart', progress: 1 });
     expect(readPointer(env.p.hub)).toMatchObject({ version: '1.1.0', state: 'pending' });
   });
 
@@ -329,6 +351,8 @@ describe('installing an update', () => {
     env.m.startUpdate();
     await settled(env.m);
     expect(env.m.status()).toMatchObject({ phase: 'failed', error: { code: 'checksum', step: 'verify' } });
+    // The window says why, by its code, and offers to try again: the next download may be whole.
+    expect(env.m.forWindow()).toMatchObject({ state: 'available', installable: true, errorCode: 'checksum', error: expect.stringContaining('SHA-256') });
     expect(env.m.history()[0]).toMatchObject({ result: 'failed', checksum: 'failed' });
     expect(existsSync(join(env.p.updates, '1.1.0', packageName('1.1.0')))).toBe(false);
     expect(readPointer(env.p.hub)).toBeNull();
@@ -356,6 +380,7 @@ describe('installing an update', () => {
     await settled(signed.m);
     expect(signed.m.status().phase).toBe('ready');
     expect(signed.m.history()[0]).toMatchObject({ signature: 'ok' });
+    expect(signed.m.forWindow()).toMatchObject({ state: 'ready', signed: true });
 
     const forged = setup({ version: '1.0.0', feed: github([{ version: '1.1.0', signWith: generateKeyPairSync('ed25519').privateKey }]), publicKey: pem });
     await forged.m.load();

@@ -1551,9 +1551,17 @@ describe('sidebar and title bar: subagents, unread count, today, quiet dots', ()
     expect(document.title).toBe('Report - proj - Antigravity');
   });
 
-  it('offers a newer ZeroG in the title bar and opens its card by itself once you are here: update now, then progress, then done', async () => {
+  it('offers a newer ZeroG in the title bar and opens its card in the corner once you are here: update now, then the steps, then done', async () => {
     const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-    const offer = (u: Partial<NonNullable<NativeFeed['update']>> = {}): NativeFeed => ({ ...FEED, at: String(Math.random()), update: { version: '9.9.9', current: '0.4.4', state: 'available', installable: true, ...u } });
+    const notes: NonNullable<NonNullable<NativeFeed['update']>['notes']> = [
+      { kind: 'added', text: 'Twelve languages' },
+      { kind: 'fixed', text: 'No more freezes' },
+    ];
+    const offer = (u: Partial<NonNullable<NativeFeed['update']>> = {}): NativeFeed => ({
+      ...FEED,
+      at: String(Math.random()),
+      update: { version: '9.9.9', current: '0.4.4', state: 'available', installable: true, signed: true, size: 4_812_345, notes, noteCount: 5, ...u },
+    });
     inject(config());
     api().feed(offer());
     await wait();
@@ -1565,81 +1573,169 @@ describe('sidebar and title bar: subagents, unread count, today, quiet dots', ()
     expect(btn.title).toBe('ZeroG 有新版本: ZeroG v9.9.9 已发布，在 ZeroG 面板中一键更新');
     expect(btn.getAttribute('translate')).toBe('no');
     // In the background the system notification speaks; the card waits until you are back.
-    expect(document.querySelector('.zg-upd')).toBeNull();
+    expect(zg('upd-dock')).toHaveLength(0);
     focus.mockReturnValue(true);
     api().feed(offer());
     await wait();
-    const card = () => document.querySelector('.zg-upd') as HTMLElement | null;
-    expect(card()!.querySelector('.zg-pop__title')!.textContent).toBe('ZeroG 有新版本');
-    expect(card()!.querySelector('.zg-upd__line')!.textContent).toBe('v0.4.4 → v9.9.9');
-    const buttons = () => [...card()!.querySelectorAll('.zg-actions button')] as HTMLButtonElement[];
-    expect(buttons().map((b) => b.textContent)).toEqual(['稍后', '立即更新']);
+    const card = () => zg('upd-dock')[0] as HTMLElement | undefined;
+    expect(card()!.getAttribute('role')).toBe('dialog');
+    expect(card()!.querySelector('.zg-uc__title')!.textContent).toBe('ZeroG 有新版本');
+    // The versions are separate parts, so the arrow never runs into a number, even right to left.
+    const ver = card()!.querySelector('.zg-uc__ver')!;
+    expect(ver.getAttribute('dir')).toBe('ltr');
+    expect([...ver.children].map((e) => e.textContent)).toEqual(['0.4.4', '→', '9.9.9']);
+    // What is new, each with its kind; the rest is one click away.
+    expect([...card()!.querySelectorAll('.zg-uc__note')].map((li) => [li.querySelector('.zg-uc__kind')!.textContent, li.querySelector('.zg-uc__text')!.textContent])).toEqual([
+      ['新增', 'Twelve languages'],
+      ['修复', 'No more freezes'],
+    ]);
+    expect(card()!.querySelector('.zg-uc__more')!.textContent).toBe('另有 3 项更新更新说明');
+    expect(card()!.querySelector('.zg-uc__trust')!.textContent).toMatch(/^已签名.*4\.6.*无需重启 Antigravity$/);
+    const buttons = () => [...card()!.querySelectorAll('.zg-uc__actions button')] as HTMLButtonElement[];
+    expect(buttons().map((b) => b.textContent)).toEqual(['跳过此版本', '稍后', '立即更新']);
 
-    buttons()[1]!.click();
+    buttons()[2]!.click();
     expect(sent.find((m) => m.op === 'updateNow')).toBeTruthy();
     await wait();
-    // Busy at once, before ZeroG answers.
-    expect(buttons().map((b) => [b.textContent, b.disabled])).toEqual([['正在更新…', true]]);
+    // Busy at once, before ZeroG answers: the steps take the buttons' place, the bar moves without a number.
+    expect(buttons()).toHaveLength(0);
+    const steps = () => [...card()!.querySelectorAll('.zg-uc__step')].map((s) => `${s.textContent}:${s.getAttribute('data-s')}`);
+    expect(steps()).toEqual(['下载:active', '校验:pending', '安装:pending', '重启:pending']);
+    expect(card()!.querySelector('.zg-uc__bar')!.hasAttribute('data-indet')).toBe(true);
     expect(btn.textContent).toBe('正在更新…');
     api().reply((sent.find((m) => m.op === 'updateNow') as { id: number }).id, true, { ok: true });
-    api().feed(offer({ state: 'updating', progress: 0.42 }));
+    api().feed(offer({ state: 'updating', stage: 'download', progress: 0.42, eta: 3 }));
     await wait();
-    expect(btn.textContent).toBe('正在更新… 42%');
-    expect(buttons()[0]!.textContent).toBe('正在更新… 42%');
-    // Closed, it stays closed while the update goes on; the button still shows how far it got.
-    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-    api().feed(offer({ state: 'updating', progress: 0.8 }));
+    expect(btn.textContent).toBe('42%');
+    expect(btn.querySelector('svg.zg-ring')).not.toBeNull();
+    const line = card()!.querySelector('.zg-uc__progline')!;
+    expect(line.getAttribute('role')).toBe('status');
+    expect(line.firstElementChild!.textContent).toBe('正在下载 42%');
+    expect(line.lastElementChild!.textContent).toMatch(/^剩余 /);
+    // One bar for the whole update: the download is most of it.
+    expect(card()!.querySelector('.zg-uc__bar')!.hasAttribute('data-indet')).toBe(false);
+    expect((card()!.querySelector('.zg-uc__bar > i') as HTMLElement).style.width).toBe('30.2%');
+    // More progress is filled in place, without drawing the card again.
+    const drawn = card()!.querySelector('.zg-uc__steps');
+    api().feed(offer({ state: 'updating', stage: 'download', progress: 0.8 }));
     await wait();
-    expect(card()).toBeNull();
-    expect(btn.textContent).toBe('正在更新… 80%');
-    // The new version runs: said once, and the button is gone.
-    api().feed({ ...FEED, at: 'done', update: { version: '9.9.9', current: '9.9.9', state: 'updated', installable: false } });
+    expect(card()!.querySelector('.zg-uc__steps')).toBe(drawn);
+    expect(btn.textContent).toBe('80%');
+    expect(card()!.querySelector('[data-p="eta"]')!.textContent).toBe('');
+    api().feed(offer({ state: 'updating', stage: 'verify', progress: 1 }));
+    await wait();
+    expect(steps()).toEqual(['下载:done', '校验:active', '安装:pending', '重启:pending']);
+    expect(card()!.querySelector('[data-p="label"]')!.textContent).toBe('正在校验签名和文件…');
+    expect(btn.textContent).toBe('正在更新…');
+    // Closed with Esc, it stays closed while the update goes on; the button opens it under itself.
+    card()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(card()).toBeUndefined();
+    api().feed(offer({ state: 'updating', stage: 'install', progress: 1 }));
+    await wait();
+    expect(card()).toBeUndefined();
+    btn.click();
+    await wait(30);
+    const popped = document.querySelector('.zg-uc-pop') as HTMLElement;
+    expect([...popped.querySelectorAll('.zg-uc__step')].map((s) => s.getAttribute('data-s'))).toEqual(['done', 'done', 'active', 'pending']);
+    btn.click();
+    await wait(30);
+    expect(document.querySelector('.zg-uc-pop')).toBeNull();
+    // The new version runs: the corner card says so once, with what is new; the button is gone.
+    api().feed({ ...FEED, at: 'done', update: { version: '9.9.9', current: '9.9.9', state: 'updated', installable: false, notes, noteCount: 2 } });
     await wait();
     expect(zg('upd')).toHaveLength(0);
-    expect(card()).toBeNull();
-    expect(document.querySelector('.zg-toast')!.textContent).toBe('ZeroG 已更新到 v9.9.9');
-    document.querySelector('.zg-toast')!.remove();
+    expect(card()!.querySelector('.zg-uc__title')!.textContent).toBe('ZeroG 已更新到 v9.9.9');
+    expect(card()!.querySelector('.zg-uc__badge')!.getAttribute('data-tone')).toBe('ok');
+    expect(card()!.querySelector('.zg-uc__ver')).toBeNull();
+    expect(card()!.querySelector('.zg-uc__actions')).toBeNull();
+    expect(card()!.querySelectorAll('.zg-uc__note')).toHaveLength(2);
+    (card()!.querySelector('.zg-uc__x') as HTMLElement).click();
+    expect(card()).toBeUndefined();
     api().feed({ ...FEED, at: 'done2', update: { version: '9.9.9', current: '9.9.9', state: 'updated', installable: false } });
     await wait();
-    expect(document.querySelector('.zg-toast')).toBeNull();
+    expect(card()).toBeUndefined();
     focus.mockRestore();
   });
 
-  it('puts the update off with "later", offers no install it cannot do, and lets an installed one restart', async () => {
+  it('puts an update off with "later" or "skip", says why one cannot or did not install, and restarts into an installed one', async () => {
     const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
     inject(config());
-    api().feed({ ...FEED, update: { version: '9.9.9', current: '0.4.4', state: 'available', installable: true } });
+    api().feed({ ...FEED, update: { version: '9.9.9', current: '0.4.4', state: 'available', installable: true, channel: 'beta', importance: 'critical', publishedAt: new Date(Date.now() - 3 * 3_600_000).toISOString() } });
     await wait();
-    const card = () => document.querySelector('.zg-upd') as HTMLElement | null;
-    (card()!.querySelector('.zg-actions button') as HTMLElement).click();
+    const card = () => zg('upd-dock')[0] as HTMLElement | undefined;
+    const buttons = () => [...card()!.querySelectorAll('.zg-uc__actions button')] as HTMLButtonElement[];
+    // A beta, an important one, and when it came out.
+    const sub = card()!.querySelector('.zg-uc__sub')!;
+    expect([...sub.querySelectorAll('.zg-uc__tag')].map((e) => [e.textContent, e.getAttribute('data-tone')])).toEqual([
+      ['测试版', null],
+      ['重要', 'bad'],
+    ]);
+    expect(sub.lastElementChild!.textContent).toBe('3小时前发布');
+    // No highlights: only the way to the notes.
+    expect(card()!.querySelector('.zg-uc__notes')).toBeNull();
+    expect(card()!.querySelector('.zg-uc__more')!.textContent).toBe('更新说明');
+    buttons()[1]!.click();
     expect(sent.find((m) => m.op === 'updateLater')).toMatchObject({ args: { version: '9.9.9' } });
     await wait();
     // Gone here at once, before the next feed.
-    expect(card()).toBeNull();
+    expect(card()).toBeUndefined();
     expect(zg('upd')).toHaveLength(0);
     api().feed({ ...FEED, at: 'later' });
     await wait();
     expect(zg('upd')).toHaveLength(0);
 
-    // Not installable here (a development copy, or a version that was rolled back): later only, plus the way to the panel.
-    api().feed({ ...FEED, at: 'x', update: { version: '9.9.10', current: '0.4.4', state: 'available', installable: false, error: 'the release signature does not match' } });
+    // The next one is skipped for good.
+    api().feed({ ...FEED, at: 's', update: { version: '9.9.10', current: '0.4.4', state: 'available', installable: true } });
     await wait();
-    expect([...card()!.querySelectorAll('.zg-actions button')].map((b) => b.textContent)).toEqual(['稍后']);
-    expect(card()!.querySelector('.zg-upd__err')!.textContent).toContain('the release signature does not match');
-    (card()!.querySelector('.zg-pop__more') as HTMLElement).click();
-    expect(sent.find((m) => m.op === 'openZeroG')).toMatchObject({ args: { route: 'updates' } });
+    buttons()[0]!.click();
+    expect(sent.find((m) => m.op === 'updateSkip')).toMatchObject({ args: { version: '9.9.10' } });
+    await wait();
+    expect(card()).toBeUndefined();
+    expect(zg('upd')).toHaveLength(0);
 
-    // Installed in the background: the card opens again, and "update now" restarts into it.
-    api().feed({ ...FEED, at: 'y', update: { version: '9.9.10', current: '0.4.4', state: 'ready', installable: true } });
+    // Not installable here (a development copy, or a version that was rolled back): no "update now", a line that says so, the way to the notes.
+    api().feed({ ...FEED, at: 'x', update: { version: '9.9.11', current: '0.4.4', state: 'available', installable: false } });
     await wait();
-    const now = [...card()!.querySelectorAll('.zg-actions button')].find((b) => b.textContent === '立即更新') as HTMLElement;
-    now.click();
+    expect(buttons().map((b) => b.textContent)).toEqual(['跳过此版本', '稍后']);
+    expect(card()!.querySelector('.zg-uc__note-line')!.textContent).toBe('这个版本不能在这里一键安装，请查看更新说明');
+    (card()!.querySelector('.zg-uc__link') as HTMLElement).click();
+    expect(sent.find((m) => m.op === 'openZeroG')).toMatchObject({ args: { route: 'updates' } });
+    expect(card()).toBeUndefined();
+
+    // A failed update says why in the window's words, the technical message on hover, and offers to try again.
+    const failed = (error: string, errorCode?: string): NativeFeed => ({ ...FEED, at: String(Math.random()), update: { version: '9.9.12', current: '0.4.4', state: 'available', installable: true, error, ...(errorCode ? { errorCode } : {}) } });
+    api().feed(failed('download failed: getaddrinfo ENOTFOUND objects.githubusercontent.com', 'offline'));
+    await wait();
+    const err = () => card()!.querySelector('.zg-uc__err') as HTMLElement;
+    expect([...err().querySelectorAll('b, span')].map((e) => e.textContent)).toEqual(['更新没有完成，当前版本保持不变', '连不上 GitHub，检查网络后重试']);
+    expect(err().title).toContain('ENOTFOUND');
+    expect(card()!.querySelector('.zg-uc__badge')!.getAttribute('data-tone')).toBe('bad');
+    expect(buttons().map((b) => b.textContent)).toEqual(['跳过此版本', '稍后', '重试']);
+    // A failure with no known code shows its own message.
+    api().feed(failed('the release signature does not match'));
+    await wait();
+    expect(err().querySelector('span')!.textContent).toBe('the release signature does not match');
+    (card()!.querySelector('.zg-uc__x') as HTMLElement).click();
+    expect(card()).toBeUndefined();
+
+    // Installed in the background: the card opens again, even on the welcome page with no title bar for the button.
+    document.querySelector('[data-testid="pane-titlebar-toolbar"]')!.remove();
+    api().feed({ ...FEED, at: 'y', update: { version: '9.9.12', current: '0.4.4', state: 'ready', installable: true } });
+    await wait();
+    expect(zg('upd')).toHaveLength(0);
+    expect(card()!.querySelector('.zg-uc__title')!.textContent).toBe('ZeroG v9.9.12 已就绪');
+    expect(buttons().map((b) => b.textContent)).toEqual(['稍后', '立即重启']);
+    buttons()[1]!.click();
     expect(sent.filter((m) => m.op === 'updateNow')).toHaveLength(1);
     // A failed request says so and offers the buttons again.
     api().reply((sent.find((m) => m.op === 'updateNow') as { id: number }).id, false, 'restart refused');
     await wait();
     expect(document.querySelector('.zg-toast')!.textContent).toContain('restart refused');
-    expect([...card()!.querySelectorAll('.zg-actions button')].map((b) => b.textContent)).toEqual(['稍后', '立即更新']);
+    expect(buttons().map((b) => b.textContent)).toEqual(['稍后', '立即重启']);
+    // "Later" on an installed one only closes the card: nothing to put off before the restart.
+    buttons()[0]!.click();
+    expect(card()).toBeUndefined();
+    expect(sent.filter((m) => m.op === 'updateLater')).toHaveLength(1);
     focus.mockRestore();
   });
 

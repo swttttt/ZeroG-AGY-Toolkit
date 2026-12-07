@@ -31,6 +31,7 @@ import type { UpdateHistory } from './history.js';
 import { openPluginPackage } from './package.js';
 import { selectUpdate, type Candidate } from './select.js';
 import { isNewer } from './semver.js';
+import { noteHighlights } from './notes.js';
 import { LEGACY, markHealthy, readPointer, retirePrevious } from './slots.js';
 import { parseChecksums, sha256File, verifySignature } from './verify.js';
 import { ZipError } from './zip.js';
@@ -115,6 +116,8 @@ export class UpdateManager {
   private steps: UpdateStep[] = [];
   private error: UpdateErrorInfo | null = null;
   private ready: { version: string } | null = null;
+  /** The last release notes read for the title bar (see highlights). */
+  private notesCache: { version: string; notes: ReturnType<typeof noteHighlights> } | null = null;
   /** Set by "update now": the version the ZeroG service restarts into once it is installed. */
   private restartTo: string | null = null;
   private checking: Promise<UpdateStatus> | null = null;
@@ -254,8 +257,17 @@ export class UpdateManager {
   forWindow(): NativeUpdate | null {
     const current = this.opts.version;
     if (this.ready) {
-      const restarting = this.restartTo === this.ready.version || this.phase === 'reloading';
-      return { version: this.ready.version, current, state: restarting ? 'updating' : 'ready', installable: true };
+      const version = this.ready.version;
+      const restarting = this.restartTo === version || this.phase === 'reloading';
+      const c = this.candidate?.release.version === version ? this.candidate : null;
+      return {
+        version,
+        current,
+        state: restarting ? 'updating' : 'ready',
+        installable: true,
+        ...(restarting ? { stage: 'restart' as const, progress: 1 } : {}),
+        ...(c ? this.aboutRelease(c) : this.aboutVersion(version)),
+      };
     }
     const c = this.candidate;
     if (c) {
@@ -267,20 +279,74 @@ export class UpdateManager {
         if (this.state.skipped.includes(version)) return null;
       }
       const p = this.progress;
+      const stage = updating ? this.windowStage() : undefined;
       return {
         version,
         current,
         state: updating ? 'updating' : 'available',
         installable: !this.applyBlocked && this.release(c).installable && !this.state.failed.includes(version),
         ...(updating && p?.total ? { progress: Math.min(1, p.bytes / p.total) } : {}),
-        ...(!updating && this.phase === 'failed' && this.error ? { error: this.error.message } : {}),
+        ...(stage ? { stage } : {}),
+        ...(stage === 'download' && p?.eta != null && Number.isFinite(p.eta) ? { eta: Math.max(0, Math.round(p.eta)) } : {}),
+        ...(!updating && this.phase === 'failed' && this.error ? { error: this.error.message, errorCode: this.error.code } : {}),
+        ...this.aboutRelease(c),
       };
     }
     const n = this.state.notice;
     if (n?.kind === 'updated' && n.to === current && this.now().getTime() - Date.parse(n.at) < JUST_UPDATED_MS) {
-      return { version: current, current, state: 'updated', installable: false };
+      return { version: current, current, state: 'updated', installable: false, ...this.aboutVersion(current) };
     }
     return null;
+  }
+
+  /** The step of an update under way, as the title bar names it. */
+  private windowStage(): NonNullable<NativeUpdate['stage']> {
+    switch (this.phase) {
+      case 'verifying':
+      case 'downloaded':
+        return 'verify';
+      case 'backing-up':
+      case 'applying':
+      case 'validating':
+        return 'install';
+      case 'ready':
+      case 'reloading':
+        return 'restart';
+      default:
+        return 'download';
+    }
+  }
+
+  /** What the title bar shows about a release besides its number. */
+  private aboutRelease(c: Candidate): Partial<NativeUpdate> {
+    const r = c.release;
+    const notes = this.highlights(r.version, r.notes);
+    return {
+      channel: c.channel,
+      importance: c.importance,
+      ...(c.asset ? { size: c.asset.size } : {}),
+      // Signed and checked against the key built into this copy before anything is installed.
+      signed: !!c.signature && !!this.opts.publicKey,
+      ...(r.publishedAt ? { publishedAt: r.publishedAt } : {}),
+      ...(notes.total ? { notes: notes.items, noteCount: notes.total } : {}),
+    };
+  }
+
+  /** The same for a version known only from the cached release list, such as the one just installed. */
+  private aboutVersion(version: string): Partial<NativeUpdate> {
+    const r = this.state.feed?.releases?.find((x) => x.version === version);
+    if (!r) return {};
+    const notes = this.highlights(r.version, r.notes);
+    return { ...(r.publishedAt ? { publishedAt: r.publishedAt } : {}), ...(notes.total ? { notes: notes.items, noteCount: notes.total } : {}) };
+  }
+
+  /** Release notes read once per version: the window asks every two seconds. */
+  private highlights(version: string, markdown: string): ReturnType<typeof noteHighlights> {
+    const hit = this.notesCache?.version === version ? this.notesCache.notes : null;
+    if (hit) return hit;
+    const notes = noteHighlights(markdown);
+    this.notesCache = { version, notes };
+    return notes;
   }
 
   history(limit?: number): UpdateHistoryEntry[] {

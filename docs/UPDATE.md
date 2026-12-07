@@ -21,7 +21,7 @@ From **0.4.0** on, ZeroG updates itself from the project's official GitHub Relea
 | Where | What |
 |---|---|
 | A card at the bottom right of the ZeroG panel | **发现新版本** / New version — "ZeroG vX.Y.Z is now available." with **Update now**, **Remind me later** (24 hours) and **View changelog**. Shown once per version and session; never a pop-up dialog. |
-| Antigravity's title bar (enhanced mode) | A button with the new version, and a card that opens by itself once per version while the window is in front and nothing else is open: **Update now** or **Later** (24 hours). While it updates, the button shows the progress; afterwards "ZeroG updated to vX.Y.Z". |
+| Antigravity's window (enhanced mode) | A button with the new version in the title bar, and a card at the bottom right that opens by itself once per version while the window is in front and nothing else is open (on the welcome page too, and above the input box, never over it). The card shows the two versions, when the release came out, its first entries from the release notes with their kind (new, improved, fixed, security, removed) and a link to the rest, and whether the package is signed and how large it is. **Update now**, **Later** (24 hours) or **Skip this version**. After **Update now** the card stays and shows one bar for the whole update with the time left and the steps download → verify → install → restart, and the title bar button a progress ring; a failure says why (network, disk space, verification) with **Retry**. Afterwards the card says "ZeroG updated to vX.Y.Z" with what is new. Esc or × closes the card; the title bar button opens it again. |
 | Antigravity's window (enhanced mode) | A short system notification while the window is in the background. |
 | Sidebar | A badge on **Update center** while an update is available or ready. |
 | Settings → Updates | The full status, the settings and the history. |
@@ -45,7 +45,7 @@ One click, in the title bar or in the panel: ZeroG goes through every step below
 | Restart | ZeroG asks Antigravity to restart **only the ZeroG service** (the same action as the restart button in Customizations). Antigravity, its window and running agents keep running. The new version checks its own panel and API, then confirms itself; the panel reloads when it answers. |
 | Clean up | Once the new version has confirmed itself, the previous version's folder and anything an unfinished update left behind are deleted. The backup from Back up stays. |
 
-A version installed in the background (**Install after download** on) stops after Validate and waits for you: **Update now** in the title bar or "Restart now" in the panel restarts into it.
+A version installed in the background (**Install after download** on) stops after Validate and waits for you: **Restart now** in the window's card or in the panel restarts into it.
 
 ## When something goes wrong
 

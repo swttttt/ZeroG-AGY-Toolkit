@@ -96,11 +96,12 @@ export interface NativeServiceDeps {
   updates?: () => NativeUpdater | null;
 }
 
-/** What Antigravity's window may do with ZeroG's updates: see them, install now, put off. */
+/** What Antigravity's window may do with ZeroG's updates: see them, install now, put off, skip. */
 export interface NativeUpdater {
   forWindow(): NativeUpdate | null;
   updateNow(): Promise<unknown>;
   later(version: string): unknown;
+  skip(version: string): unknown;
 }
 
 /** Turn summaries sent to a window: enough for the visible page and the palette. */
@@ -1125,12 +1126,14 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
           await updates.updateNow();
           return { ok: true };
         }
-        case 'updateLater': {
+        case 'updateLater':
+        case 'updateSkip': {
           const updates = deps.updates?.();
           const version = typeof args.version === 'string' ? args.version.slice(0, 64) : '';
           if (!updates) throw new Error('updates are not available here');
           if (!isSemver(version)) throw new Error('version must be a version number');
-          updates.later(version);
+          if (op === 'updateSkip') updates.skip(version);
+          else updates.later(version);
           return { ok: true };
         }
         default:

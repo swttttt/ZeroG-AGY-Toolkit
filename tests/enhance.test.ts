@@ -7,13 +7,13 @@ import { ENHANCE_BINDING, enhanceConfig, enhanceWanted } from '../src/native/enh
 import { ENHANCE_STRINGS } from '../src/native/enhance-strings';
 import { HttpError } from '../src/server/http';
 import { createLogger } from '../src/server/logger';
-import { callsReply, createNativeServices, recentSpeed, taskOf, turnUsages } from '../src/server/native-services';
+import { callsReply, createNativeServices, recentSpeed, taskOf, turnUsages, type NativeUpdater } from '../src/server/native-services';
 import { openCommand, revealCommand, revealablePath } from '../src/server/reveal';
 import { localDay } from '../src/core/usage';
 import type { CompactStep } from '../src/agents/steps';
 import type { GenerationRecord } from '../src/telemetry/generations';
 import { DEFAULT_SETTINGS, SettingsStore } from '../src/server/store/settings';
-import { DEFAULT_NATIVE_UI, LOCALES, MAX_NATIVE_CALLS, MAX_TASK_TRAIL, type NativeTodayReply, type SessionSummary, type Settings } from '../src/shared/api';
+import { DEFAULT_NATIVE_UI, LOCALES, MAX_NATIVE_CALLS, MAX_TASK_TRAIL, type NativeTodayReply, type NativeUpdate, type SessionSummary, type Settings } from '../src/shared/api';
 import { canonical, formatShortcut, fromEvent, needsModifier, parseKeycap, shortcutConflicts, shortcutParts, validShortcut } from '../src/shared/shortcuts';
 import { metadata, SESSION_ID, session } from './helpers';
 
@@ -194,6 +194,7 @@ describe('in-window services', () => {
       clipboard?: (text: string) => Promise<boolean>;
       failList?: () => boolean;
       failSteps?: () => boolean;
+      updates?: NativeUpdater;
     } = {},
   ) {
     const running = session({ id: OTHER, title: 'Busy', running: true, status: 'CASCADE_RUN_STATUS_RUNNING', stepCount: 3, lastUserInputAt: '2026-12-06T01:00:00.000Z' });
@@ -241,6 +242,7 @@ describe('in-window services', () => {
       reveal: extra.reveal ?? (async () => 'ok'),
       openFile: extra.openFile ?? (async () => 'ok'),
       clipboard: extra.clipboard ?? (async () => true),
+      ...(extra.updates ? { updates: () => extra.updates! } : {}),
     });
     return { services, calls, data, routes, settings: () => settings };
   }
@@ -648,6 +650,32 @@ describe('in-window services', () => {
     expect((await services.feed(null)).accounts).toBeUndefined();
     // No accounts route at all (accounts off): the same.
     expect((await setup().services.feed(null)).accounts).toBeUndefined();
+  });
+
+  it('feeds the update for the title bar and passes "update now", "later" and "skip" to the update manager', async () => {
+    const calls: string[] = [];
+    const offer: NativeUpdate = { version: '1.1.0', current: '1.0.0', state: 'available', installable: true, notes: [{ kind: 'added', text: 'New' }], noteCount: 4 };
+    const updates: NativeUpdater = {
+      forWindow: () => offer,
+      updateNow: async () => calls.push('now'),
+      later: (v) => calls.push(`later ${v}`),
+      skip: (v) => calls.push(`skip ${v}`),
+    };
+    const { services } = setup({ updates });
+    expect((await services.feed(null)).update).toEqual(offer);
+    expect(await services.call('updateNow', {})).toEqual({ ok: true });
+    expect(await services.call('updateLater', { version: '1.1.0' })).toEqual({ ok: true });
+    expect(await services.call('updateSkip', { version: '1.1.0' })).toEqual({ ok: true });
+    expect(calls).toEqual(['now', 'later 1.1.0', 'skip 1.1.0']);
+    await expect(services.call('updateSkip', { version: '../1.1.0' })).rejects.toThrow('version must be a version number');
+    await expect(services.call('updateSkip', {})).rejects.toThrow();
+    // A manager that fails to answer leaves the rest of the feed alone; none at all offers nothing.
+    const broken = setup({ updates: { ...updates, forWindow: () => { throw new Error('boom'); } } });
+    const feed = await broken.services.feed(null);
+    expect(feed.update).toBeUndefined();
+    expect(feed.quota).toHaveLength(1);
+    await expect(setup().services.call('updateSkip', { version: '1.1.0' })).rejects.toThrow('updates are not available here');
+    expect(calls).toHaveLength(3);
   });
 
   it('rejects bad arguments and unknown requests', async () => {

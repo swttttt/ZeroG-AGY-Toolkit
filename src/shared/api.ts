@@ -1910,6 +1910,31 @@ export interface NativeUpdate {
   progress?: number;
   /** Why the last attempt failed (technical, English). */
   error?: string;
+  /** What kind of failure that was, for a line in the window's language. */
+  errorCode?: string;
+  /** While updating: the step under way. */
+  stage?: 'download' | 'verify' | 'install' | 'restart';
+  /** While downloading: seconds left, when known. */
+  eta?: number;
+  channel?: 'stable' | 'beta';
+  importance?: 'normal' | 'important' | 'critical';
+  /** Package size in bytes. */
+  size?: number;
+  /** The release's checksum list is signed (and checked against ZeroG's key before installing). */
+  signed?: boolean;
+  publishedAt?: string;
+  /** The first entries of the release notes (for "updated", of the version now running). */
+  notes?: NativeNote[];
+  /** How many entries the notes have in all. */
+  noteCount?: number;
+}
+
+export type NativeNoteKind = 'added' | 'changed' | 'fixed' | 'security' | 'removed';
+
+/** One entry of a release's notes, shortened to its lead. */
+export interface NativeNote {
+  kind: NativeNoteKind;
+  text: string;
 }
 
 /** Today's usage for the title bar, from the same records as the Usage page. */

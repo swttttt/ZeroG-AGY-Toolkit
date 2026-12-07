@@ -4,6 +4,9 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **The update card in Antigravity's window shows what you are installing and how it goes** (enhanced mode). It opens at the bottom right of the window, on the welcome page too, and moves above the input box instead of covering it. It shows ZeroG's mark, the two versions, when the release came out, Beta and Important tags, the first three entries of the release notes with their kind (new, improved, fixed, security, removed; security first) and a link to the rest, and whether the package is signed, its size and that Antigravity does not restart. **Skip this version** joins **Later** and **Update now**. After **Update now** the card stays open with one bar for the whole update, the time left and the four steps (download, verify, install, restart), and the title bar button shows a progress ring. A failed update says why in plain words (no network, no disk space, verification failed) with **Retry**, the technical message on hover. When the new version runs, the card says so with what is new and closes by itself. Esc or × closes it; the title bar button opens it again. In all 18 languages, right to left in Arabic.
+
 ### Fixed
 - **Thinking blocks and conversation search with Antigravity translated.** While ZeroG translated Antigravity's interface, three features never found what they act on: auto-expanding thinking blocks, translating thinking, and adding full-text hits to Antigravity's conversation search. They recognised Antigravity's labels by their English or Simplified Chinese text, but the page showed the translation ("思考了 4 秒", "思考時間：4秒", "搜尋會話"). They now read Antigravity's own text under the translation, in every language. Auto-collapsing finished MCP cards reads its label the same way.
 
