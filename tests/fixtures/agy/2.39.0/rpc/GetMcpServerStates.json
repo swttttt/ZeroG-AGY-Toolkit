@@ -1,0 +1,45 @@
+{
+  "states": [
+    {
+      "spec": {
+        "serverName": "redacted",
+        "command": "redacted",
+        "args": [
+          "/workspace/p2"
+        ],
+        "cwd": "/workspace/p3",
+        "pluginName": "redacted",
+        "pluginRoot": "/workspace/p3",
+        "pluginDataDir": "/workspace/p4",
+        "configPath": "/workspace/p5",
+        "isGlobal": true,
+        "pluginVersion": "redacted",
+        "originalServerName": "redacted",
+        "customizationScope": "CUSTOMIZATION_SCOPE_USER_GLOBAL"
+      },
+      "status": "MCP_SERVER_STATUS_READY",
+      "tools": [
+        {
+          "name": "redacted",
+          "description": "redacted",
+          "jsonSchemaString": "{\"additionalProperties\":false,\"properties\":{\"route\":{\"description\":\"redacted\",\"type\":\"redacted\"}},\"type\":\"redacted\"}",
+          "serverName": "redacted"
+        },
+        {
+          "name": "redacted",
+          "description": "redacted",
+          "jsonSchemaString": "{\"additionalProperties\":false,\"properties\":{\"body\":{\"type\":\"redacted\"},\"method\":{\"enum\":[\"GET\",\"POST\",\"PUT\",\"PATCH\",\"DELETE\"],\"type\":\"redacted\"},\"path\":{\"type\":\"redacted\"}},\"required\":[\"redacted\"],\"type\":\"redacted\"}",
+          "serverName": "redacted"
+        }
+      ],
+      "toolErrors": [
+        "redacted",
+        "redacted"
+      ],
+      "serverInfo": {
+        "name": "redacted",
+        "version": "redacted"
+      }
+    }
+  ]
+}

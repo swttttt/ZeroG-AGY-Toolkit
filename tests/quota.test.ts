@@ -4,7 +4,11 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildAttention } from '../src/core/attention';
 import { analyzeBuckets, currentCycle, fitPace, groupModels, planQuota, recoveries } from '../src/core/quota';
+import { HostAdapter, QUOTA_REFRESH_MS } from '../src/host/adapter';
+import { createLogger } from '../src/server/logger';
 import { accountHash, HEARTBEAT_MS, KEEP_DAYS, prune, QuotaHistory } from '../src/server/store/quota-history';
+import { percent } from '../src/tray/state';
+import { createFmt } from '../ui/src/lib/format';
 import type { QuotaGroup, QuotaSnapshot } from '../src/shared/api';
 import type { GenerationRecord } from '../src/telemetry/generations';
 import { quotaNotices, quotaSeen } from '../src/shared/quota-notices';
@@ -205,5 +209,63 @@ describe('quota notices and attention', () => {
     const forecasts = analyzeBuckets({ groups: quota, snapshots: snaps([[3, 0.55], [2, 0.45], [1, 0.35]]), account: 'acct', records: [], sessions: new Map(), now: NOW, lowAt: 0.2 });
     const [item] = buildAttention({ ...base, quota, quotaForecasts: forecasts });
     expect(item).toMatchObject({ key: 'attention.quotaRunOut', tier: 'estimated', severity: 'notice' });
+  });
+});
+
+describe('reading the quota from Antigravity', () => {
+  const quiet = createLogger('error', 50, { ...console, log: () => {}, error: () => {} });
+  const summary = (remainingFraction: number) => ({ response: { groups: [{ displayName: 'Gemini Models', buckets: [{ bucketId: 'gemini-5h', window: '5h', remainingFraction }] }] } });
+
+  /** A language server whose cached quota is `cached` until a forceRefresh fetches `fresh`. */
+  function host(opts: { cached: number; fresh: number; refreshFails?: boolean }) {
+    const bodies: unknown[] = [];
+    let cached = opts.cached;
+    const fetchImpl = (async (_url: string | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { forceRefresh?: boolean };
+      bodies.push(body);
+      if (body.forceRefresh) {
+        if (opts.refreshFails) return new Response('{"code":"unavailable"}', { status: 503 });
+        cached = opts.fresh;
+      }
+      return new Response(JSON.stringify(summary(cached)));
+    }) as typeof fetch;
+    const adapter = new HostAdapter({ appDataDir: '/none', configDir: '/none', dataDir: '/none' }, quiet, { ANTIGRAVITY_LS_ADDRESS: '127.0.0.1:5', ANTIGRAVITY_CSRF_TOKEN: 'token-123' }, fetchImpl);
+    const fivehour = async () => (await adapter.quota())[0]!.buckets[0]!.remainingFraction;
+    return { bodies, fivehour };
+  }
+
+  it('asks for a fresh reading at most once a minute, the cached one in between', async () => {
+    const h = host({ cached: 1, fresh: 0.995 });
+    const t0 = Date.now();
+    expect(await h.fivehour()).toBe(0.995);
+    expect(await h.fivehour()).toBe(0.995);
+    expect(h.bodies).toEqual([{ forceRefresh: true }, {}]);
+    const realNow = Date.now;
+    Date.now = () => t0 + QUOTA_REFRESH_MS + 1;
+    try {
+      await h.fivehour();
+    } finally {
+      Date.now = realNow;
+    }
+    expect(h.bodies.at(-1)).toEqual({ forceRefresh: true });
+  });
+
+  it('falls back to the cached reading when the refresh fails', async () => {
+    const h = host({ cached: 0.98, fresh: 0.5, refreshFails: true });
+    expect(await h.fivehour()).toBe(0.98);
+    expect(h.bodies).toEqual([{ forceRefresh: true }, {}]);
+  });
+
+  it('never shows a used window as 100%', () => {
+    const fmt = createFmt('en');
+    expect(fmt.pct(0.99504)).toBe('99.5%');
+    expect(fmt.pct(0.99996)).toBe('99.9%');
+    expect(fmt.pct(0.9994)).toBe('99.9%');
+    expect(fmt.pct(1)).toBe('100%');
+    expect(fmt.pct(0.6911964)).toBe('69.1%');
+    expect(percent(0.99504)).toBe(99);
+    expect(percent(0.999)).toBe(99);
+    expect(percent(1)).toBe(100);
+    expect(percent(0.6911964)).toBe(69);
   });
 });

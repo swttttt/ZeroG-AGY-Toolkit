@@ -195,7 +195,9 @@ export function fillLabel(template: string, params: Record<string, string | numb
 }
 
 export function percent(remaining: number): number {
-  return Math.round(Math.min(1, Math.max(0, remaining)) * 100);
+  const r = Math.min(1, Math.max(0, remaining));
+  // Some used is never shown as a full 100 (a 5-hour window after a little use is at 99.5%).
+  return Math.min(Math.round(r * 100), r < 1 ? 99 : 100);
 }
 
 function lowestOf(groups: TrayGroup[]): TrayLowest | null {

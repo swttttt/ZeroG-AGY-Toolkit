@@ -4,6 +4,16 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Antigravity 2.39.0 checked and recorded.** `pnpm compat:scan` found everything ZeroG uses in 2.39.0; its baseline and redacted host answers are in `tests/fixtures/agy/2.39.0/`, so the fixture tests replay 2.38.0 and 2.39.0. They also check, for every recorded version, what the Token figure rests on: output already holds the thinking (output = thinking + response), input leaves cache reads out, and the call timings come as duration strings.
+- **Antigravity 2.39's new interface text is translated in every language.** 408 texts and 373 patterns with a number or name in them: topic threads (open threads, side questions, snoozing), computer use with its confirmation card and the app permissions it asks for, the permission and sandbox prompts, automations, the MCP server and plugin pages, plans, quota and AI Credits, checkpoints, and the bottom terminal panel.
+
+### Fixed
+- **The 5-hour quota stayed at 100% after use.** Antigravity's language server keeps the quota it last fetched and answers from that, so after a little use the 5-hour window could read untouched for minutes; and a window at 99.5% was rounded up to 100%. ZeroG now asks the language server to fetch the quota (and the model list) fresh at most once a minute, the way Antigravity's own quota panel does, falling back to its cached answer when that fails; and a share just short of all is shown as 99.5% (99% in the tray), never 100%.
+- **Translation of Antigravity 2.39's reworded texts.** Nine texts 2.39 reworded (the secure-field and app-permission notices, the prepaid-credit messages, "Keep track of your current AI Credits in the…", the sensitive-action wait, the questionnaire and snow buttons, the review prompt) are translated again in every language; the 2.38 wording stays for 2.38.
+- **The terminal stays untranslated in Antigravity 2.39.** 2.39 renamed the terminal's container (`terminal-tab-surface`); the translation skips both names now, so terminal output is never translated by mistake.
+- `pnpm compat:scan` read the bare prefix `CORTEX_STEP_TYPE_` followed by unrelated text in the language server as a new step type "M"; a value glued to lower-case text is no longer counted.
+
 ## [0.6.4] — 2026-12-09 · One Token figure everywhere, safer remote actions, and hardened previews and AI helpers
 
 ### Added

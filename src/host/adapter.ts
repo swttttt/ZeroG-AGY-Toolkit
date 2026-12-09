@@ -91,6 +91,18 @@ function features(p: PlanInfo | undefined): AccountFeatures | undefined {
  * normalised ZeroG types, so a host change is absorbed here (or in the zod
  * schemas) instead of rippling through the product.
  */
+/**
+ * The language server keeps the quota it last fetched from Google and answers
+ * from that until something asks it to refresh: after a little use the 5-hour
+ * window could stay at a reading minutes old (seen on Antigravity 2.39). With
+ * forceRefresh it fetches again, as Antigravity's own quota panel does; ZeroG
+ * asks for that at most this often, and the readings in between get the value
+ * that refresh left behind.
+ */
+export const QUOTA_REFRESH_MS = 60_000;
+/** A refresh that does not answer this fast falls back to the cached reading. */
+const QUOTA_REFRESH_TIMEOUT_MS = 5000;
+
 export class HostAdapter {
   private client: LsClient | null = null;
   private readonly workspaceNames = new WorkspaceNames();
@@ -162,6 +174,24 @@ export class HostAdapter {
     return version;
   }
 
+  private refreshedAt = new Map<HostRpcMethod, number>();
+
+  /**
+   * A call that takes forceRefresh: fresh from Google once per QUOTA_REFRESH_MS,
+   * the language server's cached answer otherwise, or when the refresh fails.
+   */
+  private async refreshing<S extends z.ZodType>(method: 'RetrieveUserQuotaSummary' | 'GetAvailableModels', schema: S, now = Date.now()): Promise<z.infer<S>> {
+    if (now - (this.refreshedAt.get(method) ?? 0) >= QUOTA_REFRESH_MS) {
+      this.refreshedAt.set(method, now);
+      try {
+        return await this.rpc(method, { forceRefresh: true }, schema, QUOTA_REFRESH_TIMEOUT_MS);
+      } catch (error) {
+        this.log.debug('host', `${method} refresh failed, using the cached answer: ${(error as Error).message}`);
+      }
+    }
+    return this.rpc(method, {}, schema);
+  }
+
   private async rpc<S extends z.ZodType>(method: HostRpcMethod, body: unknown, schema: S, timeoutMs?: number): Promise<z.infer<S>> {
     let client = this.client ?? this.discover();
     if (!client) throw new RpcError('unreachable', method, 'language server not found');
@@ -200,7 +230,7 @@ export class HostAdapter {
   }
 
   async quota(): Promise<QuotaGroup[]> {
-    const res = await this.rpc('RetrieveUserQuotaSummary', {}, QuotaSummaryResponse);
+    const res = await this.refreshing('RetrieveUserQuotaSummary', QuotaSummaryResponse);
     return (res.response?.groups ?? []).map((g) => ({
       name: g.displayName ?? '',
       description: nonEmpty(g.description),
@@ -215,7 +245,7 @@ export class HostAdapter {
   }
 
   async models(): Promise<ModelInfo[]> {
-    const res = await this.rpc('GetAvailableModels', {}, AvailableModelsResponse);
+    const res = await this.refreshing('GetAvailableModels', AvailableModelsResponse);
     return Object.entries(res.response?.models ?? {})
       .map(([id, m]) => ({
         id,

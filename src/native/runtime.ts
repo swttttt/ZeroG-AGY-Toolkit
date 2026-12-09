@@ -104,7 +104,7 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
     '[data-testid^="voice-transcript"]',
     '[data-testid="live-transcript"]',
     '[data-testid="vcs-commit-message"]',
-    '[data-testid*="terminal-surface"]',
+    '[data-testid*="terminal-surface"],[data-testid="terminal-tab-surface"]',
     '[data-testid="standalone-terminal-view"]',
     '[data-testid*="diff"]',
     '[data-testid*="file-viewer"]',

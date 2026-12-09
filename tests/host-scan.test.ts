@@ -8,6 +8,8 @@ import {
   dictionaryMissing,
   hasToken,
   pickBaseline,
+  scanUi,
+  selectorAlternatives,
   selectorTokens,
   stringLiterals,
   textHash,
@@ -49,6 +51,16 @@ describe('reading the window’s code', () => {
     expect(selectorTokens('[aria-label^="Model"].agy-x')).toEqual(['aria-label', 'Model', 'agy-x']);
     // A dot inside an attribute value is not a class.
     expect(selectorTokens('[data-testid="a.b"]')).toEqual(['a.b']);
+  });
+
+  it('needs one selector of a list, as each Antigravity version names the part', () => {
+    expect(selectorAlternatives('[data-testid*="terminal-surface"],[data-testid="terminal-tab-surface"]')).toEqual(['[data-testid*="terminal-surface"]', '[data-testid="terminal-tab-surface"]']);
+    expect(selectorAlternatives('[aria-label="a, b"], :is(.x, .y) .z')).toEqual(['[aria-label="a, b"]', ':is(.x, .y) .z']);
+    const guard = '[data-testid*="terminal-surface"],[data-testid="terminal-tab-surface"]';
+    const missing = (code: string) => scanUi(code).guards.find((g) => g.selector === guard)?.missing;
+    expect(missing('x={"data-testid":"terminal-tab-surface"}'), '2.39').toEqual([]);
+    expect(missing('x={"data-testid":"agent-terminal-surface"}'), '2.38').toEqual([]);
+    expect(missing('x={"data-testid":"terminal-active"}'), 'neither').toEqual(['terminal-surface', 'terminal-tab-surface']);
   });
 
   it('finds a test id built from a template at run time', () => {
@@ -104,6 +116,15 @@ describe('reading the language server’s binary', () => {
       expect(r.enums.stepStatus, `chunk ${chunk}`).toEqual(expect.arrayContaining([...statuses, 'SOMETHING_NEW']));
       // Never a value cut short at a chunk's end.
       expect(r.enums.stepStatus!.filter((v) => !statuses.includes(v) && v !== 'SOMETHING_NEW'), `chunk ${chunk}`).toEqual([]);
+    }
+  });
+
+  it('does not read a bare prefix glued to the next string as a value', () => {
+    // Antigravity 2.39 keeps "CORTEX_STEP_TYPE_" right before "Manage Membership".
+    for (const chunk of [5, 64, 1 << 20]) {
+      expect(scanBinary('\0CORTEX_STEP_TYPE_Manage Membership\0CORTEX_STEP_TYPE_MOVE\x10', chunk).enums.stepType, `chunk ${chunk}`).toEqual(['MOVE']);
+      // A value that is also glued somewhere still counts once it is seen on its own.
+      expect(scanBinary('\0CORTEX_STEP_TYPE_MOVEabc\0CORTEX_STEP_TYPE_MOVE\x10', chunk).enums.stepType, `chunk ${chunk}`).toEqual(['MOVE']);
     }
   });
 

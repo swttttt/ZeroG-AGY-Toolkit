@@ -138,6 +138,20 @@ describe('recorded Antigravity versions', () => {
       const generations = normaliseGenerations('s1', metadata, new Map());
       expect(generations.length).toBeGreaterThan(0);
       expect(generations.every((g) => g.input + g.cacheRead > 0 && g.contextMax > 0)).toBe(true);
+      // What the Token figure rests on (src/telemetry/generations.ts): output already holds the thinking
+      // (output = thinking + response), and input leaves cache reads out, so input + cache reads is the
+      // prompt, near the context window's estimate (which counts tools and the system prompt its own way).
+      // Were cache reads inside input, a call that mostly reads the cache would come out near twice the estimate.
+      for (const cm of (metadata.generatorMetadata ?? []).flatMap((g) => (g.chatModel?.usage ? [g.chatModel] : []))) {
+        const u = cm.usage!;
+        if (u.thinkingOutputTokens || u.responseOutputTokens) expect(u.outputTokens, 'output = thinking + response').toBe(u.thinkingOutputTokens + u.responseOutputTokens);
+        const estimate = cm.chatStartMetadata?.contextWindowMetadata?.estimatedTokensUsed ?? 0;
+        if (estimate) expect((u.inputTokens + u.cacheReadTokens) / estimate, 'input + cache reads ≈ the context estimate').toSatisfy((r: number) => r > 0.6 && r < 1.2);
+      }
+      // Timings come as duration strings ("6.8s"); a format change would leave every speed blank.
+      const raw = (recorded.get('GetCascadeTrajectoryGeneratorMetadata') as { generatorMetadata?: { chatModel?: { usage?: unknown; timeToFirstToken?: unknown } }[] }).generatorMetadata ?? [];
+      const timed = raw.filter((g) => g.chatModel?.usage && g.chatModel.timeToFirstToken !== undefined).length;
+      expect(generations.filter((g) => g.ttftMs !== undefined && g.streamMs !== undefined).length).toBe(timed);
       const session = { id: 's1', title: '', status: 'IDLE', running: false, stepCount: 1, workspaces: [] };
       const report = buildContextReport(session, metadata, new Map());
       expect(report).not.toBeNull();

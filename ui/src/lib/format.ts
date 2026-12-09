@@ -50,7 +50,13 @@ export function createFmt(locale: Locale): Fmt {
       // Three significant digits read at a glance in every language: 6090万, 60.9M, 421万, 67.7K.
       return nf(locale, { notation: 'compact', maximumSignificantDigits: 3 }).format(n);
     },
-    pct: (f, digits = 1) => (f === undefined || !Number.isFinite(f) ? DASH : nf(locale, { style: 'percent', maximumFractionDigits: digits, minimumFractionDigits: 0 }).format(f)),
+    pct: (f, digits = 1) => {
+      if (f === undefined || !Number.isFinite(f)) return DASH;
+      // Just short of all is cut down, never rounded up to 100% (a quota window after a little use).
+      const scale = 10 ** (digits + 2);
+      const shown = f < 1 && Math.round(f * scale) >= scale ? Math.floor(f * scale) / scale : f;
+      return nf(locale, { style: 'percent', maximumFractionDigits: digits, minimumFractionDigits: 0 }).format(shown);
+    },
     bytes: (n) => {
       if (n === undefined || !Number.isFinite(n)) return DASH;
       const [unit, div] = n < 1000 ? (['byte', 1] as const) : n < 1e6 ? (['kilobyte', 1e3] as const) : n < 1e9 ? (['megabyte', 1e6] as const) : (['gigabyte', 1e9] as const);

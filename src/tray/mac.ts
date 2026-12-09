@@ -79,7 +79,7 @@ function L(key) {
 function fill(t, p) {
   return String(t).replace(/\{(\w+)\}/g, function (all, k) { return Object.prototype.hasOwnProperty.call(p, k) ? String(p[k]) : all; });
 }
-function pct(r) { r = Math.min(1, Math.max(0, Number(r) || 0)); return Math.round(r * 100) + '%'; }
+function pct(r) { r = Math.min(1, Math.max(0, Number(r) || 0)); return Math.min(Math.round(r * 100), r < 1 ? 99 : 100) + '%'; }
 function age(when) {
   var t = Date.parse(when);
   if (!isFinite(t)) return '';

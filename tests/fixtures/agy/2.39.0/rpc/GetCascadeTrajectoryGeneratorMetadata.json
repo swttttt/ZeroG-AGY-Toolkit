@@ -1,0 +1,1696 @@
+{
+  "generatorMetadata": [
+    {
+      "stepIndices": [
+        1,
+        2
+      ],
+      "chatModel": {
+        "usage": {
+          "model": "MODEL_PLACEHOLDER_M535",
+          "inputTokens": "13999",
+          "outputTokens": "348",
+          "thinkingOutputTokens": "307",
+          "responseOutputTokens": "41",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI"
+        },
+        "chatStartMetadata": {
+          "checkpointIndex": -1,
+          "contextWindowMetadata": {
+            "estimatedTokensUsed": 20196,
+            "maxContextTokens": 512000
+          }
+        },
+        "timeToFirstToken": "6.845931400s",
+        "streamingDuration": "2.076451800s",
+        "retryInfos": [
+          {
+            "usage": {
+              "model": "MODEL_PLACEHOLDER_M535",
+              "inputTokens": "13999",
+              "outputTokens": "348",
+              "thinkingOutputTokens": "307",
+              "responseOutputTokens": "41",
+              "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+              "messageId": "redacted",
+              "responseHeader": {
+                "sessionID": "0"
+              },
+              "responseId": "redacted",
+              "providerAssignedMessageId": "redacted"
+            },
+            "traceId": "redacted"
+          }
+        ],
+        "responseModel": "redacted",
+        "modelDisplayName": "redacted"
+      },
+      "executionId": "00000000-0000-4000-8000-000000000024",
+      "mendelExperimentIds": [
+        1714251,
+        105867469,
+        105867471,
+        105887299,
+        105979531,
+        105979552,
+        105979553,
+        105979574,
+        106015328,
+        106015333,
+        106021688,
+        106032301,
+        106032303,
+        106064028,
+        106064030,
+        106100625,
+        106100654,
+        106121399,
+        106121401,
+        106121604,
+        106121607,
+        106123597,
+        106123599,
+        106143956,
+        106228452,
+        106260793,
+        106263850,
+        106264532,
+        106281951,
+        106329231,
+        106380926,
+        106469651,
+        106511968,
+        106544525,
+        106568390,
+        106568772,
+        106588527,
+        106596396,
+        106597020,
+        106621671
+      ]
+    },
+    {
+      "stepIndices": [
+        3,
+        4
+      ],
+      "chatModel": {
+        "usage": {
+          "model": "MODEL_PLACEHOLDER_M535",
+          "inputTokens": "3348",
+          "outputTokens": "503",
+          "thinkingOutputTokens": "148",
+          "responseOutputTokens": "355",
+          "cacheReadTokens": "11942",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI"
+        },
+        "chatStartMetadata": {
+          "checkpointIndex": -1,
+          "contextWindowMetadata": {
+            "estimatedTokensUsed": 21295,
+            "maxContextTokens": 512000
+          }
+        },
+        "timeToFirstToken": "7.167299s",
+        "streamingDuration": "3.081759700s",
+        "retryInfos": [
+          {
+            "usage": {
+              "model": "MODEL_PLACEHOLDER_M535",
+              "inputTokens": "3348",
+              "outputTokens": "503",
+              "thinkingOutputTokens": "148",
+              "responseOutputTokens": "355",
+              "cacheReadTokens": "11942",
+              "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+              "messageId": "redacted",
+              "responseHeader": {
+                "sessionID": "0"
+              },
+              "responseId": "redacted",
+              "providerAssignedMessageId": "redacted"
+            },
+            "traceId": "redacted"
+          }
+        ],
+        "responseModel": "redacted",
+        "modelDisplayName": "redacted"
+      },
+      "executionId": "00000000-0000-4000-8000-000000000024",
+      "mendelExperimentIds": [
+        1714251,
+        105867469,
+        105867471,
+        105887299,
+        105979531,
+        105979552,
+        105979553,
+        105979574,
+        106015328,
+        106015333,
+        106021688,
+        106032301,
+        106032303,
+        106064028,
+        106064030,
+        106100625,
+        106100654,
+        106121399,
+        106121401,
+        106121604,
+        106121607,
+        106123597,
+        106123599,
+        106143956,
+        106228452,
+        106260793,
+        106263850,
+        106264532,
+        106281951,
+        106329231,
+        106380926,
+        106469651,
+        106511968,
+        106544525,
+        106568390,
+        106568772,
+        106588527,
+        106596396,
+        106597020,
+        106621671
+      ]
+    },
+    {
+      "stepIndices": [
+        5,
+        6
+      ],
+      "chatModel": {
+        "usage": {
+          "model": "MODEL_PLACEHOLDER_M535",
+          "inputTokens": "2265",
+          "outputTokens": "320",
+          "thinkingOutputTokens": "103",
+          "responseOutputTokens": "217",
+          "cacheReadTokens": "13824",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI"
+        },
+        "chatStartMetadata": {
+          "checkpointIndex": -1,
+          "contextWindowMetadata": {
+            "estimatedTokensUsed": 22101,
+            "maxContextTokens": 512000
+          }
+        },
+        "timeToFirstToken": "6.182540700s",
+        "streamingDuration": "0.453041700s",
+        "retryInfos": [
+          {
+            "usage": {
+              "model": "MODEL_PLACEHOLDER_M535",
+              "inputTokens": "2265",
+              "outputTokens": "320",
+              "thinkingOutputTokens": "103",
+              "responseOutputTokens": "217",
+              "cacheReadTokens": "13824",
+              "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+              "messageId": "redacted",
+              "responseHeader": {
+                "sessionID": "0"
+              },
+              "responseId": "redacted",
+              "providerAssignedMessageId": "redacted"
+            },
+            "traceId": "redacted"
+          }
+        ],
+        "responseModel": "redacted",
+        "modelDisplayName": "redacted"
+      },
+      "executionId": "00000000-0000-4000-8000-000000000024",
+      "mendelExperimentIds": [
+        1714251,
+        105867469,
+        105867471,
+        105887299,
+        105979531,
+        105979552,
+        105979553,
+        105979574,
+        106015328,
+        106015333,
+        106021688,
+        106032301,
+        106032303,
+        106064028,
+        106064030,
+        106100625,
+        106100654,
+        106121399,
+        106121401,
+        106121604,
+        106121607,
+        106123597,
+        106123599,
+        106143956,
+        106228452,
+        106260793,
+        106263850,
+        106264532,
+        106281951,
+        106329231,
+        106380926,
+        106469651,
+        106511968,
+        106544525,
+        106568390,
+        106568772,
+        106588527,
+        106596396,
+        106597020,
+        106621671
+      ]
+    },
+    {
+      "stepIndices": [
+        7,
+        8
+      ],
+      "chatModel": {
+        "usage": {
+          "model": "MODEL_PLACEHOLDER_M535",
+          "inputTokens": "2356",
+          "outputTokens": "217",
+          "thinkingOutputTokens": "125",
+          "responseOutputTokens": "92",
+          "cacheReadTokens": "15439",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI"
+        },
+        "chatStartMetadata": {
+          "checkpointIndex": -1,
+          "contextWindowMetadata": {
+            "estimatedTokensUsed": 23873,
+            "maxContextTokens": 512000
+          }
+        },
+        "timeToFirstToken": "5.155204s",
+        "streamingDuration": "0.673495400s",
+        "retryInfos": [
+          {
+            "usage": {
+              "model": "MODEL_PLACEHOLDER_M535",
+              "inputTokens": "2356",
+              "outputTokens": "217",
+              "thinkingOutputTokens": "125",
+              "responseOutputTokens": "92",
+              "cacheReadTokens": "15439",
+              "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+              "messageId": "redacted",
+              "responseHeader": {
+                "sessionID": "0"
+              },
+              "responseId": "redacted",
+              "providerAssignedMessageId": "redacted"
+            },
+            "traceId": "redacted"
+          }
+        ],
+        "responseModel": "redacted",
+        "modelDisplayName": "redacted"
+      },
+      "executionId": "00000000-0000-4000-8000-000000000024",
+      "mendelExperimentIds": [
+        1714251,
+        105867469,
+        105867471,
+        105887299,
+        105979531,
+        105979552,
+        105979553,
+        105979574,
+        106015328,
+        106015333,
+        106021688,
+        106032301,
+        106032303,
+        106064028,
+        106064030,
+        106100625,
+        106100654,
+        106121399,
+        106121401,
+        106121604,
+        106121607,
+        106123597,
+        106123599,
+        106143956,
+        106228452,
+        106260793,
+        106263850,
+        106264532,
+        106281951,
+        106329231,
+        106380926,
+        106469651,
+        106511968,
+        106544525,
+        106568390,
+        106568772,
+        106588527,
+        106596396,
+        106597020,
+        106621671
+      ]
+    },
+    {
+      "stepIndices": [
+        9,
+        10
+      ],
+      "chatModel": {
+        "usage": {
+          "model": "MODEL_PLACEHOLDER_M535",
+          "inputTokens": "2939",
+          "outputTokens": "205",
+          "thinkingOutputTokens": "113",
+          "responseOutputTokens": "92",
+          "cacheReadTokens": "17796",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI"
+        },
+        "chatStartMetadata": {
+          "checkpointIndex": -1,
+          "contextWindowMetadata": {
+            "estimatedTokensUsed": 27508,
+            "maxContextTokens": 512000
+          }
+        },
+        "timeToFirstToken": "6.490090s",
+        "streamingDuration": "0.536157800s",
+        "retryInfos": [
+          {
+            "usage": {
+              "model": "MODEL_PLACEHOLDER_M535",
+              "inputTokens": "2939",
+              "outputTokens": "205",
+              "thinkingOutputTokens": "113",
+              "responseOutputTokens": "92",
+              "cacheReadTokens": "17796",
+              "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+              "messageId": "redacted",
+              "responseHeader": {
+                "sessionID": "0"
+              },
+              "responseId": "redacted",
+              "providerAssignedMessageId": "redacted"
+            },
+            "traceId": "redacted"
+          }
+        ],
+        "responseModel": "redacted",
+        "modelDisplayName": "redacted"
+      },
+      "executionId": "00000000-0000-4000-8000-000000000024",
+      "mendelExperimentIds": [
+        1714251,
+        105867469,
+        105867471,
+        105887299,
+        105979531,
+        105979552,
+        105979553,
+        105979574,
+        106015328,
+        106015333,
+        106021688,
+        106032301,
+        106032303,
+        106064028,
+        106064030,
+        106100625,
+        106100654,
+        106121399,
+        106121401,
+        106121604,
+        106121607,
+        106123597,
+        106123599,
+        106143956,
+        106228452,
+        106260793,
+        106263850,
+        106264532,
+        106281951,
+        106329231,
+        106380926,
+        106469651,
+        106511968,
+        106544525,
+        106568390,
+        106568772,
+        106588527,
+        106596396,
+        106597020,
+        106621671
+      ]
+    },
+    {
+      "stepIndices": [
+        11
+      ],
+      "chatModel": {
+        "usage": {
+          "model": "MODEL_PLACEHOLDER_M535",
+          "inputTokens": "6817",
+          "outputTokens": "4539",
+          "thinkingOutputTokens": "3299",
+          "responseOutputTokens": "1240",
+          "cacheReadTokens": "20736",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI"
+        },
+        "chatStartMetadata": {
+          "checkpointIndex": -1,
+          "contextWindowMetadata": {
+            "estimatedTokensUsed": 34634,
+            "maxContextTokens": 512000
+          }
+        },
+        "timeToFirstToken": "12.517550700s",
+        "streamingDuration": "51.255133900s",
+        "retryInfos": [
+          {
+            "usage": {
+              "model": "MODEL_PLACEHOLDER_M535",
+              "inputTokens": "6817",
+              "outputTokens": "4539",
+              "thinkingOutputTokens": "3299",
+              "responseOutputTokens": "1240",
+              "cacheReadTokens": "20736",
+              "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+              "messageId": "redacted",
+              "responseHeader": {
+                "sessionID": "0"
+              },
+              "responseId": "redacted",
+              "providerAssignedMessageId": "redacted"
+            },
+            "traceId": "redacted"
+          }
+        ],
+        "responseModel": "redacted",
+        "modelDisplayName": "redacted"
+      },
+      "executionId": "00000000-0000-4000-8000-000000000024",
+      "mendelExperimentIds": [
+        1714251,
+        105867469,
+        105867471,
+        105887299,
+        105979531,
+        105979552,
+        105979553,
+        105979574,
+        106015328,
+        106015333,
+        106021688,
+        106032301,
+        106032303,
+        106064028,
+        106064030,
+        106100625,
+        106100654,
+        106121399,
+        106121401,
+        106121604,
+        106121607,
+        106123597,
+        106123599,
+        106143956,
+        106228452,
+        106260793,
+        106263850,
+        106264532,
+        106281951,
+        106329231,
+        106380926,
+        106469651,
+        106511968,
+        106544525,
+        106568390,
+        106568772,
+        106588527,
+        106596396,
+        106597020,
+        106621671
+      ]
+    },
+    {
+      "stepIndices": [
+        13
+      ],
+      "chatModel": {
+        "usage": {
+          "model": "MODEL_PLACEHOLDER_M535",
+          "inputTokens": "5816",
+          "outputTokens": "3154",
+          "thinkingOutputTokens": "2267",
+          "responseOutputTokens": "887",
+          "cacheReadTokens": "27554",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI"
+        },
+        "chatStartMetadata": {
+          "checkpointIndex": -1,
+          "contextWindowMetadata": {
+            "estimatedTokensUsed": 40434,
+            "maxContextTokens": 512000
+          }
+        },
+        "timeToFirstToken": "19.098580500s",
+        "streamingDuration": "34.251183800s",
+        "retryInfos": [
+          {
+            "usage": {
+              "model": "MODEL_PLACEHOLDER_M535",
+              "inputTokens": "5816",
+              "outputTokens": "3154",
+              "thinkingOutputTokens": "2267",
+              "responseOutputTokens": "887",
+              "cacheReadTokens": "27554",
+              "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+              "messageId": "redacted",
+              "responseHeader": {
+                "sessionID": "0"
+              },
+              "responseId": "redacted",
+              "providerAssignedMessageId": "redacted"
+            },
+            "traceId": "redacted"
+          }
+        ],
+        "responseModel": "redacted",
+        "modelDisplayName": "redacted"
+      },
+      "executionId": "00000000-0000-4000-8000-000000000027",
+      "mendelExperimentIds": [
+        1714251,
+        105867469,
+        105867471,
+        105887299,
+        105979531,
+        105979552,
+        105979553,
+        105979574,
+        106015328,
+        106015333,
+        106021688,
+        106032301,
+        106032303,
+        106064028,
+        106064030,
+        106100625,
+        106100654,
+        106121399,
+        106121401,
+        106121604,
+        106121607,
+        106123597,
+        106123599,
+        106143956,
+        106228452,
+        106260793,
+        106263850,
+        106264532,
+        106281951,
+        106329231,
+        106380926,
+        106469651,
+        106511968,
+        106544525,
+        106568390,
+        106568772,
+        106588527,
+        106596396,
+        106597020,
+        106621671
+      ]
+    },
+    {
+      "stepIndices": [
+        16
+      ],
+      "chatModel": {
+        "usage": {
+          "model": "MODEL_PLACEHOLDER_M535",
+          "inputTokens": "37912",
+          "outputTokens": "2014",
+          "thinkingOutputTokens": "1406",
+          "responseOutputTokens": "608",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI"
+        },
+        "chatStartMetadata": {
+          "checkpointIndex": -1,
+          "contextWindowMetadata": {
+            "estimatedTokensUsed": 45020,
+            "tokenBreakdown": {
+              "groups": [
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_SYSTEM_PROMPT",
+                  "numTokens": 3314,
+                  "children": [
+                    {
+                      "name": "redacted",
+                      "numTokens": 99
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 1269
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 165
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 365
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 410
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 510
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 293
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 203
+                    }
+                  ]
+                },
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_MCP_TOOLS",
+                  "numTokens": 127,
+                  "children": [
+                    {
+                      "name": "redacted",
+                      "numTokens": 127
+                    }
+                  ]
+                },
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_SUBAGENTS",
+                  "numTokens": 2794,
+                  "children": [
+                    {
+                      "name": "redacted",
+                      "numTokens": 2794
+                    }
+                  ]
+                },
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_SKILLS",
+                  "numTokens": 2099,
+                  "children": [
+                    {
+                      "name": "redacted",
+                      "numTokens": 2099
+                    }
+                  ]
+                },
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_PLUGINS",
+                  "numTokens": 1647,
+                  "children": [
+                    {
+                      "name": "redacted",
+                      "numTokens": 1647
+                    }
+                  ]
+                },
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_TOOLS",
+                  "numTokens": 10032,
+                  "children": [
+                    {
+                      "name": "redacted",
+                      "numTokens": 254
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 793
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 300
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 280
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 311
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 811
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 146
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 681
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 526
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 314
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 236
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 562
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 949
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 127
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 582
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 703
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 1757
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 314
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 163
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 108
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 115
+                    }
+                  ]
+                },
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_CHAT_MESSAGES",
+                  "numTokens": 25007,
+                  "children": [
+                    {
+                      "name": "0: USER_INPUT",
+                      "numTokens": 183
+                    },
+                    {
+                      "name": "1: PLANNER_RESPONSE",
+                      "numTokens": 348
+                    },
+                    {
+                      "name": "2: GENERIC",
+                      "numTokens": 751
+                    },
+                    {
+                      "name": "3: PLANNER_RESPONSE",
+                      "numTokens": 503
+                    },
+                    {
+                      "name": "4: GENERIC",
+                      "numTokens": 303
+                    },
+                    {
+                      "name": "5: PLANNER_RESPONSE",
+                      "numTokens": 320
+                    },
+                    {
+                      "name": "6: GENERIC",
+                      "numTokens": 1452
+                    },
+                    {
+                      "name": "7: PLANNER_RESPONSE",
+                      "numTokens": 217
+                    },
+                    {
+                      "name": "8: GENERIC",
+                      "numTokens": 3418
+                    },
+                    {
+                      "name": "9: PLANNER_RESPONSE",
+                      "numTokens": 205
+                    },
+                    {
+                      "name": "10: GENERIC",
+                      "numTokens": 6921
+                    },
+                    {
+                      "name": "11: PLANNER_RESPONSE",
+                      "numTokens": 4539
+                    },
+                    {
+                      "name": "12: USER_INPUT",
+                      "numTokens": 1261
+                    },
+                    {
+                      "name": "13: PLANNER_RESPONSE",
+                      "numTokens": 3154
+                    },
+                    {
+                      "name": "14: USER_INPUT",
+                      "numTokens": 1253
+                    },
+                    {
+                      "name": "15: SYSTEM_MESSAGE",
+                      "numTokens": 179
+                    }
+                  ]
+                }
+              ]
+            },
+            "maxContextTokens": 512000
+          }
+        },
+        "timeToFirstToken": "6.218295s",
+        "streamingDuration": "16.213170300s",
+        "retryInfos": [
+          {
+            "usage": {
+              "model": "MODEL_PLACEHOLDER_M535",
+              "inputTokens": "37912",
+              "outputTokens": "2014",
+              "thinkingOutputTokens": "1406",
+              "responseOutputTokens": "608",
+              "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+              "messageId": "redacted",
+              "responseHeader": {
+                "sessionID": "0"
+              },
+              "responseId": "redacted",
+              "providerAssignedMessageId": "redacted"
+            },
+            "traceId": "redacted"
+          }
+        ],
+        "responseModel": "redacted",
+        "modelDisplayName": "redacted"
+      },
+      "plannerConfig": {
+        "declarativeMixinConfig": {
+          "promptSections": [
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            }
+          ],
+          "tools": [
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            }
+          ],
+          "preInvocationHooks": [
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            }
+          ],
+          "postInvocationHooks": [
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            }
+          ],
+          "preToolHooks": [
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            }
+          ],
+          "postToolHooks": [
+            {
+              "name": "redacted",
+              "builtin": true
+            }
+          ],
+          "stopHooks": [
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            }
+          ],
+          "toolDecorators": [
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            }
+          ],
+          "forceDisableFundamentalComponents": true
+        },
+        "customizationDiscoveryConfig": {
+          "skills": {
+            "builtinSkillNames": [
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted"
+            ],
+            "exclude": [
+              "redacted"
+            ]
+          },
+          "agents": {
+            "builtinAgentNames": [
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted"
+            ]
+          },
+          "kindEnablement": {
+            "agent": true,
+            "flow": false,
+            "hooks": true,
+            "mcp": true,
+            "plugin": true,
+            "rule": true,
+            "skill": true,
+            "workflow": true
+          }
+        },
+        "toolConfig": {
+          "code": {
+            "disableExtensions": [
+              "redacted"
+            ],
+            "allowEditGitignore": false,
+            "applyEdits": true,
+            "skipAwaitLintErrors": false,
+            "autoFixLintsConfig": {
+              "enabled": true,
+              "notifyingPrompt": "redacted"
+            },
+            "replaceContentToolConfig": {
+              "maxFuzzyEditDistanceFraction": 0.001,
+              "allowPartialReplacementSuccess": true,
+              "fastApplyFallbackConfig": {
+                "enabled": false,
+                "promptUnchangedThreshold": 5,
+                "contentViewRadiusLines": 200,
+                "contentEditRadiusLines": 5,
+                "fastApplyModel": "MODEL_GOOGLE_GEMINI_2_5_FLASH"
+              },
+              "showTriggeredMemories": true,
+              "disableAllowMultiple": false,
+              "useLineRange": true
+            },
+            "classifyEdit": false,
+            "provideImportance": false,
+            "useSedEdit": false,
+            "maxStoredDiffBytes": 1048576,
+            "useReplaceContentProposeCode": false
+          },
+          "grep": {
+            "maxGrepResults": 50,
+            "useCodeSearch": false,
+            "disableFallbackToLocalExecution": false
+          },
+          "find": {
+            "maxFindResults": 50,
+            "useCodeSearch": false,
+            "disableFallbackToLocalExecution": false,
+            "forceDisable": true
+          },
+          "runCommand": {
+            "maxCharsCommandStdout": 8192,
+            "forceDisable": false,
+            "autoCommandConfig": {
+              "systemAllowlist": [
+                "redacted"
+              ],
+              "sandboxSystemAllowlist": [
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted"
+              ],
+              "autoExecutionPolicy": "CASCADE_COMMANDS_AUTO_EXECUTION_EAGER"
+            },
+            "shellName": "redacted",
+            "shellPath": "redacted",
+            "forbidSearchCommands": false,
+            "enablePty": false,
+            "enablePersistentMode": false,
+            "enableTerminalSandbox": false,
+            "enableTimeoutNotification": true,
+            "enableDaemonCommands": true,
+            "searchFallbackMode": "SEARCH_FALLBACK_NONE",
+            "enablePluginAuth": true,
+            "env": {
+              "ANTIGRAVITY_AGENT": "1",
+              "GIT_EDITOR": "redacted",
+              "GIT_PAGER": "redacted",
+              "PAGER": "redacted",
+              "TERM": "redacted"
+            }
+          },
+          "viewFile": {
+            "allowViewGitignore": false,
+            "splitOutlineTool": true,
+            "showTriggeredMemories": true,
+            "maxLinesPerView": 800,
+            "includeLineNumbers": true,
+            "maxBytesPerView": 46080,
+            "maxFileSizeBytes": 104857600,
+            "maxTotalOutlineBytes": 8192,
+            "maxBytesPerOutlineItem": 512,
+            "showFullFileBytes": 8192
+          },
+          "suggestedResponse": {
+            "forceDisable": true
+          },
+          "searchWeb": {
+            "forceDisable": false,
+            "thirdPartyConfig": {
+              "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+            }
+          },
+          "mcp": {
+            "forceDisable": false,
+            "maxOutputBytes": 10240,
+            "nonBlockingTurnLoad": true
+          },
+          "listDir": {},
+          "commandStatus": {
+            "useDelta": true,
+            "maxOutputCharacters": 8192,
+            "minOutputCharacters": 1024,
+            "maxWaitDurationSeconds": 300,
+            "outputStabilizationDurationSeconds": 5,
+            "enableInputDetection": true,
+            "inputDetectionModel": "MODEL_GOOGLE_GEMINI_2_5_FLASH_LITE"
+          },
+          "antigravityBrowser": {
+            "enableBrowserSubagentV2": true,
+            "enableArk": false,
+            "enableBrowserSubagentWebview": true,
+            "enableBrowserSubagentAutoInvoke": true,
+            "browserSubagentWebviewModel": "redacted",
+            "browserJsExecutionPolicy": "BROWSER_JS_EXECUTION_POLICY_ALWAYS_ASK"
+          },
+          "codeSearch": {
+            "forceDisable": false,
+            "useDetailedSearchGuidanceInDi": true,
+            "enableCsQueryOptimizations": false
+          },
+          "internalSearch": {
+            "maxResults": 14,
+            "maxContentLength": 5000
+          },
+          "finish": {},
+          "invokeSubagent": {
+            "enabled": true,
+            "maxNestingDepth": 10,
+            "alwaysInheritModel": false,
+            "allowFork": false,
+            "sendInitialPromptAsMessage": true,
+            "modelOptions": {
+              "options": [
+                {
+                  "description": "redacted",
+                  "inherit": {}
+                },
+                {
+                  "description": "redacted",
+                  "namedModel": {
+                    "name": "redacted",
+                    "model": {
+                      "modelName": "redacted"
+                    }
+                  }
+                },
+                {
+                  "description": "redacted",
+                  "namedModel": {
+                    "name": "redacted",
+                    "model": {
+                      "modelName": "redacted"
+                    }
+                  }
+                },
+                {
+                  "description": "redacted",
+                  "namedModel": {
+                    "name": "redacted",
+                    "model": {
+                      "modelName": "redacted"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "askQuestion": {
+            "enabled": true
+          },
+          "permissionConfig": {
+            "enterpriseConfig": {
+              "enforceWorkspaceValidation": false
+            },
+            "effectiveGrants": {
+              "allow": [
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted"
+              ],
+              "ask": [
+                "redacted"
+              ]
+            },
+            "defaultGrants": {},
+            "permissionsV2": true,
+            "effectivePermissionPreset": "AGENT_PERMISSION_PRESET_TURBO"
+          },
+          "userInteractionTimeoutSeconds": 0,
+          "wait": {
+            "enabled": false
+          },
+          "askCustomPermission": {
+            "enabled": true
+          },
+          "listPluginAccounts": {
+            "enabled": true
+          },
+          "toolOutput": {
+            "maxOutputBytes": 10240
+          },
+          "schedule": {
+            "enabled": true,
+            "enableDaemon": true
+          },
+          "forceEnableSendMessageTool": false,
+          "notifyUser": {},
+          "autoAllowAllInteractions": false
+        },
+        "planModel": "MODEL_PLACEHOLDER_M535",
+        "modelName": "redacted",
+        "maxOutputTokens": 262144,
+        "noToolExplanation": true,
+        "noToolSummary": false,
+        "ephemeralMessagesConfig": {
+          "enabled": false,
+          "persistenceLevel": "EPHEMERAL_MESSAGE_PERSISTENCE_LEVEL_LATEST_ONLY",
+          "browserEphemeralOptions": [
+            "BROWSER_EPHEMERAL_OPTION_SCREENSHOT",
+            "BROWSER_EPHEMERAL_OPTION_DOM"
+          ],
+          "disabledHeuristics": [
+            "redacted",
+            "redacted",
+            "redacted"
+          ],
+          "useAllowlist": false
+        },
+        "retryConfig": {
+          "modelOutputRetry": {
+            "maxRetries": 4,
+            "forbidToolUse": true,
+            "retryOnlyOnInvalidArgs": false
+          },
+          "apiRetry": {
+            "maxRetries": 8,
+            "initialSleepDurationMs": 4000,
+            "exponentialMultiplier": 2,
+            "includeErrorFeedback": true,
+            "range": 0.4
+          }
+        },
+        "knowledgeConfig": {
+          "enabled": false,
+          "model": "MODEL_PLACEHOLDER_M18",
+          "maxContextTokens": 200000,
+          "minTurnsBetweenKnowledgeGeneration": 10000,
+          "maxKnowledgeItems": 20,
+          "maxArtifactsPerKi": 20,
+          "maxTitleLength": 100,
+          "maxSummaryLength": 1000,
+          "maxInvocations": 20
+        },
+        "agenticModeConfig": {
+          "useSlashPlan": true
+        },
+        "noWaitForPreviousTools": false,
+        "experiments": {
+          "values": {
+            "k35": {
+              "boolValue": false
+            },
+            "k36": {
+              "numberValue": 60
+            },
+            "k37": {
+              "boolValue": false
+            },
+            "k38": {
+              "boolValue": false
+            },
+            "k39": {
+              "boolValue": false
+            },
+            "k40": {
+              "boolValue": false
+            },
+            "k41": {
+              "boolValue": true
+            },
+            "k42": {
+              "boolValue": false
+            },
+            "k43": {
+              "boolValue": false
+            },
+            "k44": {
+              "boolValue": false
+            },
+            "k45": {
+              "boolValue": false
+            },
+            "k46": {
+              "boolValue": false
+            },
+            "k47": {
+              "boolValue": false
+            },
+            "k48": {
+              "boolValue": true
+            },
+            "k49": {
+              "boolValue": false
+            },
+            "k50": {
+              "boolValue": true
+            },
+            "k51": {
+              "boolValue": true
+            },
+            "k52": {
+              "boolValue": false
+            },
+            "k53": {
+              "boolValue": false
+            },
+            "k54": {
+              "boolValue": false
+            },
+            "k55": {
+              "boolValue": false
+            },
+            "k56": {
+              "boolValue": false
+            },
+            "k57": {
+              "boolValue": false
+            },
+            "k58": {
+              "boolValue": false
+            },
+            "k59": {
+              "boolValue": false
+            },
+            "k60": {
+              "boolValue": false
+            },
+            "k61": {
+              "boolValue": false
+            },
+            "k62": {
+              "boolValue": true
+            },
+            "k63": {
+              "boolValue": false
+            },
+            "k64": {
+              "boolValue": false
+            },
+            "k65": {
+              "boolValue": true
+            },
+            "k66": {
+              "boolValue": false
+            },
+            "k67": {
+              "boolValue": false
+            },
+            "k68": {
+              "boolValue": false
+            },
+            "k69": {
+              "boolValue": false
+            },
+            "k70": {
+              "boolValue": false
+            },
+            "k71": {
+              "boolValue": false
+            },
+            "k72": {
+              "boolValue": true
+            },
+            "k73": {
+              "boolValue": false
+            },
+            "k74": {
+              "boolValue": false
+            },
+            "k75": {
+              "boolValue": true
+            },
+            "k76": {
+              "boolValue": false
+            },
+            "k77": {
+              "boolValue": false
+            },
+            "k78": {
+              "boolValue": true
+            },
+            "k79": {
+              "boolValue": false
+            },
+            "k80": {
+              "boolValue": true
+            },
+            "k81": {
+              "boolValue": false
+            },
+            "k82": {
+              "boolValue": false
+            },
+            "k83": {
+              "boolValue": false
+            },
+            "k84": {
+              "boolValue": false
+            },
+            "k85": {
+              "boolValue": false
+            }
+          }
+        },
+        "disableLoopDetection": true,
+        "useAiCredits": false,
+        "supportsLatexRendering": true,
+        "customizationTokenBudget": 20000,
+        "rulesTokenBudget": 20000
+      },
+      "executionId": "00000000-0000-4000-8000-000000000029",
+      "mendelExperimentIds": [
+        1714251,
+        105867469,
+        105867471,
+        105887299,
+        105979531,
+        105979552,
+        105979553,
+        105979574,
+        106015328,
+        106015333,
+        106021688,
+        106032301,
+        106032303,
+        106064028,
+        106064030,
+        106100625,
+        106100654,
+        106121399,
+        106121401,
+        106121604,
+        106121607,
+        106123597,
+        106123599,
+        106140402,
+        106143956,
+        106228452,
+        106260793,
+        106263850,
+        106264532,
+        106281951,
+        106380926,
+        106469651,
+        106511968,
+        106544525,
+        106568390,
+        106568772,
+        106588527,
+        106596396,
+        106597020,
+        106621671
+      ]
+    }
+  ]
+}

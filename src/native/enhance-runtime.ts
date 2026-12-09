@@ -240,7 +240,14 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   /** A Token tooltip: what the figure is made of, then the cache reads it leaves out. */
   const tokenTitle = (u: { input: number; cacheRead: number; output: number }, ...more: string[]) =>
     [`${t('statInput')} ${compact(u.input)}`, `${t('statOutput')} ${compact(u.output)}`, `${t('statCache')} ${t('notInTokens', { n: compact(u.cacheRead) })}`, ...more].filter(Boolean).join('\n');
-  const pct = (f: number) => nf({ style: 'percent', maximumFractionDigits: f < 0.1 && f > 0 ? 1 : 0 }).format(f);
+  /**
+   * A share as a percentage, whole above 10%. Just short of all keeps a decimal, cut down, never rounded up:
+   * a little use leaves the 5-hour window at 99.5%, which must not read as an untouched 100%.
+   */
+  const pct = (f: number) => {
+    const nearAll = f > 0.99 && f < 1;
+    return nf({ style: 'percent', maximumFractionDigits: (f < 0.1 && f > 0) || nearAll ? 1 : 0 }).format(nearAll ? Math.floor(f * 1000) / 1000 : f);
+  };
   const money = (c: { amount: number; currency: CurrencyCode }) => nf({ style: 'currency', currency: c.currency, maximumFractionDigits: c.amount < 1 ? 3 : 2 }).format(c.amount);
   const secs = (ms: number) => nf({ style: 'unit', unit: 'second', unitDisplay: 'narrow', maximumFractionDigits: 1 }).format(ms / 1000);
   function duration(ms: number): string {

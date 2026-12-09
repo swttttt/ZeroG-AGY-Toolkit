@@ -70,8 +70,35 @@ export function hasToken(code: string, token: string): boolean {
   return false;
 }
 
+/** The selectors of a selector list: `a, b` → [`a`, `b`]. Commas inside brackets, quotes or parentheses do not split. */
+export function selectorAlternatives(selector: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let quote = '';
+  let start = 0;
+  for (let i = 0; i < selector.length; i++) {
+    const c = selector[i]!;
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = '';
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === '[' || c === '(') depth++;
+    else if (c === ']' || c === ')') depth--;
+    else if (c === ',' && depth === 0) {
+      out.push(selector.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  out.push(selector.slice(start).trim());
+  return out.filter(Boolean);
+}
+
 export function scanUi(code: string): UiFindings {
-  const missing = (selector: string) => selectorTokens(selector).filter((t) => !hasToken(code, t));
+  // A selector list names one part as different Antigravity versions call it: one of them found is enough.
+  const missing = (selector: string) => {
+    const gaps = selectorAlternatives(selector).map((s) => selectorTokens(s).filter((t) => !hasToken(code, t)));
+    return gaps.some((g) => !g.length) ? [] : [...new Set(gaps.flat())];
+  };
   return {
     anchors: HOST_ANCHORS.map((a) => ({ id: a.id, missing: missing(a.selector) })),
     guards: HOST_TEXT_GUARDS.map((selector) => ({ selector, missing: missing(selector) })),
@@ -234,6 +261,11 @@ export class BinaryScanner {
     for (const m of text.matchAll(this.familyRe)) {
       // A value cut off at the chunk's end is found again whole in the next one.
       if (m.index! + m[0].length >= text.length) continue;
+      // The binary keeps its strings back to back, so the bare prefix followed by
+      // another string ("CORTEX_STEP_TYPE_" + "Manage Membership", Antigravity 2.39)
+      // reads as the value "M". A real value also appears on its own, in the
+      // enum's descriptor, so a match glued to lower-case text is skipped.
+      if (/[a-z]/.test(text[m.index! + m[0].length]!)) continue;
       const kind = kinds.find(([, p]) => p === m[1])![0];
       let set = this.families.get(kind);
       if (!set) this.families.set(kind, (set = new Set()));

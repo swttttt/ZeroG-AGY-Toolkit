@@ -150,6 +150,8 @@ export const HOST_CREDENTIALS = {
  * written by the user or the agent (messages, code, file names). If one of
  * them is renamed, text there could be translated by mistake, so they are
  * part of the contract too (runtime.ts keeps its own copy; the test compares).
+ * A selector list names one area as different Antigravity versions call it;
+ * the scan wants one of them found.
  */
 export const HOST_TEXT_GUARDS = [
   '[data-markdown-root]',
@@ -163,7 +165,8 @@ export const HOST_TEXT_GUARDS = [
   '[data-testid^="voice-transcript"]',
   '[data-testid="live-transcript"]',
   '[data-testid="vcs-commit-message"]',
-  '[data-testid*="terminal-surface"]',
+  // A terminal tab: Antigravity 2.38 named it …terminal-surface, 2.39 terminal-tab-surface.
+  '[data-testid*="terminal-surface"],[data-testid="terminal-tab-surface"]',
   '[data-testid="standalone-terminal-view"]',
   '[data-testid*="diff"]',
   '[data-testid*="file-viewer"]',
