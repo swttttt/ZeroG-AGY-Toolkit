@@ -298,6 +298,7 @@ export const vi: Strings = {
   replyMedian: 'Trung vị của các lệnh gọi có đo thời gian trong lượt này',
   statCacheHit: 'Trúng bộ nhớ đệm',
   cacheHitHow: 'Đọc bộ nhớ đệm ÷ (đầu vào mới + đọc bộ nhớ đệm), theo số token Antigravity ghi lại',
+  notInTokens: '{n} (không tính vào token)',
   cacheChartTitle: 'Prompt của từng lệnh gọi',
   cacheHit: 'Trúng bộ nhớ đệm',
   cacheNew: 'Đầu vào mới',

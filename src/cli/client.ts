@@ -8,7 +8,7 @@ import { request } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { ENDPOINT_FILE, readEndpointFile, type EndpointInfo } from '../server/endpoint-file.js';
-import type { AccountRecord, AccountsResponse, AccountSwitchCheck, AccountSwitchJob, AgentsResponse, MetaResponse, QuotaReport, UsageReport } from '../shared/api.js';
+import { tokensUsed, type AccountRecord, type AccountsResponse, type AccountSwitchCheck, type AccountSwitchJob, type AgentsResponse, type MetaResponse, type QuotaReport, type UsageReport } from '../shared/api.js';
 
 declare const __ZEROG_VERSION__: string;
 export const CLI_VERSION = typeof __ZEROG_VERSION__ === 'string' ? __ZEROG_VERSION__ : '0.0.0-dev';
@@ -298,7 +298,7 @@ export interface UsageView {
   from: string;
   to: string;
   calls: number;
-  /** total = input + cache read + output (output includes thinking). */
+  /** total = input + output (output includes thinking); cache reads are counted on their own, never in total. */
   tokens: { total: number; input: number; cacheRead: number; output: number; thinking: number };
   cacheHitRate?: number;
   /** Estimated from the price list in ZeroG's settings, in US dollars. */
@@ -318,7 +318,7 @@ export async function getUsage(c: ZeroGClient, range: CliUsageRange = 'today'): 
     from: r.from,
     to: r.to,
     calls: t.calls,
-    tokens: { total: t.input + t.cacheRead + t.output, input: t.input, cacheRead: t.cacheRead, output: t.output, thinking: t.thinking },
+    tokens: { total: tokensUsed(t), input: t.input, cacheRead: t.cacheRead, output: t.output, thinking: t.thinking },
     ...(r.cacheHitRate !== undefined ? { cacheHitRate: r.cacheHitRate } : {}),
     ...(r.estimatedCostUsd !== undefined ? { estimatedCostUsd: r.estimatedCostUsd } : {}),
     unpricedModels: r.unpricedModels,
@@ -326,7 +326,7 @@ export async function getUsage(c: ZeroGClient, range: CliUsageRange = 'today'): 
       model: m.key,
       label: m.label,
       calls: m.calls,
-      tokens: m.input + m.cacheRead + m.output,
+      tokens: tokensUsed(m),
       ...(m.estimatedCostUsd !== undefined ? { costUsd: m.estimatedCostUsd } : {}),
     })),
     sessionsScanned: r.sessionsScanned,

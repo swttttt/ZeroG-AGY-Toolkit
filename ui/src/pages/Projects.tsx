@@ -9,6 +9,7 @@ import { isHostDown, useResource } from '../lib/resource';
 import { href, navigate, type Route } from '../lib/router';
 import { useToast } from '../lib/toast';
 import { PageHeader } from '../shell/PageHeader';
+import { fresh } from './shared';
 
 const RANGES = ['7', '30', '90'] as const;
 type Range = (typeof RANGES)[number];
@@ -83,7 +84,7 @@ function Overview({ d }: { d: ProjectDetail }) {
   const fmt = useFmt();
   const toast = useToast();
   const s = d.stats;
-  const tokens = s.input + s.cache + s.output;
+  const tokens = fresh(s);
   const copy = () => {
     navigator.clipboard?.writeText(d.project.path).then(
       () => toast(t('projects.copied')),

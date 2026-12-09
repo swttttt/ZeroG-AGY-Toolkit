@@ -1938,7 +1938,7 @@ export const messages: Messages = {
     stSessions: 'Cuộc trò chuyện',
     stCalls: '{n} lệnh gọi mô hình',
     stTokens: 'Token',
-    stTokensSub: 'Vào {input} · bộ nhớ đệm {cache} · ra {output}',
+    stTokensSub: 'Vào {input} · ra {output} · bộ nhớ đệm {cache}',
     stCost: 'Chi phí ước tính',
     stCostNone: 'Mô hình chưa có giá; hãy thêm giá trong Cài đặt',
     stCostPartial: 'Một số mô hình chưa có giá và bị loại ra',

@@ -298,6 +298,7 @@ export const it: Strings = {
   replyMedian: 'Mediana delle chiamate temporizzate di questo turno',
   statCacheHit: 'Cache hit',
   cacheHitHow: 'Lettura dalla cache ÷ (nuovo input + lettura dalla cache), dai token registrati da Antigravity',
+  notInTokens: '{n} (non conteggiati nei token)',
   cacheChartTitle: 'Prompt di ogni chiamata',
   cacheHit: 'Cache hit',
   cacheNew: 'Nuovo input',

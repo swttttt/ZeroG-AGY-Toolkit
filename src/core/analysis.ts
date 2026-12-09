@@ -1,9 +1,9 @@
-import type { SessionSummary, UsageByKey, UsageForecast, UsageInsight } from '../shared/api.js';
+import { tokensUsed, type SessionSummary, type UsageByKey, type UsageForecast, type UsageInsight } from '../shared/api.js';
 import type { GenerationRecord } from '../telemetry/generations.js';
 import { localDay, outputTps, percentile, recordTime } from './usage.js';
 
 /** Fresh tokens (input + output), the same measure the Dashboard and Usage charts show. */
-const fresh = (t: { input: number; output: number }) => t.input + t.output;
+const fresh = tokensUsed;
 
 /**
  * Local usage analysis. Every finding is an estimate from the official

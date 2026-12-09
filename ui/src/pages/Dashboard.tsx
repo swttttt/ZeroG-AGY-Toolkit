@@ -10,7 +10,7 @@ import { usePrefs } from '../lib/prefs';
 import { refreshAll, useResource } from '../lib/resource';
 import { href } from '../lib/router';
 import { PageHeader } from '../shell/PageHeader';
-import { adviceText, contextSegments, formatParams, fresh, resolveOrder, quotaTone, severityLabel, severityTone, sumDays, weekdayLabels, windowLabel } from './shared';
+import { adviceText, contextSegments, formatParams, fresh, resolveOrder, tokenTipRows, quotaTone, severityLabel, severityTone, sumDays, weekdayLabels, windowLabel } from './shared';
 
 type Metric = 'tokens' | 'cache' | 'calls';
 
@@ -261,12 +261,7 @@ function TrendCard({ usage, className, compact }: { usage: ReturnType<typeof use
         key: d.date,
         label: fmt.day(d.date),
         value: metric === 'tokens' ? fresh(d) : metric === 'cache' ? d.cacheRead : d.calls,
-        rows: [
-          { label: t('usage.input'), value: fmt.num(d.input), color: 'var(--series-1)' },
-          { label: t('usage.output'), value: fmt.num(d.output) },
-          { label: t('usage.cacheRead'), value: fmt.num(d.cacheRead) },
-          { label: t('usage.calls'), value: fmt.num(d.calls) },
-        ],
+        rows: tokenTipRows(d, t, fmt),
       })),
     [usage.data, metric, fmt, t],
   );

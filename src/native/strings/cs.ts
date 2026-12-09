@@ -298,6 +298,7 @@ export const cs: Strings = {
   replyMedian: 'Medián měřených volání tohoto kola',
   statCacheHit: 'Zásahy cache',
   cacheHitHow: 'Čtení z cache ÷ (nový vstup + čtení z cache), z tokenů zaznamenaných Antigravity',
+  notInTokens: '{n} (nezapočítává se do tokenů)',
   cacheChartTitle: 'Prompt každého volání',
   cacheHit: 'Zásah cache',
   cacheNew: 'Nový vstup',

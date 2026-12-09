@@ -57,6 +57,55 @@ function numField(obj: Record<string, unknown>, ...keys: string[]): number {
   return 0;
 }
 
+/** The first count present and the field it came from: fields of the same name mean different things across APIs. */
+function countField(obj: Record<string, unknown>, ...keys: string[]): { n: number; key?: string } {
+  for (const k of keys) {
+    const v = obj[k];
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return { n: Math.round(v), key: k };
+    if (typeof v === 'string' && /^\d+$/.test(v)) return { n: Number(v), key: k };
+  }
+  return { n: 0 };
+}
+
+function nestedCount(obj: Record<string, unknown>, key: string, field: string): number {
+  const inner = obj[key];
+  return inner && typeof inner === 'object' ? numField(inner as Record<string, unknown>, field) : 0;
+}
+
+/**
+ * Token counts in ZeroG's terms — input without cache reads, output with thinking — from the
+ * usage shapes the CLIs write. Gemini's promptTokenCount and OpenAI's prompt_tokens (and
+ * input_tokens beside input_tokens_details) already hold the cached part, and Gemini's
+ * candidatesTokenCount leaves thinking out; read as they are, cache reads counted twice.
+ * Bare `input` / `output` count only inside a usage object or next to a model name, so no
+ * stray setting in a JSON file is taken for tokens.
+ */
+export function usageCounts(usage: Record<string, unknown>, bare: boolean): { input: number; cacheRead: number; output: number; thinking: number } {
+  const more = (...names: string[]) => (bare ? names : []);
+  const inp = countField(usage, 'inputTokens', 'input_tokens', 'promptTokenCount', 'prompt_tokens', ...more('input'));
+  const direct = numField(usage, 'cacheReadTokens', 'cache_read_tokens', 'cachedContentTokenCount', 'cache_read_input_tokens', ...more('cacheRead'));
+  const detail = nestedCount(usage, 'prompt_tokens_details', 'cached_tokens') || nestedCount(usage, 'input_tokens_details', 'cached_tokens');
+  const cacheRead = direct || detail;
+  const thinking =
+    numField(usage, 'thinkingOutputTokens', 'thinking_tokens', 'thoughtsTokenCount', ...more('thinking')) ||
+    nestedCount(usage, 'completion_tokens_details', 'reasoning_tokens') ||
+    nestedCount(usage, 'output_tokens_details', 'reasoning_tokens');
+  const out = countField(usage, 'outputTokens', 'output_tokens', 'candidatesTokenCount', 'completion_tokens', ...more('output'));
+  const promptHoldsCache = inp.key === 'promptTokenCount' || inp.key === 'prompt_tokens' || (inp.key === 'input_tokens' && !direct && detail > 0);
+  return {
+    input: promptHoldsCache ? Math.max(0, inp.n - cacheRead) : inp.n,
+    cacheRead,
+    output: out.key === 'candidatesTokenCount' ? out.n + thinking : out.n || thinking,
+    thinking,
+  };
+}
+
+/** `name=123` / `name: 123` in a log line, not as the end of a longer name (cache_read_input_tokens is no input_tokens). */
+function logCount(line: string, names: string): { n: number; name?: string } {
+  const m = new RegExp(`(?<![A-Za-z0-9_])(${names})\\s*[:=]\\s*(\\d+)`, 'i').exec(line);
+  return m ? { n: Number(m[2]), name: m[1]!.toLowerCase().replace(/[_ ]/g, '') } : { n: 0 };
+}
+
 function strField(obj: Record<string, unknown>, ...keys: string[]): string | undefined {
   for (const k of keys) {
     const v = obj[k];
@@ -79,13 +128,11 @@ function parseJsonObjectUsage(
   fallbackTime?: string,
 ): GenerationRecord | null {
   const usageObj = (obj.usage && typeof obj.usage === 'object' ? obj.usage : obj.usageMetadata && typeof obj.usageMetadata === 'object' ? obj.usageMetadata : obj) as Record<string, unknown>;
-  const input = numField(usageObj, 'inputTokens', 'input_tokens', 'promptTokenCount', 'prompt_tokens', 'input');
-  const cacheRead = numField(usageObj, 'cacheReadTokens', 'cache_read_tokens', 'cachedContentTokenCount', 'cacheRead', 'cache_read_input_tokens');
-  const output = numField(usageObj, 'outputTokens', 'output_tokens', 'candidatesTokenCount', 'completion_tokens', 'output');
-  const thinking = numField(usageObj, 'thinkingOutputTokens', 'thinking_tokens', 'thoughtsTokenCount', 'thinking');
+  const named = strField(obj, 'responseModel', 'model', 'modelId', 'model_id') ?? strField(usageObj, 'model');
+  const { input, cacheRead, output, thinking } = usageCounts(usageObj, usageObj !== obj || named !== undefined);
   if (input + cacheRead + output + thinking <= 0) return null;
 
-  const model = strField(obj, 'responseModel', 'model', 'modelId', 'model_id') ?? strField(usageObj, 'model') ?? 'agy-cli-unknown';
+  const model = named ?? 'agy-cli-unknown';
   const rawLabel = strField(obj, 'modelDisplayName', 'modelLabel', 'model_label');
   const isPrecheck = /sir_flash_lite|tool_safety|safety_check|precheck/i.test(`${model} ${rawLabel ?? ''} ${strField(obj, 'kind', 'scope', 'type') ?? ''}`);
   const time = strField(obj, 'time', 'timestamp', 'created_at', 'createdAt', 'at') ?? fallbackTime;
@@ -104,7 +151,7 @@ function parseJsonObjectUsage(
     provider: isPrecheck ? 'agy-precheck' : 'agy-cli',
     input,
     cacheRead,
-    output: output || thinking,
+    output,
     thinking,
     contextUsed,
     contextMax,
@@ -163,11 +210,13 @@ export function parseCliUsageContent(text: string, filePath: string, mtimeIso?: 
     }
     // Structured text log lines from agy CLI or safety precheck:
     // e.g. `2026-12-06T12:00:00Z model=sir_flash_lite input_tokens=420 output_tokens=18 cache_read_tokens=100`
-    if (/(?:input[_ ]?tokens|prompt[_ ]?tokens|tokens_in)\s*[:=]\s*\d+/i.test(s)) {
-      const input = Number(/(?:input[_ ]?tokens|prompt[_ ]?tokens|tokens_in)\s*[:=]\s*(\d+)/i.exec(s)?.[1] ?? 0);
-      const output = Number(/(?:output[_ ]?tokens|completion[_ ]?tokens|tokens_out)\s*[:=]\s*(\d+)/i.exec(s)?.[1] ?? 0);
-      const cacheRead = Number(/(?:cache[_ ]?read[_ ]?tokens|cached[_ ]?tokens)\s*[:=]\s*(\d+)/i.exec(s)?.[1] ?? 0);
-      const thinking = Number(/(?:thinking[_ ]?tokens)\s*[:=]\s*(\d+)/i.exec(s)?.[1] ?? 0);
+    const prompt = logCount(s, 'input[_ ]?tokens|prompt[_ ]?tokens|tokens_in');
+    if (prompt.name) {
+      const cacheRead = logCount(s, 'cache[_ ]?read[_ ]?(?:input[_ ]?)?tokens|cached[_ ]?tokens').n;
+      // prompt_tokens holds the cached part (OpenAI's convention); input_tokens does not.
+      const input = prompt.name === 'prompttokens' ? Math.max(0, prompt.n - cacheRead) : prompt.n;
+      const output = logCount(s, 'output[_ ]?tokens|completion[_ ]?tokens|tokens_out').n;
+      const thinking = logCount(s, 'thinking[_ ]?tokens|reasoning[_ ]?tokens').n;
       if (input + output + cacheRead + thinking > 0) {
         const model = /(?:model|response_model)\s*[:=]\s*["']?([A-Za-z0-9._:/-]+)["']?/i.exec(s)?.[1] ?? (/sir_flash_lite/i.test(s) ? 'sir_flash_lite' : 'agy-cli');
         const tsMatch = /\b(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2}))\b/.exec(s)?.[1];

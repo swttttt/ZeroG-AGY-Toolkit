@@ -233,7 +233,13 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   }
   const nf = (opts: Intl.NumberFormatOptions) => new Intl.NumberFormat(cfg.lang, opts);
   const num = (n: number) => nf({ maximumFractionDigits: 0 }).format(n);
-  const compact = (n: number) => (Math.abs(n) < 10_000 ? num(n) : nf({ notation: 'compact', maximumFractionDigits: 1 }).format(n));
+  // Three significant digits read at a glance in every language: 6090万, 60.9M, 421万, 67.7K.
+  const compact = (n: number) => (Math.abs(n) < 10_000 ? num(n) : nf({ notation: 'compact', maximumSignificantDigits: 3 }).format(n));
+  /** The Token figure: new input plus output (thinking included), as tokensUsed in shared/api.ts. Cache reads are shown beside it, never added in. */
+  const used = (u: { input: number; output: number }) => u.input + u.output;
+  /** A Token tooltip: what the figure is made of, then the cache reads it leaves out. */
+  const tokenTitle = (u: { input: number; cacheRead: number; output: number }, ...more: string[]) =>
+    [`${t('statInput')} ${compact(u.input)}`, `${t('statOutput')} ${compact(u.output)}`, `${t('statCache')} ${t('notInTokens', { n: compact(u.cacheRead) })}`, ...more].filter(Boolean).join('\n');
   const pct = (f: number) => nf({ style: 'percent', maximumFractionDigits: f < 0.1 && f > 0 ? 1 : 0 }).format(f);
   const money = (c: { amount: number; currency: CurrencyCode }) => nf({ style: 'currency', currency: c.currency, maximumFractionDigits: c.amount < 1 ? 3 : 2 }).format(c.amount);
   const secs = (ms: number) => nf({ style: 'unit', unit: 'second', unitDisplay: 'narrow', maximumFractionDigits: 1 }).format(ms / 1000);
@@ -2158,7 +2164,7 @@ body{background-color:#000000!important}
       const parts: HTMLElement[] = [];
       const model = st.models[0]?.label;
       if (model && (st.models.length > 1 || modelKey(model) !== parentModel)) parts.push(el('span', { class: 'zg-sub__model', title: st.models.map((m) => m.label).join(', ') }, st.models.length > 1 ? t('replyModels', { model, n: num(st.models.length - 1) }) : model));
-      parts.push(el('span', {}, t('tokensTotal', { n: compact(st.input + st.cacheRead + st.output) })));
+      parts.push(el('span', { title: tokenTitle(st) }, t('tokensTotal', { n: compact(used(st)) })));
       if (st.cost) parts.push(el('span', {}, `≈ ${money(st.cost)}`));
       if (st.context) {
         const tone = ctxTone(st.context.severity);
@@ -2202,8 +2208,8 @@ body{background-color:#000000!important}
         { label: t('statCalls'), value: num(st.calls), ...(st.retries ? { title: t('replyRetries', { n: num(st.retries) }) } : {}) },
         {
           label: t('statTokens'),
-          value: compact(prompt + st.output),
-          title: [`${t('statInput')} ${num(st.input)}`, `${t('statCache')} ${num(st.cacheRead)}`, `${t('statOutput')} ${num(st.output)}`].join('\n'),
+          value: compact(used(st)),
+          title: tokenTitle(st),
         },
         prompt > 0 ? { label: t('statCacheHit'), value: pct(st.cacheRead / prompt), title: t('cacheHitHow') } : null,
         st.cost ? { label: t('statCost'), value: `≈ ${money(st.cost)}`, title: t('statCostNote') } : null,
@@ -2456,7 +2462,7 @@ body{background-color:#000000!important}
     }
     const tk = conv.tokens && conv.tokens.calls ? conv.tokens : null;
     const summary = [t('steps', { n: num(conv.stepCount) })];
-    if (tk) summary.push(t('tokensTotal', { n: compact(tk.input + tk.cacheRead + tk.output) }));
+    if (tk) summary.push(t('tokensTotal', { n: compact(used(tk)) }));
     const stats = el('button', { type: 'button', class: 'zg-foot-stats', 'aria-label': t('statsTitle') }, summary.join(' · '));
     const card = (box: HTMLElement) => {
       head(box, t('statsTitle'), { label: t('qaDetails'), run: () => void openZeroG(`sessions?id=${conv.id}`) }, t('statsNote'));
@@ -2469,8 +2475,8 @@ body{background-color:#000000!important}
         tk
           ? {
               label: t('statTokens'),
-              value: compact(tk.input + tk.cacheRead + tk.output),
-              title: [`${t('statInput')} ${num(tk.input)}`, `${t('statCache')} ${num(tk.cacheRead)}`, `${t('statOutput')} ${num(tk.output)}`, `${t('statCalls')} ${num(tk.calls)}`].join('\n'),
+              value: compact(used(tk)),
+              title: tokenTitle(tk, `${t('statCalls')} ${num(tk.calls)}`),
             }
           : null,
         sp ? { label: t('statSpeed'), value: t('tps', { n: num(Math.round(sp.tps)) }), title: t('speedMedian', { n: num(sp.samples) }) } : null,
@@ -3823,7 +3829,7 @@ body{background-color:#000000!important}
       const parts: HTMLElement[] = [];
       const model = u.models[0]?.label;
       if (model) parts.push(el('span', { class: 'zg-reply__model' }, u.models.length > 1 ? t('replyModels', { model, n: num(u.models.length - 1) }) : model));
-      parts.push(el('span', {}, t('tokensTotal', { n: compact(u.input + u.cacheRead + u.output) })));
+      parts.push(el('span', { title: tokenTitle(u) }, t('tokensTotal', { n: compact(used(u)) })));
       const prompt = u.input + u.cacheRead;
       if (prompt > 0) {
         const c = el('span', { class: 'zg-reply__cache' });
@@ -3866,8 +3872,8 @@ body{background-color:#000000!important}
         { label: t('statCalls'), value: num(u.calls), ...(u.retries ? { title: t('replyRetries', { n: num(u.retries) }) } : {}) },
         {
           label: t('statTokens'),
-          value: compact(prompt + u.output),
-          title: [`${t('statInput')} ${num(u.input)}`, `${t('statCache')} ${num(u.cacheRead)}`, `${t('statOutput')} ${num(u.output)}`].join('\n'),
+          value: compact(used(u)),
+          title: tokenTitle(u),
         },
         prompt > 0 ? { label: t('statCacheHit'), value: pct(u.cacheRead / prompt), title: t('cacheHitHow') } : null,
         u.cost ? { label: t('statCost'), value: `≈ ${money(u.cost)}`, title: t('statCostNote') } : null,
@@ -4817,7 +4823,7 @@ body{background-color:#000000!important}
         }
       });
   }
-  const todayTokens = (d: NativeTodayReply) => d.today.input + d.today.cacheRead + d.today.output;
+  const todayTokens = (d: NativeTodayReply) => used(d.today);
   function renderToday(): void {
     const bar = document.querySelector('[data-testid="pane-titlebar-toolbar"]');
     let btn = document.querySelector('[data-zg="today"]') as HTMLElement | null;
@@ -4867,7 +4873,7 @@ body{background-color:#000000!important}
       {
         label: t('statTokens'),
         value: compact(todayTokens(d)),
-        title: [`${t('statInput')} ${num(d.today.input)}`, `${t('statCache')} ${num(d.today.cacheRead)}`, `${t('statOutput')} ${num(d.today.output)}`, d.cost && hit ? `${t('statCacheHit')} ${hit}` : ''].filter(Boolean).join('\n'),
+        title: tokenTitle(d.today, d.cost && hit ? `${t('statCacheHit')} ${hit}` : ''),
       },
       { label: t('statCalls'), value: num(d.today.calls) },
       !d.cost && hit ? { label: t('statCacheHit'), value: hit, title: t('cacheHitHow') } : null,

@@ -298,6 +298,7 @@ export const th: Strings = {
   replyMedian: 'มัธยฐานของการเรียกที่จับเวลาได้ในรอบนี้',
   statCacheHit: 'แคชฮิต',
   cacheHitHow: 'อ่านจากแคช ÷ (อินพุตใหม่ + อ่านจากแคช) จาก Token ที่ Antigravity บันทึกไว้',
+  notInTokens: '{n} (ไม่นับรวมใน Token)',
   cacheChartTitle: 'พรอมต์ของแต่ละการเรียก',
   cacheHit: 'แคชฮิต',
   cacheNew: 'อินพุตใหม่',

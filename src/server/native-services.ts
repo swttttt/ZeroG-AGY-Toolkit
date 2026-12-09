@@ -25,6 +25,7 @@ import {
   MAX_NATIVE_CALLS,
   MAX_SUBAGENT_ASK,
   MAX_TASK_TRAIL,
+  tokensUsed,
   type AgentSummary,
   type NativeSubagentStats,
   type NativeSubagentsReply,
@@ -747,7 +748,7 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
         at.setDate(at.getDate() - i);
         const date = localDay(at);
         const x = byDate.get(date);
-        days.push({ date, tokens: x ? x.input + x.cacheRead + x.output : 0, calls: x?.calls ?? 0 });
+        days.push({ date, tokens: x ? tokensUsed(x) : 0, calls: x?.calls ?? 0 });
       }
       return {
         today: { calls: t.calls, input: t.input, cacheRead: t.cacheRead, output: t.output },

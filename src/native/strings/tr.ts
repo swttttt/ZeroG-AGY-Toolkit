@@ -298,6 +298,7 @@ export const tr: Strings = {
   replyMedian: 'Bu turun süresi ölçülen çağrılarının medyanı',
   statCacheHit: 'Önbellek isabetleri',
   cacheHitHow: 'Önbellek okuma ÷ (yeni girdi + önbellek okuma), Antigravity’nin kaydettiği tokenlardan',
+  notInTokens: '{n} (tokenlara dahil değil)',
   cacheChartTitle: 'Her çağrının istemi',
   cacheHit: 'Önbellek isabeti',
   cacheNew: 'Yeni girdi',

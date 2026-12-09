@@ -1936,7 +1936,7 @@ export const zhCN = {
     stSessions: '对话',
     stCalls: '{n} 次模型调用',
     stTokens: 'Token',
-    stTokensSub: '输入 {input} · 缓存 {cache} · 输出 {output}',
+    stTokensSub: '输入 {input} · 输出 {output} · 缓存 {cache}',
     stCost: '估算费用',
     stCostNone: '模型未定价，可在设置里补价格',
     stCostPartial: '部分模型未定价，未计入',

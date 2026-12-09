@@ -92,7 +92,7 @@ describe("calls recorded under the host's model id", () => {
     const md = GeneratorMetadataResponse.parse({
       generatorMetadata: [
         { stepIndices: [2], chatModel: { usage: { inputTokens: 100, outputTokens: 5, model: 'MODEL_PLACEHOLDER_M535' }, responseModel: 'gemini-test-pro', modelDisplayName: label } },
-        { stepIndices: [], chatModel: { usage: { model: 'MODEL_PLACEHOLDER_M535' }, modelDisplayName: label } },
+        { stepIndices: [], chatModel: { usage: { inputTokens: 40, outputTokens: 2, model: 'MODEL_PLACEHOLDER_M535' }, modelDisplayName: label } },
       ],
     });
     expect(normaliseGenerations('s', md, new Map()).map((r) => r.model)).toEqual(['gemini-test-pro', 'gemini-test-pro']);

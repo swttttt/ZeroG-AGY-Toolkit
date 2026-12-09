@@ -298,6 +298,7 @@ export const ar: Strings = {
   replyMedian: 'وسيط الاستدعاءات المقيسة زمنيًا في هذا الدور',
   statCacheHit: 'إصابات التخزين المؤقت',
   cacheHitHow: 'قراءة التخزين المؤقت ÷ (مدخلات جديدة + قراءة التخزين المؤقت)، من الرموز التي يسجّلها Antigravity',
+  notInTokens: '{n} (لا تُحتسب ضمن الرموز)',
   cacheChartTitle: 'موجّه كل استدعاء',
   cacheHit: 'إصابة التخزين المؤقت',
   cacheNew: 'مدخلات جديدة',

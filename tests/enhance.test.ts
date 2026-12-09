@@ -481,8 +481,8 @@ describe('in-window services', () => {
     expect(r.cost).toEqual({ amount: 0.25, currency: 'USD' });
     expect(r.partial).toBe(true);
     expect(r.days).toHaveLength(7);
-    expect(r.days[6]).toEqual({ date: localDay(new Date()), tokens: 4_500, calls: 4 });
-    expect(r.days[4]).toMatchObject({ tokens: 4_400, calls: 5 });
+    expect(r.days[6]).toEqual({ date: localDay(new Date()), tokens: 1_500, calls: 4 });
+    expect(r.days[4]).toMatchObject({ tokens: 1_400, calls: 5 });
     expect(r.days[5]).toMatchObject({ tokens: 0, calls: 0 });
     expect(new Set(r.days.map((d) => d.date)).size).toBe(7);
     await services.call('today', {});

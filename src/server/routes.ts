@@ -12,7 +12,7 @@ import { compactStep } from '../agents/steps.js';
 import { buildContextReport } from '../core/context.js';
 import { contextRunway } from '../core/runway.js';
 import { extractTurns } from '../core/session-extract.js';
-import { normaliseGenerations, unifyModelIds } from '../telemetry/generations.js';
+import { dedupeCalls, normaliseGenerations, unifyModelIds } from '../telemetry/generations.js';
 import { aggregateUsage, localDay, recordTime, recordsToCsv } from '../core/usage.js';
 import { quotaCycles, resolveUsageRange, UsageRangeError, type ResolvedUsageRange } from '../core/usage-range.js';
 import { accountTimeline, buildRequests, hasFlag, matchesFilters, sortRequests, usageFacets } from '../core/usage-requests.js';
@@ -346,8 +346,9 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
     const localDevice = share ? await share.deviceId() : sshRemoteData?.records.length ? 'local' : undefined;
     const localDeviceName = share ? share.deviceName() : 'This device';
     const devices = localDevice ? { local: localDevice, name: (id: string) => (id === localDevice ? localDeviceName : (remoteNames.get(id) ?? id)) } : undefined;
-    const records = remoteRecords.length ? unifyModelIds(localWithCli.concat(remoteRecords)) : unifyModelIds(localWithCli);
     const sessions = new Map([...baseSessions, ...remoteSessions].map((s) => [s.id, s]));
+    // A call read from more than one place (another computer's copy of this one's file, a forked conversation) counts once.
+    const records = dedupeCalls(unifyModelIds(remoteRecords.length ? localWithCli.concat(remoteRecords) : localWithCli), (id) => sessions.get(id)?.createdAt);
     if (all) {
       let first = Infinity;
       for (const r of records) {

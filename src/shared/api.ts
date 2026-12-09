@@ -332,6 +332,14 @@ export interface TokenTotals {
   calls: number;
 }
 
+/**
+ * The "tokens" figure everywhere in ZeroG: new prompt tokens plus output (thinking included).
+ * Cache reads stay out of it and are always shown on their own: every call reads the whole
+ * conversation again from the cache, so they grow with each call (a long conversation reads
+ * tens of millions) and make up nine tenths of any sum that includes them, at a tenth of the price.
+ */
+export const tokensUsed = (t: { input: number; output: number }): number => t.input + t.output;
+
 export interface UsageDay extends TokenTotals {
   date: string; // YYYY-MM-DD in the server's local time zone
 }

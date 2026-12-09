@@ -5,7 +5,7 @@ import type { GeneratorMetadata } from '../host/schemas.js';
 import type { SessionSummary } from '../shared/api.js';
 import type { Logger } from '../server/logger.js';
 import { readJson, writeFileAtomic } from '../server/store/atomic.js';
-import { normaliseGenerations, unifyModelIds, type GenerationRecord } from '../telemetry/generations.js';
+import { dedupeCalls, normaliseGenerations, unifyModelIds, type GenerationRecord } from '../telemetry/generations.js';
 import { readTranscript } from '../telemetry/transcript.js';
 
 const CACHE_VERSION = 1;
@@ -115,7 +115,8 @@ export class TelemetryService {
       }
     });
     await this.persist();
-    // Across conversations too: one may only have calls under the host's model id.
-    return { records: unifyModelIds(lists.flat()), scanned: sessions.length, failed };
+    // Across conversations too: one may only have calls under the host's model id, and a fork repeats its parent's calls.
+    const created = new Map(sessions.map((s) => [s.id, s.createdAt]));
+    return { records: dedupeCalls(unifyModelIds(lists.flat()), (id) => created.get(id)), scanned: sessions.length, failed };
   }
 }

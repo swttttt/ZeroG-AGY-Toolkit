@@ -1,12 +1,29 @@
-import { DASHBOARD_CARDS, convertUsd, type ContextAdvice, type DashboardCardId, type ContextGroup, type ContextSeverity, type QuotaBucket, type Settings, type TokenTotals, type UsageDay } from '../../../src/shared/api';
+import { DASHBOARD_CARDS, convertUsd, tokensUsed, type ContextAdvice, type DashboardCardId, type ContextGroup, type ContextSeverity, type QuotaBucket, type Settings, type TokenTotals, type UsageDay } from '../../../src/shared/api';
 import type { Segment } from '../charts/charts';
+import type { TipRow } from '../charts/ChartTip';
 import type { I18n } from '../i18n';
 import type { Fmt } from '../lib/format';
 
 export const sumDays = (days: UsageDay[]): TokenTotals =>
   days.reduce((t, d) => ({ input: t.input + d.input, cacheRead: t.cacheRead + d.cacheRead, output: t.output + d.output, thinking: t.thinking + d.thinking, calls: t.calls + d.calls }), { input: 0, cacheRead: 0, output: 0, thinking: 0, calls: 0 });
 
-export const fresh = (t: TokenTotals) => t.input + t.output;
+/** The Token figure: input + output (thinking included); cache reads are shown on their own (see tokensUsed). */
+export const fresh = (t: { input: number; output: number }) => tokensUsed(t);
+
+/**
+ * A chart tooltip for a bucket of calls: the Token figure first, then what it is made of, then
+ * the cache reads it leaves out. Compact figures: eight-digit counts cannot be read at a glance.
+ */
+export function tokenTipRows(d: TokenTotals, t: I18n['t'], fmt: Fmt): TipRow[] {
+  return [
+    { label: t('common.tokens'), value: fmt.compact(fresh(d)) },
+    { label: t('usage.input'), value: fmt.compact(d.input) },
+    { label: t('usage.output'), value: fmt.compact(d.output) },
+    ...(d.thinking ? [{ label: t('usage.thinking', { value: '' }).trim(), value: fmt.compact(d.thinking) }] : []),
+    { label: t('usage.cacheRead'), value: fmt.compact(d.cacheRead) },
+    { label: t('usage.calls'), value: fmt.num(d.calls) },
+  ];
+}
 
 export function quotaTone(fraction: number): 'ok' | 'warn' | 'bad' {
   return fraction >= 0.4 ? 'ok' : fraction >= 0.15 ? 'warn' : 'bad';

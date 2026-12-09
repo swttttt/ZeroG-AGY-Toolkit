@@ -1938,7 +1938,7 @@ export const messages: Messages = {
     stSessions: 'Unterhaltungen',
     stCalls: '{n} Modellaufrufe',
     stTokens: 'Tokens',
-    stTokensSub: 'Eingabe {input} · Cache {cache} · Ausgabe {output}',
+    stTokensSub: 'Eingabe {input} · Ausgabe {output} · Cache {cache}',
     stCost: 'Geschätzte Kosten',
     stCostNone: 'Modelle ohne Preis; in den Einstellungen ergänzen',
     stCostPartial: 'Einige Modelle ohne Preis sind nicht enthalten',

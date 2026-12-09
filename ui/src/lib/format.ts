@@ -47,7 +47,8 @@ export function createFmt(locale: Locale): Fmt {
     compact: (n) => {
       if (n === undefined || !Number.isFinite(n)) return DASH;
       if (Math.abs(n) < 10_000) return nf(locale, { maximumFractionDigits: 0 }).format(n);
-      return nf(locale, { notation: 'compact', maximumFractionDigits: Math.abs(n) < 1e6 ? 1 : 2 }).format(n);
+      // Three significant digits read at a glance in every language: 6090万, 60.9M, 421万, 67.7K.
+      return nf(locale, { notation: 'compact', maximumSignificantDigits: 3 }).format(n);
     },
     pct: (f, digits = 1) => (f === undefined || !Number.isFinite(f) ? DASH : nf(locale, { style: 'percent', maximumFractionDigits: digits, minimumFractionDigits: 0 }).format(f)),
     bytes: (n) => {

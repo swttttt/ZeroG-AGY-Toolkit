@@ -298,6 +298,7 @@ export const id: Strings = {
   replyMedian: 'Median panggilan yang terukur waktunya pada giliran ini',
   statCacheHit: 'Cache hit',
   cacheHitHow: 'Baca cache ÷ (input baru + baca cache), dari token yang dicatat Antigravity',
+  notInTokens: '{n} (tidak dihitung dalam token)',
   cacheChartTitle: 'Prompt setiap panggilan',
   cacheHit: 'Cache hit',
   cacheNew: 'Input baru',

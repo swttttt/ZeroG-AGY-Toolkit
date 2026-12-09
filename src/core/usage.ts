@@ -1,4 +1,4 @@
-import type { CompactionStats, PriceRule, ReliabilityStats, SessionSummary, TokenTotals, UsageBucket, UsageByKey, UsageDay, UsageReport, UsageSeries } from '../shared/api.js';
+import { tokensUsed, type CompactionStats, type PriceRule, type ReliabilityStats, type SessionSummary, type TokenTotals, type UsageBucket, type UsageByKey, type UsageDay, type UsageReport, type UsageSeries } from '../shared/api.js';
 import type { GenerationRecord } from '../telemetry/generations.js';
 import { analyzeUsage } from './analysis.js';
 
@@ -12,8 +12,6 @@ function add(t: TokenTotals, r: GenerationRecord): void {
   t.calls += 1;
 }
 
-/** Prompt (fresh + cached) plus output: the "tokens used" figure everywhere in ZeroG. */
-export const tokensOf = (t: Pick<TokenTotals, 'input' | 'cacheRead' | 'output'>): number => t.input + t.cacheRead + t.output;
 
 export function percentile(values: number[], p: number): number | undefined {
   if (!values.length) return undefined;
@@ -114,7 +112,7 @@ function finish(map: Map<string, Bucket>): UsageByKey[] {
       retries: b.retries,
       estimatedCostUsd: b.cost,
     }))
-    .sort((a, b) => tokensOf(b) - tokensOf(a));
+    .sort((a, b) => tokensUsed(b) - tokensUsed(a));
 }
 
 /** Ordered, gap-free buckets between two instants; `next` advances a bucket start in place. */

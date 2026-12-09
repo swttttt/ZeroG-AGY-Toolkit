@@ -1938,7 +1938,7 @@ export const messages: Messages = {
     stSessions: 'Konuşmalar',
     stCalls: '{n} model çağrısı',
     stTokens: 'Tokenlar',
-    stTokensSub: 'Girdi {input} · önbellek {cache} · çıktı {output}',
+    stTokensSub: 'Girdi {input} · çıktı {output} · önbellek {cache}',
     stCost: 'Tahmini maliyet',
     stCostNone: 'Modellerin fiyatı yok; Ayarlar’da fiyat ekleyin',
     stCostPartial: 'Bazı modellerin fiyatı yok ve dışarıda bırakıldı',

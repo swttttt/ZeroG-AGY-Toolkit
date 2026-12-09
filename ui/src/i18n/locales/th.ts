@@ -1938,7 +1938,7 @@ export const messages: Messages = {
     stSessions: 'บทสนทนา',
     stCalls: 'เรียกโมเดล {n} ครั้ง',
     stTokens: 'Token',
-    stTokensSub: 'อินพุต {input} · แคช {cache} · เอาต์พุต {output}',
+    stTokensSub: 'อินพุต {input} · เอาต์พุต {output} · แคช {cache}',
     stCost: 'ค่าใช้จ่ายโดยประมาณ',
     stCostNone: 'โมเดลยังไม่มีราคา เพิ่มราคาในการตั้งค่า',
     stCostPartial: 'บางโมเดลยังไม่มีราคาและไม่ถูกรวม',

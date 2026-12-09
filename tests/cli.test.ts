@@ -368,15 +368,16 @@ describe('zerog command line', () => {
     expect(r.code).toBe(0);
     expect(seen.usageQuery).toEqual(['?range=7d']);
     expect(r.out).toMatch(/Calls\s+42/);
-    expect(r.out).toMatch(/Tokens\s+4\.50M/);
+    expect(r.out).toMatch(/Tokens\s+1\.50M/);
+    expect(r.out).toMatch(/Cache reads\s+3\.00M/);
     expect(r.out).toMatch(/Cache hits\s+75%/);
     expect(r.out).toMatch(/Cost\s+\$12\.50 \(estimated\)/);
-    expect(r.out).toMatch(/Gemini 3 Pro\s+42\s+4\.50M\s+\$12\.50/);
+    expect(r.out).toMatch(/Gemini 3 Pro\s+42\s+1\.50M\s+\$12\.50/);
     await cli(['usage', '--range=30d', '--json']);
     await cli(['usage']);
     expect(seen.usageQuery).toEqual(['?range=7d', '?range=30d', '?range=today']);
     const j = JSON.parse((await cli(['usage', '--json'])).out);
-    expect(j.tokens).toEqual({ total: 4_500_000, input: 1_000_000, cacheRead: 3_000_000, output: 500_000, thinking: 200_000 });
+    expect(j.tokens).toEqual({ total: 1_500_000, input: 1_000_000, cacheRead: 3_000_000, output: 500_000, thinking: 200_000 });
     const bad = await cli(['usage', '--range', 'forever']);
     expect(bad.code).toBe(2);
     expect(bad.err).toContain('--range must be one of today, 7d, 30d');
@@ -535,7 +536,7 @@ describe('zerog MCP server', () => {
     expect((quota.structuredContent as { windows: unknown[] }).windows).toHaveLength(2);
 
     expect(seen.usageQuery.at(-1)).toBe('?range=30d');
-    expect(byId(replies, 4).result!.structuredContent).toMatchObject({ calls: 42, tokens: { total: 4_500_000 } });
+    expect(byId(replies, 4).result!.structuredContent).toMatchObject({ calls: 42, tokens: { total: 1_500_000, cacheRead: 3_000_000 } });
     expect(byId(replies, 5).result!.structuredContent).toMatchObject({ running: 1, waiting: 1 });
     expect((byId(replies, 5).result!.content as Array<{ text: string }>)[0]!.text).not.toContain('\u001b');
     expect(byId(replies, 6).result!.structuredContent).toMatchObject({ version: '9.8.7', connected: true });

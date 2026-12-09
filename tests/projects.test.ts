@@ -78,13 +78,13 @@ describe('project report', () => {
     const r = projectReport({ path: '/work/app', list, records, commits, pricing, days: 30, now: NOW });
     expect(r.stats).toMatchObject({ days: 30, sessions: 2, calls: 4, input: 400, cache: 4000, output: 200, unpriced: true, commits: 2, added: 11, removed: 3, activeDays: 3 });
     expect(r.sessions.map((s) => [s.title, s.calls, s.tokens])).toEqual([
-      ['Login page', 2, 2300],
-      ['Fix tests', 2, 2300],
+      ['Login page', 2, 300],
+      ['Fix tests', 2, 300],
     ]);
     // Newest day first: today (A's calls and a commit), three days ago (B), five days ago (a commit).
     expect(r.timeline.map((d) => [d.sessions.map((s) => s.title), d.commits.map((c) => c.hash), d.tokens])).toEqual([
-      [['Login page'], ['a1'], 2300],
-      [['Fix tests'], [], 2300],
+      [['Login page'], ['a1'], 300],
+      [['Fix tests'], [], 300],
       [[], ['b2'], 0],
     ]);
     expect(r.timeline[0]!.day > r.timeline[1]!.day && r.timeline[1]!.day > r.timeline[2]!.day).toBe(true);

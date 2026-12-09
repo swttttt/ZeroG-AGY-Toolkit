@@ -1,4 +1,4 @@
-import type { PriceRule, ProjectDay, ProjectSession, ProjectStats, SessionSummary, WorkspaceSummary } from '../shared/api.js';
+import { tokensUsed, type PriceRule, type ProjectDay, type ProjectSession, type ProjectStats, type SessionSummary, type WorkspaceSummary } from '../shared/api.js';
 import type { GenerationRecord } from '../telemetry/generations.js';
 import type { GitCommit } from './git.js';
 import { baseName, isAbsolutePath } from './git.js';
@@ -92,7 +92,7 @@ export function projectReport(input: ProjectReportInput): { stats: ProjectStats;
     if (!byId.has(r.sessionId)) continue;
     const at = recordTime(r, all);
     if (!at || at < since || at > input.now) continue;
-    const tokens = r.input + r.cacheRead + r.output;
+    const tokens = tokensUsed(r);
     stats.calls++;
     stats.input += r.input;
     stats.cache += r.cacheRead;
@@ -124,7 +124,7 @@ export function projectReport(input: ProjectReportInput): { stats: ProjectStats;
     const at = lastActive(s);
     const touched = at !== undefined && Date.parse(at) >= since.getTime();
     if (!used && !touched && !s.running) continue;
-    sessions.push({ id: s.id, title: s.title, running: s.running, status: s.status, steps: s.stepCount, lastActiveAt: at, tokens: used ? used.input + used.cache + used.output : 0, calls: used?.calls ?? 0 });
+    sessions.push({ id: s.id, title: s.title, running: s.running, status: s.status, steps: s.stepCount, lastActiveAt: at, tokens: used ? tokensUsed(used) : 0, calls: used?.calls ?? 0 });
   }
   sessions.sort((a, b) => Number(b.running) - Number(a.running) || (b.lastActiveAt ?? '').localeCompare(a.lastActiveAt ?? ''));
   stats.sessions = sessions.length;

@@ -37,6 +37,58 @@ export interface GenerationRecord {
 
 const round = (n: number | undefined) => (n === undefined ? undefined : Math.round(n));
 
+/**
+ * An entry without a single token is not a call: the host writes one when a subagent hands
+ * back or a call is dropped before it runs (seen live: one at the end of every subagent, with
+ * no step and no time). Counted, it inflated the call count and pulled every average down.
+ */
+export const isEmptyCall = (r: Pick<GenerationRecord, 'input' | 'cacheRead' | 'output' | 'thinking'>): boolean => r.input + r.cacheRead + r.output + r.thinking === 0;
+
+/** What tells one call from another: its tokens and, when the host measured them, its timings. */
+function callKey(r: GenerationRecord): string | undefined {
+  if (isEmptyCall(r)) return undefined;
+  const tokens = [r.model, r.input, r.cacheRead, r.output, r.thinking];
+  // Measured timings (milliseconds) are as good as an id: no two calls share them and every token count.
+  if (r.ttftMs || r.streamMs) return [...tokens, r.ttftMs ?? '', r.streamMs ?? ''].join('|');
+  // Without them only the very same entry read twice matches: same conversation, place, step and time.
+  // Two conversations' untimed calls are never merged; a real call lost weighs more than a small one repeated.
+  return r.time ? [...tokens, r.sessionId, r.ordinal, r.stepIndex, r.time].join('|') : undefined;
+}
+
+/**
+ * The same call recorded more than once counts once. A forked conversation carries the calls
+ * made before the fork (same tokens, same measured timings), so without this every fork added
+ * its parent's history again; the same file read from two places (a shared folder, an SSH host
+ * that is this computer) did the same. The copy in the conversation created first is kept, so
+ * the parent keeps its calls; otherwise the first one read. Returns `records` itself when
+ * nothing repeats.
+ */
+export function dedupeCalls(records: GenerationRecord[], createdAt?: (sessionId: string) => string | undefined): GenerationRecord[] {
+  const seen = new Map<string, number>();
+  const out: GenerationRecord[] = [];
+  let dropped = false;
+  for (const r of records) {
+    if (isEmptyCall(r)) {
+      dropped = true;
+      continue;
+    }
+    const key = callKey(r);
+    const at = key === undefined ? undefined : seen.get(key);
+    if (key === undefined || at === undefined) {
+      if (key !== undefined) seen.set(key, out.length);
+      out.push(r);
+      continue;
+    }
+    dropped = true;
+    const kept = out[at]!;
+    if (kept.sessionId === r.sessionId) continue;
+    const a = createdAt?.(kept.sessionId);
+    const b = createdAt?.(r.sessionId);
+    if (a && b && Date.parse(b) < Date.parse(a)) out[at] = r;
+  }
+  return dropped ? out : records;
+}
+
 /** The host's own model id (MODEL_PLACEHOLDER_M535, MODEL_…), which the generator metadata gives when it has no response model. */
 const HOST_MODEL_ID = /^MODEL_[A-Z0-9_]+$/;
 
@@ -87,6 +139,8 @@ export function normaliseGenerations(
     const stepIndex = g.stepIndices?.[0] ?? -1;
     const cm = g.chatModel;
     if (cm?.usage) {
+      const u = cm.usage;
+      if (isEmptyCall({ input: u.inputTokens, cacheRead: u.cacheReadTokens, output: u.outputTokens, thinking: u.thinkingOutputTokens })) return;
       const ctx = cm.chatStartMetadata?.contextWindowMetadata;
       const model = cm.responseModel || cm.usage.model || 'unknown';
       const isPrecheck = /sir_flash_lite|tool_safety|safety_check/i.test(`${model} ${cm.modelDisplayName ?? ''}`);

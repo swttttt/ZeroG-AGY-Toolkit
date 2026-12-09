@@ -1,4 +1,4 @@
-import type { AccountEvent, PriceRule, SessionSummary, UsageFacet, UsageFacets, UsageFilters, UsageRequest, UsageRequestFlag, UsageRequestSort } from '../shared/api.js';
+import { tokensUsed, type AccountEvent, type PriceRule, type SessionSummary, type UsageFacet, type UsageFacets, type UsageFilters, type UsageRequest, type UsageRequestFlag, type UsageRequestSort } from '../shared/api.js';
 import type { GenerationRecord } from '../telemetry/generations.js';
 import { estimateCost, outputTps, recordTime } from './usage.js';
 
@@ -126,7 +126,7 @@ export function hasFlag(r: UsageRequest, flag: UsageRequestFlag): boolean {
 
 const SORT_VALUE: Record<UsageRequestSort, (r: UsageRequest) => number> = {
   time: (r) => (r.time ? Date.parse(r.time) : 0),
-  tokens: (r) => r.input + r.cacheRead + r.output,
+  tokens: tokensUsed,
   output: (r) => r.output,
   ttft: (r) => r.ttftMs ?? -1,
   cost: (r) => r.costUsd ?? -1,
@@ -151,8 +151,8 @@ export function usageFacets(rows: readonly UsageRequest[], f: UsageFilters, acco
       const item = map.get(k);
       if (item) {
         item.calls++;
-        item.tokens += r.input + r.cacheRead + r.output;
-      } else map.set(k, { key: k, label: label(r, k), calls: 1, tokens: r.input + r.cacheRead + r.output });
+        item.tokens += tokensUsed(r);
+      } else map.set(k, { key: k, label: label(r, k), calls: 1, tokens: tokensUsed(r) });
     }
     return [...map.values()].sort((a, b) => b.tokens - a.tokens);
   };

@@ -110,7 +110,7 @@ function accountsText(a: AccountsView, now: Date): string {
 
 function usageText(u: UsageView): string {
   const t = u.tokens;
-  const head = `Usage ${u.range} (${u.from} to ${u.to}): ${u.calls} calls, ${fmtTokens(t.total)} tokens (input ${fmtTokens(t.input)}, cache read ${fmtTokens(t.cacheRead)}, output ${fmtTokens(t.output)} incl. thinking ${fmtTokens(t.thinking)})`;
+  const head = `Usage ${u.range} (${u.from} to ${u.to}): ${u.calls} calls, ${fmtTokens(t.total)} tokens (input ${fmtTokens(t.input)} + output ${fmtTokens(t.output)}, of it thinking ${fmtTokens(t.thinking)}), plus ${fmtTokens(t.cacheRead)} read again from the prompt cache`;
   const cache = u.cacheHitRate !== undefined ? `, cache hits ${Math.round(u.cacheHitRate * 100)}%` : '';
   const cost = u.estimatedCostUsd !== undefined ? `, estimated cost ${fmtUsd(u.estimatedCostUsd)}${u.unpricedModels.length ? ` (${u.unpricedModels.length} model(s) without a price)` : ''}` : '';
   const models = u.models.slice(0, 8).map((m) => `- ${clean(m.label || m.model)}: ${m.calls} calls, ${fmtTokens(m.tokens)} tokens${m.costUsd !== undefined ? `, ${fmtUsd(m.costUsd)}` : ''}`);

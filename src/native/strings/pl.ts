@@ -298,6 +298,7 @@ export const pl: Strings = {
   replyMedian: 'Mediana zmierzonych wywołań tej tury',
   statCacheHit: 'Trafienia w cache',
   cacheHitHow: 'Odczyt z cache ÷ (nowe wejście + odczyt z cache), z tokenów zapisanych przez Antigravity',
+  notInTokens: '{n} (nie wlicza się do tokenów)',
   cacheChartTitle: 'Prompt każdego wywołania',
   cacheHit: 'Trafienie w cache',
   cacheNew: 'Nowe wejście',

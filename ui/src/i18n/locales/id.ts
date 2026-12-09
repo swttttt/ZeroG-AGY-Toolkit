@@ -1938,7 +1938,7 @@ export const messages: Messages = {
     stSessions: 'Percakapan',
     stCalls: '{n} panggilan model',
     stTokens: 'Token',
-    stTokensSub: 'Input {input} · cache {cache} · output {output}',
+    stTokensSub: 'Input {input} · output {output} · cache {cache}',
     stCost: 'Perkiraan biaya',
     stCostNone: 'Model belum memiliki harga; tambahkan harga di Pengaturan',
     stCostPartial: 'Beberapa model belum memiliki harga dan tidak dihitung',

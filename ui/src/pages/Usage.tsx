@@ -13,7 +13,7 @@ import { useResource, isHostDown } from '../lib/resource';
 import { href, navigate, useRoute } from '../lib/router';
 import { useToast } from '../lib/toast';
 import { PageHeader } from '../shell/PageHeader';
-import { formatParams, fresh, money } from './shared';
+import { formatParams, fresh, money, tokenTipRows } from './shared';
 import { PRICE_PRESET } from '../../../src/shared/pricing';
 import { NONE, RangePicker, RequestsCard, UsageFilterBar, folderName, readUsageState, usageApiQuery, usageParams, type UsageState } from './usage-parts';
 
@@ -22,16 +22,6 @@ type Grain = 'hour' | 'day' | 'week' | 'month' | 'year';
 type Breakdown = 'model' | 'efficiency' | 'session' | 'workspace' | 'device';
 
 const metricValue = (d: TokenTotals, metric: Metric) => (metric === 'tokens' ? fresh(d) : metric === 'input' ? d.input : metric === 'output' ? d.output : metric === 'cache' ? d.cacheRead : d.calls);
-
-function tipRows(d: TokenTotals, t: I18n['t'], fmt: Fmt) {
-  return [
-    { label: t('usage.input'), value: fmt.num(d.input) },
-    { label: t('usage.output'), value: fmt.num(d.output) },
-    { label: t('usage.thinking', { value: '' }).trim(), value: fmt.num(d.thinking) },
-    { label: t('usage.cacheRead'), value: fmt.num(d.cacheRead) },
-    { label: t('usage.calls'), value: fmt.num(d.calls) },
-  ];
-}
 
 /** Axis label and tooltip title for a bucket of the chosen grain. */
 function bucketLabels(b: UsageBucket, grain: Grain, locale: string, fmt: Fmt): { label: string; title: string } {
@@ -274,11 +264,11 @@ export function UsagePage() {
         label: d.date === today ? todayWord : fmt.day(d.date),
         ...(d.date === today ? { title: `${fmt.day(d.date)} · ${todayWord}` } : {}),
         value: metricValue(d, metric),
-        rows: tipRows(d, t, fmt),
+        rows: tokenTipRows(d, t, fmt),
       }));
     }
     const buckets = grain === 'hour' ? r.series.hourly : grain === 'week' ? r.series.weekly : grain === 'month' ? r.series.monthly : r.series.yearly;
-    return buckets.map((b) => ({ key: b.key, ...bucketLabels(b, grain, locale, fmt), value: metricValue(b, metric), rows: tipRows(b, t, fmt) }));
+    return buckets.map((b) => ({ key: b.key, ...bucketLabels(b, grain, locale, fmt), value: metricValue(b, metric), rows: tokenTipRows(b, t, fmt) }));
   }, [r, metric, grain, fmt, t, locale]);
 
   const doExport = async (format: 'csv' | 'json') => {

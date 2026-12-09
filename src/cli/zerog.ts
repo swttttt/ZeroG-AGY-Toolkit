@@ -255,7 +255,8 @@ export async function run(argv: readonly string[], io: CliIO): Promise<number> {
         const pairs: Array<[string, string]> = [
           ['Range', `${range} (${fmtLocal(u.from, t)} – ${fmtLocal(u.to, t)})`],
           ['Calls', String(u.calls)],
-          ['Tokens', `${fmtTokens(tk.total)}  (input ${fmtTokens(tk.input)} · cache read ${fmtTokens(tk.cacheRead)} · output ${fmtTokens(tk.output)}, of it thinking ${fmtTokens(tk.thinking)})`],
+          ['Tokens', `${fmtTokens(tk.total)}  (input ${fmtTokens(tk.input)} + output ${fmtTokens(tk.output)}, of it thinking ${fmtTokens(tk.thinking)})`],
+          ['Cache reads', `${fmtTokens(tk.cacheRead)}  (the conversation read again on every call; not in Tokens)`],
         ];
         if (u.cacheHitRate !== undefined) pairs.push(['Cache hits', `${Math.round(u.cacheHitRate * 100)}%`]);
         if (u.estimatedCostUsd !== undefined) {

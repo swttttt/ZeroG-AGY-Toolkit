@@ -1938,7 +1938,7 @@ export const messages: Messages = {
     stSessions: 'Konverzace',
     stCalls: 'Volání modelu: {n}',
     stTokens: 'Tokeny',
-    stTokensSub: 'Vstup {input} · cache {cache} · výstup {output}',
+    stTokensSub: 'Vstup {input} · výstup {output} · cache {cache}',
     stCost: 'Odhadované náklady',
     stCostNone: 'Modely bez ceny; přidejte ceny v Nastavení',
     stCostPartial: 'Některé modely bez ceny jsou vynechány',

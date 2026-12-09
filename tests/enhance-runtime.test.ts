@@ -95,7 +95,7 @@ describe('in-window components', () => {
     expect(gitChip.title).toContain('proj');
     // The footer is one short row: folder, branch, then one summary whose card holds the rest.
     const stats = zg('footer')[0]!.querySelector('.zg-foot-stats') as HTMLElement;
-    expect(stats.textContent).toBe('4 步 · 6,500 Token');
+    expect(stats.textContent).toBe('4 步 · 1,500 Token');
     expect(zg('footer')[0]!.lastElementChild).toBe(stats);
     expect(input.textContent).not.toContain('tok/s');
     stats.click();
@@ -170,7 +170,7 @@ describe('in-window components', () => {
     (right.querySelector('[data-zg-chip="context"]') as HTMLElement).click();
     const pop = document.querySelector('.zg-pop')!;
     expect(pop.querySelector('.zg-pop__title')!.textContent).toBe('上下文');
-    expect(pop.querySelector('.zg-ctx__sum')!.textContent).toBe('已使用 19%9.8万 / 51.2万');
+    expect(pop.querySelector('.zg-ctx__sum')!.textContent).toBe('已使用 19%9.77万 / 51.2万');
     // Fixed colours for the main groups, then the rest by size in one neutral; empty groups left out.
     const names = [...pop.querySelectorAll('.zg-parts__name')].map((e) => e.textContent);
     expect(names).toEqual(['消息', '工具', '系统提示词', 'Skills', '子智能体', '插件', '可用空间']);
@@ -278,7 +278,7 @@ describe('in-window components', () => {
     expect(pop).toContain('已使用 25%5万 / 20万');
     expect(line().textContent).toBe('约还能聊 9–15 轮');
     // The basis is one hover away, not more text in the card.
-    expect(line().title).toContain('最近 6 轮每轮约增加 1.3万');
+    expect(line().title).toContain('最近 6 轮每轮约增加 1.25万');
     expect(line().title).toContain('离上限还有 15万');
     expect(pop).not.toContain('最近 6 轮');
     // With a turn estimate the per-call one is left out.
@@ -1027,7 +1027,7 @@ describe('turn figures, charts and the quota halo', () => {
     // The turn still running gets its line once it is done.
     expect(zg('reply')).toHaveLength(1);
     const line = zg('reply')[0]!.textContent;
-    expect(line).toBe(`Gemini 3.8 Flash·${new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 }).format(13_000)} Token·缓存 92%·≈ ${usd(0.0312)}`);
+    expect(line).toBe(`Gemini 3.8 Flash·1,600 Token·缓存 92%·≈ ${usd(0.0312)}`);
     api().feed({ ...FEED, at: 'done', conversation: { ...conversation, state: 'idle' } });
     await wait();
     expect(zg('reply')).toHaveLength(2);
@@ -1426,7 +1426,7 @@ describe('overview panel: task, quota, subagents, staying open', () => {
     });
     await wait();
     const line = document.querySelector(`[data-cascade-id="${SUB}"] > [data-zg="ov-sub"]`) as HTMLElement;
-    expect(line.textContent).toBe('Gemini 3.1 Pro·1.1万 Token·≈ US$0.012·上下文 15%');
+    expect(line.textContent).toBe('Gemini 3.1 Pro·1,500 Token·≈ US$0.012·上下文 15%');
     // Asked again only after a while, not on every pass.
     await wait();
     expect(sent.filter((m) => m.op === 'subagents')).toHaveLength(1);
@@ -1440,7 +1440,7 @@ describe('overview panel: task, quota, subagents, staying open', () => {
     // On the conversation's own model the row leaves the model out; the card still names it.
     api().feed({ ...running(), conversation: { ...running().conversation!, context: { ...FEED.conversation!.context!, model: 'Gemini 3.1 Pro' } } });
     await wait();
-    expect((document.querySelector('[data-zg="ov-sub"]') as HTMLElement).textContent).toBe('1.1万 Token·≈ US$0.012·上下文 15%');
+    expect((document.querySelector('[data-zg="ov-sub"]') as HTMLElement).textContent).toBe('1,500 Token·≈ US$0.012·上下文 15%');
 
     api().configure(config({ ov: { context: true, task: true, subagents: false, keepOpen: true } }));
     await wait();
@@ -1793,7 +1793,7 @@ describe('sidebar and title bar: subagents, unread count, today, quiet dots', ()
     await wait();
     expect(btn.textContent).toContain('0.42');
     expect(btn.textContent!.startsWith('≈ ')).toBe(true);
-    expect(btn.getAttribute('aria-label')).toContain('21万 Token');
+    expect(btn.getAttribute('aria-label')).toContain('5万 Token');
     // A new feed does not ask again within minutes.
     api().feed(FEED);
     await wait();
@@ -1806,8 +1806,9 @@ describe('sidebar and title bar: subagents, unread count, today, quiet dots', ()
     // One row of three, the cost first; the cache hit rate is in the Token tooltip.
     expect([...card.querySelectorAll('.zg-tile > span')].map((e) => e.textContent)).toEqual(['预估费用', 'Token', '模型调用']);
     expect(tile('模型调用')!.querySelector('b')!.textContent).toBe('12');
-    expect(tile('Token')!.querySelector('b')!.textContent).toBe('21万');
-    expect(tile('Token')!.title).toContain('缓存命中 80%');
+    expect(tile('Token')!.querySelector('b')!.textContent).toBe('5万');
+    // What the figure is made of, then the cache reads it leaves out, in figures one can read.
+    expect(tile('Token')!.title).toBe('输入 4万\n输出 1万\n缓存读取 16万（不计入 Token）\n缓存命中 80%');
     expect(tile('预估费用')!.title).toContain('没有价格');
     // Seven days, today last and marked; the readout sums them and reads one day when pointed at.
     const bars = [...card.querySelectorAll('.zg-week rect')];
@@ -1836,7 +1837,7 @@ describe('sidebar and title bar: subagents, unread count, today, quiet dots', ()
     api().reply(ask.id, true, { ...noCost, partial: false });
     api().feed(FEED);
     await wait();
-    expect(todayBtn()!.textContent).toBe('21万 Token');
+    expect(todayBtn()!.textContent).toBe('5万 Token');
     todayBtn()!.click();
     // Without a cost, the cache hit rate has its own tile.
     expect([...document.querySelectorAll('.zg-pop .zg-tile > span')].map((e) => e.textContent)).toEqual(['Token', '模型调用', '缓存命中']);

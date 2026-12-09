@@ -1938,7 +1938,7 @@ export const messages: Messages = {
     stSessions: 'Разговоры',
     stCalls: 'Вызовов модели: {n}',
     stTokens: 'Токены',
-    stTokensSub: 'Ввод {input} · кэш {cache} · вывод {output}',
+    stTokensSub: 'Ввод {input} · вывод {output} · кэш {cache}',
     stCost: 'Оценка стоимости',
     stCostNone: 'У моделей нет цен; добавьте их в настройках',
     stCostPartial: 'Часть моделей без цены не учтена',

@@ -1938,7 +1938,7 @@ export const messages: Messages = {
     stSessions: '對話',
     stCalls: '{n} 次模型呼叫',
     stTokens: 'Token',
-    stTokensSub: '輸入 {input} · 快取 {cache} · 輸出 {output}',
+    stTokensSub: '輸入 {input} · 輸出 {output} · 快取 {cache}',
     stCost: '估算費用',
     stCostNone: '模型未定價，可在設定裡補上價格',
     stCostPartial: '部分模型未定價，未計入',
