@@ -1,0 +1,138 @@
+{
+  "zh-CN": [
+    "已检查并记录 Antigravity 2.39.0，ZeroG 用到的一切都在",
+    "Antigravity 2.39 新增的界面文字已翻译成所有语言",
+    "修复 5 小时额度使用后仍显示 100% 的问题",
+    "Antigravity 2.39 改过措辞的界面文字重新翻译",
+    "Antigravity 2.39 中终端内容不会再被误翻译",
+    "pnpm compat:scan 不再误报新的步骤类型“M”"
+  ],
+  "zh-TW": [
+    "已檢查並記錄 Antigravity 2.39.0，ZeroG 用到的一切都在",
+    "Antigravity 2.39 新增的介面文字已翻譯成所有語言",
+    "修正 5 小時額度使用後仍顯示 100% 的問題",
+    "Antigravity 2.39 改過措辭的介面文字重新翻譯",
+    "Antigravity 2.39 中終端機內容不會再被誤翻譯",
+    "pnpm compat:scan 不再誤報新的步驟類型「M」"
+  ],
+  "ja": [
+    "Antigravity 2.39.0 を確認・記録し、ZeroG が使う要素はすべて揃っていることを確認",
+    "Antigravity 2.39 で増えた画面のテキストを全言語に翻訳",
+    "5 時間枠のクォータが使用後も 100% のままだった問題を修正",
+    "Antigravity 2.39 で文言が変わったテキストを翻訳し直し",
+    "Antigravity 2.39 でターミナルの内容を誤って翻訳しないよう修正",
+    "pnpm compat:scan が新しいステップ種別「M」を誤検出しないよう修正"
+  ],
+  "ko": [
+    "Antigravity 2.39.0을 확인·기록했으며 ZeroG가 쓰는 요소가 모두 있음을 확인",
+    "Antigravity 2.39에 새로 생긴 화면 텍스트를 모든 언어로 번역",
+    "5시간 할당량이 사용 후에도 100%로 표시되던 문제 수정",
+    "Antigravity 2.39에서 문구가 바뀐 텍스트를 다시 번역",
+    "Antigravity 2.39에서 터미널 내용을 잘못 번역하지 않도록 수정",
+    "pnpm compat:scan이 새 단계 유형 \"M\"을 잘못 감지하지 않도록 수정"
+  ],
+  "es": [
+    "Antigravity 2.39.0 revisado y registrado: está todo lo que usa ZeroG",
+    "El nuevo texto de la interfaz de Antigravity 2.39, traducido a todos los idiomas",
+    "La cuota de 5 horas ya no se queda en 100 % después de usarla",
+    "Los textos que Antigravity 2.39 reformuló vuelven a estar traducidos",
+    "En Antigravity 2.39 el terminal ya no se traduce por error",
+    "pnpm compat:scan ya no detecta por error un tipo de paso nuevo «M»"
+  ],
+  "fr": [
+    "Antigravity 2.39.0 vérifié et enregistré : tout ce qu’utilise ZeroG y est",
+    "Le nouveau texte de l’interface d’Antigravity 2.39 est traduit dans toutes les langues",
+    "Le quota sur 5 heures ne reste plus à 100 % après utilisation",
+    "Les textes reformulés par Antigravity 2.39 sont de nouveau traduits",
+    "Dans Antigravity 2.39, le terminal n’est plus traduit par erreur",
+    "pnpm compat:scan ne signale plus à tort un nouveau type d’étape « M »"
+  ],
+  "de": [
+    "Antigravity 2.39.0 geprüft und erfasst: alles, was ZeroG nutzt, ist vorhanden",
+    "Der neue Oberflächentext von Antigravity 2.39 ist in alle Sprachen übersetzt",
+    "Das 5-Stunden-Kontingent bleibt nach Nutzung nicht mehr bei 100 %",
+    "Von Antigravity 2.39 umformulierte Texte sind wieder übersetzt",
+    "In Antigravity 2.39 wird das Terminal nicht mehr versehentlich übersetzt",
+    "pnpm compat:scan meldet keinen falschen neuen Schritttyp „M“ mehr"
+  ],
+  "pt-BR": [
+    "Antigravity 2.39.0 verificado e registrado: tudo o que o ZeroG usa está lá",
+    "O novo texto da interface do Antigravity 2.39 foi traduzido para todos os idiomas",
+    "A cota de 5 horas não fica mais em 100% depois de usada",
+    "Os textos que o Antigravity 2.39 reescreveu voltam a ser traduzidos",
+    "No Antigravity 2.39 o terminal não é mais traduzido por engano",
+    "pnpm compat:scan não acusa mais um novo tipo de etapa \"M\" por engano"
+  ],
+  "ru": [
+    "Antigravity 2.39.0 проверен и записан: всё, что использует ZeroG, на месте",
+    "Новый текст интерфейса Antigravity 2.39 переведён на все языки",
+    "Квота на 5 часов больше не остаётся на 100% после использования",
+    "Тексты, изменённые в Antigravity 2.39, снова переведены",
+    "В Antigravity 2.39 терминал больше не переводится по ошибке",
+    "pnpm compat:scan больше не находит ложный новый тип шага «M»"
+  ],
+  "it": [
+    "Antigravity 2.39.0 verificato e registrato: c’è tutto ciò che usa ZeroG",
+    "Il nuovo testo dell’interfaccia di Antigravity 2.39 è tradotto in tutte le lingue",
+    "La quota di 5 ore non resta più al 100% dopo l’uso",
+    "I testi riformulati da Antigravity 2.39 sono di nuovo tradotti",
+    "In Antigravity 2.39 il terminale non viene più tradotto per errore",
+    "pnpm compat:scan non segnala più per errore un nuovo tipo di passo «M»"
+  ],
+  "vi": [
+    "Đã kiểm tra và ghi lại Antigravity 2.39.0: có đủ mọi thứ ZeroG dùng",
+    "Văn bản giao diện mới của Antigravity 2.39 đã được dịch sang mọi ngôn ngữ",
+    "Hạn mức 5 giờ không còn đứng ở 100% sau khi dùng",
+    "Các văn bản Antigravity 2.39 đổi cách diễn đạt đã được dịch lại",
+    "Trong Antigravity 2.39, terminal không còn bị dịch nhầm",
+    "pnpm compat:scan không còn báo nhầm loại bước mới \"M\""
+  ],
+  "tr": [
+    "Antigravity 2.39.0 denetlendi ve kaydedildi: ZeroG’nin kullandığı her şey yerinde",
+    "Antigravity 2.39’un yeni arayüz metni tüm dillere çevrildi",
+    "5 saatlik kota kullanımdan sonra artık %100’de kalmıyor",
+    "Antigravity 2.39’un yeniden yazdığı metinler yeniden çevrildi",
+    "Antigravity 2.39’da terminal artık yanlışlıkla çevrilmiyor",
+    "pnpm compat:scan artık yanlışlıkla yeni bir “M” adım türü bildirmiyor"
+  ],
+  "pl": [
+    "Antigravity 2.39.0 sprawdzony i zapisany: jest wszystko, czego używa ZeroG",
+    "Nowy tekst interfejsu Antigravity 2.39 przetłumaczono na wszystkie języki",
+    "Limit 5-godzinny nie zostaje już na 100% po użyciu",
+    "Teksty przeredagowane w Antigravity 2.39 są znów przetłumaczone",
+    "W Antigravity 2.39 terminal nie jest już tłumaczony przez pomyłkę",
+    "pnpm compat:scan nie zgłasza już błędnie nowego typu kroku „M”"
+  ],
+  "cs": [
+    "Antigravity 2.39.0 zkontrolován a zaznamenán: je tam vše, co ZeroG používá",
+    "Nový text rozhraní Antigravity 2.39 je přeložen do všech jazyků",
+    "Pětihodinová kvóta po použití už nezůstává na 100 %",
+    "Texty, které Antigravity 2.39 přeformuloval, jsou znovu přeloženy",
+    "V Antigravity 2.39 se terminál už omylem nepřekládá",
+    "pnpm compat:scan už mylně nehlásí nový typ kroku „M“"
+  ],
+  "ar": [
+    "فُحص Antigravity 2.39.0 وسُجّل: كل ما يستخدمه ZeroG موجود",
+    "تُرجم نص الواجهة الجديد في Antigravity 2.39 إلى كل اللغات",
+    "لم تعد حصة الساعات الخمس تبقى عند 100% بعد الاستخدام",
+    "أُعيدت ترجمة النصوص التي غيّر Antigravity 2.39 صياغتها",
+    "لم تعد الطرفية تُترجم خطأً في Antigravity 2.39",
+    "لم يعد pnpm compat:scan يُبلغ خطأً عن نوع خطوة جديد «M»"
+  ],
+  "id": [
+    "Antigravity 2.39.0 diperiksa dan dicatat: semua yang dipakai ZeroG ada",
+    "Teks antarmuka baru Antigravity 2.39 diterjemahkan ke semua bahasa",
+    "Kuota 5 jam tidak lagi tetap di 100% setelah dipakai",
+    "Teks yang diubah susunan katanya di Antigravity 2.39 diterjemahkan lagi",
+    "Di Antigravity 2.39 terminal tidak lagi diterjemahkan secara keliru",
+    "pnpm compat:scan tidak lagi keliru melaporkan jenis langkah baru \"M\""
+  ],
+  "th": [
+    "ตรวจและบันทึก Antigravity 2.39.0 แล้ว ทุกอย่างที่ ZeroG ใช้ยังอยู่ครบ",
+    "ข้อความอินเทอร์เฟซใหม่ของ Antigravity 2.39 แปลครบทุกภาษาแล้ว",
+    "โควตา 5 ชั่วโมงไม่ค้างอยู่ที่ 100% หลังใช้งานอีกต่อไป",
+    "แปลข้อความที่ Antigravity 2.39 เปลี่ยนถ้อยคำใหม่อีกครั้ง",
+    "ใน Antigravity 2.39 เทอร์มินัลจะไม่ถูกแปลผิดอีก",
+    "pnpm compat:scan ไม่รายงานประเภทขั้นตอนใหม่ \"M\" ผิดอีกต่อไป"
+  ]
+}

@@ -4,6 +4,8 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.5] — 2026-12-09 · Antigravity 2.39: a fresh 5-hour quota and its new interface text translated
+
 ### Added
 - **Antigravity 2.39.0 checked and recorded.** `pnpm compat:scan` found everything ZeroG uses in 2.39.0; its baseline and redacted host answers are in `tests/fixtures/agy/2.39.0/`, so the fixture tests replay 2.38.0 and 2.39.0. They also check, for every recorded version, what the Token figure rests on: output already holds the thinking (output = thinking + response), input leaves cache reads out, and the call timings come as duration strings.
 - **Antigravity 2.39's new interface text is translated in every language.** 408 texts and 373 patterns with a number or name in them: topic threads (open threads, side questions, snoozing), computer use with its confirmation card and the app permissions it asks for, the permission and sandbox prompts, automations, the MCP server and plugin pages, plans, quota and AI Credits, checkpoints, and the bottom terminal panel.
