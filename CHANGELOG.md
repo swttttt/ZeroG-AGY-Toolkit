@@ -4,6 +4,8 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.4] — 2026-12-09 · One Token figure everywhere, safer remote actions, and hardened previews and AI helpers
+
 ### Added
 - **Removing an SSH host deletes what ZeroG pulled from it.** Each host in the SSH remote usage card of Settings has a remove button, hosts that are only cached too; it takes the host off the list and deletes its cached sessions and usage on this computer, after asking. Nothing on the host changes.
 
