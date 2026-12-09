@@ -1,4 +1,4 @@
-import type { AiProviderConfig, AiProtocol, AiTestResult } from '../shared/api.js';
+import type { AiChatMessage, AiProviderConfig, AiProtocol, AiTestResult } from '../shared/api.js';
 
 /**
  * Zero-dependency multi-protocol LLM client for optional M6 AI helpers:
@@ -8,7 +8,7 @@ import type { AiProviderConfig, AiProtocol, AiTestResult } from '../shared/api.j
  * - Google Gemini GenerateContent API (`gemini`, key sent via x-goog-api-key header, never in URL)
  *
  * Used strictly on user opt-in for thinking/title translation, Tab ghost-text completion,
- * prompt enhancement, and custom-provider external subagent delegation.
+ * prompt enhancement, multi-turn Workbench chat, and custom-provider external subagent delegation.
  */
 
 export const DEFAULT_BASE_URLS: Record<AiProtocol, string> = {
@@ -20,10 +20,12 @@ export const DEFAULT_BASE_URLS: Record<AiProtocol, string> = {
 
 export interface AiCallOptions {
   system?: string;
-  prompt: string;
+  prompt?: string;
+  messages?: AiChatMessage[];
   maxTokens?: number;
   temperature?: number;
   timeoutMs?: number;
+  signal?: AbortSignal;
   fetchFn?: typeof fetch;
 }
 
@@ -48,16 +50,26 @@ export function resolveBaseUrl(protocol: AiProtocol, raw?: string): string {
   return trimmed || DEFAULT_BASE_URLS[protocol];
 }
 
+function normalizedTurns(opts: AiCallOptions): AiChatMessage[] {
+  if (opts.messages && opts.messages.length > 0) {
+    return opts.messages.filter((m) => m.content.trim().length > 0).map((m) => ({ role: m.role, content: m.content }));
+  }
+  const prompt = (opts.prompt ?? '').trim();
+  return prompt ? [{ role: 'user', content: prompt }] : [];
+}
+
 function buildRequest(provider: AiProviderConfig, opts: AiCallOptions): { url: string; headers: Record<string, string>; body: Record<string, unknown> } {
   const base = resolveBaseUrl(provider.protocol, provider.baseUrl);
   const maxTokens = opts.maxTokens ?? 1024;
   const temperature = opts.temperature ?? 0.3;
+  const turns = normalizedTurns(opts);
+  if (!turns.length) throw new Error('Prompt or messages are required');
 
   if (provider.protocol === 'openai') {
     const url = base.endsWith('/chat/completions') ? base : `${base}/chat/completions`;
     const messages: Array<{ role: string; content: string }> = [];
     if (opts.system) messages.push({ role: 'system', content: opts.system });
-    messages.push({ role: 'user', content: opts.prompt });
+    for (const m of turns) messages.push({ role: m.role, content: m.content });
     return {
       url,
       headers: {
@@ -70,6 +82,10 @@ function buildRequest(provider: AiProviderConfig, opts: AiCallOptions): { url: s
 
   if (provider.protocol === 'openai-responses') {
     const url = base.endsWith('/responses') ? base : `${base}/responses`;
+    const input =
+      turns.length === 1 && turns[0]!.role === 'user'
+        ? turns[0]!.content
+        : turns.map((m) => ({ role: m.role, content: m.content }));
     return {
       url,
       headers: {
@@ -79,7 +95,7 @@ function buildRequest(provider: AiProviderConfig, opts: AiCallOptions): { url: s
       body: {
         model: provider.model,
         ...(opts.system ? { instructions: opts.system } : {}),
-        input: opts.prompt,
+        input,
         max_output_tokens: maxTokens,
         temperature,
       },
@@ -100,7 +116,7 @@ function buildRequest(provider: AiProviderConfig, opts: AiCallOptions): { url: s
         max_tokens: maxTokens,
         temperature,
         ...(opts.system ? { system: opts.system } : {}),
-        messages: [{ role: 'user', content: opts.prompt }],
+        messages: turns.map((m) => ({ role: m.role, content: m.content })),
       },
     };
   }
@@ -116,7 +132,7 @@ function buildRequest(provider: AiProviderConfig, opts: AiCallOptions): { url: s
     },
     body: {
       ...(opts.system ? { systemInstruction: { parts: [{ text: opts.system }] } } : {}),
-      contents: [{ role: 'user', parts: [{ text: opts.prompt }] }],
+      contents: turns.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
       generationConfig: { maxOutputTokens: maxTokens, temperature },
     },
   };
@@ -169,7 +185,16 @@ export async function callProvider(provider: AiProviderConfig, opts: AiCallOptio
   const req = buildRequest(provider, opts);
   const timeoutMs = opts.timeoutMs ?? 25_000;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  let timedOut = false;
+  const onExternalAbort = () => ctrl.abort();
+  if (opts.signal) {
+    if (opts.signal.aborted) ctrl.abort();
+    else opts.signal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+  const timer = setTimeout(() => {
+    timedOut = true;
+    ctrl.abort();
+  }, timeoutMs);
   const started = Date.now();
   try {
     const resp = await (opts.fetchFn ?? fetch)(req.url, {
@@ -193,10 +218,13 @@ export async function callProvider(provider: AiProviderConfig, opts: AiCallOptio
     const out = extractResponse(provider.protocol, parsed, provider.model);
     return { ...out, latencyMs: Math.max(1, Date.now() - started) };
   } catch (error) {
-    if ((error as { name?: string }).name === 'AbortError') throw new Error(`Provider request timed out after ${timeoutMs} ms`);
+    if ((error as { name?: string }).name === 'AbortError') {
+      throw new Error(timedOut ? `Provider request timed out after ${timeoutMs} ms` : 'Provider request cancelled');
+    }
     throw error;
   } finally {
     clearTimeout(timer);
+    opts.signal?.removeEventListener('abort', onExternalAbort);
   }
 }
 

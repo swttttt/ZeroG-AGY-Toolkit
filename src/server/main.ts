@@ -211,6 +211,7 @@ async function main(): Promise<void> {
     cliUsage: new CliUsageCollector(),
     ai: new AiHelperService(),
     externalSubagents: new ExternalSubagentManager({ log }),
+    hubDir,
     instances: new InstanceManager({ home: homedir(), platform: process.platform, exe: () => findAntigravityExe(env) }),
     cli: () => shims,
     prompts,

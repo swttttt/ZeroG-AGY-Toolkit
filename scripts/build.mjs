@@ -15,7 +15,22 @@ import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promi
 import { join, relative, sep } from 'node:path';
 import * as esbuild from 'esbuild';
 import { build as viteBuild } from 'vite';
-import { cliBuildOptions, installerBuildOptions, loaderBuildOptions, mcpAppBuildOptions, mcpAppLoaderBuildOptions, mcpBuildOptions, PLUGIN_DIR_NAME, root, serverBuildOptions, SIDECAR_ID, updateRepo, version } from './lib.mjs';
+import {
+  cliBuildOptions,
+  installerBuildOptions,
+  loaderBuildOptions,
+  mcpAppBuildOptions,
+  mcpAppLoaderBuildOptions,
+  mcpBuildOptions,
+  mcpDelegationBuildOptions,
+  mcpDelegationLoaderBuildOptions,
+  PLUGIN_DIR_NAME,
+  root,
+  serverBuildOptions,
+  SIDECAR_ID,
+  updateRepo,
+  version,
+} from './lib.mjs';
 
 const out = join(root, 'dist', PLUGIN_DIR_NAME);
 const sidecarDir = join(out, 'sidecars', SIDECAR_ID);
@@ -31,14 +46,16 @@ await viteBuild({ configFile: join(root, 'vite.config.ts'), logLevel: 'warn' });
 // 2. Server → sidecars/hub/app/<version>/server.mjs (single file, Node built-ins only)
 await esbuild.build({ ...serverBuildOptions(join(slotDir, 'server.mjs')), sourcemap: false, minifySyntax: true });
 
-// 2b. Command line, MCP server and native MCP App → sidecars/hub/app/<version>/bin/
+// 2b. Command line, MCP server, native MCP App and Delegation MCP → sidecars/hub/app/<version>/bin/
 await esbuild.build(cliBuildOptions(join(slotDir, 'bin', 'zerog.mjs')));
 await esbuild.build(mcpBuildOptions(join(slotDir, 'bin', 'zerog-mcp.mjs')));
 await esbuild.build(mcpAppBuildOptions(join(slotDir, 'bin', 'zerog-mcp-app.mjs')));
+await esbuild.build(mcpDelegationBuildOptions(join(slotDir, 'bin', 'zerog-delegation-mcp.mjs')));
 
-// 3. Boot loaders → sidecars/hub/main.mjs & sidecars/hub/mcp-app.mjs
+// 3. Boot loaders → sidecars/hub/main.mjs, mcp-app.mjs & mcp-delegation.mjs
 await esbuild.build(loaderBuildOptions(join(sidecarDir, 'main.mjs')));
 await esbuild.build(mcpAppLoaderBuildOptions(join(sidecarDir, 'mcp-app.mjs')));
+await esbuild.build(mcpDelegationLoaderBuildOptions(join(sidecarDir, 'mcp-delegation.mjs')));
 
 // 4. Manifests, stamped with the version
 const plugin = JSON.parse(await readFile(join(root, 'plugin', 'plugin.json'), 'utf8'));

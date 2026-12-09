@@ -15,6 +15,7 @@ import { SessionsPage } from './pages/Sessions';
 import { SettingsPage } from './pages/Settings';
 import { UsagePage } from './pages/Usage';
 import { UpdatesPage } from './pages/Updates';
+import { WorkbenchPage } from './pages/Workbench';
 import { UpdateWatcher } from './shell/UpdateWatcher';
 import { CommandPalette } from './shell/CommandPalette';
 import { Sidebar } from './shell/Sidebar';
@@ -110,6 +111,8 @@ function Shell() {
         return <InstancesPage />;
       case 'workspace':
         return <ProjectsPage route={route} />;
+      case 'workbench':
+        return <WorkbenchPage />;
       case 'prompts':
         return <PromptsPage route={route} />;
       case 'updates':

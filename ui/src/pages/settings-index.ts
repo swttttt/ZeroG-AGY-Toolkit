@@ -92,6 +92,9 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   e('network', 'settings.proxyTitle', 'proxy.launch', 'settings.proxyLaunchTitle', 'settings.proxyLaunchHint', []),
 
   e('ai', 'settings.aiProvidersTitle', 'ai.providers', 'settings.aiProvidersTitle', 'settings.aiProvidersIntro', ['ai']),
+  e('ai', 'settings.aiDelegationTitle', 'ai.allowMcpDelegation', 'settings.aiAllowMcpDelegation', 'settings.aiAllowMcpDelegationHint', []),
+  e('ai', 'settings.aiDelegationTitle', 'ai.allowExternalToAgy', 'settings.aiAllowExternalToAgy', 'settings.aiAllowExternalToAgyHint', []),
+  e('ai', 'settings.aiCustomClisTitle', 'ai.customClis', 'settings.aiCustomClisTitle', 'settings.aiCustomClisIntro', []),
   e('ai', 'settings.aiFeaturesTitle', 'ai.translateThinking', 'settings.aiTranslateThinking', 'settings.aiTranslateThinkingHint', []),
   e('ai', 'settings.aiFeaturesTitle', 'ai.translateTitles', 'settings.aiTranslateTitles', 'settings.aiTranslateTitlesHint', []),
   e('ai', 'settings.aiFeaturesTitle', 'ai.tabComplete', 'settings.aiTabComplete', 'settings.aiTabCompleteHint', []),

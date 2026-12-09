@@ -128,6 +128,28 @@ const AiProviderSchema = z.object({
   enabled: z.boolean(),
 });
 
+const CustomCliSchema = z.object({
+  id: z.string().trim().min(1).max(60),
+  name: z.string().trim().min(1).max(80),
+  command: z
+    .string()
+    .trim()
+    .min(1)
+    .max(300)
+    .refine((v) => !/[\0\r\n"%]/.test(v), 'command contains forbidden characters'),
+  args: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1)
+        .max(120)
+        .refine((v) => !/[\0\r\n]/.test(v), 'argument contains forbidden characters'),
+    )
+    .max(20),
+  enabled: z.boolean(),
+});
+
 const AiSettingsSchema = z.object({
   defaultProviderId: z.string().max(60),
   translateThinking: z.boolean(),
@@ -135,6 +157,9 @@ const AiSettingsSchema = z.object({
   tabComplete: z.boolean(),
   promptEnhance: z.boolean(),
   providers: z.array(AiProviderSchema).max(20),
+  allowMcpDelegation: z.boolean().optional(),
+  allowExternalToAgy: z.boolean().optional(),
+  customClis: z.array(CustomCliSchema).max(20).optional(),
 });
 
 /** Field rules without defaults, shared by the full schema and the patch. */

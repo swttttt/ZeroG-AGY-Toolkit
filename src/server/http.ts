@@ -86,7 +86,7 @@ export function findHostPreload(home: string, appDataDir: string): string | unde
 }
 
 /** Endpoints that hold the request open until something happens. */
-const LONG_POLL = new Set(['/api/native/navigate']);
+const LONG_POLL = new Set(['/api/native/navigate', '/api/ai/subagents/get', '/api/ai/subagents/start']);
 
 export interface ServerOptions {
   port: number;

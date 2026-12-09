@@ -1,6 +1,6 @@
-import { Bot, CheckCircle2, Copy, Play, Plus, Sparkles, Star, Trash2, Wifi } from 'lucide-react';
+import { ArrowUpRight, Bot, CheckCircle2, Copy, Plug, Play, Plus, RotateCw, Sparkles, Square, Star, Terminal, Trash2, Wifi } from 'lucide-react';
 import { useState } from 'react';
-import type { AiProtocol, AiProviderSummary, AiStatusResponse, AiTestResult, ExternalSubagentTarget } from '../../../src/shared/api';
+import type { AiProtocol, AiProviderSummary, AiStatusResponse, AiTestResult, DiscoveredModel, ExternalSubagentTarget, ProviderModelsResult } from '../../../src/shared/api';
 import { ConfirmDialog } from '../components/dialog';
 import { Field } from '../components/field';
 import { Badge, Button, Card, Segmented } from '../components/ui';
@@ -9,6 +9,7 @@ import { ApiError, copyText, postJson } from '../lib/api';
 import { useFmt } from '../lib/hooks';
 import { usePrefs } from '../lib/prefs';
 import { useResource } from '../lib/resource';
+import { navigate } from '../lib/router';
 import { useToast } from '../lib/toast';
 
 const PROTOCOLS: readonly { value: AiProtocol; label: string; placeholderUrl: string; placeholderModel: string }[] = [
@@ -18,17 +19,25 @@ const PROTOCOLS: readonly { value: AiProtocol; label: string; placeholderUrl: st
   { value: 'gemini', label: 'Gemini', placeholderUrl: 'https://generativelanguage.googleapis.com', placeholderModel: 'gemini-2.5-flash' },
 ];
 
-const RUNNERS: Record<ExternalSubagentTarget, string> = { provider: 'Custom Model', codex: 'Codex CLI', claude: 'Claude Code' };
+const RUNNERS: Record<ExternalSubagentTarget, string> = {
+  provider: 'Custom Model',
+  codex: 'Codex CLI',
+  claude: 'Claude Code',
+  gemini: 'Gemini CLI',
+  agy: 'agy CLI',
+  custom: 'Custom CLI',
+};
 
 /** Where a provider's requests go (the server's rule: same protocol and same base URL keep the saved key). */
-const endpointOf = (protocol: AiProtocol, baseUrl: string) => `${protocol} ${baseUrl.trim().replace(/\/+$/, '') || (PROTOCOLS.find((p) => p.value === protocol) ?? PROTOCOLS[0]!).placeholderUrl}`;
+const endpointOf = (protocol: AiProtocol, baseUrl: string) =>
+  `${protocol} ${baseUrl.trim().replace(/\/+$/, '') || (PROTOCOLS.find((p) => p.value === protocol) ?? PROTOCOLS[0]!).placeholderUrl}`;
 
 export function AiSettingsCard() {
   const { t } = useI18n();
   const fmt = useFmt();
   const toast = useToast();
   const { reload: reloadPrefs } = usePrefs();
-  const status = useResource<AiStatusResponse>('/api/ai/status', { pollMs: 30_000 });
+  const status = useResource<AiStatusResponse>('/api/ai/status', { pollMs: 15_000 });
   const data = status.data;
 
   // Provider form
@@ -39,11 +48,20 @@ export function AiSettingsCard() {
   const [baseUrl, setBaseUrl] = useState('');
   const [model, setModel] = useState('');
   const [apiKey, setApiKey] = useState('');
+  const [fetchedModels, setFetchedModels] = useState<DiscoveredModel[]>([]);
+  const [manualModel, setManualModel] = useState(false);
+  const [fetchingModels, setFetchingModels] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testingId, setTestingId] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Record<string, AiTestResult>>({});
 
-  // External subagent form
+  // Custom local CLI form
+  const [cliName, setCliName] = useState('');
+  const [cliCommand, setCliCommand] = useState('');
+  const [cliArgs, setCliArgs] = useState('');
+  const [savingCli, setSavingCli] = useState(false);
+
+  // External subagent quick-run form
   const [target, setTarget] = useState<ExternalSubagentTarget>('provider');
   const [subCwd, setSubCwd] = useState('');
   const [subPrompt, setSubPrompt] = useState('');
@@ -62,6 +80,8 @@ export function AiSettingsCard() {
     setBaseUrl('');
     setModel('');
     setApiKey('');
+    setFetchedModels([]);
+    setManualModel(false);
   };
 
   const startEdit = (p: AiProviderSummary) => {
@@ -72,6 +92,39 @@ export function AiSettingsCard() {
     setBaseUrl(p.baseUrl);
     setModel(p.model);
     setApiKey('');
+    setFetchedModels([]);
+    setManualModel(false);
+  };
+
+  const fetchFormModels = async () => {
+    if (keyAgain) return;
+    setFetchingModels(true);
+    try {
+      const res = await postJson<ProviderModelsResult>('/api/ai/providers/models', {
+        provider: {
+          ...(editId ? { id: editId } : {}),
+          protocol,
+          baseUrl: baseUrl.trim(),
+          ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
+        },
+      });
+      if (res.error) {
+        toast(res.error, 'bad');
+        return;
+      }
+      setFetchedModels(res.models);
+      setManualModel(false);
+      if (res.models.length > 0) {
+        if (!model.trim()) setModel(res.models[0]!.id);
+        toast(t('workbench.modelsRefreshed', { n: res.models.length }), 'ok');
+      } else {
+        toast(t('workbench.modelsEmpty'), 'warn');
+      }
+    } catch (error) {
+      toast(error instanceof ApiError ? error.message : String(error), 'bad');
+    } finally {
+      setFetchingModels(false);
+    }
   };
 
   const saveProvider = async () => {
@@ -129,9 +182,39 @@ export function AiSettingsCard() {
     }
   };
 
-  const toggleFeature = async (key: 'translateThinking' | 'translateTitles' | 'tabComplete' | 'promptEnhance', val: boolean) => {
+  const toggleFeature = async (
+    key: 'translateThinking' | 'translateTitles' | 'tabComplete' | 'promptEnhance' | 'allowMcpDelegation' | 'allowExternalToAgy',
+    val: boolean,
+  ) => {
     try {
       await postJson('/api/ai/features', { [key]: val });
+      await Promise.all([status.reload(), reloadPrefs().catch(() => {})]);
+    } catch (error) {
+      toast(error instanceof ApiError ? error.message : String(error), 'bad');
+    }
+  };
+
+  const saveCustomCli = async () => {
+    if (!cliName.trim() || !cliCommand.trim()) return;
+    setSavingCli(true);
+    try {
+      const args = cliArgs.trim() ? cliArgs.trim().split(/\s+/).filter(Boolean) : [];
+      await postJson('/api/ai/clis/save', { name: cliName.trim(), command: cliCommand.trim(), args, enabled: true });
+      setCliName('');
+      setCliCommand('');
+      setCliArgs('');
+      await Promise.all([status.reload(), reloadPrefs().catch(() => {})]);
+      toast(t('settings.aiSaved'), 'ok');
+    } catch (error) {
+      toast(error instanceof ApiError ? error.message : String(error), 'bad');
+    } finally {
+      setSavingCli(false);
+    }
+  };
+
+  const deleteCustomCli = async (id: string) => {
+    try {
+      await postJson('/api/ai/clis/delete', { id });
       await Promise.all([status.reload(), reloadPrefs().catch(() => {})]);
     } catch (error) {
       toast(error instanceof ApiError ? error.message : String(error), 'bad');
@@ -143,12 +226,13 @@ export function AiSettingsCard() {
     setConfirmRun(false);
     setRunningSub(true);
     try {
-      await postJson('/api/ai/subagents/run', {
+      await postJson('/api/ai/subagents/start', {
         target,
         prompt: subPrompt.trim(),
         ...(target !== 'provider' && subCwd.trim() ? { cwd: subCwd.trim() } : {}),
         // Only after the user confirmed the dialog below; the server refuses a local CLI run without it.
         ...(target !== 'provider' ? { confirm: true } : {}),
+        waitMs: 1500,
       });
       setSubPrompt('');
       await status.reload();
@@ -160,9 +244,29 @@ export function AiSettingsCard() {
     }
   };
 
+  const cancelSubagent = async (id: string) => {
+    try {
+      await postJson('/api/ai/subagents/cancel', { id });
+      await status.reload();
+    } catch (error) {
+      toast(error instanceof ApiError ? error.message : String(error), 'bad');
+    }
+  };
+
+  const allClis = data?.allClis;
+  const mcpSnippetJson = data?.delegationMcpConfig ? JSON.stringify(data.delegationMcpConfig, null, 2) : null;
+
   return (
     <>
-      <Card title={t('settings.aiProvidersTitle')} icon={Sparkles}>
+      <Card
+        title={t('settings.aiProvidersTitle')}
+        icon={Sparkles}
+        actions={
+          <Button size="sm" variant="ghost" icon={ArrowUpRight} onClick={() => navigate('workbench')}>
+            {t('workbench.openWorkbench')}
+          </Button>
+        }
+      >
         <p className="prose">{t('settings.aiProvidersIntro')}</p>
 
         {data && data.providers.length > 0 && (
@@ -217,7 +321,37 @@ export function AiSettingsCard() {
           <input className="input mono" value={baseUrl} placeholder={protoMeta.placeholderUrl} spellCheck={false} onChange={(e) => setBaseUrl(e.target.value)} />
         </Field>
         <Field id="ai.model" label={t('settings.aiModel')}>
-          <input className="input mono" value={model} placeholder={protoMeta.placeholderModel} spellCheck={false} onChange={(e) => setModel(e.target.value)} />
+          <div className="wb-cli__cwd-row">
+            {fetchedModels.length > 0 ? (
+              <select
+                className="select wb-select"
+                value={!manualModel && fetchedModels.some((m) => m.id === model) ? model : '__manual__'}
+                onChange={(e) => {
+                  if (e.target.value === '__manual__') {
+                    setManualModel(true);
+                  } else {
+                    setManualModel(false);
+                    setModel(e.target.value);
+                  }
+                }}
+              >
+                {fetchedModels.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label && m.label !== m.id ? `${m.label} (${m.id})` : m.id}
+                  </option>
+                ))}
+                <option value="__manual__">{t('workbench.cliModelCustomOption')}</option>
+              </select>
+            ) : (
+              <input className="input mono" value={model} placeholder={protoMeta.placeholderModel} spellCheck={false} onChange={(e) => setModel(e.target.value)} />
+            )}
+            <Button size="sm" variant="ghost" icon={RotateCw} loading={fetchingModels} disabled={keyAgain} onClick={() => void fetchFormModels()}>
+              {t('workbench.fetchModels')}
+            </Button>
+          </div>
+          {fetchedModels.length > 0 && (manualModel || !fetchedModels.some((m) => m.id === model)) && (
+            <input className="input mono" style={{ marginTop: '6px' }} value={model} placeholder={protoMeta.placeholderModel} spellCheck={false} onChange={(e) => setModel(e.target.value)} />
+          )}
         </Field>
         <Field id="ai.apiKey" label={t('settings.aiApiKey')} hint={keyAgain ? t('settings.aiApiKeyAgain') : t('settings.aiApiKeyHint')}>
           <input
@@ -238,6 +372,78 @@ export function AiSettingsCard() {
               {t('common.cancel')}
             </Button>
           )}
+        </div>
+      </Card>
+
+      <Card title={t('settings.aiDelegationTitle')} icon={Plug} className="mt">
+        <p className="prose">{t('settings.aiDelegationIntro')}</p>
+        <Field id="ai.allowMcpDelegation" label={t('settings.aiAllowMcpDelegation')} hint={t('settings.aiAllowMcpDelegationHint')}>
+          <Segmented<'on' | 'off'>
+            value={data?.allowMcpDelegation ? 'on' : 'off'}
+            onChange={(v) => void toggleFeature('allowMcpDelegation', v === 'on')}
+            label={t('settings.aiAllowMcpDelegation')}
+            options={[
+              { value: 'on', label: t('native.on') },
+              { value: 'off', label: t('native.off') },
+            ]}
+          />
+        </Field>
+        <Field id="ai.allowExternalToAgy" label={t('settings.aiAllowExternalToAgy')} hint={t('settings.aiAllowExternalToAgyHint')}>
+          <Segmented<'on' | 'off'>
+            value={data?.allowExternalToAgy ? 'on' : 'off'}
+            onChange={(v) => void toggleFeature('allowExternalToAgy', v === 'on')}
+            label={t('settings.aiAllowExternalToAgy')}
+            options={[
+              { value: 'on', label: t('native.on') },
+              { value: 'off', label: t('native.off') },
+            ]}
+          />
+        </Field>
+        {mcpSnippetJson && (
+          <div className="wb-snippet">
+            <div className="wb-snippet__head">
+              <span className="subtle">{t('settings.aiDelegationMcpSnippet')}</span>
+              <Button size="sm" variant="ghost" icon={Copy} onClick={() => void copyText(mcpSnippetJson).then(() => toast(t('common.copied')))}>
+                {t('common.copy')}
+              </Button>
+            </div>
+            <pre className="mono wb-snippet__code">{mcpSnippetJson}</pre>
+          </div>
+        )}
+      </Card>
+
+      <Card title={t('settings.aiCustomClisTitle')} icon={Terminal} className="mt">
+        <p className="prose">{t('settings.aiCustomClisIntro')}</p>
+        {data && data.customClis.length > 0 && (
+          <ul className="side-list" style={{ marginBottom: '12px' }}>
+            {data.customClis.map((c) => (
+              <li key={c.id} className="side-row">
+                <div className="side-row__main">
+                  <span>
+                    <strong>{c.name}</strong> <Badge tone={c.available ? 'ok' : undefined}>{c.available ? 'OK' : '—'}</Badge>
+                  </span>
+                  <span className="subtle mono">
+                    {c.command} {c.args.join(' ')}
+                  </span>
+                </div>
+                <Button size="sm" variant="ghost" iconOnly icon={Trash2} aria-label={t('common.remove')} onClick={() => void deleteCustomCli(c.id)} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <Field id="ai.customClis" label={t('settings.aiCustomCliName')}>
+          <input className="input" value={cliName} placeholder="OpenCode / Aider" onChange={(e) => setCliName(e.target.value)} />
+        </Field>
+        <Field id="ai.customCliCmd" label={t('settings.aiCustomCliCommand')}>
+          <input className="input mono" value={cliCommand} placeholder="opencode" spellCheck={false} onChange={(e) => setCliCommand(e.target.value)} />
+        </Field>
+        <Field id="ai.customCliArgs" label={t('settings.aiCustomCliArgs')} hint={t('settings.aiCustomCliArgsHint')}>
+          <input className="input mono" value={cliArgs} placeholder="run -" spellCheck={false} onChange={(e) => setCliArgs(e.target.value)} />
+        </Field>
+        <div className="native-buttons" style={{ marginTop: '8px' }}>
+          <Button size="sm" variant="primary" icon={Plus} loading={savingCli} disabled={!cliName.trim() || !cliCommand.trim()} onClick={() => void saveCustomCli()}>
+            {t('common.add')}
+          </Button>
         </div>
       </Card>
 
@@ -291,8 +497,10 @@ export function AiSettingsCard() {
       <Card title={t('settings.aiSubagentsTitle')} icon={Bot} className="mt">
         <p className="prose">{t('settings.aiSubagentsIntro')}</p>
         <div className="native-buttons" style={{ marginBottom: '10px', flexWrap: 'wrap' }}>
-          <Badge tone={data?.clis.codex.available ? 'ok' : undefined}>{`Codex CLI: ${data?.clis.codex.available ? 'OK' : '—'}`}</Badge>
-          <Badge tone={data?.clis.claude.available ? 'ok' : undefined}>{`Claude Code CLI: ${data?.clis.claude.available ? 'OK' : '—'}`}</Badge>
+          <Badge tone={allClis?.codex.available ? 'ok' : undefined}>{`Codex CLI: ${allClis?.codex.available ? 'OK' : '—'}`}</Badge>
+          <Badge tone={allClis?.claude.available ? 'ok' : undefined}>{`Claude Code CLI: ${allClis?.claude.available ? 'OK' : '—'}`}</Badge>
+          <Badge tone={allClis?.gemini.available ? 'ok' : undefined}>{`Gemini CLI: ${allClis?.gemini.available ? 'OK' : '—'}`}</Badge>
+          <Badge tone={allClis?.agy.available ? 'ok' : undefined}>{`agy CLI: ${allClis?.agy.available ? 'OK' : '—'}`}</Badge>
         </div>
         <Field id="ai.subagentTarget" label={t('settings.aiSubagentTarget')}>
           <Segmented<ExternalSubagentTarget>
@@ -303,6 +511,8 @@ export function AiSettingsCard() {
               { value: 'provider', label: RUNNERS.provider },
               { value: 'codex', label: RUNNERS.codex },
               { value: 'claude', label: RUNNERS.claude },
+              { value: 'gemini', label: RUNNERS.gemini },
+              { value: 'agy', label: RUNNERS.agy },
             ]}
           />
         </Field>
@@ -318,6 +528,9 @@ export function AiSettingsCard() {
               <Button size="sm" variant="primary" icon={Play} loading={runningSub} disabled={!subPrompt.trim()} onClick={() => (target === 'provider' ? void runSubagent() : setConfirmRun(true))}>
                 {t(runningSub ? 'settings.aiSubagentRunning' : 'settings.aiSubagentRun')}
               </Button>
+              <Button size="sm" variant="ghost" icon={ArrowUpRight} onClick={() => navigate('workbench')}>
+                {t('workbench.openWorkbench')}
+              </Button>
             </div>
           </div>
         </Field>
@@ -328,17 +541,23 @@ export function AiSettingsCard() {
               <li key={r.id} className="side-row">
                 <div className="side-row__main">
                   <span>
-                    <Badge tone={r.status === 'done' ? 'ok' : r.status === 'error' ? 'bad' : 'info'}>{r.target}</Badge>{' '}
+                    <Badge tone={r.status === 'done' ? 'ok' : r.status === 'error' ? 'bad' : r.status === 'cancelled' ? 'warn' : 'info'}>{r.target}</Badge>{' '}
+                    {r.source === 'mcp' && <Badge>MCP</Badge>}{' '}
                     <span className="truncate">{r.prompt}</span>
                   </span>
                   <span className="subtle">
                     {fmt.relative(r.startedAt)} {r.error ? `· ${r.error}` : r.output ? `· ${r.output.slice(0, 120)}` : ''}
                   </span>
                 </div>
-                {r.output && (
-                  <Button size="sm" variant="ghost" iconOnly icon={Copy} aria-label={t('common.copy')} onClick={() => void copyText(r.output).then(() => toast(t('common.copied')))} />
-                )}
-                {r.status === 'done' && <CheckCircle2 className="step-icon step-icon--done" />}
+                <div className="native-buttons">
+                  {r.status === 'running' && (
+                    <Button size="sm" variant="ghost" iconOnly icon={Square} aria-label={t('common.cancel')} onClick={() => void cancelSubagent(r.id)} />
+                  )}
+                  {r.output && (
+                    <Button size="sm" variant="ghost" iconOnly icon={Copy} aria-label={t('common.copy')} onClick={() => void copyText(r.output).then(() => toast(t('common.copied')))} />
+                  )}
+                  {r.status === 'done' && <CheckCircle2 className="step-icon step-icon--done" />}
+                </div>
               </li>
             ))}
           </ul>
@@ -359,7 +578,7 @@ export function AiSettingsCard() {
         onClose={() => setConfirmRun(false)}
       >
         <p>{t('settings.aiSubagentConfirmBody', { folder: subCwd.trim() || '~' })}</p>
-        {target !== 'provider' && data?.clis[target].path && <p className="mono subtle">{data.clis[target].path}</p>}
+        {target !== 'provider' && target !== 'custom' && allClis?.[target]?.path && <p className="mono subtle">{allClis[target].path}</p>}
         <pre className="mono" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: '180px', overflow: 'auto', margin: 0 }}>
           {subPrompt.trim()}
         </pre>

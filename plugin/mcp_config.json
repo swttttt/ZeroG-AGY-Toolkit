@@ -3,6 +3,10 @@
     "panel": {
       "command": "node",
       "args": ["${PLUGIN_ROOT}/sidecars/hub/mcp-app.mjs"]
+    },
+    "delegation": {
+      "command": "node",
+      "args": ["${PLUGIN_ROOT}/sidecars/hub/mcp-delegation.mjs"]
     }
   }
 }

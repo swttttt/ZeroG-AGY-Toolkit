@@ -457,7 +457,8 @@ export function serveApp(input: NodeJS.ReadableStream, output: NodeJS.WritableSt
           if (!ALLOWED_METHODS.has(httpMethod)) throw new RpcFailure(INVALID_PARAMS, `unsupported method: ${httpMethod}`);
           const body = typeof args.body === 'string' ? args.body : undefined;
           try {
-            const result = target.kind === 'locale' ? await readLocale(target.locale) : await forwardApi(client, httpMethod, target.path, body);
+            const timeoutMs = target.kind === 'api' && (target.path.startsWith('/api/ai/chat') || target.path.startsWith('/api/ai/subagents/')) ? 65_000 : 20_000;
+            const result = target.kind === 'locale' ? await readLocale(target.locale) : await forwardApi(client, httpMethod, target.path, body, timeoutMs);
             return { content: [{ type: 'text', text: '' }], structuredContent: result };
           } catch (error) {
             const msg = error instanceof ClientError ? error.message : `ZeroG sidecar unavailable: ${(error as Error).message}`;

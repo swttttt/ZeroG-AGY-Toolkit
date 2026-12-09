@@ -67,6 +67,7 @@ import { EXT_ID_ATTR, EXT_ROOT_ATTR, loadExtensionRegistry, ZEROG_PUBLIC_THEME_V
 import { AiHelperService } from './ai-client.js';
 import { registerAiRoutes } from './ai-routes.js';
 import { ExternalSubagentManager } from './external-agent.js';
+import { CliModelDiscovery } from './model-discovery.js';
 import { registerSshRoutes } from './ssh-routes.js';
 import type { SshRemoteService } from './ssh-remote.js';
 import { registerWslRoutes } from './wsl-routes.js';
@@ -144,6 +145,8 @@ export interface RouteDeps {
   /** Optional M6 AI helper service & external subagent runner. */
   ai?: AiHelperService;
   externalSubagents?: ExternalSubagentManager;
+  /** Installed sidecars/hub folder (for generating the stable delegation MCP snippet). */
+  hubDir?: string | null;
   /** The `zerog` command line and MCP launchers, once written (installed copy only). */
   cli?: () => ShimResult | null;
   /** Extra Antigravity instances (own --user-data-dir); without it the routes are not registered. */
@@ -1188,6 +1191,27 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
     settings,
     ai: deps.ai ?? new AiHelperService(),
     subagents: deps.externalSubagents ?? new ExternalSubagentManager({ log }),
+    modelDiscovery: new CliModelDiscovery({
+      log,
+      hostModels: async () => {
+        if (typeof adapter.models !== 'function') return [];
+        const list = await adapter.models().catch(() => []);
+        return list.map((m) => ({ id: m.id, label: m.label, provider: m.provider }));
+      },
+    }),
+    delegationMcpConfig: () => {
+      const hub = deps.hubDir ?? (deps.serverFile ? dirname(dirname(dirname(deps.serverFile))) : null);
+      if (!hub) return null;
+      return {
+        mcpServers: {
+          'zerog-delegation': {
+            command: process.execPath,
+            args: [join(hub, 'mcp-delegation.mjs')],
+            ...(process.env.ELECTRON_RUN_AS_NODE === '1' ? { env: { ELECTRON_RUN_AS_NODE: '1' } } : {}),
+          },
+        },
+      };
+    },
   });
 
   routes.set('GET /api/preview', async ({ url }) => {

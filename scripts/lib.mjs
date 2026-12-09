@@ -64,6 +64,11 @@ export function mcpAppLoaderBuildOptions(outfile) {
   return { ...node('src/loader/mcp-app.ts', outfile), minifySyntax: true };
 }
 
+/** The Delegation MCP boot loader (sidecars/hub/mcp-delegation.mjs): follows active.json into the slot's delegation MCP server. */
+export function mcpDelegationLoaderBuildOptions(outfile) {
+  return { ...node('src/loader/mcp-delegation.ts', outfile), minifySyntax: true };
+}
+
 /**
  * The command-line programs (app/<version>/bin/zerog.mjs, zerog-mcp.mjs). The modules
  * run nothing when imported (tests); __ZEROG_CLI_ENTRY__ makes the build start its program.
@@ -86,6 +91,11 @@ export function mcpBuildOptions(outfile) {
 /** `zerog-mcp-app`: native Antigravity MCP App server for the left-sidebar global view. */
 export function mcpAppBuildOptions(outfile) {
   return program('src/cli/mcp-app.ts', 'mcp-app', outfile);
+}
+
+/** `zerog-delegation-mcp`: opt-in multi-agent & custom-model delegation MCP server. */
+export function mcpDelegationBuildOptions(outfile) {
+  return program('src/cli/mcp-delegation.ts', 'mcp-delegation', outfile);
 }
 
 /** The installer behind install.ps1 / install.sh (dist/installer/zerog-install.mjs). */

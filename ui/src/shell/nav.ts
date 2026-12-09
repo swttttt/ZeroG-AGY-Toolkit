@@ -10,6 +10,7 @@ import {
   Layers,
   MessagesSquare,
   Settings,
+  Sparkles,
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -50,6 +51,7 @@ export const NAV: NavGroup[] = [
   {
     label: 'nav.groupTools',
     items: [
+      { id: 'workbench', icon: Sparkles, label: 'nav.workbench' },
       { id: 'prompts', icon: BookOpen, label: 'nav.prompts' },
     ],
   },

@@ -6744,3 +6744,228 @@ tr:hover .drill-open,
   font-size: var(--text-xs);
   line-height: 1.45;
 }
+
+/* ── Model & Agent Workbench ──────────────────────────────────────────── */
+.wb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-1);
+  margin-bottom: 12px;
+}
+.wb-bar__picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.wb-bar__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-xs);
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+.wb-select {
+  flex: 1;
+  min-width: 180px;
+  max-width: 440px;
+}
+.wb-model-select {
+  max-width: 220px;
+}
+.wb-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wb-chat,
+.wb-cli {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.wb-sys__area {
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 10px;
+  font-size: var(--text-xs);
+  resize: vertical;
+}
+.wb-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 200px;
+  max-height: 460px;
+  overflow-y: auto;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background: var(--surface-inset);
+  border: 1px solid var(--line-1);
+}
+.wb-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-1);
+  background: var(--surface);
+}
+.wb-msg--user {
+  background: var(--accent-soft);
+  border-color: var(--accent-ring);
+}
+.wb-msg--pending {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg-2);
+  font-size: var(--text-xs);
+}
+.wb-msg__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: var(--text-xs);
+}
+.wb-msg__role {
+  font-weight: var(--weight-semibold);
+  color: var(--fg-1);
+}
+.wb-msg__btns {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.wb-msg__body {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--fg-1);
+}
+.wb-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wb-composer__area {
+  width: 100%;
+  min-height: 76px;
+  padding: 9px 11px;
+  resize: vertical;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+.wb-composer__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wb-cli__cwd {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wb-cli__cwd-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wb-cli__cwd-row .input {
+  flex: 1 1 220px;
+}
+.wb-runs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wb-run {
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.wb-run__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  cursor: pointer;
+}
+.wb-run__head:hover {
+  background: var(--surface-3);
+}
+.wb-run__main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.wb-run__badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.wb-run__prompt {
+  font-size: var(--text-sm);
+  color: var(--fg-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wb-run__out {
+  margin: 0;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line-1);
+  background: var(--surface-inset);
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--fg-1);
+}
+.wb-snippet {
+  margin-top: 12px;
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-md);
+  background: var(--surface-inset);
+  overflow: hidden;
+}
+.wb-snippet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line-1);
+  font-size: var(--text-xs);
+}
+.wb-snippet__code {
+  margin: 0;
+  padding: 10px;
+  font-size: var(--text-xs);
+  overflow-x: auto;
+  line-height: 1.45;
+}
