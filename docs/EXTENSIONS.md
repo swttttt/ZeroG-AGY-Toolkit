@@ -22,7 +22,7 @@
 
 ## 2. 注入节点约定与共存（DOM Injection & Coexistence）
 
-ZeroG 在 Antigravity 窗口里有两个运行时，都只在增强模式下、各自的功能开着时运行：翻译运行时（`src/native/runtime.ts`，界面翻译）和增强运行时（`src/native/enhance-runtime.ts`，窗口里的其他功能）。
+ZeroG 在 Antigravity 窗口里有两个运行时，都只在增强模式下、各自的功能开着时运行：翻译运行时（`src/native/runtime.ts`，界面翻译）和增强运行时（`src/native/enhance-runtime.ts` 和 `src/native/enhance/` 里的模块，窗口里的其他功能）。
 
 1. **ZeroG 对 `[data-zg-ext-root]` 的处理**：
    - 翻译运行时把 `[data-zg-ext-root]` 列为从不翻译的区域：其中的文字和 `placeholder` / `title` 等属性都不翻译。它的 `MutationObserver` 仍会收到这些子树里的变化，但遇到这样的子树直接跳过。

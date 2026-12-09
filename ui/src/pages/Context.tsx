@@ -207,7 +207,7 @@ export function ContextPage({ route }: { route: Route }) {
           aria-label={t('context.session')}
           disabled={!sessions.data?.sessions.length}
         >
-          {!sessions.data && <option value="">{t('common.loading')}</option>}
+          {!sessions.data && <option value="">{sessions.error ? t('errors.loadFailedTitle') : t('common.loading')}</option>}
           {sessions.data?.sessions.map((s) => (
             <option key={s.id} value={s.id}>
               {s.running ? '● ' : ''}

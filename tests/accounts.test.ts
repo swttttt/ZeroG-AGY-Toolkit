@@ -225,9 +225,10 @@ describe('account notices in the panel', () => {
   it('names accounts by note or masked address, and says when one is gone', () => {
     const rec = (id: string, extra: Partial<AccountRecord> = {}): AccountRecord => ({ id, masked: `${id.slice(0, 2)}•••@gmail.com`, firstSeen: '', lastSeen: '', days: [], ...extra });
     const byId = new Map([rec('aaaaaaaaaaaa', { note: '个人', plan: { name: 'Ultra', tier: 'ultra' } }), rec('bbbbbbbbbbbb')].map((r) => [r.id, r]));
-    const t = ((k: string, p?: Record<string, unknown>) => `${k}${p ? JSON.stringify(p) : ''}`) as unknown as Parameters<typeof eventText>[2];
-    expect(eventText(ev('switched', '', 'aaaaaaaaaaaa', 'bbbbbbbbbbbb'), byId, t)).toBe('accounts.e_switched{"account":"个人（aa•••@gmail.com）","from":"bb•••@gmail.com"}');
-    expect(eventText(ev('plan-changed', '', 'aaaaaaaaaaaa', 'Pro'), byId, t)).toBe('accounts.e_planChanged{"account":"个人（aa•••@gmail.com）","from":"Pro","to":"Ultra"}');
+    // Fills accounts.noteAndAddress as the English dictionary does; any other key shows with its parameters.
+    const t = ((k: string, p?: Record<string, unknown>) => (k === 'accounts.noteAndAddress' ? `${p!.note} (${p!.address})` : `${k}${p ? JSON.stringify(p) : ''}`)) as unknown as Parameters<typeof eventText>[2];
+    expect(eventText(ev('switched', '', 'aaaaaaaaaaaa', 'bbbbbbbbbbbb'), byId, t)).toBe('accounts.e_switched{"account":"个人 (aa•••@gmail.com)","from":"bb•••@gmail.com"}');
+    expect(eventText(ev('plan-changed', '', 'aaaaaaaaaaaa', 'Pro'), byId, t)).toBe('accounts.e_planChanged{"account":"个人 (aa•••@gmail.com)","from":"Pro","to":"Ultra"}');
     expect(eventText(ev('signed-out', '', 'cccccccccccc'), byId, t)).toBe('accounts.e_signedOut{"account":"accounts.removedAccount"}');
     expect(planLabel({ name: 'Pro', tier: 'Google AI Pro' })).toBe('Pro · Google AI Pro');
     expect(planLabel({ teamsTier: 'TEAMS_TIER_PRO' })).toBe('PRO');

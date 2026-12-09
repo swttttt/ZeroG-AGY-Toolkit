@@ -1,0 +1,318 @@
+/* ── Font picker (Settings → 原生界面 → 排版) ───────────────────────────
+   The field shows the font in its own face; the dialog lists every installed family in its own face,
+   with a specimen of the one picked. */
+.font-pick {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  width: 264px;
+  max-width: 100%;
+  height: var(--control-h);
+  padding: 0 9px 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-2);
+  background: var(--surface-inset);
+  color: var(--fg-1);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: border-color var(--dur-1) ease, box-shadow var(--dur-1) ease;
+}
+.font-pick:hover {
+  border-color: var(--line-3);
+}
+.font-pick:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.font-pick:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.font-pick__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.font-pick__name.is-default {
+  color: var(--fg-2);
+}
+.font-pick__weight {
+  flex: none;
+  font-size: var(--text-2xs);
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.font-pick > svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--fg-3);
+}
+
+.dialog.dialog--font {
+  max-width: min(780px, calc(100vw - 32px));
+}
+.dialog--font .dialog__foot {
+  align-items: center;
+}
+.fontpick {
+  display: grid;
+  gap: 10px;
+  color: var(--fg-1);
+}
+.fontpick__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fontpick__bar .search {
+  flex: 1;
+  min-width: 0;
+}
+.fontpick__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: 10px;
+  height: min(430px, calc(100vh - 230px));
+  min-height: 300px;
+}
+.fontpick__list {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-2);
+  background: var(--surface-inset);
+  scrollbar-width: thin;
+}
+.fontpick__list--state {
+  padding: 14px;
+}
+.fontpick__list > li {
+  /* Rows far off screen skip layout: a Mac can have several hundred families. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 46px;
+}
+.fontpick__row {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  row-gap: 1px;
+  width: 100%;
+  padding: 6px 10px 7px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--dur-1) ease;
+}
+.fontpick__row:hover {
+  background: var(--surface-2);
+}
+.fontpick__row.is-active {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-ring);
+}
+.fontpick__face {
+  grid-column: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--fg-1);
+}
+.fontpick__face--host {
+  font-weight: var(--weight-medium);
+}
+.fontpick__meta {
+  grid-column: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-2xs);
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+.fontpick__saved {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  width: 14px;
+  height: 14px;
+  color: var(--accent-text);
+}
+.fontpick__empty {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+}
+
+.fontpick__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 16px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.fontpick__specimen {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--fg-1);
+}
+.fontpick__glyphs {
+  margin-bottom: 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 46px;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+.fontpick__sample {
+  margin: 0 0 10px;
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+.fontpick__styles {
+  margin: 0;
+  font-size: 13px;
+  color: var(--fg-2);
+  font-variant-numeric: tabular-nums;
+}
+.fontpick__styles b {
+  color: var(--fg-1);
+}
+.fontpick__code {
+  margin: 0;
+  padding: 9px 11px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--surface-inset);
+  border: 1px solid var(--line-1);
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre;
+}
+.fontpick__host {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-width: 34ch;
+  margin: 0 auto;
+  text-align: center;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--fg-2);
+}
+.fontpick__host > svg {
+  align-self: center;
+  width: 22px;
+  height: 22px;
+  margin-bottom: 10px;
+  color: var(--fg-3);
+}
+.fontpick__host p {
+  margin: 0;
+}
+.fontpick__host-title {
+  margin-bottom: 6px !important;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+  color: var(--fg-1);
+}
+.fontpick__weightrow {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-1);
+}
+.fontpick__label {
+  font-size: var(--text-2xs);
+  color: var(--fg-3);
+}
+.fontpick__weights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.fontpick__weight {
+  all: unset;
+  box-sizing: border-box;
+  min-width: 38px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-2);
+  text-align: center;
+  font-size: var(--text-2xs);
+  color: var(--fg-2);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color var(--dur-1) ease, background var(--dur-1) ease, color var(--dur-1) ease;
+}
+.fontpick__weight:hover {
+  border-color: var(--line-3);
+  color: var(--fg-1);
+}
+.fontpick__weight:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent-ring);
+}
+.fontpick__weight[aria-pressed='true'] {
+  border-color: var(--accent-ring);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.fontpick__custom {
+  font-size: var(--text-xs);
+  color: var(--fg-3);
+}
+.fontpick__custom summary {
+  cursor: pointer;
+  width: max-content;
+}
+.fontpick__custom summary:hover {
+  color: var(--fg-2);
+}
+.fontpick__custom[open] summary {
+  margin-bottom: 6px;
+}
+.fontpick__custom .input {
+  width: 100%;
+}
+.fontpick__hint {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--text-2xs);
+}
+.fontpick__hint.is-bad {
+  color: var(--bad);
+}
+.fontpick__note {
+  margin-right: auto;
+  font-size: var(--text-2xs);
+  color: var(--fg-3);
+}
+@media (max-width: 640px) {
+  .fontpick__main {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .fontpick__list {
+    max-height: 260px;
+  }
+}

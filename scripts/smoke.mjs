@@ -2,10 +2,10 @@
 // dirs in the environment) and checks the contract end to end. No Antigravity
 // is needed: the app-data dir is empty, so the host must report "not
 // connected" gracefully instead of crashing.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { bootSidecar } from './boot.mjs';
-import { pkg, PLUGIN_DIR_NAME, root, SIDECAR_ID } from './lib.mjs';
+import { NATIVE_TABLES_DIR, pkg, PLUGIN_DIR_NAME, root, SIDECAR_ID } from './lib.mjs';
 
 const sidecarDir = join(root, 'dist', PLUGIN_DIR_NAME, 'sidecars', SIDECAR_ID);
 if (!existsSync(join(sidecarDir, 'main.mjs'))) {
@@ -18,6 +18,41 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? '✓' : '✗'} ${name}${ok || !detail ? '' : ` — ${detail}`}`);
   if (!ok) failures.push(name);
 };
+
+// What the build writes, before anything runs.
+const slot = join(sidecarDir, 'app', pkg.version);
+const size = (file) => (existsSync(file) ? statSync(file).size : 0);
+const kib = (bytes) => `${Math.round(bytes / 1024)} KiB`;
+/**
+ * Size budgets, with room for ordinary growth, so a change that makes the service or the panel
+ * much heavier fails here instead of going unnoticed (docs/performance.md). server.mjs was
+ * 6.7 MB while it carried every translation table; it is about 2.7 MB without them.
+ */
+const BUDGETS = [
+  ['server.mjs', 3.5 * 1024 * 1024, [join(slot, 'server.mjs')]],
+  ['panel script', 1024 * 1024, readdirOr(join(slot, 'ui', 'assets')).filter((f) => f.endsWith('.js')).map((f) => join(slot, 'ui', 'assets', f))],
+  ['panel stylesheet', 192 * 1024, readdirOr(join(slot, 'ui', 'assets')).filter((f) => f.endsWith('.css')).map((f) => join(slot, 'ui', 'assets', f))],
+  ['each command-line program', 128 * 1024, readdirOr(join(slot, 'bin')).map((f) => join(slot, 'bin', f))],
+];
+function readdirOr(dir) {
+  return existsSync(dir) ? readdirSync(dir) : [];
+}
+for (const [what, max, files] of BUDGETS) {
+  const biggest = Math.max(0, ...files.map(size));
+  check(`${what} within its size budget (${kib(biggest)} of ${kib(max)})`, files.length > 0 && biggest > 0 && biggest <= max, files.length ? `${kib(biggest)} > ${kib(max)}` : 'not built');
+}
+const tableDir = join(slot, NATIVE_TABLES_DIR);
+const tableFiles = readdirOr(tableDir).filter((f) => f.endsWith('.json'));
+check(`Antigravity translation tables are files next to server.mjs (${tableFiles.length})`, tableFiles.length >= 10, tableDir);
+for (const f of tableFiles) {
+  let table = null;
+  try {
+    table = JSON.parse(readFileSync(join(tableDir, f), 'utf8'));
+  } catch {
+    // reported below
+  }
+  check(`translation table ${f} parses and is complete in shape`, Object.keys(table?.dict ?? {}).length > 1000 && Object.keys(table?.templates ?? {}).length > 0 && typeof table?.units?.s === 'string');
+}
 
 let sidecar;
 try {

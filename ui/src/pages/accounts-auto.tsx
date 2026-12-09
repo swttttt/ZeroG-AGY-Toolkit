@@ -208,7 +208,7 @@ export function SshCard({ data }: { data: AccountsResponse }) {
       toast(sshErrorText(e, t), 'bad');
     } finally {
       setBusy(false);
-      log.reload();
+      void log.reload();
     }
   };
   const noSsh = hosts.data && !hosts.data.ssh;

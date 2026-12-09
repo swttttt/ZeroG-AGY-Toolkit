@@ -113,6 +113,7 @@ export function SwitchDialog({ open, data, initial, onClose }: { open: boolean; 
   const cur = data.current?.id ?? null;
   const byId = useMemo(() => new Map(data.accounts.map((a) => [a.id, a])), [data.accounts]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: set up when the dialog opens or is aimed at another account, not on every accounts refresh
   useEffect(() => {
     if (!open) return;
     setAccept(false);
@@ -128,7 +129,7 @@ export function SwitchDialog({ open, data, initial, onClose }: { open: boolean; 
       setPick(null);
       setConfirming(false);
     }
-  }, [open, initial]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, initial]);
 
   const rows = useMemo(
     () =>
@@ -157,12 +158,12 @@ export function SwitchDialog({ open, data, initial, onClose }: { open: boolean; 
       if (e instanceof ApiError && e.code === 'tasks_running') {
         // A task started after the dialog opened: show it and ask again.
         setAccept(false);
-        check.reload();
+        void check.reload();
       }
       if (e instanceof ApiError && e.code === 'host_unverified') {
         // Antigravity changed version after the dialog opened: show that and ask again.
         setAcceptHost(false);
-        check.reload();
+        void check.reload();
       }
       toast(errorText(e), 'bad');
     } finally {

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -31,7 +31,10 @@ describe('in-window strings', () => {
   });
 
   it('covers every key the runtime asks for', () => {
-    const src = readFileSync(join(__dirname, '../src/native/enhance-runtime.ts'), 'utf8');
+    // The runtime and its modules in src/native/enhance/.
+    const modules = join(__dirname, '../src/native/enhance');
+    const src = [join(__dirname, '../src/native/enhance-runtime.ts'), ...readdirSync(modules).map((f) => join(modules, f))].map((f) => readFileSync(f, 'utf8')).join('\n');
+    expect(src).toContain("t('chartNoCalls')");
     const used = new Set<string>();
     for (const m of src.matchAll(/\bt\('([A-Za-z_]+)'/g)) used.add(m[1]!);
     for (const m of src.matchAll(/:\s*'(k[A-Z][a-z]+)'/g)) used.add(m[1]!);

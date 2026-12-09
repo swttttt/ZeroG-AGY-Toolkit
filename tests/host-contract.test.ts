@@ -39,7 +39,8 @@ const themeReads = (text: string) => new Set([...text.matchAll(/var\((--[a-z0-9-
 
 const anchorText = HOST_ANCHORS.map((a) => a.selector).join('\n');
 const guardText = HOST_TEXT_GUARDS.join('\n');
-const enhanceRuntime = read('src/native/enhance-runtime.ts');
+/** The in-window components: enhance-runtime.ts and its modules in src/native/enhance/. */
+const enhanceRuntime = ['src/native/enhance-runtime.ts', ...sources('src/native/enhance')].map(read).join('\n');
 const translateRuntime = read('src/native/runtime.ts');
 
 describe('parts of Antigravity’s window', () => {

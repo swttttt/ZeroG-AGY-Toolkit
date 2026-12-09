@@ -94,12 +94,12 @@ function TemplateEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // Starts from `initial` each time it opens; a re-render while open keeps what was typed.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     if (open) {
       setDraft(initial);
       setError('');
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const vars = variablesOf(draft.body);
   const valid = draft.title.trim().length > 0 && draft.body.trim().length > 0;

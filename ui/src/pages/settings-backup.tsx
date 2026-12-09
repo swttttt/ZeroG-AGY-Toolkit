@@ -152,7 +152,7 @@ export function BackupCard() {
 
   const finish = async (r: SettingsChangeResult, done: MessageKey) => {
     await reload().catch(() => {});
-    list.reload();
+    void list.reload();
     if (!r.changed.length) {
       toast(t('settings.nothingChanged'));
       return;

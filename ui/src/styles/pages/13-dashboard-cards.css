@@ -1,0 +1,188 @@
+/* ── Dashboard: perf, workspace and models cards ──────────────────────── */
+.perf-card__hero {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--text-xs);
+}
+.last-call {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-1);
+  font-size: var(--text-xs);
+}
+.last-call__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+.last-call__label svg {
+  width: 12px;
+  height: 12px;
+}
+.last-call__value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.last-call__value b {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+.ws-card {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.ws-card__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+.ws-card__path {
+  margin-top: -4px;
+  font-size: var(--text-2xs);
+  color: var(--fg-3);
+}
+.ws-card__note {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+}
+.ws-card__branch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--text-xs);
+}
+.git-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 9px 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--line-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-1);
+}
+.git-pill svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--accent-text);
+}
+.git-ab {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  color: var(--fg-2);
+}
+.git-ab svg {
+  width: 11px;
+  height: 11px;
+}
+.ws-card__changes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: var(--text-xs);
+  color: var(--fg-2);
+}
+.diff-add {
+  color: var(--ok);
+}
+.diff-del {
+  color: var(--bad);
+}
+.ws-card__commit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-1);
+  font-size: var(--text-xs);
+  color: var(--fg-2);
+}
+.ws-card__commit svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--fg-3);
+}
+.ws-card__commit .mono {
+  flex: none;
+  color: var(--fg-3);
+}
+.ws-card__commit .truncate {
+  flex: 1;
+  min-width: 0;
+}
+.ws-card__commit .subtle {
+  flex: none;
+}
+.avail-list {
+  display: grid;
+  max-height: 248px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0 6px 8px;
+  list-style: none;
+}
+.avail-list--compact {
+  max-height: 168px;
+}
+.avail-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+}
+.avail-list li:hover {
+  background: var(--surface-2);
+}
+.avail-list__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  color: var(--fg-1);
+}
+.avail-list__meta {
+  grid-row: 2;
+  font-size: var(--text-2xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.avail-list__quota {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  text-align: right;
+}

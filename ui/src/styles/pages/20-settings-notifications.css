@@ -1,0 +1,9 @@
+/* ── Settings: system notifications ─────────────────────────────────── */
+.sysnotify {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.sysnotify .btn {
+  margin-top: 2px;
+}

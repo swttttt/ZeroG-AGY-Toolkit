@@ -218,6 +218,7 @@ function FontDialog({ kind, title, value, weight: savedWeight, fonts, onClose, o
     if (weight && !next.includes(weight)) setWeight(0);
   };
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the list changes with the search, so the current font is scrolled into view again
   useEffect(() => {
     listRef.current?.querySelector(`[data-key="${CSS.escape(current)}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [current, keys]);

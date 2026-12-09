@@ -22,7 +22,7 @@ This document sets out the conventions for third-party developers writing compan
 
 ## 2. DOM injection and coexistence
 
-ZeroG has two runtimes in Antigravity's window, each running only in enhanced mode and only while its features are on: the translation runtime (`src/native/runtime.ts`, interface translation) and the enhancement runtime (`src/native/enhance-runtime.ts`, the other features in the window).
+ZeroG has two runtimes in Antigravity's window, each running only in enhanced mode and only while its features are on: the translation runtime (`src/native/runtime.ts`, interface translation) and the enhancement runtime (`src/native/enhance-runtime.ts` and its modules in `src/native/enhance/`, the other features in the window).
 
 1. **How ZeroG treats `[data-zg-ext-root]`**:
    - The translation runtime lists `[data-zg-ext-root]` among the areas it never translates: neither the text in it nor attributes such as `placeholder` / `title`. Its `MutationObserver` still receives changes in these subtrees, but skips such a subtree straight away.

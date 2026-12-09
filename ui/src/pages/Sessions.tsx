@@ -254,7 +254,6 @@ export function SessionsPage({ route }: { route: Route }) {
   const { t } = useI18n();
   const fmt = useFmt();
   const now = useNow(30_000);
-  const toast = useToast();
   const patch = usePatch();
   const [query, setQuery] = useState(route.params.get('q') ?? '');
   const [mode, setMode] = useState<Mode>(route.params.get('mode') === 'local' ? 'local' : 'official');

@@ -218,10 +218,11 @@ function GuideDialog({ open, data, onClose }: { open: boolean; data: AccountsRes
   const check = useResource<AccountSwitchCheck>(open ? '/api/accounts/switch-check' : null, { maxAgeMs: 0 });
   const live = useResource<AccountsResponse>(open ? '/api/accounts' : null, { pollMs: 3000, maxAgeMs: 0 });
   const start = useRef<string | null | undefined>(undefined);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: remembers the account at the moment the dialog opens
   useEffect(() => {
     if (open) start.current = data.current?.id ?? null;
     else start.current = undefined;
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open]);
   const now = live.data ?? data;
   const from = start.current;
   const signedOut = from !== undefined && !now.current;

@@ -1,4 +1,4 @@
-// Repository checks that need no extra dependencies (run by `pnpm lint` and CI):
+// Repository checks (run by `pnpm lint` and CI):
 //
 //   - text files hold no stray control characters (a backspace in a regex, a NUL)
 //   - shell scripts have a shebang (unless sourced) and no CRLF line endings
@@ -8,6 +8,7 @@
 //   - relative links in Markdown point at files that exist
 //   - every README lists every language in the same order
 //   - with --release: the package version has a CHANGELOG entry
+//   - then the code rules in biome.json (Biome)
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, join, normalize } from 'node:path';
@@ -102,3 +103,12 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(`lint: ${files.length} files checked, no problems`);
+
+// Code rules (biome.json): React hook dependencies, unhandled promises, unused code, import cycles…
+const biome = join(root, 'node_modules', '@biomejs', 'biome', 'bin', 'biome');
+try {
+  execFileSync(process.execPath, [biome, 'lint', '--max-diagnostics=200'], { cwd: root, stdio: 'inherit' });
+} catch {
+  console.error('lint: code rules failed (see above; biome.json lists them)');
+  process.exit(1);
+}

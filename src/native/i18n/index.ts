@@ -49,6 +49,14 @@ export function translationFor(lang: Locale, custom?: { dict: Dictionary; revisi
   return config;
 }
 
+/**
+ * Whether ZeroG ships tables for a language, without building or reading them (in the built
+ * server each language's table is a file that is read the first time it is used).
+ */
+export function hasBuiltInTranslation(lang: Locale): boolean {
+  return NATIVE_TRANSLATION_LOCALES.includes(lang) && (lang === 'zh-CN' || lang === 'zh-TW' || NATIVE_TABLES[lang] !== undefined);
+}
+
 /** The tables ZeroG ships for a language, or null when it has none. */
 export function builtInTranslation(lang: Locale): TranslateConfig | null {
   if (!NATIVE_TRANSLATION_LOCALES.includes(lang)) return null;

@@ -8,7 +8,7 @@ import { InstanceError, MAX_INSTANCES, type InstanceManager } from './instances.
  * credential store), so instances separate projects and settings, not accounts.
  */
 
-import type { InstanceCreateRequest, InstanceInfo, InstanceLaunchResponse, InstanceRemoveResponse, InstanceSavedResponse, InstancesResponse, InstanceStopResponse, InstanceUpdateRequest } from '../shared/api.js';
+import type { InstanceLaunchResponse, InstanceRemoveResponse, InstanceSavedResponse, InstancesResponse, InstanceStopResponse } from '../shared/api.js';
 
 export type { InstanceCreateRequest, InstanceEnv, InstanceEnvKey, InstanceInfo, InstanceLaunchResponse, InstanceRemoveRequest, InstanceRemoveResponse, InstanceSavedResponse, InstancesResponse, InstanceStopResponse, InstanceUpdateRequest } from '../shared/api.js';
 

@@ -1,0 +1,123 @@
+/* ── Dashboard: attention strip ───────────────────────────────────────── */
+.span-6 {
+  grid-column: span 6;
+}
+.attention {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 4px 14px;
+  margin-bottom: var(--gap-grid);
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+.attention--loading {
+  display: block;
+}
+.attention--calm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+}
+.attention--calm > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ok);
+  flex: none;
+}
+.attention__title {
+  margin: 0;
+  padding-top: 5px;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+.attention__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 2px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.attention__item > a,
+.attention__item > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 3px 8px;
+  margin: 0 -8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  color: var(--fg-1);
+  transition: background var(--dur-1) ease;
+}
+.attention__item > a:hover {
+  background: var(--surface-2);
+}
+.attention__item > a:focus-visible {
+  outline: 2px solid var(--accent-ring);
+  outline-offset: -2px;
+}
+.attention__icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.attention__icon--critical {
+  color: var(--bad);
+}
+.attention__icon--warn {
+  color: var(--warn);
+}
+.attention__icon--notice {
+  color: var(--info);
+}
+.attention__icon--info {
+  color: var(--fg-3);
+}
+.attention__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attention__item > a:hover .attention__text {
+  white-space: normal;
+}
+.attention__go {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: var(--fg-4);
+  opacity: 0;
+  transition: opacity var(--dur-1) ease;
+}
+.attention__item > a:hover .attention__go,
+.attention__item > a:focus-visible .attention__go {
+  opacity: 1;
+}
+.attention__more {
+  grid-column: 2;
+  margin: 0;
+  font-size: var(--text-xs);
+}
+@media (max-width: 640px) {
+  .attention {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .attention__title {
+    padding-top: 0;
+  }
+  .attention__more {
+    grid-column: 1;
+  }
+}

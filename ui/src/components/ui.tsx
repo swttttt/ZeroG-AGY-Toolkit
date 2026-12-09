@@ -98,6 +98,7 @@ export function Skeleton({ width = '100%', height = 12, style }: { width?: numbe
 export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string; icon?: LucideIcon }[]; onChange: (v: T) => void; label?: string }) {
   const refs = useRef(new Map<T, HTMLButtonElement>());
   const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: new options move the buttons, so the thumb is measured again
   useLayoutEffect(() => {
     const el = refs.current.get(value);
     if (el) setThumb({ left: el.offsetLeft, width: el.offsetWidth });

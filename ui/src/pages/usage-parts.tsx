@@ -138,6 +138,7 @@ export function RangePicker({ state, cycles, onPick }: { state: UsageState; cycl
   const [to, setTo] = useState(state.to ?? today);
   const id = useId();
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: takes the applied range when the picker opens
   useEffect(() => {
     if (!open) return;
     setFrom(state.from ?? weekAgo);
@@ -159,7 +160,6 @@ export function RangePicker({ state, cycles, onPick }: { state: UsageState; cycl
       document.removeEventListener('pointerdown', down);
       document.removeEventListener('keydown', key);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const pick = (range: UsageRange, a?: string, b?: string) => {

@@ -26,9 +26,9 @@ pnpm dev            # API on 127.0.0.1:47810 + UI with hot reload on 127.0.0.1:4
 Run all of them before opening a pull request — CI runs the same on Windows, macOS and Linux:
 
 ```sh
-pnpm lint           # repository checks: control characters, secrets, shell scripts, JSON, links, README navigation
+pnpm lint           # repository checks (control characters, secrets, shell scripts, JSON, links, README navigation), then the code rules in biome.json
 pnpm typecheck
-pnpm test           # vitest
+pnpm test           # vitest; `pnpm test:coverage` adds a coverage report in coverage/
 pnpm build
 pnpm smoke          # starts the built service in a throw-away profile
 pnpm e2e            # end-to-end update test: real builds, loopback release feed, restarts, rollbacks
@@ -45,6 +45,8 @@ pnpm e2e            # end-to-end update test: real builds, loopback release feed
 - **Do not change the plugin ID** (`zerog`): installed users depend on it.
 - **External programs** are started with argument arrays, never through a shell (`tests/security.test.ts` checks this).
 - **Everything used from Antigravity is registered**: a window part (selector, theme variable) in `src/shared/host-anchors.ts`, a language-server method, enum value or path in `src/host/contract.ts`; `tests/host-contract.test.ts` fails otherwise. After an Antigravity update, follow [the routine in docs/COMPATIBILITY.md](docs/COMPATIBILITY.md#maintainers-the-routine-for-a-new-antigravity-version).
+- **Where code goes.** Types shared by the service and the panel: one module per area in `src/shared/api/`, imported through `src/shared/api.ts`. Components in Antigravity's window: `src/native/enhance-runtime.ts` and its modules in `src/native/enhance/`; the build bundles them into one script for the window, so they may import other modules but nothing that needs Node.js, and keep no state at module level. Page styles: `ui/src/styles/pages/`, one file per section, imported by `pages.css` in cascade order, so a new section goes last.
+- **Size budgets**: `pnpm smoke` fails when `server.mjs`, the panel's script or stylesheet, or a command-line program grows past its budget ([docs/performance.md](docs/performance.md#体积上限)). Raise a budget only with a reason written there.
 - **Every interface string** goes into all 18 locale files (`ui/src/i18n/locales/`); the type check fails when one is missing. Write the English and Simplified Chinese text yourself; for other languages a careful translation is fine, and native speakers are welcome to improve them.
 - **Antigravity's own interface text** (the translation in enhanced mode) goes into the Chinese tables in `src/native/i18n/` first, then into every language table with `pnpm i18n:native todo` / `merge`; `tests/native-i18n.test.ts` fails until all 12 languages have it. The routine is in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md#maintainers-the-routine-for-a-new-antigravity-version).
 - **Platforms**: code that differs per system goes behind the platform adapter (`src/platform/`); say in the PR on which systems you tested.
@@ -59,7 +61,7 @@ pnpm e2e            # end-to-end update test: real builds, loopback release feed
 ## Releases (maintainers)
 
 1. Move the `[Unreleased]` entries in `CHANGELOG.md` under `## [X.Y.Z] — YYYY-MM-DD`; set `version` in `package.json` (`X.Y.Z-beta.N` for a beta).
-2. Write `docs/release-notes/X.Y.Z.json`: for each interface language but English (`LOCALES` in `src/shared/api.ts`), the lead of every entry of that section, in the order written, without the entries "For maintainers", at most 110 characters each:
+2. Write `docs/release-notes/X.Y.Z.json`: for each interface language but English (`LOCALES` in `src/shared/api/settings.ts`), the lead of every entry of that section, in the order written, without the entries "For maintainers", at most 110 characters each:
    ```json
    { "zh-CN": ["子代理的用量在 Antigravity 卸载后仍会计入", "…"], "ja": ["…", "…"], "…": [] }
    ```

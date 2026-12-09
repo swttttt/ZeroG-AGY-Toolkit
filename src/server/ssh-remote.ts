@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, rm } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { HOST_SERVICE } from '../host/contract.js';
 import type { SessionSummary, Settings, SshRemoteHostStatus, SshRemotePullResult, SshSettingsSyncResult } from '../shared/api.js';

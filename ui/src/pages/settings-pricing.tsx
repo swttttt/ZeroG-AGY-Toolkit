@@ -37,7 +37,8 @@ export function CurrencyCard() {
   const shown = displayCurrency(settings);
   const current = want === 'USD' ? undefined : settings.fxRates[want];
   const [rate, setRate] = useState(current ? rateText(current.rate) : '');
-  useEffect(() => setRate(current ? rateText(current.rate) : ''), [want, current?.rate]); // eslint-disable-line react-hooks/exhaustive-deps
+  // biome-ignore lint/correctness/useExhaustiveDependencies: resets the field when the currency or its saved rate changes, not when the settings object is replaced
+  useEffect(() => setRate(current ? rateText(current.rate) : ''), [want, current?.rate]);
   const [fetching, setFetching] = useState(false);
 
   const parsed = Number(rate);
@@ -145,7 +146,7 @@ function PriceCells({ price }: { price: PresetPrice }) {
 
 /** Built-in official prices, or the user's own table (edited in the card below). */
 export function PricingSourceCard() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const fmt = useFmt();
   const toast = useToast();
   const { settings, update, loaded } = usePrefs();
@@ -207,7 +208,7 @@ export function PricingSourceCard() {
         <p className="prose">{t('settings.pricingCustomNote')}</p>
       ) : (
         <>
-          <Field id="pricingMode" label={t('settings.pricingMode')} hint={launches.length ? t('settings.pricingLaunchNow', { models: launches.map((m) => m.label).join('、'), until: launches[0]!.launch!.until }) : t('settings.pricingNoLaunch')}>
+          <Field id="pricingMode" label={t('settings.pricingMode')} hint={launches.length ? t('settings.pricingLaunchNow', { models: new Intl.ListFormat(locale, { type: 'conjunction' }).format(launches.map((m) => m.label)), until: launches[0]!.launch!.until }) : t('settings.pricingNoLaunch')}>
             <Segmented<PricingMode>
               value={settings.pricingMode}
               onChange={(pricingMode) => void update({ pricingMode }).catch(() => {})}

@@ -12,7 +12,7 @@ export function planLabel(p: AccountRecord['plan']): string | null {
 function accountName(id: string | undefined, byId: Map<string, AccountRecord>, t: I18n['t']): string {
   const r = id ? byId.get(id) : undefined;
   if (!r) return t('accounts.removedAccount');
-  return r.note ? `${r.note}（${r.masked}）` : r.masked;
+  return r.note ? t('accounts.noteAndAddress', { note: r.note, address: r.masked }) : r.masked;
 }
 
 export function eventText(e: AccountEvent, byId: Map<string, AccountRecord>, t: I18n['t']): string {

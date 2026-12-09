@@ -1,0 +1,104 @@
+/* ── Dashboard: grid slots and customisation ──────────────────────────── */
+.dash-grid {
+  grid-auto-flow: row dense;
+}
+.dash-slot {
+  display: flex;
+  min-width: 0;
+}
+.dash-slot > .card,
+.dash-slot > .dash-edit {
+  flex: 1;
+  min-width: 0;
+}
+.dash-grid--compact {
+  --pad-card: 12px;
+}
+.dash-grid--compact .card__head {
+  min-height: 38px;
+}
+.dash-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: var(--gap-grid);
+  padding: 8px 12px;
+  background: var(--accent-soft);
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius-lg);
+}
+.dash-toolbar__hint {
+  flex: 1;
+  min-width: 180px;
+  font-size: var(--text-xs);
+}
+.dash-edit {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px dashed var(--line-3);
+  border-radius: var(--radius-lg);
+  background: var(--surface-inset);
+  transition: border-color var(--dur-1) ease, background var(--dur-1) ease;
+}
+.dash-edit.is-over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.dash-edit__bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px 4px 4px;
+  font-size: var(--text-xs);
+  color: var(--fg-2);
+}
+.dash-edit__handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  color: var(--fg-3);
+  cursor: grab;
+}
+.dash-edit__handle:hover {
+  background: var(--surface-2);
+  color: var(--fg-1);
+}
+.dash-edit__handle:active {
+  cursor: grabbing;
+}
+.dash-edit__handle svg {
+  width: 14px;
+  height: 14px;
+}
+.dash-edit__title {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--weight-medium);
+}
+.dash-edit__card {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  max-height: 260px;
+  overflow: hidden;
+  opacity: 0.72;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+}
+.dash-edit__card > .card {
+  flex: 1;
+  min-width: 0;
+}
+.dash-hidden {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: var(--gap-grid);
+  font-size: var(--text-xs);
+}

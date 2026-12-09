@@ -166,6 +166,7 @@ export function WorkbenchPage() {
     if (!cliCwd && workspaces.length > 0) setCliCwd(workspaces[0]!);
   }, [workspaces, cliCwd]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls to the end when a turn is added or a reply starts or ends
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [chatTurns.length, chatBusy]);
@@ -210,6 +211,7 @@ export function WorkbenchPage() {
     }
   };
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loads a provider's models once, when it is picked
   useEffect(() => {
     if (!activeProvider) return;
     if (providerModels[activeProvider.id]) return;

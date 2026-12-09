@@ -1,6 +1,9 @@
 import { tokensUsed, type CompactionStats, type PriceRule, type ReliabilityStats, type SessionSummary, type TokenTotals, type UsageBucket, type UsageByKey, type UsageDay, type UsageReport, type UsageSeries } from '../shared/api.js';
 import type { GenerationRecord } from '../telemetry/generations.js';
 import { analyzeUsage } from './analysis.js';
+import { localDay, localHour, outputTps, percentile, recordTime, responseMs, weekStart } from './records.js';
+
+export { localDay, localHour, MIN_TIMED_STREAM_MS, outputTps, percentile, recordTime, responseMs, weekStart } from './records.js';
 
 export const emptyTotals = (): TokenTotals => ({ input: 0, cacheRead: 0, output: 0, thinking: 0, calls: 0 });
 
@@ -12,39 +15,7 @@ function add(t: TokenTotals, r: GenerationRecord): void {
   t.calls += 1;
 }
 
-
-export function percentile(values: number[], p: number): number | undefined {
-  if (!values.length) return undefined;
-  const sorted = [...values].sort((a, b) => a - b);
-  const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
-  return sorted[idx];
-}
-
 const pad = (n: number) => String(n).padStart(2, '0');
-
-/** Local calendar date (YYYY-MM-DD) of an instant. */
-export function localDay(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-/** Local hour key, YYYY-MM-DDTHH. */
-export const localHour = (date: Date): string => `${localDay(date)}T${pad(date.getHours())}`;
-
-/** Monday 00:00 (local) of the week containing `date`. */
-export function weekStart(date: Date): Date {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return d;
-}
-
-/** When a call happened: its transcript time, else the session's last change (a real upper bound). */
-export function recordTime(r: GenerationRecord, sessions: ReadonlyMap<string, SessionSummary>): Date | undefined {
-  const when = r.time ?? sessions.get(r.sessionId)?.modifiedAt;
-  if (!when) return undefined;
-  const at = new Date(when);
-  return Number.isNaN(at.getTime()) ? undefined : at;
-}
 
 function globToRegExp(pattern: string): RegExp {
   const escaped = pattern.trim().replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
@@ -65,18 +36,6 @@ export function estimateCost(r: Pick<GenerationRecord, 'model' | 'input' | 'outp
   return (r.input * price.inputPerMTok + r.output * price.outputPerMTok + r.cacheRead * price.cacheReadPerMTok) / 1_000_000;
 }
 
-/** Whole response time of a call, when the host reported both phases. */
-export const responseMs = (r: GenerationRecord): number | undefined => (r.ttftMs !== undefined && r.streamMs !== undefined ? r.ttftMs + r.streamMs : undefined);
-
-/**
- * Streams shorter than this were delivered in one burst after being buffered (seen live:
- * 252 tokens "streamed" in 68 ms), so they say nothing about generation speed.
- */
-export const MIN_TIMED_STREAM_MS = 1000;
-
-/** Output tokens per second while streaming; undefined when the call cannot be timed. */
-export const outputTps = (r: GenerationRecord): number | undefined =>
-  r.streamMs !== undefined && r.streamMs >= MIN_TIMED_STREAM_MS && r.output > 0 ? r.output / (r.streamMs / 1000) : undefined;
 
 interface Bucket {
   key: string;

@@ -19,9 +19,11 @@ const restart = () => {
   });
 };
 
+const serverOptions = serverBuildOptions(outfile);
 const ctx = await esbuild.context({
-  ...serverBuildOptions(outfile),
-  plugins: [{ name: 'restart', setup: (b) => b.onEnd((r) => { if (!r.errors.length) restart(); }) }],
+  ...serverOptions,
+  // After the build's own plugins, so the translation tables are written before the restart.
+  plugins: [...(serverOptions.plugins ?? []), { name: 'restart', setup: (b) => b.onEnd((r) => { if (!r.errors.length) restart(); }) }],
 });
 await ctx.watch();
 

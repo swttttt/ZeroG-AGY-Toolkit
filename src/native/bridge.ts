@@ -10,7 +10,7 @@ import { isHubPage, listTargets, portFileCandidates, probeEndpoint, readDevtools
 import { ENHANCE_BINDING, enhanceConfig, enhanceSource } from './enhance.js';
 import type { EnhanceConfig } from './enhance-runtime.js';
 import type { CustomDictionary } from './custom-dict.js';
-import { builtInTranslation, translationFor } from './i18n/index.js';
+import { builtInTranslation, hasBuiltInTranslation, translationFor } from './i18n/index.js';
 import { nativeRuntime, type RuntimeConfig, type RuntimeStats } from './runtime.js';
 
 /** Name of the isolated JavaScript world ZeroG runs in inside Antigravity. */
@@ -782,15 +782,18 @@ export class NativeBridge {
       windows.push({ path: page.path, attachedAt: page.attachedAt, stats: page.stats, enhance: page.enhanceStats, error: page.error });
     }
     const settings = this.opts.settings();
+    const custom = Object.keys(this.opts.custom?.entries(settings.language) ?? {}).length;
+    // With the translation on, its tables are in use anyway; otherwise say what is there without reading them.
+    const builtIn = settings.nativeTranslate ? builtInTranslation(settings.language) !== null : hasBuiltInTranslation(settings.language);
     return {
       safeMode: this.safeMode,
       platform: process.platform,
       translate: {
         enabled: settings.nativeTranslate,
         language: settings.language,
-        available: translationWith(settings.language, this.opts.custom) !== null,
-        builtIn: builtInTranslation(settings.language) !== null,
-        custom: Object.keys(this.opts.custom?.entries(settings.language) ?? {}).length,
+        available: settings.nativeTranslate ? translationWith(settings.language, this.opts.custom) !== null : builtIn || custom > 0,
+        builtIn,
+        custom,
         collecting: this.collecting(),
       },
       enhance: { enabled: enhanceConfig(settings, this.opts.version) !== null, hostKeys: [...this.hostKeys].sort() },

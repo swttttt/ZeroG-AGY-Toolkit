@@ -1,0 +1,39 @@
+/* ── Agents ────────────────────────────────────────────────────────────── */
+.agent-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 6px;
+}
+.agent-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+}
+.agent-row + .agent-row {
+  border-top: 1px solid var(--line-1);
+}
+.agent-row__main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.agent-row__title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--fg-1);
+}
+a.agent-row__title:hover {
+  color: var(--accent-text);
+}
+.agent-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--fg-3);
+}

@@ -308,7 +308,8 @@ async function main(): Promise<void> {
         .status()
         .then((st) => st.endpoint.state === 'ok')
         .catch(() => false);
-      tray.publish(
+      // Awaited, so a failed write is logged below instead of rejecting unhandled.
+      await tray.publish(
         buildTrayState({
           accounts: body,
           quota: body.current ? trayQuota : null,

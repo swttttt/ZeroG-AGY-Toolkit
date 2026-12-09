@@ -1,6 +1,6 @@
 // Platform detection and the platform adapter: which system, how well it is
 // supported (honestly), where things go, and how the ZeroG service restarts.
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';

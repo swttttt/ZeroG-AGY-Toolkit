@@ -4,7 +4,7 @@ import { displayCurrency, type InsightSeverity, type TokenTotals, type UsageBuck
 import { BarChart, type BarDatum } from '../charts/charts';
 import { EmptyState, ErrorState, HostDownState, SkeletonBlock, SkeletonRows } from '../components/states';
 import { AnimatedNumber, Badge, Button, Card, Segmented, Stat, TierTag } from '../components/ui';
-import { useI18n, type I18n } from '../i18n';
+import { useI18n } from '../i18n';
 import { download } from '../lib/api';
 import type { Fmt } from '../lib/format';
 import { useFmt, useNow } from '../lib/hooks';

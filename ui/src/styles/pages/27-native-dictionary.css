@@ -1,0 +1,262 @@
+/* ── Custom dictionary (Settings → 原生界面) ─────────────────────────── */
+.native-dict__intro {
+  margin: 0 0 12px;
+  font-size: var(--text-sm);
+  max-width: 72ch;
+}
+.native-dict__file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.native-dict__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+}
+.native-dict__langs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.native-dict__lang {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  font-size: var(--text-xs);
+  line-height: 24px;
+  color: var(--fg-2);
+}
+.native-dict__lang b {
+  font-weight: var(--weight-medium);
+  color: var(--fg-1);
+}
+.native-dict__lang.is-current {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-ring);
+}
+.native-dict__blank {
+  color: var(--warn);
+}
+.native-dict__at {
+  font-size: var(--text-xs);
+  margin-left: 4px;
+}
+.native-dict__problems {
+  margin: 12px 0 4px;
+}
+.native-dict__problems p + p,
+.native-dict__problems p + ul {
+  margin-top: 6px;
+}
+.native-dict__problems ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: var(--text-xs);
+}
+.native-dict__problems li + li {
+  margin-top: 2px;
+}
+.native-dict__misses {
+  margin: 4px 0 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-inset);
+  overflow: hidden;
+}
+.native-dict__misses-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 40px;
+  padding: 6px 8px 6px 12px;
+  border-bottom: 1px solid var(--line-1);
+  font-size: var(--text-sm);
+  color: var(--fg-1);
+}
+.native-dict__why {
+  align-self: center;
+  font-size: var(--text-xs);
+  color: var(--warn);
+}
+.native-dict__empty {
+  margin: 0;
+  padding: 12px;
+  font-size: var(--text-xs);
+}
+.native-dict__list {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0;
+  max-height: 220px;
+  overflow-y: auto;
+  columns: 2 220px;
+  column-gap: 16px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-2);
+}
+.native-dict__list li {
+  padding: 2px 12px;
+  break-inside: avoid;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.native-dict__format {
+  margin-top: 8px;
+  font-size: var(--text-sm);
+}
+.native-dict__format summary {
+  width: fit-content;
+  color: var(--fg-2);
+  cursor: pointer;
+}
+.native-dict__format summary:hover {
+  color: var(--fg-1);
+}
+.native-dict__format pre {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-inset);
+  box-shadow: inset 0 0 0 1px var(--line-1);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  color: var(--fg-2);
+  overflow-x: auto;
+}
+.native-dict__format p {
+  margin: 0;
+  font-size: var(--text-xs);
+  max-width: 80ch;
+}
+
+/* Agent rules (Settings → 智能体) */
+.agent-rules__intro {
+  margin: 0 0 4px;
+  max-width: 78ch;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+.agent-rules__dev {
+  margin: 8px 0 4px;
+}
+.agent-rule {
+  border-bottom: 1px solid var(--line-1);
+  padding-bottom: 12px;
+}
+.agent-rule:not(:has(~ .agent-rule)) {
+  border-bottom: 0;
+}
+.agent-rule .field {
+  border-bottom: 0;
+  padding-bottom: 6px;
+}
+.agent-rule__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  font-size: var(--text-xs);
+  color: var(--fg-3);
+}
+.agent-rule__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg-2);
+}
+.agent-rule__state i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fg-4, var(--line-2));
+  flex: none;
+}
+.agent-rule__state--ok i {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 18%, transparent);
+}
+.agent-rule__state--wait i {
+  background: var(--warn);
+  animation: agent-rule-pulse 1.2s ease-in-out infinite;
+}
+.agent-rule__state--warn {
+  color: var(--warn);
+}
+.agent-rule__state--warn i {
+  background: var(--warn);
+}
+.agent-rule__state--off {
+  color: var(--fg-3);
+}
+@keyframes agent-rule-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-rule__state--wait i {
+    animation: none;
+  }
+}
+.agent-rule__edited {
+  color: var(--warn);
+}
+.agent-rule__text {
+  flex-basis: 100%;
+}
+.agent-rule__text summary {
+  width: fit-content;
+  color: var(--fg-2);
+  cursor: pointer;
+}
+.agent-rule__text summary:hover {
+  color: var(--fg-1);
+}
+.agent-rule__text pre {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-inset);
+  box-shadow: inset 0 0 0 1px var(--line-1);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  color: var(--fg-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 260px;
+  overflow: auto;
+}
+.agent-rules__folder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-1);
+  font-size: var(--text-xs);
+  min-width: 0;
+}
+.agent-rules__folder > .subtle {
+  flex: none;
+  white-space: nowrap;
+}
+.agent-rules__path {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-2);
+}

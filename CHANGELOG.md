@@ -4,6 +4,20 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **The ZeroG service starts faster and uses less memory.** Antigravity's interface translation into the 10 languages besides Chinese was part of the service's code (3.9 MB of its 6.6 MB), though at most one of them is in use. Each language is now a file of its own next to the service, read the first time it is needed: in the same benchmark on the same computer, startup goes from 272 to 204 ms, memory after warm-up from 83 to 72 MB (heap 33 → 23 MB). Details in [docs/performance.md](docs/performance.md).
+- For maintainers: **the window components are bundled, not serialised.** `src/native/enhance-runtime.ts` used to reach Antigravity's window through `Function.prototype.toString()`, so everything it needed had to live inside one 6,200-line function. The build now bundles it with esbuild (`virtual:zerog-enhance-runtime`, `scripts/lib.mjs`), the tests evaluate the same bundle, and parts have moved into `src/native/enhance/` (stylesheet, formatting, DOM helpers, charts, icons, types). The shared API types are one module per area in `src/shared/api/`, and the pages' styles one file per section in `ui/src/styles/pages/` (the built stylesheet is unchanged).
+- For maintainers: **code rules.** `pnpm lint` now also runs [Biome](https://biomejs.dev) with a small set of rules that catch bugs rather than style (`biome.json`): React hook dependencies, promises nobody handles, unused imports and variables, import cycles, `==`, unreachable code. An intended exception carries a `biome-ignore` comment with its reason.
+- For maintainers: **every page of the panel is tested.** `tests/ui-pages.test.ts` renders the whole panel against a fake ZeroG service (`tests/ui-fixtures.ts`) on all 25 pages and views, with Antigravity running (Chinese and English in full, each other language a quarter of the pages; `ZEROG_UI_ALL_LOCALES=1` for all) and closed, and fails on React or console errors, requests nobody answers, message keys, unfilled placeholders or Chinese text in another language. `pnpm test:coverage` reports coverage: the panel goes from 10% to 58% of lines, the whole project from 59% to 69%.
+- For maintainers: **size budgets.** `pnpm smoke` fails when `server.mjs` (3.5 MiB), the panel's script (1 MiB) or stylesheet (192 KiB) or a command-line program (128 KiB) outgrows its budget, and checks every translation file.
+
+### Fixed
+- **Accounts with a note were named with Chinese brackets in every language** ("Work（d•••@gmail.com）") in the account history; each language now uses its own.
+- **The list of models with launch pricing was joined with the Chinese "、"** in every language (Settings → Pricing); it is now a list in the language of the panel.
+- **"1 unresolved Git conflicts".** The attention item for Git conflicts now has a singular and plural where the language needs them.
+- **The Context page's session picker said "Loading…" for good** while Antigravity was closed; it now says the list failed to load.
+- **A failed write of the tray's state could stop the ZeroG service.** When the tray state file could not be written (for example while antivirus held it), the error went unhandled and Node.js ends the process on that; it is now logged and the next update writes it again.
+
 ## [0.6.5] — 2026-12-09 · Antigravity 2.39: a fresh 5-hour quota and its new interface text translated
 
 ### Added

@@ -1,9 +1,12 @@
 import react from '@vitejs/plugin-react';
-import { build as esbuild } from 'esbuild';
+import * as esbuildApi from 'esbuild';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { bundleEnhanceRuntime, ENHANCE_RUNTIME_ID } from './scripts/lib.mjs';
+
+const esbuild = esbuildApi.build;
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
@@ -79,11 +82,29 @@ function localeFiles(): Plugin {
   };
 }
 
+/**
+ * `virtual:zerog-enhance-runtime` for the tests: the in-window components bundled the same way
+ * the server build bundles them, so the tests that evaluate enhanceSource() run what ships.
+ */
+function enhanceRuntimeSource(): Plugin {
+  const resolved = `\0${ENHANCE_RUNTIME_ID}`;
+  return {
+    name: 'zerog:enhance-runtime',
+    resolveId: (id) => (id === ENHANCE_RUNTIME_ID ? resolved : null),
+    async load(id) {
+      if (id !== resolved) return null;
+      const { source, inputs } = await bundleEnhanceRuntime(esbuildApi);
+      for (const file of inputs) this.addWatchFile(file);
+      return `export default ${JSON.stringify(source)};`;
+    },
+  };
+}
+
 export default defineConfig({
   root: `${root}ui`,
   base: './',
   publicDir: `${root}ui/public`,
-  plugins: [react(), classicPanel(), localeFiles()],
+  plugins: [react(), classicPanel(), localeFiles(), enhanceRuntimeSource()],
   define: { __ZEROG_VERSION__: JSON.stringify(version) },
   build: {
     // The UI belongs to this version's slot (scripts/build.mjs).

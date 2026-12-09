@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
+// The components bundled for Antigravity's window (scripts/lib.mjs, bundleEnhanceRuntime).
+import ENHANCE_RUNTIME from 'virtual:zerog-enhance-runtime';
 import type { Settings } from '../shared/api.js';
 import { HOST_ANCHORS } from '../shared/host-anchors.js';
-import { createCometEngine } from '../shared/comet.js';
-import { nativeEnhance, type EnhanceConfig } from './enhance-runtime.js';
+import type { EnhanceConfig } from './enhance-runtime.js';
 import { ENHANCE_STRINGS } from './enhance-strings.js';
 
 /** DOM roots injected by other window-enhancing plugins that ZeroG's observer should ignore. */
@@ -12,7 +13,7 @@ export const EXTERNAL_PLUGIN_ROOTS = ['[data-zg-ext-root]', '[data-agy-powertool
 export const ENHANCE_BINDING = '__zerogSend';
 
 /** Identifies the component code: a window keeps its components only while this matches. */
-export const ENHANCE_HASH = createHash('sha256').update(nativeEnhance.toString()).update(createCometEngine.toString()).digest('hex').slice(0, 10);
+export const ENHANCE_HASH = createHash('sha256').update(ENHANCE_RUNTIME).digest('hex').slice(0, 10);
 
 /** True when at least one in-window component or typography option is on. */
 export function enhanceWanted(settings: Settings): boolean {
@@ -118,7 +119,7 @@ export function enhanceConfig(settings: Settings, version: string, platform: Nod
   };
 }
 
+/** What the bridge evaluates in Antigravity's window: the bundled components, called with the config. */
 export function enhanceSource(config: EnhanceConfig): string {
-  // The comet engine travels as a second argument: both functions are self-contained source.
-  return `(${nativeEnhance.toString()})(${JSON.stringify(config)}, ${createCometEngine.toString()})`;
+  return `(${ENHANCE_RUNTIME})(${JSON.stringify(config)})`;
 }

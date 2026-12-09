@@ -1,4 +1,4 @@
-import { Activity, ArrowUpCircle, Bell, BellRing, Bot, CircleCheck, CircleDashed, CircleX, Coins, CornerDownLeft, Download, Globe, Info, Languages, Lock, Palette, Plus, Puzzle, Receipt, Search, Sparkles, Stethoscope, Trash2, TriangleAlert, type LucideIcon, X } from 'lucide-react';
+import { Activity, ArrowUpCircle, Bell, BellRing, Bot, CircleCheck, CircleDashed, CircleX, CornerDownLeft, Download, Globe, Info, Languages, Lock, Palette, Plus, Puzzle, Receipt, Search, Sparkles, Stethoscope, Trash2, TriangleAlert, type LucideIcon, X } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { LOCALES, type Density, type CompatReport, type DiagnosticsResponse, type MetaResponse, type PerfReport, type MotionMode, type PriceRule, type SystemNotify, type SystemNotifyResult, type SystemNotifyTestResponse, type TaskNotify, type ThemeMode, type UsageReport } from '../../../src/shared/api';
 import { Field } from '../components/field';
@@ -765,6 +765,9 @@ function useFocusSetting(section: Section, focus: string | null) {
   }, [section, focus]);
 }
 
+/** Search text of a label: placeholders and extra spaces removed. */
+const strip = (s: string) => s.replace(/\{[^{}]*\}/g, '').replace(/\s+/g, ' ').trim();
+
 export function SettingsPage({ route }: { route: Route }) {
   const { t } = useI18n();
   const raw = route.params.get('section');
@@ -776,7 +779,6 @@ export function SettingsPage({ route }: { route: Route }) {
   const box = useRef<HTMLInputElement>(null);
   useFocusSetting(section, route.params.get('focus'));
 
-  const strip = (s: string) => s.replace(/\{[^{}]*\}/g, '').replace(/\s+/g, ' ').trim();
   const items = useMemo<Found[]>(
     () =>
       SETTINGS_INDEX.map((entry) => ({
@@ -790,6 +792,7 @@ export function SettingsPage({ route }: { route: Route }) {
   );
   const results = useMemo(() => searchSettings(items, query).slice(0, 40), [items, query]);
   const searching = query.trim() !== '';
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new query starts at the first result
   useEffect(() => setActive(0), [query]);
   useEffect(() => {
     document.getElementById(`set-r-${active}`)?.scrollIntoView({ block: 'nearest' });

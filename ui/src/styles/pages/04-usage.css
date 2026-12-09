@@ -1,0 +1,33 @@
+/* ── Usage ─────────────────────────────────────────────────────────────── */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--gap-grid);
+}
+.kpi {
+  padding: 14px var(--pad-card);
+  min-height: 96px;
+}
+.kpi__unset {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+  color: var(--fg-3);
+}
+@media (max-width: 1240px) {
+  .kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.row-link {
+  display: inline-block;
+  max-width: 100%;
+  color: var(--fg-1);
+}
+.row-link:hover {
+  color: var(--accent-text);
+}

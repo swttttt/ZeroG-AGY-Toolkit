@@ -1,0 +1,100 @@
+/* ── Usage: filters and drill-down ───────────────────────────────────── */
+.usage-filters .select.is-set {
+  border-color: var(--accent-ring);
+  background-color: var(--accent-soft);
+  color: var(--fg-1);
+}
+.usage-chip {
+  height: 28px;
+  max-width: 320px;
+  padding: 0 3px 0 10px;
+  border-color: var(--accent-ring);
+  background: var(--accent-soft);
+  color: var(--fg-1);
+  font-size: var(--text-xs);
+}
+.usage-chip__x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-pill);
+  color: var(--fg-3);
+  transition: background var(--dur-1) ease, color var(--dur-1) ease;
+}
+.usage-chip__x:hover {
+  background: var(--surface-3);
+  color: var(--fg-1);
+}
+.usage-chip__x svg {
+  width: 12px;
+  height: 12px;
+}
+.drill {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border-radius: 3px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline transparent;
+  text-underline-offset: 3px;
+  transition: color var(--dur-1) ease, text-decoration-color var(--dur-1) ease;
+}
+.drill:hover {
+  color: var(--accent-text);
+  text-decoration-color: var(--accent-ring);
+}
+.drill--num {
+  display: inline;
+  font-variant-numeric: tabular-nums;
+  text-decoration-style: dotted;
+}
+.drill--num:hover {
+  text-decoration-color: currentColor;
+}
+.drill-cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.drill-open {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  color: var(--fg-4);
+  opacity: 0;
+  transition: opacity var(--dur-1) ease, color var(--dur-1) ease, background var(--dur-1) ease;
+}
+.drill-open svg {
+  width: 13px;
+  height: 13px;
+}
+tr:hover .drill-open,
+.drill-open:focus-visible {
+  opacity: 1;
+}
+.drill-open:hover {
+  background: var(--surface-3);
+  color: var(--accent-text);
+}
+@media (hover: none) {
+  .drill-open {
+    opacity: 1;
+  }
+}
+.drill-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.drill-note svg {
+  flex: none;
+  color: var(--fg-4);
+}

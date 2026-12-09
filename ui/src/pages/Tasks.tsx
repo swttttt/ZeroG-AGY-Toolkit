@@ -87,7 +87,6 @@ const STEP_KEY: Record<StepState, MessageKey> = {
   error: 'tasks.stepError',
 };
 const STATE_KEY: Record<AgentState, MessageKey> = { running: 'tasks.stateRunning', waiting: 'tasks.stateWaiting', idle: 'tasks.stateIdle' };
-const STEP_TONE: Record<StepState, 'ok' | 'warn' | 'bad' | 'info' | undefined> = { done: undefined, running: 'info', waiting: 'warn', pending: 'info', cancelled: 'warn', error: 'bad' };
 const PAGE = 80;
 
 function workspaceName(path?: string): string | undefined {

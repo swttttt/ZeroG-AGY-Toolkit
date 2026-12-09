@@ -5,7 +5,7 @@
 //   plugins/zerog/sidecars/hub/
 //     main.mjs          boot loader (this logic): picks a slot and imports it
 //     active.json       the pointer: which slot runs, and the one to fall back to
-//     app/<version>/    one complete build per slot: server.mjs + ui/
+//     app/<version>/    one complete build per slot: server.mjs + native-i18n/ + ui/ + bin/
 //     app/.root-<v>/    files outside the slot that an update replaced (for rollback)
 //
 // An update writes a new slot next to the running one (nothing that is in use

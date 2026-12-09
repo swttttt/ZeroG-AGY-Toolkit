@@ -1,0 +1,34 @@
+/* ── Settings: command line & MCP ───────────────────────────────────────── */
+.cli-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.cli-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 420px;
+  font-size: var(--text-xs);
+  direction: ltr;
+}
+.cli-snippet {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+}
+.cli-snippet pre {
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2, var(--surface));
+  border: 1px solid var(--line-2);
+  font-size: var(--text-xs);
+  direction: ltr;
+  text-align: left;
+}

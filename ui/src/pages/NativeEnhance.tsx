@@ -121,11 +121,11 @@ function MotionSection({ ui, loaded, theme, save }: { ui: NativeUi; loaded: bool
   const [speed, setSpeed] = useState(ui.effectSpeed);
   useEffect(() => setSpeed(ui.effectSpeed), [ui.effectSpeed]);
   // The slider moves the preview at once; the setting is saved once you stop dragging.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: saves when the slider moves; a new save() or saved speed must not save again
   useEffect(() => {
     if (speed === ui.effectSpeed) return;
     const id = setTimeout(() => void save({ effectSpeed: speed }).catch(() => setSpeed(ui.effectSpeed)), 350);
     return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [speed]);
   const swatches = useMemo(() => {
     const e = createCometEngine();

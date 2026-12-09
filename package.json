@@ -45,6 +45,7 @@
     "lint": "node scripts/lint.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage.enabled --coverage.provider=v8 --coverage.include=\"src/**\" --coverage.include=\"ui/src/**\" --coverage.exclude=\"src/native/i18n/tables/**\" --coverage.exclude=\"src/native/strings/**\" --coverage.exclude=\"ui/src/i18n/locales/**\" --coverage.exclude=\"**/*.d.ts\" --coverage.reporter=text-summary --coverage.reporter=html --coverage.reportsDirectory=coverage --coverage.reportOnFailure",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm smoke",
     "install:local": "node dist/installer/zerog-install.mjs install",
     "uninstall:local": "node dist/installer/zerog-install.mjs uninstall",
@@ -64,10 +65,12 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
     "happy-dom": "^21.0.4",
     "typescript": "^7.0.2",

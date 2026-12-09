@@ -1,0 +1,65 @@
+{
+  "tool": "ZeroG-AGY-Toolkit 0.6.5",
+  "mode": "built sidecar, empty profile",
+  "node": "v22.23.5",
+  "platform": "win32-x64",
+  "at": "2026-12-09T06:28:22.697Z",
+  "startupMs": 205,
+  "memoryAfterWarmup": {
+    "rssMb": 72.4,
+    "heapMb": 22.7
+  },
+  "latency": {
+    "/": {
+      "status": 200,
+      "n": 200,
+      "p50": 0.62,
+      "p95": 1.25,
+      "max": 1.98
+    },
+    "/api/meta": {
+      "status": 200,
+      "n": 200,
+      "p50": 0.46,
+      "p95": 0.69,
+      "max": 1.43
+    },
+    "/api/settings": {
+      "status": 200,
+      "n": 200,
+      "p50": 0.34,
+      "p95": 0.55,
+      "max": 1.01
+    },
+    "/api/sessions": {
+      "status": 503,
+      "n": 200,
+      "p50": 0.55,
+      "p95": 0.84,
+      "max": 2.32
+    },
+    "/api/diagnostics": {
+      "status": 200,
+      "n": 200,
+      "p50": 1.38,
+      "p95": 2.12,
+      "max": 3.44
+    }
+  },
+  "underLoad": {
+    "requests": 1000,
+    "cpuMs": 531,
+    "cpuPctOfOneCore": 74.11
+  },
+  "memoryAfterLoad": {
+    "rssMb": 80.3,
+    "heapMb": 23.9
+  },
+  "idle": {
+    "seconds": 20,
+    "cpuMs": 16,
+    "cpuPctOfOneCore": 0.08,
+    "rssMb": 65.6,
+    "heapMb": 19.5
+  }
+}

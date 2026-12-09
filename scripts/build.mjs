@@ -5,7 +5,7 @@
 //     plugin.json · assets/ · README.md · CHANGELOG.md · LICENSE
 //     sidecars/hub/sidecar.json
 //     sidecars/hub/main.mjs              boot loader: picks the version slot
-//     sidecars/hub/app/<version>/        this version: server.mjs + ui/ + bin/ (zerog, zerog-mcp)
+//     sidecars/hub/app/<version>/        this version: server.mjs + native-i18n/ (translation tables) + ui/ + bin/ (zerog, zerog-mcp)
 //     zerog-manifest.json               SHA-256 of every file (layout 2)
 //
 // The version slot lets an installed copy update itself in place: a new
@@ -43,7 +43,8 @@ await mkdir(slotDir, { recursive: true });
 // 1. UI → sidecars/hub/app/<version>/ui (vite.config.ts reads the same version)
 await viteBuild({ configFile: join(root, 'vite.config.ts'), logLevel: 'warn' });
 
-// 2. Server → sidecars/hub/app/<version>/server.mjs (single file, Node built-ins only)
+// 2. Server → sidecars/hub/app/<version>/server.mjs (single file, Node built-ins only), and the
+//    Antigravity translation tables beside it in native-i18n/<lang>.json, read when first used
 await esbuild.build({ ...serverBuildOptions(join(slotDir, 'server.mjs')), sourcemap: false, minifySyntax: true });
 
 // 2b. Command line, MCP server, native MCP App and Delegation MCP → sidecars/hub/app/<version>/bin/

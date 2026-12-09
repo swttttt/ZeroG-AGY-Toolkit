@@ -6,7 +6,7 @@ import { writeFileAtomic } from '../server/store/atomic.js';
 import type { ActionLog } from '../server/store/actions.js';
 import type { NativeBridge } from './bridge.js';
 import { enhanceWanted } from './enhance.js';
-import { builtInTranslation } from './i18n/index.js';
+import { hasBuiltInTranslation } from './i18n/index.js';
 import { findAntigravityApp, relaunchEnhanced, type LaunchShortcuts, type RelaunchOptions } from './launch.js';
 
 export interface AutoShortcutDeps {
@@ -35,7 +35,7 @@ export class AutoShortcuts {
 
   wanted(): boolean {
     const s = this.deps.settings();
-    return this.deps.shortcuts.supported && !this.deps.bridge.safeMode && s.nativeTranslate && builtInTranslation(s.language) !== null;
+    return this.deps.shortcuts.supported && !this.deps.bridge.safeMode && s.nativeTranslate && hasBuiltInTranslation(s.language);
   }
 
   /** Runs once after `delayMs`; repeated calls while waiting are merged. */

@@ -122,6 +122,7 @@ export function CommandPalette({ open, onClose, onToggleSidebar }: { open: boole
     return query.trim() ? list.filter((c) => !c.id.startsWith('content:') || found.data?.query === query.trim()).slice(0, 40) : list.filter((c) => !c.id.startsWith('session:') && !c.id.startsWith('lang:') && !c.id.startsWith('content:'));
   }, [commands, query, found.data]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new query starts at the first item
   useEffect(() => setIndex(0), [query]);
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-index="${index}"]`)?.scrollIntoView({ block: 'nearest' });
