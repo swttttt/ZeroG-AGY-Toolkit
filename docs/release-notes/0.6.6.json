@@ -1,0 +1,138 @@
+{
+  "zh-CN": [
+    "ZeroG 服务启动更快、内存占用更少",
+    "修复带备注的账号在所有语言里都用中文括号显示的问题",
+    "修复上线定价的模型列表在所有语言里都用“、”连接的问题",
+    "Git 冲突提醒在需要区分单复数的语言里不再一律用复数",
+    "修复 Antigravity 关闭时“上下文”页的会话选择框一直显示“加载中…”的问题",
+    "修复托盘状态写入失败可能导致 ZeroG 服务退出的问题"
+  ],
+  "zh-TW": [
+    "ZeroG 服務啟動更快、記憶體占用更少",
+    "修正帶備註的帳號在所有語言裡都用中文括號顯示的問題",
+    "修正上線定價的模型清單在所有語言裡都用「、」連接的問題",
+    "Git 衝突提醒在需要區分單複數的語言裡不再一律用複數",
+    "修正 Antigravity 關閉時「上下文」頁的工作階段選擇框一直顯示「載入中…」的問題",
+    "修正系統匣狀態寫入失敗可能導致 ZeroG 服務結束的問題"
+  ],
+  "ja": [
+    "ZeroG サービスの起動が速くなり、メモリ使用量も減少",
+    "メモ付きのアカウントがどの言語でも中国語の括弧で表示されていた問題を修正",
+    "ローンチ価格のモデル一覧がどの言語でも中国語の「、」で区切られていた問題を修正",
+    "Git の競合の通知が、単数と複数を区別する言語で常に複数形になっていた問題を修正",
+    "Antigravity を閉じているとき「コンテキスト」ページのセッション選択が「読み込み中…」のままだった問題を修正",
+    "トレイの状態の書き込みに失敗すると ZeroG サービスが終了することがあった問題を修正"
+  ],
+  "ko": [
+    "ZeroG 서비스가 더 빨리 시작되고 메모리를 덜 사용",
+    "메모가 있는 계정이 모든 언어에서 중국어 괄호로 표시되던 문제 수정",
+    "출시 가격 모델 목록이 모든 언어에서 중국어 ‘、’로 연결되던 문제 수정",
+    "단수와 복수를 구분하는 언어에서 Git 충돌 알림이 항상 복수형이던 문제 수정",
+    "Antigravity가 닫혀 있을 때 ‘컨텍스트’ 페이지의 세션 선택이 계속 ‘불러오는 중…’이던 문제 수정",
+    "트레이 상태 쓰기에 실패하면 ZeroG 서비스가 종료될 수 있던 문제 수정"
+  ],
+  "es": [
+    "El servicio de ZeroG arranca más rápido y usa menos memoria",
+    "Las cuentas con nota ya no se muestran con paréntesis chinos en todos los idiomas",
+    "La lista de modelos con precio de lanzamiento ya no se une con la coma china «、»",
+    "El aviso de conflictos de Git distingue singular y plural («1 conflicto»)",
+    "El selector de sesiones de la página Contexto ya no se queda en «Cargando…» con Antigravity cerrado",
+    "Un fallo al escribir el estado de la bandeja ya no puede detener el servicio de ZeroG"
+  ],
+  "fr": [
+    "Le service ZeroG démarre plus vite et utilise moins de mémoire",
+    "Les comptes avec une note ne s’affichent plus entre parenthèses chinoises dans toutes les langues",
+    "La liste des modèles au prix de lancement n’est plus séparée par la virgule chinoise « 、 »",
+    "L’alerte des conflits Git distingue singulier et pluriel (« 1 conflit »)",
+    "Le sélecteur de sessions de la page Contexte ne reste plus sur « Chargement… » si Antigravity est fermé",
+    "Un échec d’écriture de l’état de la zone de notification ne peut plus arrêter le service ZeroG"
+  ],
+  "de": [
+    "Der ZeroG-Dienst startet schneller und braucht weniger Speicher",
+    "Konten mit Notiz erscheinen nicht mehr in allen Sprachen mit chinesischen Klammern",
+    "Die Liste der Modelle mit Einführungspreis wird nicht mehr mit dem chinesischen „、“ verbunden",
+    "Der Hinweis auf Git-Konflikte unterscheidet Singular und Plural („1 ungelöster Git-Konflikt“)",
+    "Die Sitzungsauswahl der Seite Kontext bleibt bei geschlossenem Antigravity nicht mehr bei „Wird geladen…“",
+    "Ein fehlgeschlagenes Schreiben des Infobereich-Status kann den ZeroG-Dienst nicht mehr beenden"
+  ],
+  "pt-BR": [
+    "O serviço do ZeroG inicia mais rápido e usa menos memória",
+    "Contas com nota não aparecem mais com parênteses chineses em todos os idiomas",
+    "A lista de modelos com preço de lançamento não é mais unida pela vírgula chinesa “、”",
+    "O aviso de conflitos do Git distingue singular e plural (“1 conflito”)",
+    "O seletor de sessões da página Contexto não fica mais em “Carregando…” com o Antigravity fechado",
+    "Uma falha ao gravar o estado da bandeja não pode mais encerrar o serviço do ZeroG"
+  ],
+  "ru": [
+    "Служба ZeroG запускается быстрее и потребляет меньше памяти",
+    "Аккаунты с заметкой больше не показываются с китайскими скобками во всех языках",
+    "Список моделей со стартовой ценой больше не разделяется китайской запятой «、»",
+    "Уведомление о конфликтах Git различает единственное и множественное число там, где это нужно",
+    "Выбор сеанса на странице «Контекст» больше не зависает на «Загрузка…», когда Antigravity закрыт",
+    "Сбой записи состояния значка в трее больше не может остановить службу ZeroG"
+  ],
+  "it": [
+    "Il servizio ZeroG si avvia più in fretta e usa meno memoria",
+    "Gli account con una nota non appaiono più con parentesi cinesi in tutte le lingue",
+    "L’elenco dei modelli con prezzo di lancio non è più unito dalla virgola cinese «、»",
+    "L’avviso dei conflitti Git distingue singolare e plurale («1 conflitto»)",
+    "Il selettore di sessioni della pagina Contesto non resta più su «Caricamento…» con Antigravity chiuso",
+    "Un errore di scrittura dello stato nell’area di notifica non può più arrestare il servizio ZeroG"
+  ],
+  "vi": [
+    "Dịch vụ ZeroG khởi động nhanh hơn và dùng ít bộ nhớ hơn",
+    "Tài khoản có ghi chú không còn hiển thị bằng dấu ngoặc tiếng Trung ở mọi ngôn ngữ",
+    "Danh sách mô hình có giá ra mắt không còn được nối bằng dấu “、” của tiếng Trung",
+    "Thông báo xung đột Git phân biệt số ít và số nhiều ở các ngôn ngữ cần điều đó",
+    "Ô chọn phiên ở trang Ngữ cảnh không còn kẹt ở “Đang tải…” khi Antigravity đóng",
+    "Lỗi ghi trạng thái khay hệ thống không còn có thể làm dừng dịch vụ ZeroG"
+  ],
+  "tr": [
+    "ZeroG hizmeti daha hızlı başlıyor ve daha az bellek kullanıyor",
+    "Notu olan hesaplar artık her dilde Çince parantezlerle gösterilmiyor",
+    "Lansman fiyatlı modellerin listesi artık Çince “、” virgülüyle birleştirilmiyor",
+    "Git çakışması uyarısı, gereken dillerde tekil ve çoğulu ayırıyor",
+    "Antigravity kapalıyken Bağlam sayfasındaki oturum seçici artık “Yükleniyor…” durumunda kalmıyor",
+    "Tepsi durumunun yazılamaması artık ZeroG hizmetini durduramıyor"
+  ],
+  "pl": [
+    "Usługa ZeroG uruchamia się szybciej i zużywa mniej pamięci",
+    "Konta z notatką nie są już we wszystkich językach pokazywane w chińskich nawiasach",
+    "Lista modeli z ceną premierową nie jest już łączona chińskim przecinkiem „、”",
+    "Powiadomienie o konfliktach Git rozróżnia liczbę pojedynczą i mnogą tam, gdzie to potrzebne",
+    "Wybór sesji na stronie Kontekst nie zatrzymuje się już na „Wczytywanie…”, gdy Antigravity jest zamknięty",
+    "Nieudany zapis stanu ikony w zasobniku nie może już zatrzymać usługi ZeroG"
+  ],
+  "cs": [
+    "Služba ZeroG se spouští rychleji a spotřebuje méně paměti",
+    "Účty s poznámkou se už ve všech jazycích nezobrazují s čínskými závorkami",
+    "Seznam modelů se zaváděcí cenou se už nespojuje čínskou čárkou „、“",
+    "Upozornění na konflikty Gitu rozlišuje jednotné a množné číslo tam, kde je to potřeba",
+    "Výběr relace na stránce Kontext už nezůstává na „Načítání…“, když je Antigravity zavřený",
+    "Neúspěšný zápis stavu ikony v oznamovací oblasti už nemůže zastavit službu ZeroG"
+  ],
+  "ar": [
+    "خدمة ZeroG تبدأ أسرع وتستهلك ذاكرة أقل",
+    "لم تعد الحسابات ذات الملاحظة تُعرض بأقواس صينية في كل اللغات",
+    "لم تعد قائمة النماذج ذات سعر الإطلاق تُفصل بالفاصلة الصينية «、»",
+    "تنبيه تعارضات Git يميّز المفرد والجمع في اللغات التي تحتاج ذلك",
+    "لم يعد منتقي الجلسات في صفحة السياق يبقى على «جارٍ التحميل…» عندما يكون Antigravity مغلقًا",
+    "لم يعد فشل كتابة حالة أيقونة شريط المهام يوقف خدمة ZeroG"
+  ],
+  "id": [
+    "Layanan ZeroG mulai lebih cepat dan memakai lebih sedikit memori",
+    "Akun dengan catatan tidak lagi ditampilkan dengan tanda kurung Tionghoa di semua bahasa",
+    "Daftar model dengan harga peluncuran tidak lagi digabung dengan koma Tionghoa “、”",
+    "Peringatan konflik Git membedakan bentuk tunggal dan jamak dalam bahasa yang memerlukannya",
+    "Pemilih sesi di halaman Konteks tidak lagi tertahan di “Memuat…” saat Antigravity tertutup",
+    "Gagal menulis status ikon baki tidak lagi dapat menghentikan layanan ZeroG"
+  ],
+  "th": [
+    "บริการ ZeroG เริ่มทำงานเร็วขึ้นและใช้หน่วยความจำน้อยลง",
+    "บัญชีที่มีบันทึกไม่แสดงด้วยวงเล็บแบบจีนในทุกภาษาอีกต่อไป",
+    "รายการโมเดลที่มีราคาช่วงเปิดตัวไม่ถูกคั่นด้วยเครื่องหมาย “、” ของจีนอีกต่อไป",
+    "การแจ้งเตือนความขัดแย้งของ Git แยกรูปเอกพจน์และพหูพจน์ในภาษาที่ต้องใช้",
+    "ตัวเลือกเซสชันในหน้าบริบทไม่ค้างที่ “กำลังโหลด…” อีกต่อไปเมื่อปิด Antigravity",
+    "การเขียนสถานะของถาดระบบล้มเหลวไม่ทำให้บริการ ZeroG หยุดทำงานอีกต่อไป"
+  ]
+}

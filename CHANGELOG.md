@@ -4,6 +4,8 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.6] — 2026-12-09 · A faster, lighter ZeroG service, and every panel page tested
+
 ### Changed
 - **The ZeroG service starts faster and uses less memory.** Antigravity's interface translation into the 10 languages besides Chinese was part of the service's code (3.9 MB of its 6.6 MB), though at most one of them is in use. Each language is now a file of its own next to the service, read the first time it is needed: in the same benchmark on the same computer, startup goes from 272 to 204 ms, memory after warm-up from 83 to 72 MB (heap 33 → 23 MB). Details in [docs/performance.md](docs/performance.md).
 - For maintainers: **the window components are bundled, not serialised.** `src/native/enhance-runtime.ts` used to reach Antigravity's window through `Function.prototype.toString()`, so everything it needed had to live inside one 6,200-line function. The build now bundles it with esbuild (`virtual:zerog-enhance-runtime`, `scripts/lib.mjs`), the tests evaluate the same bundle, and parts have moved into `src/native/enhance/` (stylesheet, formatting, DOM helpers, charts, icons, types). The shared API types are one module per area in `src/shared/api/`, and the pages' styles one file per section in `ui/src/styles/pages/` (the built stylesheet is unchanged).
