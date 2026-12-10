@@ -4,6 +4,8 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.8] — 2026-12-10 · Account switching on Windows is no longer blocked by security software
+
 ### Changed
 
 - For maintainers: **CI runs its actions on Node 24**, with no more warnings that Node 20 is deprecated: checkout v7, setup-node v7, pnpm/action-setup v6, upload-artifact v7 and download-artifact v8, each still pinned to a commit SHA.
