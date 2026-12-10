@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -17,12 +17,16 @@ const group = (remaining: number): QuotaGroup => ({
 
 describe('work done in the background that fails', () => {
   it('a quota history that cannot be saved is logged, not thrown', async () => {
-    // A file where the data folder should be: every write fails.
-    const notDir = join(mkdtempSync(join(tmpdir(), 'zerog-bg-')), 'file');
-    writeFileSync(notDir, 'x');
+    // Loaded from a real folder, then a file takes the folder's place: every write fails. (Reading
+    // through a file fails differently per system — ENOENT on Windows, ENOTDIR elsewhere — so the
+    // load happens before.)
+    const dataDir = join(mkdtempSync(join(tmpdir(), 'zerog-bg-')), 'data');
+    mkdirSync(dataDir);
     const warn = vi.fn();
-    const h = new QuotaHistory(notDir, { warn });
+    const h = new QuotaHistory(dataDir, { warn });
     await h.load();
+    rmSync(dataDir, { recursive: true });
+    writeFileSync(dataDir, 'x');
     vi.useFakeTimers();
     expect(h.record([group(0.5)], 'a@example.com', Date.parse('2026-12-06T10:00:00Z'))).toBe(true);
     await vi.advanceTimersByTimeAsync(2500);

@@ -13,7 +13,8 @@ import type { Handler } from '../src/server/http';
 import type { CustomDictionaryInfo, NativeAction, NativeMissesResponse, Settings } from '../src/shared/api';
 
 const quiet = { info() {}, warn() {}, error() {}, debug() {}, recent: () => [] } as never;
-const waitFor = async (check: () => boolean | Promise<boolean>, ms = 3000) => {
+// File events on a busy macOS runner can take several seconds; the wait ends as soon as the check passes.
+const waitFor = async (check: () => boolean | Promise<boolean>, ms = 10_000) => {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     if (await check()) return true;

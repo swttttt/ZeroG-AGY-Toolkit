@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { TelemetryService } from '../src/core/telemetry-service';
 import type { HostAdapter } from '../src/host/adapter';
 import { transcriptPath } from '../src/host/paths';
@@ -118,8 +118,8 @@ describe('usage records cache', () => {
     expect(t.revision).toBe(1);
     // Not at once: a running conversation changes every few seconds.
     expect(existsSync(file)).toBe(false);
-    await new Promise((r) => setTimeout(r, 120));
-    expect(existsSync(file)).toBe(true);
+    // Written a little later; a slow runner may take longer than the delay itself.
+    await vi.waitFor(() => expect(existsSync(file)).toBe(true), { timeout: 5000, interval: 20 });
 
     // Polled again with nothing new: no write, the revision stays.
     rmSync(file);
