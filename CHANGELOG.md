@@ -4,6 +4,10 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- For maintainers: **CI runs its actions on Node 24**, with no more warnings that Node 20 is deprecated: checkout v7, setup-node v7, pnpm/action-setup v6, upload-artifact v7 and download-artifact v8, each still pinned to a commit SHA.
+
 ## [0.6.7] — 2026-12-10 · Less work in every window, encrypted secrets, and fixes from a full review
 
 ### Changed
