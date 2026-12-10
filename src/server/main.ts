@@ -1,4 +1,5 @@
 import { createAccountVault } from './account-vault.js';
+import { createSecretKeyStore } from './settings-key.js';
 import { runSwapCli } from './vault-posix.js';
 import { AgyQuota } from './agy-quota.js';
 import { installShims, type ShimResult } from './cli-shims.js';
@@ -69,6 +70,12 @@ const QUOTA_INTERVAL_MS = 5 * 60_000;
 async function main(): Promise<void> {
   const env = process.env;
   const log = createLogger(env.ZEROG_LOG_LEVEL === 'debug' ? 'debug' : 'info');
+  // Node ends the process on a promise rejection nobody handles. Every background job here
+  // catches its own errors; this is the net for one that slips through (a failed write in a
+  // timer, say), so it costs a log line instead of the whole service.
+  process.on('unhandledRejection', (reason) => {
+    log.error('server', `unhandled rejection: ${reason instanceof Error ? (reason.stack ?? reason.message) : String(reason)}`);
+  });
   const paths = resolvePaths(env);
   const hostPort = Number(env.ANTIGRAVITY_SIDECAR_WEB_PORT);
   const port = Number.isInteger(hostPort) && hostPort > 0 ? hostPort : Number(env.ZEROG_PORT || 47810);
@@ -80,13 +87,15 @@ async function main(): Promise<void> {
 
   // Read once per start: a new display language is picked up the next time Antigravity starts ZeroG.
   const systemLang = await systemLocale().catch(() => FALLBACK_LOCALE);
-  const settings = new SettingsStore(paths.dataDir, { systemLocale: () => systemLang });
+  // AI provider keys and the proxy password are sealed with a key from the system's credential
+  // store (asked only when there are any); without one they stay in settings.json as before.
+  const settings = new SettingsStore(paths.dataDir, { systemLocale: () => systemLang, secretKeys: () => createSecretKeyStore(paths.dataDir), log });
   await settings.load();
   const adapter = new HostAdapter(paths, log, env);
   const telemetry = new TelemetryService(adapter, paths.appDataDir, paths.dataDir, log);
   const subagents = new StoredSubagents(paths.appDataDir, paths.dataDir, log);
   const actions = new ActionLog(paths.dataDir);
-  const quotaHistory = new QuotaHistory(paths.dataDir);
+  const quotaHistory = new QuotaHistory(paths.dataDir, log);
   await quotaHistory.load().catch((error) => log.warn('quota', `history not loaded: ${(error as Error).message}`));
   const accounts = new AccountBook(paths.dataDir);
   await accounts.load().catch((error) => log.warn('accounts', `account book not loaded: ${(error as Error).message}`));
@@ -115,7 +124,7 @@ async function main(): Promise<void> {
     settings: () => settings.get().proxy,
     log,
     debugFlag: DEBUG_FLAG,
-    ...(adapter.mode === 'sidecar' ? { stateFile: join(paths.dataDir, 'proxy-relay.json'), onRelayMoved: () => void launchFlags?.run() } : {}),
+    ...(adapter.mode === 'sidecar' ? { stateFile: join(paths.dataDir, 'proxy-relay.json'), onRelayMoved: () => launchFlags?.run() } : {}),
   });
   await proxy.sync();
   const extraFlags = () => ({ args: proxy.launchArgs(false), forceHttp1: settings.get().proxy.enabled && settings.get().proxy.forceHttp1 });
@@ -150,7 +159,12 @@ async function main(): Promise<void> {
   settings.subscribe((next, prev) => {
     bridge.apply();
     if (auto?.wanted()) auto.schedule(1000);
-    if (JSON.stringify(next.proxy) !== JSON.stringify(prev.proxy)) void proxy.sync().then(() => launchFlags?.run());
+    if (JSON.stringify(next.proxy) !== JSON.stringify(prev.proxy)) {
+      void proxy
+        .sync()
+        .then(() => launchFlags?.run())
+        .catch((error) => log.warn('proxy', `proxy change not applied: ${(error as Error).message}`));
+    }
   });
   // Optional agent rules, written into this plugin's own rules folder (installed copy only).
   const agentRules = new AgentRules(
@@ -414,8 +428,12 @@ async function main(): Promise<void> {
     void quotaHistory.flush().catch(() => {});
     void accounts.flush().catch(() => {});
     void sessionIndex.close().catch(() => {});
+    void telemetry.flush().catch(() => {});
     // Put Antigravity's window back to English before leaving (best effort).
-    void bridge.shutdown().finally(() => server.close(() => process.exit(0)));
+    void bridge
+      .shutdown()
+      .catch(() => {})
+      .finally(() => server.close(() => process.exit(0)));
   };
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));

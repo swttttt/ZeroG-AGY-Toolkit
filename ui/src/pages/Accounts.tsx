@@ -277,7 +277,7 @@ export function AccountsPage() {
   const hostDown = isHostDown(res.error) || (data && !data.hostConnected);
   return (
     <div className="page">
-      <PageHeader title={t('accounts.title')} subtitle={t('accounts.subtitle')} updatedAt={res.updatedAt} refreshing={res.refreshing} onRefresh={res.reload} />
+      <PageHeader title={t('accounts.title')} subtitle={t('accounts.subtitle')} updatedAt={res.updatedAt} stale={res.stale} refreshing={res.refreshing} onRefresh={res.reload} />
       {hostDown && !data?.accounts.length ? (
         <HostDownState onRetry={res.reload} />
       ) : res.loading && !data ? (

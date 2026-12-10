@@ -46,7 +46,7 @@
 .rp-pop {
   position: absolute;
   top: calc(100% + 6px);
-  right: 0;
+  inset-inline-end: 0;
   z-index: var(--z-overlay);
   width: 384px;
   max-width: calc(100vw - 32px);
@@ -54,8 +54,12 @@
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow-pop);
+  /* physical: transform-origin has no logical keywords; it grows from the corner it hangs from. */
   transform-origin: top right;
   animation: pop-in var(--dur-2) var(--ease-out);
+}
+[dir='rtl'] .rp-pop {
+  transform-origin: top left;
 }
 .rp-group {
   padding: 10px 10px 10px;
@@ -113,7 +117,7 @@
   height: auto;
   min-height: 44px;
   padding: 6px 10px;
-  text-align: left;
+  text-align: start;
 }
 .rp-opt__sub {
   font-size: var(--text-2xs);
@@ -121,7 +125,7 @@
   color: var(--fg-3);
 }
 .rp-opt:disabled .rp-opt__sub {
-  color: var(--fg-4);
+  color: var(--fg-faint);
 }
 .rp-custom__row {
   display: flex;
@@ -135,5 +139,5 @@
   font-size: var(--text-xs);
 }
 .rp-custom__dash {
-  color: var(--fg-4);
+  color: var(--fg-faint);
 }

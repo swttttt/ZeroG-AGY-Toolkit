@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { activePricing } from '../shared/pricing.js';
 import { existsSync } from 'node:fs';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, relative } from 'node:path';
 import { previewLocalFile } from '../core/file-preview.js';
@@ -11,7 +11,7 @@ import { summarize, agentState, type AgentTracker } from '../agents/tracker.js';
 import { buildContextReport } from '../core/context.js';
 import { contextRunway } from '../core/runway.js';
 import { baseName, isAbsolutePath, isDirectory, listGitBranches, readGitStatus, switchGitBranch } from '../core/git.js';
-import { analyzeBuckets, groupModels, weeklyPaceRef } from '../core/quota.js';
+import { groupModels, weeklyPaceRef } from '../core/quota.js';
 import { extractTurns } from '../core/session-extract.js';
 import type { TelemetryService } from '../core/telemetry-service.js';
 import { estimateCost, localDay, outputTps } from '../core/usage.js';
@@ -58,10 +58,12 @@ import {
 } from '../shared/api.js';
 import { HttpError, type Handler, type Reply } from './http.js';
 import type { Logger } from './logger.js';
-import { memo } from './route-util.js';
 import { copyToClipboard, openInDefaultApp, revealInFolder } from './reveal.js';
+import { ContextCache } from './services/context.js';
+import { GitCache } from './services/git.js';
+import { QuotaForecasts } from './services/quota.js';
 import { writeFileAtomic } from './store/atomic.js';
-import { accountHash, type QuotaHistory } from './store/quota-history.js';
+import type { QuotaHistory } from './store/quota-history.js';
 import type { SessionIndex } from './store/session-index.js';
 import type { SessionMeta } from './store/session-meta.js';
 import type { SettingsStore } from './store/settings.js';
@@ -95,6 +97,10 @@ export interface NativeServiceDeps {
   openProject?: (dir: string) => Promise<boolean>;
   /** The update manager, once it exists; without it the window shows no updates. */
   updates?: () => NativeUpdater | null;
+  /** The API's own caches, so the window and the pages read a repository, a forecast or a conversation once; tests may leave them out. */
+  git?: GitCache;
+  forecasts?: QuotaForecasts;
+  contexts?: ContextCache;
 }
 
 /** What Antigravity's window may do with ZeroG's updates: see them, install now, put off, skip. */
@@ -117,10 +123,17 @@ const MAX_PROMPT_PICKS = 20;
 const MAX_HISTORY_PICKS = 10;
 /** Saved sign-ins change only when the user saves, removes or switches: re-read every 15 s. */
 const ACCOUNTS_MS = 15_000;
-/** Conversations counted as unread have their annotations read again at most this often (to catch a view). */
+/** Conversations counted as unread have their annotation file checked at most this often (to catch a view). */
 const UNREAD_RECHECK_MS = 5_000;
 /** The others, at most this often: marking one unread or unarchiving it does not change the conversation. */
 const READ_RECHECK_MS = 20_000;
+/** Annotation files checked per feed just because their time came: a long list is spread over several feeds. */
+const MAX_ANNOTATION_CHECKS = 40;
+/**
+ * A file changed this close to (or after) the moment it was last read is read again: a file system
+ * keeps the change time only so finely (two seconds on some), so an unchanged time alone proves nothing.
+ */
+const MTIME_SLACK_MS = 2_000;
 /** How long a session list that could not be refreshed still stands in for the window's feed. */
 const LIST_STALE_MS = 30_000;
 /** The longest export the window copies to the clipboard; a longer one is saved as a file. */
@@ -363,26 +376,26 @@ export function callsReply(records: readonly GenerationRecord[]): NativeCallsRep
 }
 
 export function createNativeServices(deps: NativeServiceDeps): NativeServices {
-  const { adapter, telemetry, settings, tracker, log, routes, paths } = deps;
+  const { adapter, settings, tracker, log, routes, paths } = deps;
+  const git = deps.git ?? new GitCache();
+  const quotaForecasts = deps.forecasts ?? new QuotaForecasts({ history: () => deps.quotaHistory?.list() ?? [], lowAt: () => settings.get().quotaAlerts.lowAt });
+  const contexts = deps.contexts ?? new ContextCache(deps.telemetry);
 
-  // Pace and forecasts change only with a new reading or a new live value: worked out once per change.
-  let forecastCache: { key: string; byBucket: Map<string, Pick<NativeQuotaBucket, 'pace' | 'forecast'>> } | null = null;
+  // Pace and forecasts change only with a new reading or a new live value: the shared forecasts work them out once per change.
+  let forecastCache: { reports: unknown; byBucket: Map<string, Pick<NativeQuotaBucket, 'pace' | 'forecast'>> } | null = null;
   const forecasts = (snap: HostSnapshot) => {
-    const history = deps.quotaHistory?.list() ?? [];
-    const key = `${history.length}|${history.at(-1)?.at ?? ''}|${JSON.stringify(snap.quota!.map((g) => g.buckets.map((b) => [b.remainingFraction, b.resetTime])))}`;
-    if (forecastCache?.key === key) return forecastCache.byBucket;
+    // Without recorded readings there is no pace to show.
+    const reports = quotaForecasts.history().length ? quotaForecasts.reports(snap) : null;
+    if (forecastCache && forecastCache.reports === reports) return forecastCache.byBucket;
     const byBucket = new Map<string, Pick<NativeQuotaBucket, 'pace' | 'forecast'>>();
-    if (history.length) {
-      const reports = analyzeBuckets({ groups: snap.quota!, snapshots: history, account: accountHash(snap.account?.email), records: [], sessions: new Map(), now: Date.now(), lowAt: settings.get().quotaAlerts.lowAt });
-      for (const r of reports) {
-        const p = r.pace;
-        byBucket.set(r.key, {
-          ...(p ? { pace: { perHour: p.perHour, low: p.low, high: p.high, points: p.points, spanHours: p.spanHours } } : {}),
-          ...(r.forecast ? { forecast: r.forecast } : {}),
-        });
-      }
+    for (const r of reports ?? []) {
+      const p = r.pace;
+      byBucket.set(r.key, {
+        ...(p ? { pace: { perHour: p.perHour, low: p.low, high: p.high, points: p.points, spanHours: p.spanHours } } : {}),
+        ...(r.forecast ? { forecast: r.forecast } : {}),
+      });
     }
-    forecastCache = { key, byBucket };
+    forecastCache = { reports, byBucket };
     return byBucket;
   };
   const quota = async (): Promise<NativeQuotaGroup[] | null> => {
@@ -450,7 +463,7 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
     return out;
   };
 
-  // Turns change only with new steps; git is re-read at most every 15 s.
+  // Turns change only with new steps; git is read again at most every 15 s (the shared cache may have a newer reading).
   const turnCache = new Map<string, { key: string; turns: SessionTurn[] }>();
   const turnsOf = async (s: SessionSummary): Promise<SessionTurn[]> => {
     const key = `${s.stepCount}|${s.modifiedAt ?? ''}`;
@@ -461,16 +474,7 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
     turnCache.set(s.id, { key, turns });
     return turns;
   };
-  const gitCache = new Map<string, () => Promise<Awaited<ReturnType<typeof readGitStatus>>>>();
-  const gitOf = (path: string) => {
-    let load = gitCache.get(path);
-    if (!load) {
-      if (gitCache.size > 10) gitCache.clear();
-      load = memo(15_000, () => readGitStatus(path));
-      gitCache.set(path, load);
-    }
-    return load();
-  };
+  const gitOf = (path: string) => git.status(path, 15_000);
   const marksCache = new Map<string, { at: number; starred: boolean; pinned: boolean }>();
   const marksOf = async (id: string) => {
     const hit = marksCache.get(id);
@@ -495,7 +499,8 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
       summaries: [],
     };
     const [meta, steps, turns, marks] = await Promise.all([
-      telemetry.metadata(s.id, s.running ? 2000 : 15_000).catch(() => null),
+      // The reading the attention list and the notifier share for this conversation.
+      contexts.read(s, s.running ? 2000 : 15_000).catch(() => null),
       tracker.steps(s).catch(() => null),
       turnsOf(s).catch(() => null),
       marksOf(s.id),
@@ -515,7 +520,7 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
     }
     const records = meta ? normaliseGenerations(s.id, meta.metadata, meta.stepTimes) : [];
     if (meta) {
-      const report = buildContextReport(s, meta.metadata, meta.stepTimes);
+      const report = meta.report;
       if (report) {
         const target = settings.get().nativeUi.contextTarget;
         const effectiveMax = target > 0 ? target : report.max;
@@ -693,11 +698,12 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
 
   /**
    * Antigravity's own unread rule (its trajectory summaries): marked unread, or changed after the user
-   * last opened it. Read from its annotation files; a file is read again when the conversation changed
-   * since, the ones that count as unread every few seconds (to catch a view that just happened) and the
-   * rest every 20 seconds (to catch "Mark as unread" and unarchiving, which leave the conversation as it was).
+   * last opened it. Read from its annotation files. A conversation that changed is read again at once;
+   * otherwise its file is checked, the ones that count as unread every few seconds (to catch a view that
+   * just happened) and the rest every 20 seconds (to catch "Mark as unread" and unarchiving, which leave
+   * the conversation as it was), and read again only when the check finds it changed since it was read.
    */
-  const views = new Map<string, { modifiedAt?: string; viewedAt?: string; marked: boolean; archived: boolean; readAt: number }>();
+  const views = new Map<string, { modifiedAt?: string; steps: number; viewedAt?: string; marked: boolean; archived: boolean; checkedAt: number; readAt: number; size: number | null }>();
   const isUnread = (s: SessionSummary, v: { viewedAt?: string; marked: boolean } | undefined): boolean => {
     if (v?.marked) return true;
     const changed = Date.parse(s.modifiedAt ?? '');
@@ -705,21 +711,48 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
     const seen = Date.parse(v?.viewedAt ?? '');
     return Math.floor(changed / 1000) > (Number.isFinite(seen) ? seen / 1000 : 0);
   };
+  const fileState = (id: string) =>
+    stat(join(paths.appDataDir, 'annotations', `${id}.pbtxt`)).then(
+      (st) => ({ size: st.size, mtimeMs: st.mtimeMs }),
+      () => null,
+    );
   const unreadFor = async (list: readonly SessionSummary[], open: string | null): Promise<number | undefined> => {
     const shown = list.filter((s) => !s.rootId && !s.running);
     const now = Date.now();
-    const stale = shown.filter((s) => {
+    const changed: SessionSummary[] = [];
+    const due: SessionSummary[] = [];
+    for (const s of shown) {
       const v = views.get(s.id);
-      if (!v || v.modifiedAt !== s.modifiedAt) return true;
-      return now - v.readAt >= (!v.archived && isUnread(s, v) ? UNREAD_RECHECK_MS : READ_RECHECK_MS);
-    });
+      if (!v || v.modifiedAt !== s.modifiedAt || v.steps !== s.stepCount) changed.push(s);
+      else if (now - v.checkedAt >= (!v.archived && isUnread(s, v) ? UNREAD_RECHECK_MS : READ_RECHECK_MS)) due.push(s);
+    }
+    // Longest unchecked first; a long list is checked over several feeds, never in one burst.
+    due.sort((a, b) => views.get(a.id)!.checkedAt - views.get(b.id)!.checkedAt);
+    const checks = due.slice(0, MAX_ANNOTATION_CHECKS);
+    const states = new Map(await Promise.all([...changed, ...checks].map(async (s) => [s.id, await fileState(s.id)] as const)));
+    const stale = changed.concat(
+      checks.filter((s) => {
+        const v = views.get(s.id)!;
+        const st = states.get(s.id) ?? null;
+        const same = st === null ? v.size === null : st.size === v.size && st.mtimeMs < v.readAt - MTIME_SLACK_MS;
+        if (same) v.checkedAt = now;
+        return !same;
+      }),
+    );
     if (stale.length) {
+      // A file changed after this moment (give or take the file system's precision) is read again.
+      const readAt = Date.now();
       const read = await readAnnotations(paths.appDataDir, stale.map((s) => s.id)).catch(() => null);
       if (!read) return undefined;
       for (const s of stale) {
         const n = read.get(s.id);
-        views.set(s.id, { modifiedAt: s.modifiedAt, ...(n?.viewedAt ? { viewedAt: n.viewedAt } : {}), marked: !!n?.markedAsUnread, archived: !!n?.archived, readAt: now });
+        views.set(s.id, { modifiedAt: s.modifiedAt, steps: s.stepCount, ...(n?.viewedAt ? { viewedAt: n.viewedAt } : {}), marked: !!n?.markedAsUnread, archived: !!n?.archived, checkedAt: now, readAt, size: states.get(s.id)?.size ?? null });
       }
+    }
+    // Conversations no longer listed are let go.
+    if (views.size > shown.length + 100) {
+      const listed = new Set(shown.map((s) => s.id));
+      for (const id of views.keys()) if (!listed.has(id)) views.delete(id);
     }
     let count = 0;
     for (const s of shown) {
@@ -848,8 +881,8 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
           const id = idArg(args);
           const s = (await deps.sessions()).find((x) => x.id === id);
           if (!s) throw new Error('conversation not found');
-          const meta = await telemetry.metadata(s.id, s.running ? 2000 : 15_000);
-          return callsReply(meta ? normaliseGenerations(s.id, meta.metadata, meta.stepTimes) : []);
+          const meta = await contexts.read(s, s.running ? 2000 : 15_000);
+          return callsReply(normaliseGenerations(s.id, meta.metadata, meta.stepTimes));
         }
         case 'today':
           return todayFeed();
@@ -869,7 +902,7 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
           for (const cid of [...new Set(want)].filter((x) => own.has(x)).slice(0, MAX_SUBAGENT_ASK)) {
             const child = list.find((x) => x.id === cid);
             try {
-              const meta = await telemetry.metadata(cid, child?.running || s.running ? 2000 : 30_000);
+              const meta = await deps.telemetry.metadata(cid, child?.running || s.running ? 2000 : 30_000);
               const records = normaliseGenerations(cid, meta.metadata, meta.stepTimes);
               const u = usageOf(records, price);
               if (!u) continue;
@@ -1116,7 +1149,7 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
           const path = raw ? deps.workspacePath(list, raw) : '';
           if (!path || !isAbsolutePath(path) || !(await isDirectory(path))) throw new Error('workspace not found');
           const res = await switchGitBranch(path, branch);
-          gitCache.delete(path);
+          git.invalidate(path);
           convCache.delete(id);
           log.info('native', `switched git branch in ${baseName(path)} to ${res.branch}`);
           return res;

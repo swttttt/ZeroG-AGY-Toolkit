@@ -40,6 +40,10 @@ import { el, icon, mark, reducedMotion, setText, svgEl } from './enhance/dom.js'
 import { createFormat } from './enhance/format.js';
 import { KIND_KEY, KIND_ORDER, SVG_NS } from './enhance/icons.js';
 import { enhanceCss } from './enhance/styles.js';
+import { createCompat } from './enhance/compat.js';
+import type { EnhanceCtx, Feature, Part, Region } from './enhance/feature.js';
+import { createTitle } from './enhance/title.js';
+import { MAX_PARTED_CHARS, PART_CHARS, splitMessage } from './enhance/wire.js';
 import type { EnhanceApi, EnhanceConfig, EnhanceStats } from './enhance/types.js';
 
 export type { EnhanceApi, EnhanceConfig, EnhanceFeatures, EnhanceStats, EnhanceStyle } from './enhance/types.js';
@@ -57,7 +61,9 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   }
   existing?.dispose();
 
-  const TRIP_AFTER = 25;
+  /** A part that fails this often within ERROR_WINDOW_MS switches itself off until the settings change. */
+  const TRIP_AFTER = 10;
+  const ERROR_WINDOW_MS = 60_000;
 
   let cfg: EnhanceConfig = initial;
   let feedData: NativeFeed | null = null;
@@ -66,6 +72,25 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   let active = false;
   let observer: MutationObserver | null = null;
   let scheduled: ReturnType<typeof setTimeout> | null = null;
+  /** The frame a scheduled pass waits for, and the timer that runs it if no frame comes. */
+  let frame = 0;
+  let frameTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Regions that changed since the last pass; null when the next pass looks at everything. */
+  let dirty: Set<Region> | null = new Set();
+  /** Lookups of the pass under way (see hostOne); null between passes. */
+  let look: {
+    one: Map<string, Element | null>;
+    all: Map<string, Element[]>;
+    css: Map<Element, Partial<Record<CssProp, string>>>;
+    box: Map<HTMLElement, { w: number; h: number; cw: number; ch: number; bottom: number }>;
+    overflow?: boolean;
+    turns?: { conv: NativeConversationFeed; users: readonly Element[]; map: Map<Element, NativeTurnSummary> };
+  } | null = null;
+  /** What the input bar's chips were last built from. */
+  let inputSig = '';
+  /** Recent errors of each part, and the parts switched off after too many. */
+  const errorsAt = new Map<string, number[]>();
+  const partOff = new Map<string, string>();
   let tickTimer: ReturnType<typeof setInterval> | null = null;
   let routeTimer: ReturnType<typeof setInterval> | null = null;
   let lastPath = '';
@@ -75,10 +100,10 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   let stale = false;
   const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
   let nextId = 0;
-  const queue: string[] = [];
+  /** Messages waiting for the binding: the message and the request it carries. */
+  const queue: Array<[string, number]> = [];
+  let partSeq = 0;
   let queueTimer: ReturnType<typeof setInterval> | null = null;
-  const sentKeys = new Set<string>();
-  const anchorSeen = new Set<string>();
   const listeners: Array<[EventTarget, string, EventListener, boolean]> = [];
   let root: HTMLElement | null = null;
   let pop: { el: HTMLElement; anchor: Element; pinned: boolean; owner: string; prefer: 'above' | 'below' | 'left'; hovered?: boolean } | null = null;
@@ -90,12 +115,20 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   let modal: HTMLElement | null = null;
   let previewModal: HTMLElement | null = null;
   let dropOverlay: HTMLElement | null = null;
-  const wiredSearchInputs = new WeakSet<HTMLInputElement>();
+  /** Search boxes in Antigravity's dialogs that also search ZeroG's index, with what typing in one does. */
+  const searchInputs = new WeakMap<EventTarget, () => void>();
   const autoToggled = new WeakSet<Element>();
   const expandedProjects = new WeakSet<Element>();
   const translatedThink = new WeakSet<Element>();
   const titleTrCache = new Map<string, string>();
   const titleTrPending = new Set<string>();
+  let cssMemo: { key: string; text: string } | null = null;
+  /** When the stylesheet last moved itself to the end of <head>. */
+  let styleMoves: number[] = [];
+  /** Sidebar title text nodes showing a translation: the original and what was put in. */
+  const titleShown = new WeakMap<Text, { orig: string; text: string }>();
+  /** Title spans whose hover title ZeroG set (to the original). */
+  const titleTips = new WeakSet<Element>();
   let ghostTimer: ReturnType<typeof setTimeout> | null = null;
   let ghostSeq = 0;
   let ghostText = '';
@@ -158,24 +191,36 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   }
 
   // ── messaging with ZeroG ──────────────────────────────────────────────
+  /** One message through the binding; a long one in parts the bridge puts back together (./enhance/wire). */
+  function send(fn: (s: string) => void, data: string, request: number): void {
+    if (data.length <= PART_CHARS) fn(data);
+    else for (const part of splitMessage(data, ++partSeq, request)) fn(part);
+  }
   function post(msg: Record<string, unknown>): void {
-    const data = JSON.stringify(msg);
+    postData(JSON.stringify(msg), 0);
+  }
+  /** `request`: the rpc the message carries, so the bridge can fail it at once when it turns the message away. */
+  function postData(data: string, request: number): void {
+    if (data.length > MAX_PARTED_CHARS) return;
     const fn = g[cfg.binding];
     if (typeof fn === 'function' && !queue.length) {
       try {
-        (fn as (s: string) => void)(data);
+        send(fn as (s: string) => void, data, request);
         return;
       } catch {
         // fall through to the queue
       }
     }
-    if (queue.length < 50) queue.push(data);
+    if (queue.length < 50) queue.push([data, request]);
     if (!queueTimer) {
       let tries = 0;
       queueTimer = setInterval(() => {
         const f = g[cfg.binding];
         if (typeof f === 'function') {
-          while (queue.length) (f as (s: string) => void)(queue.shift()!);
+          while (queue.length) {
+            const [data, request] = queue.shift()!;
+            send(f as (s: string) => void, data, request);
+          }
         }
         if (!queue.length || ++tries > 60) {
           if (queueTimer) clearInterval(queueTimer);
@@ -187,17 +232,57 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   }
   function rpc<T = unknown>(op: string, args: Record<string, unknown> = {}, timeoutMs = 20_000): Promise<T> {
     const id = ++nextId;
+    const data = JSON.stringify({ id, op, args });
+    // Past what the bridge takes even in parts: fail now, not after the timeout.
+    if (data.length > MAX_PARTED_CHARS) return Promise.reject(new Error(t('tooLarge')));
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         pending.delete(id);
         reject(new Error(t('timeout')));
       }, timeoutMs);
       pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer });
-      post({ id, op, args });
+      postData(data, id);
     });
   }
   const errText = (e: unknown) => String((e as Error)?.message ?? e).slice(0, 160);
 
+  // ── what a pass looks up in Antigravity's window ──────────────────────
+  // During a pass the same host elements are asked for by many parts: each is looked up once, and
+  // layout figures are read before any part writes (a read after a write makes the browser lay the
+  // page out again, part after part). Between passes (event handlers) every lookup is fresh.
+  function hostOne(sel: string): Element | null {
+    if (!look) return document.querySelector(sel);
+    let found = look.one.get(sel);
+    if (found === undefined) look.one.set(sel, (found = document.querySelector(sel)));
+    return found;
+  }
+  function hostAll(sel: string): readonly Element[] {
+    if (!look) return [...document.querySelectorAll(sel)];
+    let found = look.all.get(sel);
+    if (!found) look.all.set(sel, (found = [...document.querySelectorAll(sel)]));
+    return found;
+  }
+  const inputBox = () => hostOne('[data-testid="agent-input-box"]');
+  const inputShell = () => (inputBox()?.querySelector('.surface-composer') ?? null) as HTMLElement | null;
+  const viewport = () => hostOne('[data-testid="autoscroll-viewport"]') as HTMLElement | null;
+  const userMessages = () => hostAll('[data-testid="user-message"]');
+  const sidebarRows = () => hostAll('[data-testid="conversation-row-sidebar"][data-cascade-id]');
+  type CssProp = 'display' | 'position' | 'maxHeight' | 'borderTopLeftRadius' | 'flexDirection';
+  /** One computed style value, read once a pass. */
+  function cssOf(e: Element, prop: CssProp): string {
+    if (!look) return getComputedStyle(e)[prop];
+    let known = look.css.get(e);
+    if (!known) look.css.set(e, (known = {}));
+    return (known[prop] ??= getComputedStyle(e)[prop]);
+  }
+  /** An element's box, read once a pass. */
+  function boxOf(e: HTMLElement): { w: number; h: number; cw: number; ch: number; bottom: number } {
+    const known = look?.box.get(e);
+    if (known) return known;
+    const b = { w: e.offsetWidth, h: e.offsetHeight, cw: e.clientWidth, ch: e.clientHeight, bottom: e.getBoundingClientRect().bottom };
+    look?.box.set(e, b);
+    return b;
+  }
   function currentId(): string | null {
     const m = /^\/c\/([0-9a-f-]{36})/i.exec(location.pathname);
     return m ? m[1]!.toLowerCase() : null;
@@ -208,12 +293,18 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     lastPath = path;
     closePop();
     post({ op: 'route', path, id: currentId() });
+    schedule('route');
   }
 
   // ── stylesheet ────────────────────────────────────────────────────────
+  /** The stylesheet is some 50 KB of text: built again only when the style settings change. */
   function css(): string {
-    return enhanceCss(cfg.style);
+    const key = JSON.stringify(cfg.style ?? null);
+    if (cssMemo?.key !== key) cssMemo = { key, text: enhanceCss(cfg.style) };
+    return cssMemo.text;
   }
+  const STYLE_MOVES = 5;
+  const STYLE_MOVES_MS = 60_000;
   function ensureStyle(): void {
     const head = document.head ?? document.documentElement;
     if (!head) return;
@@ -221,9 +312,18 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     if (!style) {
       style = mark(el('style'), 'style');
       head.appendChild(style);
-    } else if (style.parentNode !== head || style !== head.lastElementChild) {
-      // Stay last so ZeroG's rules win ties with styles Antigravity adds later.
+    } else if (style.parentNode !== head) {
       head.appendChild(style);
+    } else if (style !== head.lastElementChild) {
+      // Stay last so ZeroG's rules win ties with styles Antigravity adds later. Something else that
+      // wants to be last as well would trade places with it on every change, each move a mutation
+      // that asks for the next: past a few moves a minute, ZeroG stays where it is.
+      const at = Date.now();
+      styleMoves = styleMoves.filter((t) => at - t < STYLE_MOVES_MS);
+      if (styleMoves.length < STYLE_MOVES) {
+        styleMoves.push(at);
+        head.appendChild(style);
+      }
     }
     const text = css();
     if (style.textContent !== text) style.textContent = text;
@@ -398,6 +498,8 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   }
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
   function toast(text: string, tone: 'ok' | 'bad' = 'ok', action?: { label: string; run: () => void }, ms?: number): void {
+    // A request settled after dispose (a reinjection mid-paste) must not put a root back that nobody removes.
+    if (!active) return;
     const r = ensureRoot();
     r.querySelector('.zg-toast')?.remove();
     const box = el('div', { class: 'zg-toast', role: 'status', 'data-tone': tone }, action ? undefined : text);
@@ -411,7 +513,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
       box.append(el('span', { class: 'zg-toast__text' }, text), b);
     }
     // Above the input box and centred on it, so it never covers the model picker or send button.
-    const input = document.querySelector('[data-testid="agent-input-box"]')?.getBoundingClientRect();
+    const input = inputBox()?.getBoundingClientRect();
     if (input && input.height > 0) {
       box.style.bottom = `${Math.max(16, Math.round(innerHeight - input.top + 10))}px`;
       box.style.left = `${Math.round(input.left + input.width / 2)}px`;
@@ -605,7 +707,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     const at = Date.parse(iso ?? '');
     if (!Number.isFinite(at)) return null;
     const sec = Math.max(0, (Date.now() - at) / 1000);
-    const rtf = new Intl.RelativeTimeFormat(cfg.lang, { numeric: 'auto' });
+    const rtf = fmt.rtf({ numeric: 'auto' });
     if (sec < 3600) return rtf.format(-Math.max(1, Math.round(sec / 60)), 'minute');
     if (sec < 86_400) return rtf.format(-Math.round(sec / 3600), 'hour');
     return rtf.format(-Math.round(sec / 86_400), 'day');
@@ -839,30 +941,51 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     return e;
   }
 
+  /** The input bar's layout reads, done before any part of the pass writes. */
+  function measureInput(): void {
+    const box = inputBox();
+    const trigger = box?.querySelector('[data-testid="model-selector-trigger"]');
+    if (!cfg.features.inputBar || !box || !trigger) return;
+    inputAnchor(box, trigger);
+    inputOverflows();
+  }
+  /** The picker sits in block wrappers: up to the one that is an item of the toolbar's flex row. */
+  function inputAnchor(box: Element, trigger: Element): Element {
+    let anchor: Element = trigger;
+    for (let i = 0; i < 4 && anchor.parentElement && anchor.parentElement !== box; i++) {
+      const d = cssOf(anchor.parentElement, 'display');
+      if (d === 'flex' || d === 'inline-flex') break;
+      anchor = anchor.parentElement;
+    }
+    return anchor;
+  }
+  /** Whether the draft no longer fits and the box scrolls. */
+  function inputOverflows(): boolean {
+    const scroller = inputScroller();
+    if (!scroller) return false;
+    if (look?.overflow !== undefined) return look.overflow;
+    const over = scroller.scrollHeight > scroller.clientHeight + 4;
+    if (look) look.overflow = over;
+    return over;
+  }
   function renderInput(): void {
-    const box = document.querySelector('[data-testid="agent-input-box"]');
+    const box = inputBox();
     const trigger = box?.querySelector('[data-testid="model-selector-trigger"]');
     let host = document.querySelector('[data-zg="input"]') as HTMLElement | null;
     if (!cfg.features.inputBar || !box || !trigger) {
       host?.remove();
       document.querySelector('[data-zg="input-r"]')?.remove();
+      inputSig = '';
       return;
     }
-    // The picker sits in block wrappers: go up to the one that is an item of the toolbar's flex row.
-    let anchor: Element = trigger;
-    for (let i = 0; i < 4 && anchor.parentElement && anchor.parentElement !== box; i++) {
-      const d = getComputedStyle(anchor.parentElement).display;
-      if (d === 'flex' || d === 'inline-flex') break;
-      anchor = anchor.parentElement;
-    }
+    const anchor = inputAnchor(box, trigger);
     if (!host || host.previousElementSibling !== anchor) {
       host?.remove();
       host = mark(el('span'), 'input');
       anchor.after(host);
+      inputSig = '';
     }
-    const conv = feedData?.conversation && feedData.conversation.id === currentId() ? feedData.conversation : null;
-    const parts: HTMLElement[] = [];
-    const right: HTMLElement[] = [];
+    const conv = currentConv();
     // Context: a ring on the right of the footer, as in Claude; the number shows only when it matters.
     // With 上下文 in Antigravity's overview panel the ring would say it twice: there it is only a warning.
     const ctx = conv?.context;
@@ -872,6 +995,31 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     const short = turnsLeft !== undefined && turnsLeft <= RUNWAY_CHIP_AT;
     const tone = sevTone(ctx?.severity ?? '');
     const urgent = short || tone === 'warn' || tone === 'critical';
+    const label = trigger.getAttribute('aria-label') ?? trigger.textContent ?? '';
+    const q = quotaFor(label);
+    // Taller box: offered only once the draft no longer fits and the box scrolls,
+    // and dropped again when the draft is sent or cleared.
+    if (tall && !draft.trim()) {
+      tall = false;
+      applyTall();
+    }
+    const offerTall = tall || inputOverflows();
+    const perm = box.querySelector('[data-testid="permissions-selector-trigger"]');
+    // Everything the chips are made of: when none of it changed, nothing is built at all.
+    const sig = JSON.stringify([
+      cfg.lang,
+      conv?.id ?? '',
+      ctx ? [ctx.utilization, ctx.severity, turnsLeft ?? null, ovOn('context')] : null,
+      q ? [q.name, q.buckets] : null,
+      tall,
+      offerTall,
+      !!cfg.features.palette,
+      !!(cfg.ai?.enabled && cfg.ai.promptEnhance),
+    ]);
+    const rnow = document.querySelector('[data-zg="input-r"]');
+    if (sig === inputSig && !stale && (!rnow || rnow.previousElementSibling === perm)) return;
+    const parts: HTMLElement[] = [];
+    const right: HTMLElement[] = [];
     if (ctx && (!ovOn('context') || urgent)) {
       const c = chip('context', 'button');
       c.setAttribute('data-tone', short && tone === 'ok' ? 'notice' : tone);
@@ -888,8 +1036,6 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
       right.push(c);
     }
     // Quota for the selected model
-    const label = trigger.getAttribute('aria-label') ?? trigger.textContent ?? '';
-    const q = quotaFor(label);
     if (q && q.buckets.length) {
       const f = minRemaining(q);
       const c = chip('quota', 'button');
@@ -905,14 +1051,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
       });
       parts.push(c);
     }
-    // Taller box: offered only once the draft no longer fits and the box scrolls,
-    // and dropped again when the draft is sent or cleared.
-    if (tall && !draft.trim()) {
-      tall = false;
-      applyTall();
-    }
-    const scroller = inputScroller();
-    if (scroller && (tall || scroller.scrollHeight > scroller.clientHeight + 4)) {
+    if (offerTall) {
       const c = chip('tall', 'button');
       c.setAttribute('aria-label', t(tall ? 'collapse' : 'expand'));
       c.setAttribute('title', t(tall ? 'collapse' : 'expand'));
@@ -993,8 +1132,8 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
       parts.push(c);
     }
     // Right of the footer, after Antigravity's permissions picker; without it the ring stays on the left.
-    const perm = box.querySelector('[data-testid="permissions-selector-trigger"]');
-    let rhost = document.querySelector('[data-zg="input-r"]') as HTMLElement | null;
+    let rhost = rnow as HTMLElement | null;
+    let done = true;
     if (!perm) {
       rhost?.remove();
       parts.unshift(...right);
@@ -1006,31 +1145,35 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
         rhost = mark(el('span'), 'input-r');
         perm.after(rhost);
       }
-      swapChips(rhost, right, conv?.id ?? '');
+      done = swapChips(rhost, right, conv?.id ?? '');
     }
-    swapChips(host, parts, conv?.id ?? '');
+    if (!swapChips(host, parts, conv?.id ?? '')) done = false;
+    // A swap held back under an open popover has to be tried again, same data or not.
+    inputSig = done ? sig : '';
   }
   /**
    * Swaps a chip host's children only when something changed, and never under an
    * open popover of the same conversation: it refreshes once the popover closes.
+   * False when it was held back.
    */
-  function swapChips(host: HTMLElement, parts: HTMLElement[], convId: string): void {
+  function swapChips(host: HTMLElement, parts: HTMLElement[], convId: string): boolean {
     const sig = parts.map((p) => p.outerHTML).join('');
-    if (host.getAttribute('data-sig') === sig) return;
+    if (host.getAttribute('data-sig') === sig) return true;
     if (pop && host.contains(pop.anchor) && host.getAttribute('data-conv') === convId) {
       stale = true;
-      return;
+      return false;
     }
     if (pop && host.contains(pop.anchor)) closePop();
     host.replaceChildren(...parts);
     host.setAttribute('data-sig', sig);
     host.setAttribute('data-conv', convId);
+    return true;
   }
   /** The box that scrolls a long draft: the editable itself or its nearest ancestor with a max height. */
   function inputScroller(): HTMLElement | null {
-    const ed = document.querySelector('[data-testid="agent-input-box"] [contenteditable="true"],[data-testid="agent-input-box"] [contenteditable=""]') as HTMLElement | null;
+    const ed = (inputBox()?.querySelector('[contenteditable="true"],[contenteditable=""]') ?? null) as HTMLElement | null;
     for (let e: HTMLElement | null = ed; e && e !== document.body; e = e.parentElement) {
-      if (getComputedStyle(e).maxHeight !== 'none') return e;
+      if (cssOf(e, 'maxHeight') !== 'none') return e;
     }
     return ed;
   }
@@ -1040,13 +1183,17 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   }
 
   // ── footer: workspace, git, turns, tokens, cost, time ─────────────────
-  function positionedAncestor(box: Element): HTMLElement | null {
-    const bottom = box.getBoundingClientRect().bottom;
+  function positionedAncestor(box: HTMLElement): HTMLElement | null {
+    const bottom = boxOf(box).bottom;
     for (let e = box.parentElement; e && e !== document.body; e = e.parentElement) {
-      if (getComputedStyle(e).position === 'static') continue;
-      return Math.abs(e.getBoundingClientRect().bottom - bottom) < 4 ? e : null;
+      if (cssOf(e, 'position') === 'static') continue;
+      return Math.abs(boxOf(e).bottom - bottom) < 4 ? e : null;
     }
     return null;
+  }
+  function measureFooter(): void {
+    const box = inputBox() as HTMLElement | null;
+    if (box && (cfg.features.footer || cfg.features.runGlow)) positionedAncestor(box);
   }
   /**
    * Antigravity's overview panel (the 概览 card from the title bar) lists its own sections:
@@ -1335,6 +1482,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     const live = document.querySelector('[data-zg="ov-task"] [data-zg-since]');
     if (live && !ovTimer) {
       ovTimer = setInterval(() => {
+        if (document.hidden) return;
         const clocks = document.querySelectorAll('[data-zg="ov-task"] [data-zg-since]');
         if (!clocks.length) {
           if (ovTimer) clearInterval(ovTimer);
@@ -1470,7 +1618,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   /** Whether the overview panel sits beside the conversation rather than over it. */
   function ovDocked(): boolean {
     const panel = document.querySelector('[data-testid="overview-panel"]');
-    const chat = document.querySelector('[data-testid="autoscroll-viewport"]');
+    const chat = viewport();
     if (!panel || !chat) return true;
     const a = panel.getBoundingClientRect();
     const b = chat.getBoundingClientRect();
@@ -1520,8 +1668,8 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     if (target?.closest?.('[data-testid="toggle-overview-panel"]')) ovKeep.reopen = false;
   }
   function renderFooter(): void {
-    const box = document.querySelector('[data-testid="agent-input-box"]');
-    const conv = feedData?.conversation && feedData.conversation.id === currentId() ? feedData.conversation : null;
+    const box = inputBox() as HTMLElement | null;
+    const conv = currentConv();
     let host = document.querySelector('[data-zg="footer"]') as HTMLElement | null;
     const showStats = cfg.features.footer && !!conv;
     const phase = box ? phaseView() : null;
@@ -1784,7 +1932,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     }
   }
   function showGhost(text: string): void {
-    const box = document.querySelector('[data-testid="agent-input-box"]') as HTMLElement | null;
+    const box = inputBox() as HTMLElement | null;
     if (!text.trim() || !box) {
       clearGhost();
       return;
@@ -1834,7 +1982,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   }
   function renderAiThinking(): void {
     if (!cfg.ai?.enabled || !cfg.ai.translateThinking) return;
-    const vp = document.querySelector('[data-testid="autoscroll-viewport"]');
+    const vp = viewport();
     if (!vp) return;
     const nodes = vp.querySelectorAll('details[open], button[aria-expanded="true"]');
     for (const node of nodes) {
@@ -1869,32 +2017,58 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     if (/^en/i.test(lang)) return /[\u3040-\u9fff\uac00-\ud7af\u0400-\u04ff]/.test(text);
     return false;
   }
+  /**
+   * The title's own text node. React keeps hold of it and writes a renamed title into it, so the
+   * translation goes into that node (nodeValue) instead of a new one from textContent: a node
+   * swapped in behind React's back is one React never updates again.
+   */
+  function titleText(span: Element): Text | null {
+    const node = span.firstChild;
+    return node && node === span.lastChild && node.nodeType === Node.TEXT_NODE ? (node as Text) : null;
+  }
+  /** The original title under a translation; a title React changed since is the new original. */
+  function titleOrig(node: Text): string {
+    const shown = titleShown.get(node);
+    const now = node.nodeValue ?? '';
+    if (shown && now === shown.text) return shown.orig;
+    titleShown.delete(node);
+    return now.trim();
+  }
+  function showTitle(span: HTMLElement, node: Text, orig: string, text: string): void {
+    if (node.nodeValue !== text) node.nodeValue = text;
+    span.setAttribute('data-zg-title-orig', orig);
+    // The hover title shows the original; one Antigravity set itself stays.
+    if (titleTips.has(span) || !span.hasAttribute('title')) {
+      span.title = orig;
+      titleTips.add(span);
+    }
+    titleShown.set(node, { orig, text });
+  }
   function renderAiTitles(): void {
     if (!cfg.ai?.enabled || !cfg.ai.translateTitles) return;
     for (const span of document.querySelectorAll('[data-testid="conversation-row-sidebar"] span.truncate')) {
       const elSpan = span as HTMLElement;
-      const orig = elSpan.getAttribute('data-zg-title-orig') ?? (elSpan.textContent ?? '').trim();
-      if (!orig || !needsTitleTranslate(orig, cfg.lang)) continue;
-      const cached = titleTrCache.get(`${cfg.lang}:${orig}`);
-      if (cached) {
-        if (!elSpan.hasAttribute('data-zg-title-orig')) elSpan.setAttribute('data-zg-title-orig', orig);
-        if (elSpan.textContent !== cached) elSpan.textContent = cached;
-        if (!elSpan.title) elSpan.title = orig;
+      const node = titleText(elSpan);
+      if (!node) continue;
+      const orig = titleOrig(node);
+      if (!orig || !needsTitleTranslate(orig, cfg.lang)) {
+        if (elSpan.hasAttribute('data-zg-title-orig')) elSpan.removeAttribute('data-zg-title-orig');
         continue;
       }
       const key = `${cfg.lang}:${orig}`;
+      const cached = titleTrCache.get(key);
+      if (cached) {
+        showTitle(elSpan, node, orig, cached);
+        continue;
+      }
       if (titleTrPending.has(key) || titleTrPending.size >= 4) continue;
       titleTrPending.add(key);
-      elSpan.setAttribute('data-zg-title-orig', orig);
       void rpc<{ translated?: string }>('aiTranslate', { text: orig, targetLang: cfg.lang, kind: 'title' }, 15_000)
         .then((res) => {
-          if (res?.translated) {
-            titleTrCache.set(key, res.translated);
-            if (elSpan.isConnected) {
-              elSpan.textContent = res.translated;
-              elSpan.title = orig;
-            }
-          }
+          if (!res?.translated) return;
+          titleTrCache.set(key, res.translated);
+          // Only while the row still shows that title: a rename in the meantime wins.
+          if (active && node.isConnected && node.parentElement === elSpan && titleOrig(node) === orig) showTitle(elSpan, node, orig, res.translated);
         })
         .catch(() => {})
         .finally(() => {
@@ -1902,11 +2076,25 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
         });
     }
   }
+  /** Every translated title back to Antigravity's own text, in the node React knows. */
+  function restoreTitles(): void {
+    for (const span of document.querySelectorAll('[data-zg-title-orig]')) {
+      const node = titleText(span);
+      const shown = node ? titleShown.get(node) : undefined;
+      if (node && shown) {
+        if (node.nodeValue === shown.text) node.nodeValue = shown.orig;
+        titleShown.delete(node);
+      }
+      if (titleTips.has(span)) span.removeAttribute('title');
+      titleTips.delete(span);
+      span.removeAttribute('data-zg-title-orig');
+    }
+  }
 
   /** Auto-expand thinking blocks once & auto-collapse completed MCP tool cards once. */
   function renderAutoFold(): void {
     if (cfg.features.autoExpandThinking) {
-      const vp = document.querySelector('[data-testid="autoscroll-viewport"]');
+      const vp = viewport();
       if (vp) {
         for (const node of vp.querySelectorAll('button[aria-expanded="false"],details:not([open])')) {
           if (autoToggled.has(node) || node.closest('[data-zg],[data-testid="worked-for-collapsible"]')) continue;
@@ -1981,11 +2169,20 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
    * A comet along the edge of Antigravity's composer. Its layer sits under the composer's card, so
    * the light shows on the 1 px ring and just outside it, never over what you type.
    */
+  /** The input box's outline and the running light around it: one look at the box for both. */
+  function measureShell(): void {
+    const shell = inputShell();
+    if (!shell || !(cfg.features.runGlow || cfg.features.quotaHalo)) return;
+    if (cssOf(shell, 'position') === 'static') return;
+    if (cfg.features.quotaHalo) {
+      boxOf(shell);
+      cssOf(shell, 'borderTopLeftRadius');
+    }
+  }
   function renderGlow(): void {
-    const box = document.querySelector('[data-testid="agent-input-box"]');
-    const shell = box?.querySelector('.surface-composer') as HTMLElement | null;
+    const shell = inputShell();
     const ph = cfg.features.runGlow && comets ? livePhase() : null;
-    const usable = !!shell && !!ph && getComputedStyle(shell).position !== 'static';
+    const usable = !!shell && !!ph && cssOf(shell, 'position') !== 'static';
     let g = usable ? (shell!.querySelector(':scope > [data-zg="glow"]:not([data-leaving])') as HTMLElement | null) : null;
     for (const old of document.querySelectorAll('[data-zg="glow"]:not([data-leaving])')) if (old !== g) comets ? comets.leave(old as HTMLElement) : old.remove();
     if (!usable || !shell || !ph || !comets) return;
@@ -2028,11 +2225,10 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   let haloObs: ResizeObserver | null = null;
   let haloShell: Element | null = null;
   function renderHalo(): void {
-    const box = document.querySelector('[data-testid="agent-input-box"]');
-    const shell = box?.querySelector('.surface-composer') as HTMLElement | null;
-    const trigger = box?.querySelector('[data-testid="model-selector-trigger"]');
+    const shell = inputShell();
+    const trigger = inputBox()?.querySelector('[data-testid="model-selector-trigger"]');
     const q = cfg.features.quotaHalo && shell && trigger ? quotaFor(trigger.getAttribute('aria-label') ?? trigger.textContent ?? '') : null;
-    const usable = !!shell && !!q && q.buckets.length > 0 && getComputedStyle(shell).position !== 'static';
+    const usable = !!shell && !!q && q.buckets.length > 0 && cssOf(shell, 'position') !== 'static';
     let h = usable ? (shell!.querySelector(':scope > [data-zg="halo"]') as HTMLElement | null) : null;
     for (const old of document.querySelectorAll('[data-zg="halo"]')) if (old !== h) old.remove();
     if (!usable || !shell || !q) {
@@ -2045,7 +2241,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     if (haloShell !== shell) {
       haloObs?.disconnect();
       haloShell = shell;
-      haloObs = typeof ResizeObserver === 'function' ? new ResizeObserver(() => schedule()) : null;
+      haloObs = typeof ResizeObserver === 'function' ? new ResizeObserver(() => schedule('input')) : null;
       haloObs?.observe(shell);
     }
     if (!h) {
@@ -2055,17 +2251,16 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     // While the agent works the running light has the edge to itself.
     h.toggleAttribute('data-quiet', !!(cfg.features.runGlow && comets && livePhase()));
     const rings = haloRings(q);
-    const w = shell.offsetWidth;
-    const hh = shell.offsetHeight;
+    const { w, h: hh } = boxOf(shell);
     const shares = rings.map((b) => Math.max(0, Math.min(1, b.remaining)));
-    const geo = `${w}x${hh}r${getComputedStyle(shell).borderTopLeftRadius}n${rings.length}`;
+    const geo = `${w}x${hh}r${cssOf(shell, 'borderTopLeftRadius')}n${rings.length}`;
     if (h.getAttribute('data-geo') !== geo) {
       h.setAttribute('data-geo', geo);
       if (w < 8 || hh < 8) {
         h.replaceChildren();
         return;
       }
-      const radius = Math.max(0, Math.min(parseFloat(getComputedStyle(shell).borderTopLeftRadius) || 0, w / 2, hh / 2));
+      const radius = Math.max(0, Math.min(parseFloat(cssOf(shell, 'borderTopLeftRadius')) || 0, w / 2, hh / 2));
       const svg = svgEl('svg', { width: w, height: hh, viewBox: `0 0 ${w} ${hh}` });
       rings.forEach((_, i) => {
         // The first line lies on the edge of Antigravity's card (1 px inside the frame), over it, so the
@@ -2301,8 +2496,17 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     const d = new Date(ms);
     return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
   }
+  /** Rows with a comet need their position: read for all of them before the pass writes. */
+  function measureRows(): void {
+    if (!comets || !cfg.features.rowGlow) return;
+    const lit = feedData?.rows ?? {};
+    for (const row of sidebarRows()) {
+      const live = lit[(row.getAttribute('data-cascade-id') ?? '').toLowerCase()];
+      if (live && (live.state === 'running' || live.state === 'waiting')) cssOf(row, 'position');
+    }
+  }
   function renderRows(): void {
-    const rows = document.querySelectorAll('[data-testid="conversation-row-sidebar"][data-cascade-id]');
+    const rows = sidebarRows();
     const states = cfg.features.sidebar ? (feedData?.rows ?? {}) : {};
     const dates = cfg.features.sidebar && cfg.sidebar?.showDate !== false ? (feedData?.dates ?? {}) : {};
     const here = currentId();
@@ -2321,7 +2525,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
       // Running or waiting: a comet around the row, under its text and its link.
       const live = lit[id];
       let sheen = row.querySelector(':scope > [data-zg="rowglow"]:not([data-leaving])') as HTMLElement | null;
-      if (!comets || !live || (live.state !== 'running' && live.state !== 'waiting') || getComputedStyle(row).position === 'static') {
+      if (!comets || !live || (live.state !== 'running' && live.state !== 'waiting') || cssOf(row, 'position') === 'static') {
         if (sheen) comets ? comets.leave(sheen) : sheen.remove();
       } else {
         if (!sheen) {
@@ -2473,8 +2677,10 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     const live = (cfg.features.sidebar && Object.values(states).some((s) => s.since)) || livePhase()?.state === 'running';
     if (live && !tickTimer)
       tickTimer = setInterval(() => {
-        safe('rows', renderRows);
-        safe('stall', renderStall);
+        // Hidden: nobody sees the clocks; the pass when the window shows brings them up to date.
+        if (document.hidden) return;
+        if (!partOff.has('rows')) safe('rows', renderRows);
+        if (!partOff.has('stall')) safe('stall', renderStall);
       }, 1000);
     if (!live && tickTimer) {
       clearInterval(tickTimer);
@@ -2483,11 +2689,29 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   }
 
   /** The user messages on the page matched to ZeroG's turns by their text, newest first (older ones load in pages). */
+  /**
+   * A user message's first 40 characters as the turn summaries key them. A pasted log can be
+   * megabytes: only its head is normalised, and the whole only when whitespace ate the head.
+   */
+  function turnKey(user: Element): string {
+    const raw = user.querySelector('[data-testid="user-message-content"]')?.textContent ?? '';
+    const head = raw.length > 400 ? raw.slice(0, 400) : raw;
+    const key = norm(head).slice(0, 40);
+    return key.length < 40 && head.length < raw.length ? norm(raw).slice(0, 40) : key;
+  }
+  /** Turn summaries by user message; asked for by the turn labels and the rail, worked out once a pass. */
   function matchTurns(conv: NativeConversationFeed, users: readonly Element[]): Map<Element, NativeTurnSummary> {
+    const memo = look?.turns;
+    if (memo && memo.conv === conv && memo.users.length === users.length && memo.users.every((u, i) => u === users[i])) return memo.map;
+    const map = matchTurnsNow(conv, users);
+    if (look) look.turns = { conv, users, map };
+    return map;
+  }
+  function matchTurnsNow(conv: NativeConversationFeed, users: readonly Element[]): Map<Element, NativeTurnSummary> {
     const byIndex = new Map<Element, NativeTurnSummary>();
     let si = conv.summaries.length - 1;
     for (let ui = users.length - 1; ui >= 0 && si >= 0; ui--) {
-      const text = norm(users[ui]!.querySelector('[data-testid="user-message-content"]')?.textContent ?? '').slice(0, 40);
+      const text = turnKey(users[ui]!);
       let k = si;
       while (k >= 0 && k >= si - 3 && conv.summaries[k]!.key !== text) k--;
       if (k >= 0 && k >= si - 3) {
@@ -2524,8 +2748,8 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     const host = vp?.parentElement;
     let rail = document.querySelector('[data-zg="rail"]') as HTMLElement | null;
     // Positioned against the viewport's parent; a static one would place it somewhere else entirely.
-    const usable = !!host && getComputedStyle(host).position !== 'static';
-    if (!cfg.features.turnRail || !conv || conv.summaries.length < RAIL_MIN_TURNS || !vp || !usable || vp.clientHeight < RAIL_MIN_HEIGHT) {
+    const usable = !!host && cssOf(host, 'position') !== 'static';
+    if (!cfg.features.turnRail || !conv || conv.summaries.length < RAIL_MIN_TURNS || !vp || !usable || boxOf(vp).ch < RAIL_MIN_HEIGHT) {
       if (rail && pop && rail.contains(pop.anchor)) closePop();
       rail?.remove();
       railUsers = [];
@@ -2538,8 +2762,9 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
       host!.appendChild(rail);
     }
     const top = `${vp.offsetTop + 8}px`;
-    const height = `${vp.clientHeight - 16}px`;
-    const right = `${Math.max(0, vp.offsetWidth - vp.clientWidth) + RAIL_SCROLLBAR_ROOM}px`;
+    const vb = boxOf(vp);
+    const height = `${vb.ch - 16}px`;
+    const right = `${Math.max(0, vb.w - vb.cw) + RAIL_SCROLLBAR_ROOM}px`;
     if (rail.style.top !== top) rail.style.top = top;
     if (rail.style.height !== height) rail.style.height = height;
     if (rail.style.right !== right) rail.style.right = right;
@@ -2559,7 +2784,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
       );
       rail.setAttribute('data-sig', sig);
     }
-    const users = [...document.querySelectorAll('[data-testid="user-message"]')];
+    const users = userMessages();
     const byUser = matchTurns(conv, users);
     const at = new Map(sums.map((s, i) => [s, i]));
     railUsers = users.flatMap((u): [Element, number][] => {
@@ -2667,22 +2892,21 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
 
   // ── turn summaries on "worked for" rows ───────────────────────────────
   function renderTurns(): void {
-    const conv = feedData?.conversation && feedData.conversation.id === currentId() ? feedData.conversation : null;
+    const conv = currentConv();
     const worked = [...document.querySelectorAll('[data-testid="worked-for-collapsible"]')];
     if (!cfg.features.turnSummary || !conv || !conv.summaries.length) {
       for (const w of worked) w.querySelector('[data-zg="turn"]')?.remove();
       return;
     }
-    const users = [...document.querySelectorAll('[data-testid="user-message"]')];
+    const users = userMessages();
     const byIndex = matchTurns(conv, users);
     const seen = new Set<Element>();
+    // Both lists are in document order: the owner only ever moves forward.
+    let ui = -1;
     for (const w of worked) {
       // The turn this row belongs to: the last user message before it.
-      let owner: Element | null = null;
-      for (const u of users) {
-        if (u.compareDocumentPosition(w) & Node.DOCUMENT_POSITION_FOLLOWING) owner = u;
-        else break;
-      }
+      while (ui + 1 < users.length && users[ui + 1]!.compareDocumentPosition(w) & Node.DOCUMENT_POSITION_FOLLOWING) ui++;
+      const owner = ui >= 0 ? users[ui]! : null;
       const sum = owner ? byIndex.get(owner) : undefined;
       let tag = w.querySelector('[data-zg="turn"]') as HTMLElement | null;
       // One summary per turn, on its first "worked for" row.
@@ -2758,7 +2982,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
       },
     );
   }
-  const { cacheChart, speedChart } = createCharts(fmt, () => cfg.lang);
+  const { cacheChart, speedChart } = createCharts(fmt);
 
   // ── a line under each finished reply: model, tokens, cache, cost ──────
   /**
@@ -2766,8 +2990,8 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
    * the same numbers, so each turn's line goes under its last message without matching text.
    */
   function isHorizontalFlex(node: Element): boolean {
-    const cs = getComputedStyle(node);
-    return (cs.display === 'flex' || cs.display === 'inline-flex') && !cs.flexDirection.startsWith('column');
+    const display = cssOf(node, 'display');
+    return (display === 'flex' || display === 'inline-flex') && !cssOf(node, 'flexDirection').startsWith('column');
   }
   /**
    * Picks the vertical container inside a `[data-step-index]` block where the reply line belongs.
@@ -3195,7 +3419,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     box.style.bottom = '';
   }
   function fileActionContext(file: { path: string; line?: string }) {
-    const conv = feedData?.conversation && feedData.conversation.id === currentId() ? feedData.conversation : null;
+    const conv = currentConv();
     const rel = relativeTo(file.path, conv?.workspace?.path);
     const windows = /^([a-zA-Z]:\\|\\\\)/.test(file.path);
     const name = fileBaseName(file.path);
@@ -3533,6 +3757,9 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
             toast(t('fileRefInserted', { name: file.name }), 'ok', { label: t('pasteUndo'), run: () => void rpc('pasteUndo', { path: r.path }).catch(() => {}) });
           })
           .catch((err) => toast(t('actionFailed', { error: errText(err) }), 'bad'));
+      } else if (id) {
+        // The paste was already taken over: a file past ZeroG's limit has to say so, not vanish.
+        toast(t('actionFailed', { error: `${file.name}: ${t('tooLarge')}` }), 'bad');
       }
     }
     return true;
@@ -3581,7 +3808,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   // ── M5: in-place message edit, native search full-text, sidebar drop-project ──
   function renderMessageEdits(): void {
     const enabled = !!(cfg.features.quickActions || cfg.features.palette);
-    const users = document.querySelectorAll('[data-testid="user-message"]');
+    const users = userMessages();
     for (const msg of users) {
       let btn = ([...msg.children].find((c) => c.getAttribute('data-zg') === 'msg-edit') as HTMLButtonElement | undefined) ?? null;
       if (!enabled) {
@@ -3614,7 +3841,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
             if (edited) void putPrompt(edited, undefined, false);
           });
           const curConv = currentConv();
-          const turn = curConv ? matchTurns(curConv, [...document.querySelectorAll('[data-testid="user-message"]')]).get(msg) : undefined;
+          const turn = curConv ? matchTurns(curConv, [...userMessages()]).get(msg) : undefined;
           const curId = currentId();
           if (curId && turn && turn.step > 0) {
             const branchBtn = el('button', { type: 'button', class: 'zg-editbox__btn zg-editbox__btn--pri' }, t('msgEditBranch'));
@@ -3655,11 +3882,11 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
       if (!input || input.closest('[data-zg]')) continue;
       const hint = `${hostAttr(input, 'placeholder')} ${hostAttr(input, 'aria-label')}`;
       if (input.type !== 'search' && !/search|find|搜索|查找|会话|conversation/i.test(hint)) continue;
-      if (wiredSearchInputs.has(input)) continue;
-      wiredSearchInputs.add(input);
+      if (searchInputs.has(input)) continue;
       let timer: ReturnType<typeof setTimeout> | null = null;
       let seq = 0;
       const runSearch = () => {
+        if (!active) return;
         const q = input.value.trim();
         let tray = dlg.querySelector('[data-zg="native-search"]') as HTMLElement | null;
         if (!q) {
@@ -3699,7 +3926,8 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
           })
           .catch(() => {});
       };
-      on(input, 'input', () => {
+      // Typing reaches it through onInput: nothing here holds on to a dialog once Antigravity drops it.
+      searchInputs.set(input, () => {
         if (timer) clearTimeout(timer);
         timer = setTimeout(runSearch, 180);
       });
@@ -3923,7 +4151,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     });
     const names = el('div', { class: 'zg-week__days', 'aria-hidden': 'true' });
     const dayOf = (date: string) => new Date(`${date}T12:00:00`);
-    days.forEach((x, i) => names.appendChild(el('span', i === days.length - 1 ? { 'data-today': '' } : {}, i === days.length - 1 ? t('todayTitle') : new Intl.DateTimeFormat(cfg.lang, { weekday: 'narrow' }).format(dayOf(x.date)))));
+    days.forEach((x, i) => names.appendChild(el('span', i === days.length - 1 ? { 'data-today': '' } : {}, i === days.length - 1 ? t('todayTitle') : fmt.df({ weekday: 'narrow' }).format(dayOf(x.date)))));
     const read = el('div', { class: 'zg-chart__read' });
     const total = days.reduce((n, x) => n + x.tokens, 0);
     const rest = t('todayWeekSum', { tok: compact(total), avg: compact(Math.round(total / days.length)) });
@@ -3946,7 +4174,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
       svg.setAttribute('data-hover', '');
       read.setAttribute('data-on', '');
       const x = days[i]!;
-      const when = new Intl.DateTimeFormat(cfg.lang, { month: 'short', day: 'numeric', weekday: 'short' }).format(dayOf(x.date));
+      const when = fmt.df({ month: 'short', day: 'numeric', weekday: 'short' }).format(dayOf(x.date));
       read.textContent = t('todayDayRead', { d: when, tok: t('tokensTotal', { n: compact(x.tokens) }), n: num(x.calls) });
     };
     svg.addEventListener('mousemove', (ev) => {
@@ -3994,7 +4222,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   /** The corner card sits above Antigravity's input box when it would cover it. */
   function updDockPlace(box: HTMLElement): void {
     box.style.bottom = '20px';
-    const input = document.querySelector('[data-testid="agent-input-box"]')?.getBoundingClientRect();
+    const input = inputBox()?.getBoundingClientRect();
     if (!input || !input.height) return;
     const r = box.getBoundingClientRect();
     if (r.left < input.right && r.right > input.left && r.bottom > input.top && r.top < input.bottom) {
@@ -4350,68 +4578,6 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     }
   }
 
-  // ── the window title: how many conversations are unread ───────────────
-  /** The prefix ZeroG put on the title; only that is ever taken off again. */
-  let titlePrefix = '';
-  let titleObs: MutationObserver | null = null;
-  let titleEl: Element | null = null;
-  /** When this window wrote the title lately, for the breaker in writeTitle. */
-  let titleWrites: number[] = [];
-  /** Something kept undoing the count: the title is left alone until the components are configured again. */
-  let titleOff = false;
-  /** A count at the start of the title: another ZeroG copy's, another plugin's or Antigravity's own. */
-  const TITLE_COUNT = /^\((?:\d+|99\+)\) /;
-  /** A title longer than this is not a window title any more: ZeroG adds nothing to it. */
-  const TITLE_MAX = 1000;
-  const TITLE_BURST = 10;
-  const TITLE_BURST_MS = 1000;
-  /**
-   * Writes the title at most TITLE_BURST times a second. Answering a title change with another one
-   * takes turns forever with anything that does the same, all inside one task, and the window
-   * stops painting; past the limit the count is given up instead. False when it was.
-   */
-  function writeTitle(text: string): boolean {
-    const at = Date.now();
-    titleWrites = titleWrites.filter((t) => at - t < TITLE_BURST_MS);
-    if (titleWrites.length >= TITLE_BURST) {
-      titleOff = true;
-      fail('title', new Error('the window title kept changing back; the unread count is left out'));
-      return false;
-    }
-    titleWrites.push(at);
-    document.title = text;
-    return true;
-  }
-  function renderTitle(): void {
-    const n = cfg.features.titleUnread && !titleOff ? feedData?.unread : undefined;
-    const cur = document.title;
-    const bare = titlePrefix && cur.startsWith(titlePrefix) ? cur.slice(titlePrefix.length) : cur;
-    // A count someone else put first stays, and ours stays out. Two writers that each add their own
-    // count and take only their own off again stack counts on each other's without end.
-    const yieldTitle = TITLE_COUNT.test(bare) || bare.length > TITLE_MAX;
-    const want = n && n > 0 && !yieldTitle ? `(${n > 99 ? '99+' : n}) ` : '';
-    titlePrefix = want;
-    if (want + bare !== cur && !writeTitle(want + bare)) {
-      // Given up: ours comes off once, if it is still in front.
-      if (cur !== bare) document.title = bare;
-      titlePrefix = '';
-    }
-    // Antigravity sets its title again when the conversation changes: put the count back each time.
-    // Watched while there is a count to show, also while another one stands in its place.
-    const node = document.querySelector('head > title');
-    if (!n || n <= 0 || titleOff || !node) {
-      titleObs?.disconnect();
-      titleObs = null;
-      titleEl = null;
-      return;
-    }
-    if (titleEl !== node || !titleObs) {
-      titleObs?.disconnect();
-      titleEl = node;
-      titleObs = new MutationObserver(() => safe('title', renderTitle));
-      titleObs.observe(node, { childList: true, characterData: true, subtree: true });
-    }
-  }
   /** Antigravity's own loading dots step aside on rows that have ZeroG's comet. */
   function applyQuiet(): void {
     document.documentElement.toggleAttribute('data-zg-quiet', !!(cfg.features.rowGlow && cfg.effects?.hideSpinner !== false));
@@ -4626,7 +4792,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     else toast(r.code === 'busy' ? t('switchBusy') : r.code === 'not_saved' ? t('switchNotSaved') : t('actionFailed', { error: r.code ?? '' }), 'bad');
   }
   function turnItems(): PaletteItem[] {
-    const conv = feedData?.conversation && feedData.conversation.id === currentId() ? feedData.conversation : null;
+    const conv = currentConv();
     if (!conv) return [];
     return conv.summaries.map((s) => ({ group: t('palTurns'), label: t('turnN', { n: s.index + 1 }), detail: s.key, icon: 'message', run: () => scrollToTurn(s.index, s.key) }));
   }
@@ -4787,12 +4953,9 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   function toggleCompact(): Promise<void> {
     return rpc('density', { value: cfg.style.density === 'compact' ? 'native' : 'compact' }).then(() => undefined);
   }
-  function viewport(): HTMLElement | null {
-    return document.querySelector('[data-testid="autoscroll-viewport"]');
-  }
   function jumpTurn(dir: 1 | -1): void {
     const vp = viewport();
-    const users = [...document.querySelectorAll('[data-testid="user-message"]')] as HTMLElement[];
+    const users = [...userMessages()] as HTMLElement[];
     if (!vp || !users.length) return;
     const top = vp.getBoundingClientRect().top + 8;
     let target: HTMLElement | undefined;
@@ -4806,7 +4969,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   }
   async function scrollToTurn(index: number, key: string): Promise<void> {
     for (let attempt = 0; attempt < 25; attempt++) {
-      const users = [...document.querySelectorAll('[data-testid="user-message"]')] as HTMLElement[];
+      const users = [...userMessages()] as HTMLElement[];
       const hit = users.find((u) => norm(u.querySelector('[data-testid="user-message-content"]')?.textContent ?? '').slice(0, 40) === key);
       if (hit) {
         hit.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
@@ -4890,67 +5053,26 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     fn();
   }
 
-  // ── Antigravity's own shortcuts, for conflict warnings in ZeroG ───────
-  let keysAt = 0;
-  function collectHostKeys(): void {
-    if (Date.now() - keysAt < 30_000) return;
-    keysAt = Date.now();
-    const fresh: string[] = [];
-    for (const k of document.querySelectorAll('.agy-shortcut-keycap, kbd')) {
-      if (k.closest('[data-zg]')) continue;
-      const text = norm(k.textContent ?? '');
-      if (text && text.length <= 24 && !sentKeys.has(text)) {
-        sentKeys.add(text);
-        fresh.push(text);
-      }
-    }
-    if (fresh.length) post({ op: 'hostKeys', keys: fresh.slice(0, 50) });
-  }
-
-  // ── which parts of Antigravity's window exist (compatibility check) ──
-  let anchorsAt = 0;
-  let anchorsTimer: ReturnType<typeof setTimeout> | null = null;
-  function collectAnchors(): void {
-    const list = cfg.anchors ?? [];
-    if (anchorSeen.size >= list.length || anchorsTimer) return;
-    const wait = 1000 - (Date.now() - anchorsAt);
-    if (wait > 0) {
-      // Something may have just appeared (a menu opening): look again once the second is up.
-      anchorsTimer = setTimeout(() => {
-        anchorsTimer = null;
-        if (active) safe('anchors', collectAnchors);
-      }, wait);
-      return;
-    }
-    anchorsAt = Date.now();
-    const fresh: string[] = [];
-    for (const a of list) {
-      if (anchorSeen.has(a.id)) continue;
-      let found: Element | null = null;
-      try {
-        found = document.querySelector(a.selector);
-        // Theme variables count only when every one of them has a value there.
-        if (found && a.vars?.length) {
-          const style = getComputedStyle(found);
-          if (!a.vars.every((v) => style.getPropertyValue(v).trim())) found = null;
-        }
-      } catch {
-        // A selector this engine rejects counts as not found.
-      }
-      if (found) {
-        anchorSeen.add(a.id);
-        fresh.push(a.id);
-      }
-    }
-    if (fresh.length) post({ op: 'anchors', ids: fresh });
-  }
-
   // ── lifecycle ─────────────────────────────────────────────────────────
+  /**
+   * A part that keeps failing (a host change it cannot follow) switches off on its own and takes
+   * its elements with it; the rest go on. Errors count only for a while, so an occasional one never
+   * adds up, and a settings change gives every part a new chance (configure).
+   */
   function fail(scope: string, error: unknown): void {
     stats.errors++;
-    if (stats.errors >= TRIP_AFTER && !stats.tripped) {
-      stats.tripped = `${scope}: ${errText(error)}`;
-      stop();
+    const at = Date.now();
+    const recent = (errorsAt.get(scope) ?? []).filter((t) => at - t < ERROR_WINDOW_MS);
+    recent.push(at);
+    errorsAt.set(scope, recent);
+    if (recent.length < TRIP_AFTER || partOff.has(scope)) return;
+    partOff.set(scope, errText(error));
+    stats.tripped = [...partOff].map(([name, why]) => `${name}: ${why}`).join('; ');
+    const part = PARTS.find((p) => p.name === scope);
+    try {
+      part?.off?.();
+    } catch {
+      // switching off never throws into the host
     }
   }
   function safe(scope: string, fn: () => void): void {
@@ -4960,70 +5082,170 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
       fail(scope, error);
     }
   }
-  function render(): void {
+  /** Removes a part's own elements, comets let go first. */
+  function removeOwn(sel: string): () => void {
+    return () => {
+      for (const e of document.querySelectorAll(sel)) {
+        comets?.drop(e as HTMLElement);
+        e.remove();
+      }
+    };
+  }
+  /**
+   * The parts of a pass, in the order they run, with the regions of Antigravity's window whose
+   * changes they follow ('*': every pass). A reply streaming into the conversation asks for the
+   * conversation's parts only; the sidebar, the input bar and the title bar wait for their own
+   * changes, a feed, or a new route.
+   */
+  /** Features in modules of their own (./enhance): what the components share with them. */
+  const ctx: EnhanceCtx = { cfg: () => cfg, feed: () => feedData, active: () => active, post, safe };
+  const titleCount = createTitle(ctx);
+  const compat = createCompat(ctx);
+  const FEATURES: Feature[] = [titleCount, compat];
+  const PARTS: Part[] = [
+    { name: 'route', on: ['*'], run: checkRoute, hidden: true },
+    { name: 'style', on: ['*'], run: ensureStyle },
+    { name: 'input', on: ['input', 'overview', 'feed', 'route'], measure: measureInput, run: renderInput, off: removeOwn('[data-zg="input"],[data-zg="input-r"]') },
+    { name: 'glow', on: ['input', 'feed', 'route'], measure: measureShell, run: renderGlow, off: removeOwn('[data-zg="glow"]') },
+    { name: 'halo', on: ['input', 'feed', 'route'], measure: measureShell, run: renderHalo, off: removeOwn('[data-zg="halo"]') },
+    { name: 'footer', on: ['input', 'feed', 'route'], measure: measureFooter, run: renderFooter, off: removeOwn('[data-zg="footer"]') },
+    { name: 'stall', on: ['conversation', 'feed', 'route'], run: renderStall, off: removeOwn('[data-zg="stall"]') },
+    { name: 'overview', on: ['overview', 'titlebar', 'feed', 'route'], run: renderOverview },
+    { name: 'subagents', on: ['overview', 'feed', 'route'], run: renderSubagents, off: removeOwn('[data-zg="ov-sub"]') },
+    { name: 'ovkeep', on: ['overview', 'titlebar', 'feed', 'route'], run: keepOverview },
+    { name: 'rows', on: ['sidebar', 'feed', 'route'], measure: measureRows, run: renderRows, off: removeOwn('[data-zg="row"],[data-zg="row-date"],[data-zg="rowglow"],[data-zg="group"],[data-zg="active-group"],[data-zg="proj-more"]') },
+    { name: 'turns', on: ['conversation', 'feed', 'route'], run: renderTurns, off: removeOwn('[data-zg="turn"]') },
+    { name: 'msgedit', on: ['conversation', 'route'], run: renderMessageEdits, off: removeOwn('[data-zg="msg-edit"]') },
+    { name: 'nsearch', on: ['menus'], run: renderNativeSearch, off: removeOwn('[data-zg="native-search"]') },
+    { name: 'autofold', on: ['conversation'], run: renderAutoFold },
+    { name: 'aithink', on: ['conversation'], run: renderAiThinking, off: removeOwn('[data-zg="think-tr"]') },
+    { name: 'aititle', on: ['sidebar', 'feed'], run: renderAiTitles, off: restoreTitles },
+    { name: 'replies', on: ['conversation', 'feed', 'route'], run: renderReplies, off: removeOwn('[data-zg="reply"]') },
+    { name: 'rail', on: ['conversation', 'feed', 'route'], run: renderRail, off: removeOwn('[data-zg="rail"]') },
+    { name: 'menu', on: ['menus'], run: renderModelMenu, off: removeOwn('[data-zg="mq"]') },
+    { name: 'quick', on: ['titlebar', 'feed', 'route'], run: renderQuick, off: removeOwn('[data-zg="qa"]') },
+    { name: 'today', on: ['titlebar', 'sidebar', 'feed', 'route'], run: renderToday, off: removeOwn('[data-zg="today"]') },
+    { name: 'update', on: ['titlebar', 'sidebar', 'feed'], run: renderUpdate, off: removeOwn('[data-zg="upd"],[data-zg="upd-dock"]') },
+    ...titleCount.parts,
+    { name: 'quiet', on: ['*'], run: applyQuiet },
+    ...compat.parts,
+    { name: 'tick', on: ['sidebar', 'feed', 'route'], run: tickRows },
+    { name: 'tall', on: ['input'], run: () => tall && applyTall() },
+  ];
+  /**
+   * One pass over the parts. `regions`: only parts that follow one of them (a full pass without).
+   * While the window is hidden only the title is kept; everything else catches up when it shows.
+   */
+  function render(regions?: ReadonlySet<Region> | null): void {
     if (!active) return;
     const t0 = now();
-    safe('route', checkRoute);
-    safe('style', ensureStyle);
-    safe('input', renderInput);
-    safe('glow', renderGlow);
-    safe('halo', renderHalo);
-    safe('footer', renderFooter);
-    safe('stall', renderStall);
-    safe('overview', renderOverview);
-    safe('subagents', renderSubagents);
-    safe('ovkeep', keepOverview);
-    safe('rows', renderRows);
-    safe('turns', renderTurns);
-    safe('msgedit', renderMessageEdits);
-    safe('nsearch', renderNativeSearch);
-    safe('autofold', renderAutoFold);
-    safe('aithink', renderAiThinking);
-    safe('aititle', renderAiTitles);
-    safe('replies', renderReplies);
-    safe('rail', renderRail);
-    safe('menu', renderModelMenu);
-    safe('quick', renderQuick);
-    safe('today', renderToday);
-    safe('update', renderUpdate);
-    safe('title', renderTitle);
-    safe('quiet', applyQuiet);
-    safe('keys', collectHostKeys);
-    safe('anchors', collectAnchors);
-    safe('tick', tickRows);
-    if (tall) safe('tall', applyTall);
+    const hidden = document.hidden;
+    const due = PARTS.filter((p) => !partOff.has(p.name) && (!hidden || p.hidden) && (!regions || p.on.some((r) => r === '*' || regions.has(r))));
+    look = { one: new Map(), all: new Map(), css: new Map(), box: new Map() };
+    try {
+      // Every layout read first, then the writes: no part makes the browser lay the page out for the next.
+      // A part whose reads failed sits this pass out: one error, not two.
+      const failed = new Set<Part>();
+      for (const p of due) {
+        if (!p.measure) continue;
+        try {
+          p.measure();
+        } catch (error) {
+          failed.add(p);
+          fail(p.name, error);
+        }
+      }
+      for (const p of due) if (!failed.has(p) && !partOff.has(p.name)) safe(p.name, p.run);
+    } finally {
+      look = null;
+    }
     const spent = now() - t0;
     stats.renders++;
     stats.busyMs += spent;
     if (spent > stats.maxMs) stats.maxMs = spent;
   }
-  function schedule(): void {
-    if (scheduled || !active) return;
+  /** Asks for a pass over the parts that follow `region` ('page': all of them), on the next frame. */
+  function schedule(region: Region = 'page'): void {
+    if (!active) return;
+    if (region === 'page') dirty = null;
+    else dirty?.add(region);
+    if (scheduled || frame || frameTimer) return;
     scheduled = setTimeout(() => {
       scheduled = null;
-      render();
+      // A hidden window gets no frames: its pass (the title only) runs straight away.
+      if (document.hidden || typeof requestAnimationFrame !== 'function') {
+        runScheduled();
+        return;
+      }
+      frame = requestAnimationFrame(runScheduled);
+      // A window that is shown but gets no frames (covered, throttled) still gets its pass.
+      frameTimer = setTimeout(runScheduled, 250);
     }, 150);
+  }
+  function runScheduled(): void {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    if (frameTimer) clearTimeout(frameTimer);
+    frameTimer = null;
+    const regions = dirty;
+    const hidden = document.hidden;
+    dirty = new Set();
+    render(regions);
+    // What a hidden window left out is looked at in full once it shows (onVisible).
+    if (hidden) dirty = null;
+  }
+  function onVisible(): void {
+    if (document.hidden || !active) return;
+    if (scheduled) clearTimeout(scheduled);
+    scheduled = null;
+    // Back in view: one full look, whatever changed meanwhile.
+    dirty = null;
+    runScheduled();
   }
   const IGNORED_ROOT = ['head > title', '[data-zg]', ...(initial.ignoreRoots ?? [])].join(',');
   const isIgnored = (n: Node) => n.nodeType === 1 && (n as Element).matches(IGNORED_ROOT);
+  /** Where in Antigravity's window a change happened; 'page' when it is none of the known regions. */
+  const REGIONS: Array<[string, Region]> = [
+    ['[data-testid="autoscroll-viewport"]', 'conversation'],
+    ['[data-testid="agent-input-box"]', 'input'],
+    ['[data-testid="conversation-row-sidebar"]', 'sidebar'],
+    ['[data-testid="overview-panel"]', 'overview'],
+    ['[data-testid="pane-titlebar-toolbar"]', 'titlebar'],
+    ['[data-testid="model-selector-panel"],[role="dialog"],[role="menu"],[role="listbox"]', 'menus'],
+  ];
+  const ROW = '[data-testid="conversation-row-sidebar"]';
+  function regionOf(target: Element, nodes: readonly Node[]): Region {
+    for (const [sel, region] of REGIONS) if (target.closest(sel)) return region;
+    // Rows coming and going change the sidebar's list, not the rows themselves.
+    if (nodes.length && nodes.every((n) => n.nodeType === 1 && ((n as Element).matches(ROW) || (n as Element).querySelector(ROW)))) return 'sidebar';
+    return 'page';
+  }
   function onMutations(records: MutationRecord[]): void {
     // Changes ZeroG or another window plugin made itself don't need another pass.
-    let changed = false;
     for (const r of records) {
       const target = r.target as Element;
-      if (target.nodeType === 1 && target.closest?.(IGNORED_ROOT)) continue;
+      if (target.nodeType !== 1) {
+        schedule('page');
+        continue;
+      }
+      if (target.closest?.(IGNORED_ROOT)) continue;
       const nodes = [...r.addedNodes, ...r.removedNodes];
       if (nodes.length && nodes.every(isIgnored)) continue;
-      if (target.nodeType === 1 && target.closest?.('[data-testid="autoscroll-viewport"]')) {
+      const region = regionOf(target, nodes);
+      if (region === 'conversation') {
         stall.lastAt = Date.now();
         stall.dismissedAt = 0;
       }
-      changed = true;
+      schedule(region);
     }
-    if (changed) schedule();
   }
   function onInput(ev: Event): void {
     const target = ev.target as HTMLElement | null;
+    const search = target && searchInputs.get(target);
+    if (search) {
+      search();
+      return;
+    }
     if (!target?.closest?.('[data-testid="agent-input-box"]')) return;
     const text = target.isContentEditable ? (target.innerText ?? '') : ((target as HTMLTextAreaElement).value ?? '');
     if (text === draft) return;
@@ -5038,8 +5260,9 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     closePop();
   }
   function start(): void {
-    if (active || stats.tripped) return;
+    if (active) return;
     active = true;
+    dirty = new Set();
     observer = new MutationObserver(onMutations);
     observer.observe(document, { subtree: true, childList: true });
     on(window, 'keydown', onKey, true);
@@ -5055,12 +5278,13 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     on(document, 'drop', onDrop, true);
     on(window, 'resize', closePop);
     on(window, 'resize', closeFileBar);
-    on(window, 'resize', schedule);
+    on(window, 'resize', () => schedule());
     on(document, 'scroll', onScroll, true);
     on(document, 'scroll', closeFileBar, true);
-    on(window, 'popstate', schedule);
+    on(window, 'popstate', () => schedule('route'));
     on(document, 'visibilitychange', () => post({ op: 'visibility', hidden: document.hidden }));
     on(document, 'visibilitychange', updateStill);
+    on(document, 'visibilitychange', onVisible);
     still = document.hidden;
     comets?.hold(still);
     routeTimer = setInterval(() => safe('route', checkRoute), 1000);
@@ -5076,6 +5300,11 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     for (const [target, type, fn, capture] of listeners.splice(0)) target.removeEventListener(type, fn, capture);
     if (scheduled) clearTimeout(scheduled);
     scheduled = null;
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    if (frameTimer) clearTimeout(frameTimer);
+    frameTimer = null;
+    inputSig = '';
     if (tickTimer) clearInterval(tickTimer);
     tickTimer = null;
     if (routeTimer) clearInterval(routeTimer);
@@ -5091,10 +5320,13 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     ovTimer = null;
     subData = new Map();
     subAsk = { conv: '', key: '', at: 0, busy: false };
-    titleObs?.disconnect();
-    titleObs = null;
-    if (titlePrefix && document.title.startsWith(titlePrefix)) document.title = document.title.slice(titlePrefix.length);
-    titlePrefix = '';
+    for (const f of FEATURES) {
+      try {
+        f.dispose();
+      } catch {
+        // cleanup never throws into the host
+      }
+    }
     document.documentElement.removeAttribute('data-zg-quiet');
     document.documentElement.removeAttribute('data-zg-ov-pin');
     try {
@@ -5109,8 +5341,6 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     haloObs = null;
     haloShell = null;
     callsCache = null;
-    if (anchorsTimer) clearTimeout(anchorsTimer);
-    anchorsTimer = null;
     if (railFrame) cancelAnimationFrame(railFrame);
     railFrame = 0;
     if (orb?.frame) cancelAnimationFrame(orb.frame);
@@ -5124,11 +5354,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     clearDropOverlay();
     clearGhost();
     try {
-      for (const elSpan of document.querySelectorAll('[data-zg-title-orig]')) {
-        const orig = elSpan.getAttribute('data-zg-title-orig');
-        if (orig) elSpan.textContent = orig;
-        elSpan.removeAttribute('data-zg-title-orig');
-      }
+      restoreTitles();
     } catch {
       // ignore
     }
@@ -5151,9 +5377,13 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     version: initial.version,
     configure(next: EnhanceConfig) {
       cfg = next;
-      // Configured again (a setting changed, ZeroG restarted): the title count gets a new chance.
-      titleOff = false;
-      titleWrites = [];
+      // Configured again (a setting changed, ZeroG restarted): the title count and every part
+      // switched off after errors get a new chance.
+      for (const f of FEATURES) f.rearm?.();
+      errorsAt.clear();
+      partOff.clear();
+      stats.tripped = null;
+      inputSig = '';
       if (!active) start();
       else {
         // A restarted ZeroG does not know where this window is yet.
@@ -5183,7 +5413,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
       stats.feedAt = next.at;
       // A binding that just appeared can now take queued messages.
       if (queue.length) post({ op: 'ping' });
-      schedule();
+      schedule('feed');
     },
     insert(text: string) {
       return insertText(String(text ?? ''));
@@ -5216,7 +5446,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
       // Outermost ZeroG elements plus everything inside them: what a leak would make grow.
       const nodes = ours.filter((e) => !e.parentElement?.closest('[data-zg]')).reduce((n, e) => n + 1 + e.getElementsByTagName('*').length, 0);
       const motion = comets?.stats();
-      return { ...stats, mounted: [...stats.mounted], anchors: [...anchorSeen].sort(), nodes, ...(motion ? { fx: { frames: motion.frames, ms: motion.ms } } : {}) };
+      return { ...stats, mounted: [...stats.mounted], anchors: compat.seen(), nodes, off: [...partOff.keys()], ...(motion ? { fx: { frames: motion.frames, ms: motion.ms } } : {}) };
     },
   };
   g.__zerogEnhance = api;

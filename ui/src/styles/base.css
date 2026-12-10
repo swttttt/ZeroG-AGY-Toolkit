@@ -140,6 +140,28 @@ code,
   min-width: 0;
 }
 
+/* Icons that point along the reading direction (back/next, go to, open, insert, the sidebar
+   toggle, send) face the other way in right-to-left languages. Media, clock and chart icons
+   keep their direction. `scale` applies after any `transform` an icon already has, so a
+   disclosure chevron still rotates to point down when open. */
+[dir='rtl']
+  :is(
+    .lucide-chevron-left,
+    .lucide-chevron-right,
+    .lucide-arrow-left,
+    .lucide-arrow-right,
+    .lucide-arrow-up-right,
+    .lucide-external-link,
+    .lucide-corner-down-left,
+    .lucide-panel-left,
+    .lucide-panel-left-close,
+    .lucide-panel-left-open,
+    .lucide-undo-2,
+    .lucide-send
+  ) {
+  scale: -1 1;
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;

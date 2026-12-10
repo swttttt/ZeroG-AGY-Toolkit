@@ -133,12 +133,16 @@ export class HostAdapter {
   async connection(): Promise<HostConnection> {
     const checkedAt = new Date().toISOString();
     let client = this.client ?? this.discover();
-    if (client && !(await client.healthy())) client = this.discover();
+    let ok = client ? await client.healthy() : false;
+    // Not answering: Antigravity may have restarted on another port; look again, once.
+    if (client && !ok) {
+      client = this.discover();
+      ok = client ? await client.healthy() : false;
+    }
     if (!client) {
       this.status = { connected: false, source: 'none', error: 'not-found', checkedAt };
       return this.status;
     }
-    const ok = await client.healthy();
     this.status = ok
       ? { connected: true, source: client.endpoint.source, lsVersion: client.endpoint.lsVersion, checkedAt }
       : { connected: false, source: client.endpoint.source, error: 'unreachable', checkedAt };

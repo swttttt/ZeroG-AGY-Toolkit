@@ -142,9 +142,11 @@ export class HostWatch {
   constructor(private readonly deps: HostWatchDeps) {}
 
   start(firstDelayMs = 20_000, everyMs = 10 * 60_000): void {
-    this.first = setTimeout(() => void this.tick(), firstDelayMs);
+    // A look that fails is tried again at the next one; unhandled, the rejection would end the service.
+    const look = () => void this.tick().catch((error) => this.deps.log.warn('compat', `version check failed: ${(error as Error).message}`));
+    this.first = setTimeout(look, firstDelayMs);
     this.first.unref?.();
-    this.timer = setInterval(() => void this.tick(), everyMs);
+    this.timer = setInterval(look, everyMs);
     this.timer.unref?.();
   }
 

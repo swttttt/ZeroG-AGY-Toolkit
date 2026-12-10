@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { QuotaGroup, QuotaSample, QuotaSnapshot } from '../../shared/api.js';
+import type { Logger } from '../logger.js';
 import { readJson, writeFileAtomic } from './atomic.js';
 
 /**
@@ -70,7 +71,10 @@ export class QuotaHistory {
   private writeTimer: NodeJS.Timeout | undefined;
   private queue: Promise<void> = Promise.resolve();
 
-  constructor(dataDir: string) {
+  constructor(
+    dataDir: string,
+    private readonly log?: Pick<Logger, 'warn'>,
+  ) {
     this.file = join(dataDir, 'quota-history.json');
   }
 
@@ -114,7 +118,8 @@ export class QuotaHistory {
     if (this.writeTimer) return;
     this.writeTimer = setTimeout(() => {
       this.writeTimer = undefined;
-      void this.flush();
+      // A failed write (disk full, file locked) is retried with the next reading; unhandled, it would end the service.
+      void this.flush().catch((error) => this.log?.warn('quota', `history not saved: ${(error as Error).message}`));
     }, 2000);
     this.writeTimer.unref?.();
   }

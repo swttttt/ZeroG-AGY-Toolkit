@@ -49,7 +49,12 @@ const FALLBACK: Settings = {
 function readLocal(): Settings {
   try {
     const raw = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? 'null') as Partial<Settings> | null;
-    if (raw && isLocale(raw.language)) return { ...FALLBACK, ...raw } as Settings;
+    if (raw && isLocale(raw.language)) {
+      const d = raw.dashboard;
+      // A layout saved by another version, or not at all: the default until the server's arrives.
+      const dashboard = d && Array.isArray(d.order) && Array.isArray(d.hidden) && (d.layout === 'detailed' || d.layout === 'compact') ? d : FALLBACK.dashboard;
+      return { ...FALLBACK, ...raw, dashboard } as Settings;
+    }
   } catch {
     // storage can be unavailable in sandboxed frames
   }
@@ -57,9 +62,23 @@ function readLocal(): Settings {
   return { ...FALLBACK, language: guessLocale(typeof navigator === 'undefined' ? [] : navigator.languages ?? [navigator.language]) };
 }
 
+/** The language the panel opens in (main.tsx loads its dictionary before the first render). */
+export function initialLanguage(): Settings['language'] {
+  return readLocal().language;
+}
+
+/**
+ * Settings as the server sent them are a new object every time, even when
+ * nothing changed; every page reads them, so keep the object we have then.
+ */
+function sameSettings(a: Settings, b: Settings): boolean {
+  return a === b || JSON.stringify(a) === JSON.stringify(b);
+}
+
 function writeLocal(s: Settings) {
   try {
-    localStorage.setItem(LOCAL_KEY, JSON.stringify({ language: s.language, languageFollowsSystem: s.languageFollowsSystem, theme: s.theme, motion: s.motion, density: s.density }));
+    // The dashboard's layout too: the first paint then mounts only the cards the user shows, and hidden ones fetch nothing.
+    localStorage.setItem(LOCAL_KEY, JSON.stringify({ language: s.language, languageFollowsSystem: s.languageFollowsSystem, theme: s.theme, motion: s.motion, density: s.density, dashboard: s.dashboard }));
   } catch {
     // ignore
   }
@@ -121,8 +140,11 @@ export function PrefsProvider({ children, onError }: { children: ReactNode; onEr
     confirmed.current = s;
     // A change made while this was in flight wins over the loaded copy.
     if (seq.current === at) {
-      setSettings(s);
-      writeLocal(s);
+      setSettings((prev) => {
+        if (sameSettings(prev, s)) return prev;
+        writeLocal(s);
+        return s;
+      });
     }
   }, []);
 
@@ -157,8 +179,12 @@ export function PrefsProvider({ children, onError }: { children: ReactNode; onEr
         const saved = await postJson<Settings>('/api/settings', patch);
         confirmed.current = saved;
         if (id === seq.current) {
-          setSettings(saved);
-          writeLocal(saved);
+          // Usually what we already show (the change was applied at once): then nothing re-renders.
+          setSettings((prev) => {
+            if (sameSettings(prev, saved)) return prev;
+            writeLocal(saved);
+            return saved;
+          });
         }
       } catch (error) {
         // Roll back only the fields this patch touched.

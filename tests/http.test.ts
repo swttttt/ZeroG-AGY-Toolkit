@@ -64,7 +64,8 @@ describe('HTTP server (sidecar mode, with token)', () => {
     expect(ok.status).toBe(200);
     expect(JSON.parse(ok.body)).toEqual({ pong: true });
     expect(ok.headers['x-content-type-options']).toBe('nosniff');
-    expect((await call(port, '/api/ping?token=tok-123')).status).toBe(200);
+    // A token in the URL ends up in logs and history: only the header counts.
+    expect((await call(port, '/api/ping?token=tok-123')).status).toBe(401);
   });
 
   it('accepts JSON writes only', async () => {

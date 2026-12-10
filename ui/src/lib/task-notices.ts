@@ -13,6 +13,11 @@ export type TaskNotice =
   | { kind: 'done'; sessionId: string; title: string; failed: boolean }
   | { kind: 'background'; sessionId: string; title: string };
 
+/** Something can still change state: a conversation runs or waits, or a background task is open. */
+export function tasksActive(data: AgentsResponse): boolean {
+  return data.agents.some((a) => a.state !== 'idle') || data.background.some((b) => OPEN.has(b.state));
+}
+
 export function taskSnapshot(data: AgentsResponse): TaskSnapshot {
   return {
     agents: new Map(data.agents.map((a) => [a.id, a.state])),

@@ -32,10 +32,13 @@ export function AccountMenu({ collapsed }: { collapsed: boolean }) {
     const r = btn.current?.getBoundingClientRect();
     if (!r) return;
     const width = 288;
+    // Right to left, the sidebar is on the right: the menu grows from the button's right edge, and a folded sidebar's menu opens to its left.
+    const rtl = document.documentElement.dir === 'rtl';
+    const vw = document.documentElement.clientWidth || window.innerWidth;
     setPos(
       collapsed
-        ? { left: r.right + 8, bottom: Math.max(8, window.innerHeight - r.bottom), width }
-        : { left: r.left, bottom: window.innerHeight - r.top + 6, width: Math.max(r.width, width) },
+        ? { ...(rtl ? { right: vw - r.left + 8 } : { left: r.right + 8 }), bottom: Math.max(8, window.innerHeight - r.bottom), width }
+        : { ...(rtl ? { right: vw - r.right } : { left: r.left }), bottom: window.innerHeight - r.top + 6, width: Math.max(r.width, width) },
     );
   }, [collapsed]);
 

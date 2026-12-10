@@ -1,5 +1,5 @@
 import { Activity, ArrowDown, ArrowUp, ArrowUpRight, Bot, Boxes, CalendarDays, ChartColumn, Check, CircleCheck, Clock, Cpu, Eye, EyeOff, FolderGit2, Gauge, GitBranch, GitCommitHorizontal, GripVertical, Info, Layers, MessagesSquare, OctagonAlert, PieChart, RotateCcw, ServerCog, ShieldCheck, SlidersHorizontal, Sparkles, TriangleAlert, UserRound, Zap } from 'lucide-react';
-import { useMemo, useState, type DragEvent, type ReactNode } from 'react';
+import { memo, useMemo, useState, type DragEvent, type ReactNode } from 'react';
 import { DASHBOARD_CARDS, type AttentionResponse, type AttentionSeverity, type ContextReport, type DashboardCardId, type DashboardLayout, type HostSnapshot, type SessionsResponse, type UsageReport, type WorkspaceResponse } from '../../../src/shared/api';
 import { BarChart, Heatmap, Ring, SegmentBar, Sparkline } from '../charts/charts';
 import { EmptyState, ErrorState, HostDownState, SkeletonBlock, SkeletonRows } from '../components/states';
@@ -14,7 +14,20 @@ import { adviceText, contextSegments, formatParams, fresh, resolveOrder, tokenTi
 
 type Metric = 'tokens' | 'cache' | 'calls';
 
-function StatusStrip({ host, context, sessions }: { host: ReturnType<typeof useResource<HostSnapshot>>; context: ReturnType<typeof useResource<ContextReport>>; sessions: ReturnType<typeof useResource<SessionsResponse>> }) {
+// One hook per source, called by the cards that show it: a hidden card polls nothing, and a reply
+// re-renders only the cards that use it (the shared cache still makes one request for all of them).
+const useHost = () => useResource<HostSnapshot>('/api/host', { pollMs: 30_000 });
+const useSessions = () => useResource<SessionsResponse>('/api/sessions', { pollMs: 20_000 });
+const useContextReport = () => useResource<ContextReport>('/api/context', { pollMs: 20_000 });
+const useUsage30 = () => useResource<UsageReport>('/api/usage?days=30', { pollMs: 60_000 });
+const useUsage90 = () => useResource<UsageReport>('/api/usage?days=90', { pollMs: 120_000 });
+const useAttention = () => useResource<AttentionResponse>('/api/attention', { pollMs: 20_000 });
+const useWorkspace = () => useResource<WorkspaceResponse>('/api/workspace', { pollMs: 30_000 });
+
+const StatusStrip = memo(function StatusStrip() {
+  const host = useHost();
+  const context = useContextReport();
+  const sessions = useSessions();
   const { t } = useI18n();
   const conn = host.data?.connection;
   const account = host.data?.account;
@@ -67,9 +80,10 @@ function StatusStrip({ host, context, sessions }: { host: ReturnType<typeof useR
       </a>
     </div>
   );
-}
+});
 
-function QuotaCard({ host, className, compact }: { host: ReturnType<typeof useResource<HostSnapshot>>; className: string; compact: boolean }) {
+const QuotaCard = memo(function QuotaCard({ className, compact }: { className: string; compact: boolean }) {
+  const host = useHost();
   const { t } = useI18n();
   const fmt = useFmt();
   const now = useNow(30_000);
@@ -137,7 +151,7 @@ function QuotaCard({ host, className, compact }: { host: ReturnType<typeof useRe
                                   <span key={i} />
                                 ))}
                               </div>
-                              <div className="qpace__ref" style={{ left: `${Math.round(expRem * 100)}%` }} />
+                              <div className="qpace__ref" style={{ insetInlineStart: `${Math.round(expRem * 100)}%` }} />
                             </div>
                           )}
                         </div>
@@ -151,9 +165,11 @@ function QuotaCard({ host, className, compact }: { host: ReturnType<typeof useRe
       )}
     </Card>
   );
-}
+});
 
-function TokensCard({ usage, usage90, className, compact }: { usage: ReturnType<typeof useResource<UsageReport>>; usage90: ReturnType<typeof useResource<UsageReport>>; className: string; compact: boolean }) {
+const TokensCard = memo(function TokensCard({ className, compact }: { className: string; compact: boolean }) {
+  const usage = useUsage30();
+  const usage90 = useUsage90();
   const { t } = useI18n();
   const fmt = useFmt();
   const r = usage.data;
@@ -194,9 +210,10 @@ function TokensCard({ usage, usage90, className, compact }: { usage: ReturnType<
       )}
     </Card>
   );
-}
+});
 
-function PerfCard({ usage, className, compact }: { usage: ReturnType<typeof useResource<UsageReport>>; className: string; compact: boolean }) {
+const PerfCard = memo(function PerfCard({ className, compact }: { className: string; compact: boolean }) {
+  const usage = useUsage30();
   const { t } = useI18n();
   const fmt = useFmt();
   const now = useNow(15_000);
@@ -249,9 +266,10 @@ function PerfCard({ usage, className, compact }: { usage: ReturnType<typeof useR
       )}
     </Card>
   );
-}
+});
 
-function TrendCard({ usage, className, compact }: { usage: ReturnType<typeof useResource<UsageReport>>; className: string; compact: boolean }) {
+const TrendCard = memo(function TrendCard({ className, compact }: { className: string; compact: boolean }) {
+  const usage = useUsage30();
   const { t } = useI18n();
   const fmt = useFmt();
   const [metric, setMetric] = useState<Metric>('tokens');
@@ -294,9 +312,10 @@ function TrendCard({ usage, className, compact }: { usage: ReturnType<typeof use
       )}
     </Card>
   );
-}
+});
 
-function ContextCard({ context, className, compact }: { context: ReturnType<typeof useResource<ContextReport>>; className: string; compact: boolean }) {
+const ContextCard = memo(function ContextCard({ className, compact }: { className: string; compact: boolean }) {
+  const context = useContextReport();
   const { t, tx } = useI18n();
   const fmt = useFmt();
   const c = context.data;
@@ -335,9 +354,10 @@ function ContextCard({ context, className, compact }: { context: ReturnType<type
       ) : null}
     </Card>
   );
-}
+});
 
-function ActivityCard({ usage90, className }: { usage90: ReturnType<typeof useResource<UsageReport>>; className: string }) {
+const ActivityCard = memo(function ActivityCard({ className }: { className: string }) {
+  const usage90 = useUsage90();
   const { t, locale } = useI18n();
   const fmt = useFmt();
   const days = (usage90.data?.daily ?? []).slice(-84).map((d) => ({
@@ -369,9 +389,10 @@ function ActivityCard({ usage90, className }: { usage90: ReturnType<typeof useRe
       )}
     </Card>
   );
-}
+});
 
-function ModelsCard({ usage, className, compact }: { usage: ReturnType<typeof useResource<UsageReport>>; className: string; compact: boolean }) {
+const ModelsCard = memo(function ModelsCard({ className, compact }: { className: string; compact: boolean }) {
+  const usage = useUsage30();
   const { t } = useI18n();
   const fmt = useFmt();
   const rows = usage.data?.byModel ?? [];
@@ -399,9 +420,10 @@ function ModelsCard({ usage, className, compact }: { usage: ReturnType<typeof us
       )}
     </Card>
   );
-}
+});
 
-function RecentCard({ sessions, className, compact }: { sessions: ReturnType<typeof useResource<SessionsResponse>>; className: string; compact: boolean }) {
+const RecentCard = memo(function RecentCard({ className, compact }: { className: string; compact: boolean }) {
+  const sessions = useSessions();
   const { t } = useI18n();
   const fmt = useFmt();
   const now = useNow(30_000);
@@ -442,9 +464,10 @@ function RecentCard({ sessions, className, compact }: { sessions: ReturnType<typ
       )}
     </Card>
   );
-}
+});
 
-function SystemCard({ host, className }: { host: ReturnType<typeof useResource<HostSnapshot>>; className: string }) {
+const SystemCard = memo(function SystemCard({ className }: { className: string }) {
+  const host = useHost();
   const { t } = useI18n();
   const sidecars = host.data?.sidecars ?? [];
   const running = sidecars.filter((s) => s.running).length;
@@ -473,11 +496,12 @@ function SystemCard({ host, className }: { host: ReturnType<typeof useResource<H
       )}
     </Card>
   );
-}
+});
 
 const SEVERITY_ICON: Record<AttentionSeverity, typeof Info> = { critical: OctagonAlert, warn: TriangleAlert, notice: Info, info: Sparkles };
 
-function AttentionStrip({ attention }: { attention: ReturnType<typeof useResource<AttentionResponse>> }) {
+const AttentionStrip = memo(function AttentionStrip() {
+  const attention = useAttention();
   const { t, tx } = useI18n();
   const fmt = useFmt();
   const now = useNow(30_000);
@@ -519,9 +543,10 @@ function AttentionStrip({ attention }: { attention: ReturnType<typeof useResourc
       {items.length > shown.length && <p className="attention__more subtle">{t('attention.more', { n: items.length - shown.length })}</p>}
     </section>
   );
-}
+});
 
-function WorkspaceCard({ workspace, className, compact }: { workspace: ReturnType<typeof useResource<WorkspaceResponse>>; className: string; compact: boolean }) {
+const WorkspaceCard = memo(function WorkspaceCard({ className, compact }: { className: string; compact: boolean }) {
+  const workspace = useWorkspace();
   const { t, locale } = useI18n();
   const fmt = useFmt();
   const now = useNow(30_000);
@@ -596,9 +621,10 @@ function WorkspaceCard({ workspace, className, compact }: { workspace: ReturnTyp
       )}
     </Card>
   );
-}
+});
 
-function AvailableModelsCard({ host, className, compact }: { host: ReturnType<typeof useResource<HostSnapshot>>; className: string; compact: boolean }) {
+const AvailableModelsCard = memo(function AvailableModelsCard({ className, compact }: { className: string; compact: boolean }) {
+  const host = useHost();
   const { t } = useI18n();
   const fmt = useFmt();
   const models = host.data?.models ?? [];
@@ -639,7 +665,7 @@ function AvailableModelsCard({ host, className, compact }: { host: ReturnType<ty
       )}
     </Card>
   );
-}
+});
 
 /** Default spans per layout. Hidden or reordered cards reflow (grid-auto-flow: dense). */
 const SPANS: Record<DashboardCardId, { detailed: number; compact: number }> = {
@@ -712,13 +738,7 @@ function EditSlot({ id, index, count, title, onMove, onHide, onDrop, children }:
 export function DashboardPage() {
   const { t } = useI18n();
   const { settings, update } = usePrefs();
-  const host = useResource<HostSnapshot>('/api/host', { pollMs: 30_000 });
-  const sessions = useResource<SessionsResponse>('/api/sessions', { pollMs: 20_000 });
-  const context = useResource<ContextReport>('/api/context', { pollMs: 20_000 });
-  const usage = useResource<UsageReport>('/api/usage?days=30', { pollMs: 60_000 });
-  const usage90 = useResource<UsageReport>('/api/usage?days=90', { pollMs: 120_000 });
-  const attention = useResource<AttentionResponse>('/api/attention', { pollMs: 20_000 });
-  const workspace = useResource<WorkspaceResponse>('/api/workspace', { pollMs: 30_000 });
+  const host = useHost();
   const [editing, setEditing] = useState(false);
 
   const layout = settings.dashboard;
@@ -743,33 +763,33 @@ export function DashboardPage() {
   const render = (id: DashboardCardId, className: string): ReactNode => {
     switch (id) {
       case 'quota':
-        return <QuotaCard host={host} className={className} compact={compact} />;
+        return <QuotaCard className={className} compact={compact} />;
       case 'tokens':
-        return <TokensCard usage={usage} usage90={usage90} className={className} compact={compact} />;
+        return <TokensCard className={className} compact={compact} />;
       case 'perf':
-        return <PerfCard usage={usage} className={className} compact={compact} />;
+        return <PerfCard className={className} compact={compact} />;
       case 'trend':
-        return <TrendCard usage={usage} className={className} compact={compact} />;
+        return <TrendCard className={className} compact={compact} />;
       case 'context':
-        return <ContextCard context={context} className={className} compact={compact} />;
+        return <ContextCard className={className} compact={compact} />;
       case 'workspace':
-        return <WorkspaceCard workspace={workspace} className={className} compact={compact} />;
+        return <WorkspaceCard className={className} compact={compact} />;
       case 'activity':
-        return <ActivityCard usage90={usage90} className={className} />;
+        return <ActivityCard className={className} />;
       case 'models':
-        return <ModelsCard usage={usage} className={className} compact={compact} />;
+        return <ModelsCard className={className} compact={compact} />;
       case 'available':
-        return <AvailableModelsCard host={host} className={className} compact={compact} />;
+        return <AvailableModelsCard className={className} compact={compact} />;
       case 'recent':
-        return <RecentCard sessions={sessions} className={className} compact={compact} />;
+        return <RecentCard className={className} compact={compact} />;
       case 'system':
-        return <SystemCard host={host} className={className} />;
+        return <SystemCard className={className} />;
     }
   };
 
   return (
     <div className="page">
-      <PageHeader title={t('dashboard.title')} subtitle={t('dashboard.subtitle')} updatedAt={host.updatedAt} refreshing={host.refreshing || usage.refreshing} onRefresh={refreshAll}>
+      <PageHeader title={t('dashboard.title')} subtitle={t('dashboard.subtitle')} updatedAt={host.updatedAt} stale={host.stale} refreshing={host.refreshing} onRefresh={refreshAll}>
         {!disconnected && (
           <Button variant={editing ? 'primary' : 'ghost'} size="sm" icon={editing ? Check : SlidersHorizontal} onClick={() => setEditing((v) => !v)} aria-pressed={editing}>
             {editing ? t('dashboard.doneEditing') : t('dashboard.customize')}
@@ -782,7 +802,7 @@ export function DashboardPage() {
         </Card>
       ) : (
         <>
-          <StatusStrip host={host} context={context} sessions={sessions} />
+          <StatusStrip />
           {editing ? (
             <div className="dash-toolbar" role="toolbar" aria-label={t('dashboard.customize')}>
               <Segmented<DashboardLayout['layout']>
@@ -800,7 +820,7 @@ export function DashboardPage() {
               </Button>
             </div>
           ) : (
-            <AttentionStrip attention={attention} />
+            <AttentionStrip />
           )}
           <div className={`grid-12 dash-grid ${compact ? 'dash-grid--compact' : ''}`}>
             {visible.map((id, i) => {

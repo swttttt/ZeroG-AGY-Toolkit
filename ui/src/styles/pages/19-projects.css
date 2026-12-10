@@ -42,7 +42,7 @@
   max-width: 260px;
 }
 .proj-git__dirty {
-  margin-left: 2px;
+  margin-inline-start: 2px;
   padding: 0 5px;
   border-radius: var(--radius-pill);
   background: var(--warn-soft, rgba(241, 180, 63, 0.14));
@@ -98,15 +98,17 @@
 .proj-day__items {
   list-style: none;
   margin: 0;
-  padding: 0 0 0 2px;
-  border-left: 1px solid var(--line-2);
+  padding: 0;
+  padding-inline-start: 2px;
+  border-inline-start: 1px solid var(--line-2);
 }
 .proj-day__items li {
   display: grid;
   grid-template-columns: 14px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  padding: 3px 0 3px 10px;
+  padding-block: 3px;
+  padding-inline: 10px 0;
   font-size: var(--text-sm);
   color: var(--fg-2);
 }
@@ -123,7 +125,7 @@
   text-decoration: underline;
 }
 .proj-day__repo {
-  margin-right: 6px;
+  margin-inline-end: 6px;
   padding: 0 5px;
   border-radius: var(--radius-xs);
   background: var(--surface-2);
@@ -137,7 +139,7 @@
 .link-btn {
   all: unset;
   cursor: pointer;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: var(--text-xs);
 }
 .link-btn:hover {
@@ -149,7 +151,8 @@
   border-radius: 2px;
 }
 .proj-day__more {
-  margin: 2px 0 0 12px;
+  margin-block: 2px 0;
+  margin-inline: 12px 0;
 }
 
 .proj-convs {

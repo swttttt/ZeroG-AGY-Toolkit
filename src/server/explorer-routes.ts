@@ -16,9 +16,10 @@ import type {
   SessionSummary,
   TurnsResponse,
 } from '../shared/api.js';
+import { z } from 'zod';
 import { HttpError, type Handler } from './http.js';
 import type { Logger } from './logger.js';
-import { hostError, intParam, json, memo } from './route-util.js';
+import { hostError, intParam, json, memo, parseBody } from './route-util.js';
 import type { ActionLog } from './store/actions.js';
 import type { SessionIndex } from './store/session-index.js';
 import { MAX_TAGS_PER_SESSION, type SessionMeta } from './store/session-meta.js';
@@ -81,6 +82,25 @@ function tagList(raw: unknown): string[] {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Request bodies. Ids, list sizes, step numbers and confirm are checked by the handlers, each with its own answer.
+const MarksBody = z.object({
+  ids: z.array(z.string()),
+  starred: z.boolean().optional(),
+  pinned: z.boolean().optional(),
+  archived: z.boolean().optional(),
+  confirm: z.unknown().optional(),
+  addTags: z.array(z.string()).optional(),
+  removeTags: z.array(z.string()).optional(),
+  /** null takes the conversations out of their group. */
+  groupId: z.string().nullish(),
+});
+const VisitBody = z.object({ id: z.string() });
+const GroupsBody = z.object({ op: z.string().optional(), id: z.string().optional(), name: z.string().optional(), color: z.number().optional() });
+const ForkBody = z.object({ id: z.string(), step: z.number(), confirm: z.unknown().optional() });
+const IndexBody = z.object({ op: z.string().optional() });
+/** A body that does not fit gets the answer these routes give for any bad value. */
+const body = <T>(schema: z.ZodType<T>, raw: unknown) => parseBody(schema, raw, 'bad_param');
 
 export function registerExplorerRoutes(routes: Map<string, Handler>, deps: ExplorerDeps): void {
   const { adapter, telemetry, settings, actions, log, index, meta, paths } = deps;
@@ -187,20 +207,18 @@ export function registerExplorerRoutes(routes: Map<string, Handler>, deps: Explo
     }
   });
 
-  routes.set('POST /api/explorer/marks', async ({ body }) => {
-    const input = ((await body()) ?? {}) as Record<string, unknown>;
+  routes.set('POST /api/explorer/marks', async (ctx) => {
+    const input = body(MarksBody, await ctx.body());
     const ids = idsParam(input.ids, MAX_BATCH);
     const native: { starred?: boolean; pinned?: boolean; archived?: boolean } = {};
     for (const key of ['starred', 'pinned', 'archived'] as const) {
-      if (input[key] === undefined) continue;
-      if (typeof input[key] !== 'boolean') throw new HttpError(400, `${key} must be true or false`, 'bad_param');
-      native[key] = input[key] as boolean;
+      const value = input[key];
+      if (value !== undefined) native[key] = value;
     }
     if (native.archived === true && input.confirm !== true) throw new HttpError(400, 'archiving needs confirm: true', 'confirm_required');
     const addTags = tagList(input.addTags);
     const removeTags = tagList(input.removeTags);
     const groupId = input.groupId;
-    if (groupId !== undefined && groupId !== null && typeof groupId !== 'string') throw new HttpError(400, 'groupId must be a group id or null', 'bad_param');
 
     const { all } = await everything();
     const byId = new Map(all.map((s) => [s.id, s]));
@@ -215,7 +233,7 @@ export function registerExplorerRoutes(routes: Map<string, Handler>, deps: Explo
     if (addTags.length || removeTags.length || groupId !== undefined) {
       try {
         if (addTags.length || removeTags.length) meta.editTags(known, addTags, removeTags);
-        if (groupId !== undefined) meta.setGroup(known, groupId as string | null);
+        if (groupId !== undefined) meta.setGroup(known, groupId);
       } catch (error) {
         await meta.load();
         throw new HttpError(400, (error as Error).message, 'bad_param');
@@ -263,19 +281,18 @@ export function registerExplorerRoutes(routes: Map<string, Handler>, deps: Explo
     return json(result);
   });
 
-  routes.set('POST /api/explorer/visit', async ({ body }) => {
-    const input = ((await body()) ?? {}) as { id?: unknown };
-    if (typeof input.id !== 'string' || !isSessionId(input.id)) throw new HttpError(400, 'id must be a conversation id', 'bad_param');
-    meta.visit(input.id);
+  routes.set('POST /api/explorer/visit', async (ctx) => {
+    const { id } = body(VisitBody, await ctx.body());
+    if (!isSessionId(id)) throw new HttpError(400, 'id must be a conversation id', 'bad_param');
+    meta.visit(id);
     await meta.save();
     return json({ ok: true });
   });
 
-  routes.set('POST /api/explorer/groups', async ({ body }) => {
-    const input = ((await body()) ?? {}) as { op?: unknown; id?: unknown; name?: unknown; color?: unknown };
-    const name = typeof input.name === 'string' ? input.name : undefined;
-    const color = typeof input.color === 'number' ? input.color : undefined;
-    const id = typeof input.id === 'string' ? input.id : '';
+  routes.set('POST /api/explorer/groups', async (ctx) => {
+    const input = body(GroupsBody, await ctx.body());
+    const { name, color } = input;
+    const id = input.id ?? '';
     try {
       if (input.op === 'create') {
         if (!name?.trim()) throw new RangeError('name is required');
@@ -291,12 +308,11 @@ export function registerExplorerRoutes(routes: Map<string, Handler>, deps: Explo
     return json({ groups: meta.groups() });
   });
 
-  routes.set('POST /api/explorer/fork', async ({ body }) => {
-    const input = ((await body()) ?? {}) as { id?: unknown; step?: unknown; confirm?: unknown };
-    const id = typeof input.id === 'string' ? input.id : '';
+  routes.set('POST /api/explorer/fork', async (ctx) => {
+    const input = body(ForkBody, await ctx.body());
+    const { id, step } = input;
     if (!isSessionId(id)) throw new HttpError(400, 'id must be a conversation id', 'bad_param');
-    const step = input.step;
-    if (typeof step !== 'number' || !Number.isInteger(step) || step < 0) throw new HttpError(400, 'step must be a step number', 'bad_param');
+    if (!Number.isInteger(step) || step < 0) throw new HttpError(400, 'step must be a step number', 'bad_param');
     // The UI sends this only after the user confirmed: a branch is a new conversation in Antigravity.
     if (input.confirm !== true) throw new HttpError(400, 'branching needs confirm: true', 'confirm_required');
     const s = await findSession(id);
@@ -366,15 +382,15 @@ export function registerExplorerRoutes(routes: Map<string, Handler>, deps: Explo
         });
       }
       const note = opts.thinking ? 'File contents and command output are not included. Thinking is included where Antigravity kept it.' : 'File contents and command output are not included.';
-      const body = JSON.stringify({ generator: `ZeroG-AGY-Toolkit ${deps.version}`, exportedAt: new Date().toISOString(), note, conversations }, null, 2);
-      return { kind: 'file', contentType: 'application/json; charset=utf-8', filename: `${base}.json`, data: body };
+      const data = JSON.stringify({ generator: `ZeroG-AGY-Toolkit ${deps.version}`, exportedAt: new Date().toISOString(), note, conversations }, null, 2);
+      return { kind: 'file', contentType: 'application/json; charset=utf-8', filename: `${base}.json`, data };
     } catch (error) {
       throw error instanceof HttpError ? error : hostCall(error, 'markdown');
     }
   });
 
-  routes.set('POST /api/explorer/index', async ({ body }) => {
-    const input = ((await body()) ?? {}) as { op?: unknown };
+  routes.set('POST /api/explorer/index', async (ctx) => {
+    const input = body(IndexBody, await ctx.body());
     const { all } = await everything();
     if (input.op === 'clear') {
       await index.clear();

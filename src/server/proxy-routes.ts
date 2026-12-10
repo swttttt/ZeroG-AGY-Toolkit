@@ -1,6 +1,10 @@
-import { HttpError, type Handler } from './http.js';
-import { json } from './route-util.js';
+import { z } from 'zod';
+import type { Handler } from './http.js';
+import { json, parseBody } from './route-util.js';
 import type { ProxyManager } from './proxy.js';
+
+/** Without a url: the proxy in use. */
+const TestBody = z.object({ url: z.string().optional(), forceHttp1: z.boolean().optional() });
 
 export function registerProxyRoutes(routes: Map<string, Handler>, proxy: ProxyManager): void {
   routes.set('GET /api/proxy', async () => json(await proxy.status()));
@@ -11,9 +15,8 @@ export function registerProxyRoutes(routes: Map<string, Handler>, proxy: ProxyMa
   });
 
   routes.set('POST /api/proxy/test', async ({ body }) => {
-    const input = (await body()) as { url?: unknown; forceHttp1?: unknown } | undefined;
-    if (input?.url !== undefined && typeof input.url !== 'string') throw new HttpError(400, 'url must be a string', 'bad_param');
-    if (input?.forceHttp1 !== undefined && typeof input.forceHttp1 !== 'boolean') throw new HttpError(400, 'forceHttp1 must be a boolean', 'bad_param');
-    return json(await proxy.test(input?.url, input?.forceHttp1));
+    // A body that does not fit keeps the answer this route always gave for a bad value.
+    const input = parseBody(TestBody, await body(), 'bad_param');
+    return json(await proxy.test(input.url, input.forceHttp1));
   });
 }

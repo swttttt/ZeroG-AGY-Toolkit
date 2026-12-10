@@ -53,6 +53,10 @@ To go back by hand: Settings → Updates → **Roll back**, or `install.ps1 -Rol
 | No components in Antigravity's window | They need enhanced mode (Settings → Native UI). Diagnostics → Compatibility shows elements "not seen since the update" after an Antigravity upgrade. |
 | A component disappeared | Components that keep failing switch themselves off to protect Antigravity. Turn it on again in Settings → Native UI, or export diagnostics. |
 | After switching accounts it is the wrong account | The saved sign-in may have expired: use "Restore the sign-in from before the switch", or sign in again and turn one-click switching back on. |
+| AI provider keys or the proxy password are empty after a start | They are kept encrypted in `settings.json` with a key in the system's credential store. Log `the credential store did not answer`: the keyring is locked (Linux) or did not respond; unlock it and save any setting, and they come back. Log `could not be opened … enter them again`: the key is gone (the credential was deleted, or the data folder came from another computer); enter them again. See [security.en.md](security.en.md#5-credentials-and-data). |
+| Saving an AI key or the proxy password fails: `The system credential store did not answer` | The credential store exists but does not answer, and ZeroG will not fall back to plain text there. Unlock the keyring (Linux: start or unlock the Secret Service) and save again. |
+| Preview says files on network shares are not previewed | Preview opens only files on this computer's own disks (a share would receive your Windows sign-in). Copy the file to a local folder, or map the share to a drive letter you trust. |
+| SSH usage says the host's answer stopped before its end | The output was cut short (a dropped connection, or more than 32 MB); the conversation it stopped in was left out and the rest was kept. Pull again. |
 
 ## WSL
 

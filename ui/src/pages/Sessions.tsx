@@ -1,5 +1,5 @@
 import { Archive, ArchiveRestore, Database, FileDown, FolderOpen, GitBranch, MessagesSquare, Pin, PinOff, RotateCw, Search, SearchX, Settings2, Star, StarOff, Tag, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ExplorerResponse, ExplorerSession, FindHit, FindKind, FindResponse, IndexStatus, SearchResponse, SessionGroup } from '../../../src/shared/api';
 import { ConfirmDialog, Dialog } from '../components/dialog';
 import { ExportDialog } from '../components/ExportDialog';
@@ -26,6 +26,8 @@ const KIND_KEY: Record<FindKind, MessageKey> = { message: 'sessions.kindMessage'
 const PATH_KEY: Record<string, MessageKey> = { read: 'sessions.pathRead', edit: 'sessions.pathEdit', search: 'sessions.pathSearch' };
 const RECENT_LIMIT = 30;
 const HITS_PER_ROW = 3;
+/** Rows drawn at first and per "show more": thousands of conversations at once made every update slow. */
+export const LIST_PAGE = 200;
 
 interface Row {
   s: ExplorerSession;
@@ -50,6 +52,88 @@ export function Marked({ text, ranges }: { text: string; ranges: [number, number
 }
 
 const viewedAt = (s: ExplorerSession) => [s.visitedAt, s.marks.viewedAt].filter(Boolean).sort().pop();
+
+interface RowProps extends Row {
+  group: SessionGroup | undefined;
+  picked: boolean;
+  selected: boolean;
+  /** The recent view sorts and dates by the last visit. */
+  recent: boolean;
+  /** The search the row's links carry (the one its results are for). */
+  q: string;
+  local: boolean;
+  now: number;
+  onPick: (id: string, on: boolean) => void;
+}
+
+/** One conversation in the list. Memoised: typing in the search box or picking another row leaves the others alone. */
+const SessionRow = memo(function SessionRow({ s, snippet, source, hits, more, group: g, picked, selected, recent, q, local, now, onPick }: RowProps) {
+  const { t } = useI18n();
+  const fmt = useFmt();
+  return (
+    <li className={`xp-row ${picked ? 'is-picked' : ''}`}>
+      <label className="xp-check">
+        <input type="checkbox" checked={picked} onChange={(e) => onPick(s.id, e.target.checked)} aria-label={t('sessions.pick', { title: s.title || s.id.slice(0, 8) })} />
+      </label>
+      <a className={`session-row ${selected ? 'is-selected' : ''}`} href={href('sessions', { id: s.id, q: q || undefined, mode: local ? 'local' : undefined })} aria-current={selected ? 'true' : undefined}>
+        <Dot tone={s.running ? 'ok' : undefined} live={s.running} />
+        <div className="session-row__main">
+          <div className="session-row__title xp-title">
+            {s.marks.pinned && <Pin className="xp-ico xp-ico--pin" aria-label={t('sessions.pinOn')} />}
+            {s.marks.starred && <Star className="xp-ico xp-ico--star" aria-label={t('sessions.starOn')} />}
+            <span className="truncate">{s.title || s.id.slice(0, 8)}</span>
+          </div>
+          {hits ? null : snippet ? (
+            <div className="session-row__snippet truncate">
+              <span className="session-row__src">{source === 'agent' ? t('sessions.matchAgent') : source === 'user' ? t('sessions.matchUser') : t('sessions.matchOther')}</span>
+              {snippet}
+            </div>
+          ) : (
+            <div className="session-row__meta">
+              {s.workspaces[0] && (
+                <span className="chip" title={s.workspaces[0]}>
+                  <FolderOpen size={11} />
+                  {workspaceName(s.workspaces[0])}
+                </span>
+              )}
+              {g && (
+                <span className="chip">
+                  <GroupDot color={g.color} />
+                  {g.name}
+                </span>
+              )}
+              {s.tags.slice(0, 2).map((x) => (
+                <span key={x} className="chip xp-tagchip">
+                  #{x}
+                </span>
+              ))}
+              {s.tags.length > 2 && <span className="subtle">+{s.tags.length - 2}</span>}
+              {s.forkParentId && <GitBranch size={12} aria-label={t('sessions.isFork')} />}
+              {s.stepCount > 0 && <span>{t('common.steps', { n: s.stepCount })}</span>}
+            </div>
+          )}
+        </div>
+        <span className="session-row__time">{fmt.relative(recent ? viewedAt(s) : s.modifiedAt, now)}</span>
+      </a>
+      {hits && (
+        <div className="xp-hits">
+          {hits.map((h) => (
+            <a key={`${h.kind}:${h.step}:${h.text.length}`} className="xp-hit" href={href('sessions', { id: s.id, step: String(h.step), q: q || undefined, mode: 'local' })} onClick={(e) => e.stopPropagation()}>
+              <span className="xp-hit__kind">
+                {h.kind === 'path' && h.extra ? t(PATH_KEY[h.extra] ?? KIND_KEY.path) : t(KIND_KEY[h.kind])}
+                {h.kind === 'code' && h.extra ? ` · ${h.extra}` : ''}
+              </span>
+              <span className={`xp-hit__text truncate ${h.kind === 'command' || h.kind === 'path' || h.kind === 'code' ? 'mono' : ''}`}>
+                <Marked text={h.text} ranges={h.ranges} />
+              </span>
+            </a>
+          ))}
+          {more !== undefined && more > 0 && <span className="xp-hit__more subtle">{t('sessions.moreHits', { n: more })}</span>}
+        </div>
+      )}
+    </li>
+  );
+});
 
 function IndexFoot({ index, onChanged }: { index: IndexStatus; onChanged: () => void }) {
   const { t } = useI18n();
@@ -252,7 +336,6 @@ function TagsDialog({ open, ids, sessions, allTags, onClose }: { open: boolean; 
 
 export function SessionsPage({ route }: { route: Route }) {
   const { t } = useI18n();
-  const fmt = useFmt();
   const now = useNow(30_000);
   const patch = usePatch();
   const [query, setQuery] = useState(route.params.get('q') ?? '');
@@ -278,8 +361,9 @@ export function SessionsPage({ route }: { route: Route }) {
   const q = useDebounced(query.trim(), 260);
   const searching = q.length >= minQuery(q);
   const indexOn = data?.index.enabled ?? true;
-  const official = useResource<SearchResponse>(searching && mode === 'official' ? `/api/search?q=${encodeURIComponent(q)}` : null, { maxAgeMs: 30_000 });
-  const local = useResource<FindResponse>(searching && mode === 'local' && indexOn ? `/api/explorer/find?q=${encodeURIComponent(q)}&kinds=${kinds.join(',')}` : null, { maxAgeMs: 10_000 });
+  // Each pause in typing is a new query: the last results stay up until the new ones are in, instead of skeletons.
+  const official = useResource<SearchResponse>(searching && mode === 'official' ? `/api/search?q=${encodeURIComponent(q)}` : null, { maxAgeMs: 30_000, keepPrevious: true });
+  const local = useResource<FindResponse>(searching && mode === 'local' && indexOn ? `/api/explorer/find?q=${encodeURIComponent(q)}&kinds=${kinds.join(',')}` : null, { maxAgeMs: 10_000, keepPrevious: true });
 
   // A route with a query (from the palette) switches the box to it.
   useEffect(() => {
@@ -288,8 +372,9 @@ export function SessionsPage({ route }: { route: Route }) {
     if (route.params.get('mode') === 'local') setMode('local');
   }, [route.params]);
 
-  const all = data?.sessions ?? [];
+  const all = useMemo(() => data?.sessions ?? [], [data?.sessions]);
   const byId = useMemo(() => new Map(all.map((s) => [s.id, s])), [all]);
+  const groupsById = useMemo(() => new Map((data?.groups ?? []).map((g) => [g.id, g])), [data?.groups]);
   const workspaces = useMemo(() => [...new Set(all.flatMap((s) => s.workspaces))].sort(), [all]);
   const models = useMemo(() => [...new Set(all.flatMap((s) => s.models))].sort(), [all]);
   const counts = useMemo(
@@ -339,16 +424,25 @@ export function SessionsPage({ route }: { route: Route }) {
     return [...items].sort((a, b) => Number(b.s.marks.pinned) - Number(a.s.marks.pinned) || key(b.s).localeCompare(key(a.s)));
   }, [all, byId, searching, mode, official.data, local.data, view, workspace, status, range, model, tag, group, sort, now]);
 
+  // How many rows are drawn: back to one page whenever the list itself changes (another search, filter or order).
+  const listKey = [q, mode, kinds.join(','), view, workspace, status, range, model, tag, group, sort].join('\n');
+  const [more, setMore] = useState({ key: listKey, limit: LIST_PAGE });
+  const limit = more.key === listKey ? more.limit : LIST_PAGE;
+  const shownRows = rows.length > limit ? rows.slice(0, limit) : rows;
+
   const visibleIds = rows.map((r) => r.s.id);
   const pickedIds = [...picked].filter((id) => byId.has(id));
   const allPicked = visibleIds.length > 0 && visibleIds.every((id) => picked.has(id));
-  const pick = (id: string, on: boolean) =>
-    setPicked((prev) => {
-      const next = new Set(prev);
-      if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    });
+  const pick = useCallback(
+    (id: string, on: boolean) =>
+      setPicked((prev) => {
+        const next = new Set(prev);
+        if (on) next.add(id);
+        else next.delete(id);
+        return next;
+      }),
+    [],
+  );
 
   const batch = async (key: string, body: Parameters<typeof patch>[1], done: string) => {
     setBusy(key);
@@ -378,7 +472,7 @@ export function SessionsPage({ route }: { route: Route }) {
 
   return (
     <div className="page">
-      <PageHeader title={t('sessions.title')} subtitle={t('sessions.subtitle')} updatedAt={explorer.updatedAt} refreshing={explorer.refreshing} onRefresh={explorer.reload} />
+      <PageHeader title={t('sessions.title')} subtitle={t('sessions.subtitle')} updatedAt={explorer.updatedAt} stale={explorer.stale} refreshing={explorer.refreshing} onRefresh={explorer.reload} />
 
       <div className="toolbar xp-search">
         <label className="search toolbar__search">
@@ -572,70 +666,28 @@ export function SessionsPage({ route }: { route: Route }) {
                 <span className="subtle">{t('common.sessionsCount', { n: rows.length })}</span>
               </div>
               <ul className="session-list xp-list" aria-label={t('sessions.title')}>
-                {rows.map(({ s, snippet, source, hits, more }) => {
-                  const g = data?.groups.find((x) => x.id === s.groupId);
-                  return (
-                    <li key={s.id} className={`xp-row ${picked.has(s.id) ? 'is-picked' : ''}`}>
-                      <label className="xp-check">
-                        <input type="checkbox" checked={picked.has(s.id)} onChange={(e) => pick(s.id, e.target.checked)} aria-label={t('sessions.pick', { title: s.title || s.id.slice(0, 8) })} />
-                      </label>
-                      <a className={`session-row ${s.id === selectedId ? 'is-selected' : ''}`} href={href('sessions', { id: s.id, q: query || undefined, mode: mode === 'local' ? 'local' : undefined })} aria-current={s.id === selectedId ? 'true' : undefined}>
-                        <Dot tone={s.running ? 'ok' : undefined} live={s.running} />
-                        <div className="session-row__main">
-                          <div className="session-row__title xp-title">
-                            {s.marks.pinned && <Pin className="xp-ico xp-ico--pin" aria-label={t('sessions.pinOn')} />}
-                            {s.marks.starred && <Star className="xp-ico xp-ico--star" aria-label={t('sessions.starOn')} />}
-                            <span className="truncate">{s.title || s.id.slice(0, 8)}</span>
-                          </div>
-                          {hits ? null : snippet ? (
-                            <div className="session-row__snippet truncate">
-                              <span className="session-row__src">{source === 'agent' ? t('sessions.matchAgent') : source === 'user' ? t('sessions.matchUser') : t('sessions.matchOther')}</span>
-                              {snippet}
-                            </div>
-                          ) : (
-                            <div className="session-row__meta">
-                              {s.workspaces[0] && (
-                                <span className="chip" title={s.workspaces[0]}>
-                                  <FolderOpen size={11} />
-                                  {workspaceName(s.workspaces[0])}
-                                </span>
-                              )}
-                              {g && (
-                                <span className="chip">
-                                  <GroupDot color={g.color} />
-                                  {g.name}
-                                </span>
-                              )}
-                              {s.tags.slice(0, 2).map((x) => (
-                                <span key={x} className="chip xp-tagchip">
-                                  #{x}
-                                </span>
-                              ))}
-                              {s.tags.length > 2 && <span className="subtle">+{s.tags.length - 2}</span>}
-                              {s.forkParentId && <GitBranch size={12} aria-label={t('sessions.isFork')} />}
-                              {s.stepCount > 0 && <span>{t('common.steps', { n: s.stepCount })}</span>}
-                            </div>
-                          )}
-                        </div>
-                        <span className="session-row__time">{fmt.relative(view === 'recent' ? viewedAt(s) : s.modifiedAt, now)}</span>
-                      </a>
-                      {hits && (
-                        <div className="xp-hits">
-                          {hits.map((h) => (
-                            <a key={`${h.kind}:${h.step}:${h.text.length}`} className="xp-hit" href={href('sessions', { id: s.id, step: String(h.step), q: query || undefined, mode: 'local' })} onClick={(e) => e.stopPropagation()}>
-                              <span className="xp-hit__kind">{h.kind === 'path' && h.extra ? t(PATH_KEY[h.extra] ?? KIND_KEY.path) : t(KIND_KEY[h.kind])}{h.kind === 'code' && h.extra ? ` · ${h.extra}` : ''}</span>
-                              <span className={`xp-hit__text truncate ${h.kind === 'command' || h.kind === 'path' || h.kind === 'code' ? 'mono' : ''}`}>
-                                <Marked text={h.text} ranges={h.ranges} />
-                              </span>
-                            </a>
-                          ))}
-                          {more !== undefined && more > 0 && <span className="xp-hit__more subtle">{t('sessions.moreHits', { n: more })}</span>}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
+                {shownRows.map((r) => (
+                  <SessionRow
+                    key={r.s.id}
+                    {...r}
+                    group={r.s.groupId ? groupsById.get(r.s.groupId) : undefined}
+                    picked={picked.has(r.s.id)}
+                    selected={r.s.id === selectedId}
+                    recent={view === 'recent'}
+                    q={searching ? q : ''}
+                    local={mode === 'local'}
+                    now={now}
+                    onPick={pick}
+                  />
+                ))}
               </ul>
+              {rows.length > limit && (
+                <div className="pad center">
+                  <Button size="sm" variant="ghost" onClick={() => setMore({ key: listKey, limit: limit + LIST_PAGE })}>
+                    {t('common.showMore', { n: rows.length - limit })}
+                  </Button>
+                </div>
+              )}
             </>
           )}
         </Card>

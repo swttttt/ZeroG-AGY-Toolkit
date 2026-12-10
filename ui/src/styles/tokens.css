@@ -85,23 +85,32 @@
   --line-2: rgba(255, 255, 255, 0.09);
   --line-3: rgba(255, 255, 255, 0.15);
 
+  /* Text steps. Every one, --fg-4 included, stays at 4.5:1 or more (WCAG AA) on every
+     background above, so .subtle captions, hints and placeholders are readable;
+     tests/ui-contrast.test.ts checks it. --fg-faint sits below that on purpose: it is
+     only for disabled text and decorative marks (separators, idle dots). */
   --fg-1: #ecedef;
   --fg-2: #a6aab3;
-  --fg-3: #747884;
-  --fg-4: #4e525b;
+  --fg-3: #9499a4;
+  --fg-4: #868b97;
+  --fg-faint: #4e525b;
 
-  --accent: #6d70f5;
-  --accent-hover: #7d80f8;
+  /* Deep enough for white button text to reach 4.5:1; hover darkens rather than
+     lightens for the same reason. */
+  --accent: #5f62f4;
+  --accent-hover: #5659ee;
   --accent-text: #a5a8ff;
   --accent-soft: rgba(109, 112, 245, 0.15);
   --accent-ring: rgba(125, 128, 248, 0.45);
   --on-accent: #ffffff;
 
+  /* Status colours double as text (badges, notes), so they stay at 4.5:1 or more on
+     every surface and on their own soft fill. */
   --ok: #43cf8e;
   --ok-soft: rgba(67, 207, 142, 0.13);
   --warn: #f1b43f;
   --warn-soft: rgba(241, 180, 63, 0.13);
-  --bad: #f25c5f;
+  --bad: #f36d70;
   --bad-soft: rgba(242, 92, 95, 0.13);
   --info: #55a6ff;
   --info-soft: rgba(85, 166, 255, 0.13);
@@ -149,10 +158,12 @@
   --line-2: rgba(16, 18, 24, 0.1);
   --line-3: rgba(16, 18, 24, 0.17);
 
+  /* Same rule as the dark steps: 4.5:1 or more everywhere, --fg-faint excepted. */
   --fg-1: #15171c;
-  --fg-2: #535865;
-  --fg-3: #7d828f;
-  --fg-4: #a8acb5;
+  --fg-2: #4c505c;
+  --fg-3: #5a5e69;
+  --fg-4: #646a76;
+  --fg-faint: #a8acb5;
 
   --accent: #5a5de8;
   --accent-hover: #4e51dc;
@@ -161,18 +172,20 @@
   --accent-ring: rgba(90, 93, 232, 0.35);
   --on-accent: #ffffff;
 
-  --ok: #0f8f55;
+  /* Status colours double as text (badges, notes), so they stay at 4.5:1 or more on
+     every surface and on their own soft fill. */
+  --ok: #0c7043;
   --ok-soft: rgba(15, 143, 85, 0.1);
-  --warn: #a96b0c;
+  --warn: #8b580a;
   --warn-soft: rgba(214, 140, 20, 0.12);
-  --bad: #d3383b;
+  --bad: #b9292c;
   --bad-soft: rgba(211, 56, 59, 0.09);
-  --info: #2a74cc;
+  --info: #2463af;
   --info-soft: rgba(42, 116, 204, 0.09);
 
-  --tier-official: #0f8f55;
-  --tier-parsed: #2a74cc;
-  --tier-estimated: #a96b0c;
+  --tier-official: #0c7043;
+  --tier-parsed: #2463af;
+  --tier-estimated: #8b580a;
 
   --shadow-1: 0 1px 2px rgba(16, 18, 24, 0.05), 0 0 0 1px rgba(16, 18, 24, 0.02);
   --shadow-2: 0 10px 28px rgba(16, 18, 24, 0.1), 0 2px 6px rgba(16, 18, 24, 0.06);

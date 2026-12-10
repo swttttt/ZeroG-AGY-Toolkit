@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import { createFmt, type Fmt } from './format';
-import { useMemo } from 'react';
 
+/** The language's formatters: one shared set per language (see createFmt). */
 export function useFmt(): Fmt {
-  const { locale } = useI18n();
-  return useMemo(() => createFmt(locale), [locale]);
+  return createFmt(useI18n().locale);
 }
 
 /** Re-renders every `ms` while visible — for countdowns and relative times. */

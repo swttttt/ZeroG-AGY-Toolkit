@@ -29,11 +29,9 @@ export const PHASE_LABEL: Partial<Record<UpdatePhase, MessageKey>> = {
 
 /** The update status, polled quickly while something runs and slowly otherwise. */
 export function useUpdate() {
-  // First read decides the pace; a running update polls every second.
-  const probe = useResource<UpdateStatus>(UPDATE_KEY, { pollMs: 60_000, maxAgeMs: 30_000 });
+  // A running update polls every second, otherwise once a minute; every caller shares one timer.
+  const probe = useResource<UpdateStatus>(UPDATE_KEY, { pollMs: (s) => (s && BUSY_PHASES.includes(s.phase) ? 1000 : 60_000), maxAgeMs: 30_000 });
   const busy = !!probe.data && BUSY_PHASES.includes(probe.data.phase);
-  const fast = useResource<UpdateStatus>(busy ? UPDATE_KEY : null, { pollMs: 1000 });
-  void fast;
   const act = useCallback(async (path: string, body: unknown = {}) => {
     const status = await postJson<UpdateStatus>(path, body);
     primeResource(UPDATE_KEY, status);

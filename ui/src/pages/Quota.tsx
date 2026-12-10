@@ -84,7 +84,7 @@ function BucketCard({ b, now }: { b: QuotaBucketReport; now: number }) {
               </div>
               <div
                 className="qpace__ref"
-                style={{ left: `${Math.round(b.weeklyRef.expectedRemaining * 100)}%` }}
+                style={{ insetInlineStart: `${Math.round(b.weeklyRef.expectedRemaining * 100)}%` }}
                 title={t('quota.weeklyPaceRefHint', { day: b.weeklyRef.dayElapsed.toFixed(1), exp: fmt.pct(b.weeklyRef.expectedRemaining, 0) })}
               />
             </div>
@@ -383,7 +383,7 @@ export function QuotaPage({ route }: { route: Route }) {
 
   return (
     <div className="page">
-      <PageHeader title={t('quota.title')} subtitle={t('quota.subtitle')} updatedAt={q.updatedAt} refreshing={q.refreshing} onRefresh={q.reload}>
+      <PageHeader title={t('quota.title')} subtitle={t('quota.subtitle')} updatedAt={q.updatedAt} stale={q.stale} refreshing={q.refreshing} onRefresh={q.reload}>
         <Segmented<QuotaViewMode>
           value={viewMode}
           options={[

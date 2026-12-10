@@ -3,6 +3,7 @@ import type { Strings } from '../enhance-strings.js';
 /** Bahasa Indonesia: the texts ZeroG shows inside Antigravity's window. */
 export const id: Strings = {
   timeout: 'ZeroG tidak merespons tepat waktu',
+  tooLarge: 'Terlalu besar untuk diserahkan ke ZeroG',
   copyFailed: 'Tidak dapat menulis ke clipboard',
   openedZeroG: 'Dibuka di ZeroG',
   openedHint: 'Dibuka di ZeroG: lihat sidebar kanan › Plugin › ZeroG',

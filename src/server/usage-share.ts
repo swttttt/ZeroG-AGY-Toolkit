@@ -274,6 +274,26 @@ export class UsageShare {
     return { devices, files };
   }
 
+  /**
+   * Changes whenever what others() reads does (the folder setting, a file added, removed or
+   * rewritten), from file names, sizes and change times only, so a caller can keep what it built
+   * from remote() until then.
+   */
+  async signature(): Promise<string> {
+    const dir = this.o.settings.get().shareDir;
+    if (!dir) return '';
+    const sub = join(normalize(dir), SHARE_FOLDER);
+    const own = await this.deviceId();
+    let names: string[];
+    try {
+      names = (await readdir(sub)).filter((n) => /^[0-9a-f]{12}\.json$/.test(n) && n !== `${own}.json`).sort().slice(0, MAX_DEVICES);
+    } catch {
+      return `${dir}|-`;
+    }
+    const parts = await Promise.all(names.map(async (n) => `${n}=${await stat(join(sub, n)).then((st) => `${st.mtimeMs}:${st.size}`, () => '-')}`));
+    return `${dir}|${parts.join(',')}`;
+  }
+
   private async load(path: string, id: string): Promise<CacheEntry> {
     let key: string;
     let size: number;

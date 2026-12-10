@@ -46,8 +46,12 @@
   padding: 0 9px;
   font-size: var(--text-xs);
 }
+/* physical: a mark on the row's start edge; box-shadow has no logical form, so RTL mirrors it. */
 .req-row--warn td:first-child {
   box-shadow: inset 2px 0 0 var(--warn);
+}
+[dir='rtl'] .req-row--warn td:first-child {
+  box-shadow: inset -2px 0 0 var(--warn);
 }
 .req-time {
   font-size: var(--text-xs);
@@ -56,7 +60,7 @@
   color: var(--fg-2);
 }
 .req-approx {
-  margin-right: 2px;
+  margin-inline-end: 2px;
   color: var(--fg-4);
 }
 .req-session {
@@ -92,7 +96,8 @@
 .req-hit > i::after {
   content: '';
   position: absolute;
-  inset: 0 auto 0 0;
+  inset-block: 0;
+  inset-inline: 0 auto;
   width: calc(var(--hit) * 100%);
   border-radius: 2px;
   background: var(--series-1);
@@ -105,10 +110,10 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--fg-2);
   white-space: nowrap;
 }
 .req-pager > .num {
-  margin-right: 6px;
+  margin-inline-end: 6px;
 }

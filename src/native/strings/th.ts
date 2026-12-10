@@ -3,6 +3,7 @@ import type { Strings } from '../enhance-strings.js';
 /** ไทย: the texts ZeroG shows inside Antigravity's window. */
 export const th: Strings = {
   timeout: 'ZeroG ไม่ตอบสนองภายในเวลาที่กำหนด',
+  tooLarge: 'ใหญ่เกินกว่าจะส่งให้ ZeroG ได้',
   copyFailed: 'เขียนลงคลิปบอร์ดไม่สำเร็จ',
   openedZeroG: 'เปิดใน ZeroG แล้ว',
   openedHint: 'เปิดใน ZeroG แล้ว: ดูที่แถบด้านขวา › ปลั๊กอิน › ZeroG',

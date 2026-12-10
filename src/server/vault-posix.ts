@@ -106,7 +106,8 @@ export const exec: Exec = (file, args, input) =>
 export interface SecretStore {
   readonly kind: 'keychain' | 'secret-service';
   get(service: string, user: string): Promise<string | null>;
-  set(service: string, user: string, value: string): Promise<void>;
+  /** `label`: what the keyring shows for the entry, where it shows one. */
+  set(service: string, user: string, value: string, label?: string): Promise<void>;
   delete(service: string, user: string): Promise<boolean>;
 }
 
@@ -182,9 +183,8 @@ export class SecretService implements SecretStore {
     throw new Error(`secret service read failed: ${firstLine(r.stderr) || `exit ${r.code}`}`);
   }
 
-  async set(service: string, user: string, value: string): Promise<void> {
+  async set(service: string, user: string, value: string, label = service === AG_SERVICE && user === AG_USER ? AG_LABEL : `ZeroG-AGY-Toolkit: saved Antigravity sign-in (${user})`): Promise<void> {
     checkNames(service, user);
-    const label = service === AG_SERVICE && user === AG_USER ? AG_LABEL : `ZeroG-AGY-Toolkit: saved Antigravity sign-in (${user})`;
     const r = await this.run(this.bin, ['store', `--label=${label}`, 'service', service, 'username', user], value);
     if (r.code !== 0) throw new Error(`secret service write failed: ${firstLine(r.stderr) || `exit ${r.code}`}`);
   }

@@ -40,7 +40,8 @@ async function rawFetch(path: string, init: RequestInit = {}): Promise<Response>
   return fetch(path, { ...init, headers });
 }
 
-export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+/** The reply and the text it was parsed from: the shared cache (./resource.ts) tells an unchanged reply by its text. */
+export async function requestWithText<T>(path: string, init?: RequestInit): Promise<{ body: T; text: string }> {
   let res: Response;
   try {
     res = await rawFetch(path, init);
@@ -58,7 +59,11 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const b = (body ?? {}) as { error?: string; code?: string };
     throw new ApiError(res.status, b.code ?? (res.status === 401 ? 'unauthorized' : 'http'), b.error ?? `HTTP ${res.status}`);
   }
-  return body as T;
+  return { body: body as T, text };
+}
+
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  return (await requestWithText<T>(path, init)).body;
 }
 
 export function postJson<T>(path: string, data: unknown): Promise<T> {

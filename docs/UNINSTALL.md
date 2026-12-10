@@ -35,6 +35,7 @@ Antigravity can stay open. If it still lists ZeroG in Customizations afterwards,
 |---|---|---|
 | Plugin folder `~/.gemini/config/plugins/zerog` | moved out | a full copy in `~/.zerog/backups` (newest 3) |
 | ZeroG's settings and records `~/.gemini/antigravity/sidecar_data/zerog` | only with `-RemoveData` / `--remove-data` | otherwise kept, so a reinstall continues where you left off |
+| The key that protects the AI provider keys and proxy password in those settings (Windows Credential Manager `zerog-agy:settings-key:*`; macOS Keychain / Linux Secret Service, service `zerog-agy`, account `settings-key-*`) | only with `-RemoveData` / `--remove-data`, together with the settings it protects | otherwise kept, as the settings still need it; the key of a development copy or a data folder elsewhere stays |
 | Windows: Antigravity shortcuts ZeroG added flags to (`--remote-debugging-port=0` for enhanced mode; `--proxy-server=…` and `--disable-http2` for the standalone proxy) | restored to their original state: exactly the flags ZeroG added come off | flags you put there yourself |
 | macOS: the "Antigravity (ZeroG)" launcher in `~/Applications` | removed, only if ZeroG created it | |
 | Linux: the "Antigravity (ZeroG)" launcher `~/.local/share/applications/antigravity-zerog.desktop` (`$XDG_DATA_HOME/applications` when set) | removed, only if ZeroG created it | |

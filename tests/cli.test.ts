@@ -263,7 +263,7 @@ describe('HTTP server: local bearer token', () => {
 
   it('keeps the X-Sidecar-Token path unchanged', async () => {
     expect((await call('/api/meta', { 'X-Sidecar-Token': SIDECAR_TOKEN })).status).toBe(200);
-    expect((await call(`/api/meta?token=${SIDECAR_TOKEN}`)).status).toBe(200);
+    expect((await call(`/api/meta?token=${SIDECAR_TOKEN}`)).status).toBe(401);
     expect((await call('/api/meta', { 'X-Sidecar-Token': LOCAL })).status).toBe(401);
   });
 

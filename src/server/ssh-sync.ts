@@ -158,6 +158,8 @@ export interface RunOptions {
   input: string;
   timeoutMs: number;
   env?: NodeJS.ProcessEnv;
+  /** Characters of output kept from each stream (1 MiB when not given); anything past it is dropped. */
+  maxOutput?: number;
 }
 
 export interface RunResult {
@@ -167,6 +169,8 @@ export interface RunResult {
   timedOut: boolean;
   /** Set when the program could not be started (e.g. ENOENT). */
   error?: string;
+  /** Standard output went past `maxOutput` and its end was dropped. */
+  truncated?: boolean;
 }
 
 /** Starts a program with an argument array (never through a shell) and feeds it stdin. */
@@ -176,9 +180,11 @@ const OUTPUT_CAP = 1024 * 1024;
 
 export const runProcess: ProcessRunner = (file, args, opts) =>
   new Promise((resolveRun) => {
+    const cap = opts.maxOutput ?? OUTPUT_CAP;
     let stdout = '';
     let stderr = '';
     let timedOut = false;
+    let truncated = false;
     let settled = false;
     let timer: NodeJS.Timeout | undefined;
     let child: ReturnType<typeof spawn>;
@@ -200,13 +206,19 @@ export const runProcess: ProcessRunner = (file, args, opts) =>
       setTimeout(() => child.kill('SIGKILL'), 2000).unref();
     }, opts.timeoutMs);
     child.stdout!.setEncoding('utf8').on('data', (d: string) => {
-      if (stdout.length < OUTPUT_CAP) stdout += d;
+      if (stdout.length + d.length <= cap) stdout += d;
+      else {
+        // Whole lines only: a line cut in half would read as a different value.
+        if (!truncated) stdout += d.slice(0, Math.max(0, cap - stdout.length)).replace(/[^\n]*$/, '');
+        truncated = true;
+      }
     });
     child.stderr!.setEncoding('utf8').on('data', (d: string) => {
-      if (stderr.length < OUTPUT_CAP) stderr += d;
+      if (stderr.length < cap) stderr += d;
     });
-    child.on('error', (error: NodeJS.ErrnoException) => finish({ code: null, stdout, stderr, timedOut, error: error.code ?? 'spawn' }));
-    child.on('close', (code) => finish({ code, stdout, stderr, timedOut }));
+    const result = (code: number | null): RunResult => ({ code, stdout, stderr, timedOut, ...(truncated ? { truncated } : {}) });
+    child.on('error', (error: NodeJS.ErrnoException) => finish({ ...result(null), error: error.code ?? 'spawn' }));
+    child.on('close', (code) => finish(result(code)));
     // ssh may exit (refused, no route) before it reads its input.
     child.stdin!.on('error', () => {});
     child.stdin!.end(opts.input);

@@ -5,9 +5,13 @@
   font-size: var(--text-xs);
 }
 .select--sm {
-  padding-left: 8px;
-  padding-right: 24px;
+  padding-inline-start: 8px;
+  padding-inline-end: 24px;
+  /* physical: background-position has no logical keywords, so RTL moves the arrow below. */
   background-position: right 8px center;
+}
+[dir='rtl'] .select--sm {
+  background-position: left 8px center;
 }
 .xp-search {
   margin-bottom: 8px;
@@ -16,13 +20,13 @@
   margin: -2px 0 10px;
 }
 .xp-kinds .subtle {
-  margin-left: 4px;
+  margin-inline-start: 4px;
 }
 .xp-filters {
   row-gap: 6px;
 }
 .xp-filters .seg {
-  margin-right: 4px;
+  margin-inline-end: 4px;
 }
 .xp-batch {
   display: flex;
@@ -30,7 +34,8 @@
   align-items: center;
   gap: 6px;
   margin-bottom: var(--gap-grid);
-  padding: 6px 8px 6px 12px;
+  padding-block: 6px;
+  padding-inline: 12px 8px;
   border-radius: var(--radius-md);
   border: 1px solid var(--accent-ring);
   background: var(--accent-soft);
@@ -40,7 +45,7 @@
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   color: var(--fg-1);
-  margin-right: 6px;
+  margin-inline-end: 6px;
   font-variant-numeric: tabular-nums;
 }
 .xp-batch .select--sm {
@@ -74,7 +79,7 @@
   grid-template-columns: 18px minmax(0, 1fr);
   column-gap: 2px;
   align-items: start;
-  padding-left: 10px;
+  padding-inline-start: 10px;
   border-radius: var(--radius-md);
 }
 .xp-row > .xp-check {
@@ -115,7 +120,8 @@
   grid-column: 2;
   display: grid;
   gap: 2px;
-  padding: 0 10px 8px 32px;
+  padding-block: 0 8px;
+  padding-inline: 32px 10px;
   margin-top: -4px;
 }
 .xp-hit {
@@ -211,7 +217,7 @@
   gap: 6px;
 }
 .xp-tag {
-  padding-right: 3px;
+  padding-inline-end: 3px;
   gap: 5px;
 }
 .xp-tag__x {
@@ -262,7 +268,7 @@
   overflow-wrap: anywhere;
 }
 .xp-count {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--fg-3);
 }
 .xp-turns {
@@ -298,7 +304,7 @@
   font-weight: var(--weight-medium);
 }
 .xp-turn__fork {
-  margin-left: auto;
+  margin-inline-start: auto;
   opacity: 0;
   transition: opacity var(--dur-1) ease;
 }

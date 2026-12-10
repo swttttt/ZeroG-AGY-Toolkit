@@ -1,4 +1,5 @@
 import { PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
+import { memo } from 'react';
 import type { MetaResponse } from '../../../src/shared/api';
 import { Dot, Kbd } from '../components/ui';
 import { useI18n } from '../i18n';
@@ -34,7 +35,8 @@ function UpdatesItem({ active, collapsed }: { active: boolean; collapsed: boolea
   return <Item item={UPDATES_ITEM} active={active} collapsed={collapsed} {...(badge ? { badge } : {})} />;
 }
 
-export function Sidebar({ page, collapsed, onToggle, onSearch }: { page: PageId; collapsed: boolean; onToggle: () => void; onSearch: () => void }) {
+/** Memoised: its props only change with the page or the fold, not when the palette opens. */
+export const Sidebar = memo(function Sidebar({ page, collapsed, onToggle, onSearch }: { page: PageId; collapsed: boolean; onToggle: () => void; onSearch: () => void }) {
   const { t } = useI18n();
   const meta = useResource<MetaResponse>('/api/meta', { pollMs: 15_000 });
   const host = meta.data?.host;
@@ -88,4 +90,4 @@ export function Sidebar({ page, collapsed, onToggle, onSearch }: { page: PageId;
       </div>
     </aside>
   );
-}
+});

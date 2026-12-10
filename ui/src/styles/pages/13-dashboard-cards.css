@@ -74,7 +74,8 @@
   gap: 5px;
   max-width: 100%;
   height: 22px;
-  padding: 0 9px 0 7px;
+  padding-block: 0;
+  padding-inline: 7px 9px;
   border-radius: var(--radius-pill);
   background: var(--surface-2);
   border: 1px solid var(--line-1);
@@ -184,5 +185,5 @@
   align-items: center;
   gap: 6px;
   font-size: var(--text-xs);
-  text-align: right;
+  text-align: end;
 }

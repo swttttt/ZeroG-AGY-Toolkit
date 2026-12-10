@@ -12,6 +12,10 @@
   overflow-x: hidden;
   scroll-behavior: smooth;
 }
+/* Focused only when a page without a heading opens (App.tsx); a ring round the whole page would say nothing. */
+.main:focus {
+  outline: none;
+}
 .page {
   max-width: 1440px;
   margin: 0 auto;
@@ -28,7 +32,7 @@
   height: 100%;
   padding: 10px 8px;
   background: var(--bg-1);
-  border-right: 1px solid var(--line-1);
+  border-inline-end: 1px solid var(--line-1);
   transition: width var(--dur-3) var(--ease-out);
   overflow: hidden;
 }
@@ -68,7 +72,7 @@
   color: var(--fg-3);
 }
 .sidebar__toggle {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .sidebar.is-collapsed .sidebar__name,
 .sidebar.is-collapsed .sidebar__search-label,
@@ -84,7 +88,7 @@
   gap: 8px;
 }
 .sidebar.is-collapsed .sidebar__toggle {
-  margin-left: 0;
+  margin-inline-start: 0;
 }
 
 .sidebar__search {
@@ -111,7 +115,7 @@
   flex: none;
 }
 .sidebar__search-kbd {
-  margin-left: auto;
+  margin-inline-start: auto;
   display: flex;
   gap: 2px;
 }
@@ -163,11 +167,13 @@
 .nav-item.is-active::before {
   content: '';
   position: absolute;
-  left: -8px;
+  inset-inline-start: -8px;
   top: 7px;
   bottom: 7px;
   width: 3px;
-  border-radius: 0 3px 3px 0;
+  /* Rounded on the side that faces the item, whichever way the sidebar reads. */
+  border-start-end-radius: 3px;
+  border-end-end-radius: 3px;
   background: var(--accent);
 }
 .nav-item__icon {
@@ -229,6 +235,10 @@
 .page-head h1 {
   font-size: var(--text-2xl);
 }
+/* The heading takes focus when a page opens (App.tsx), for screen readers; a mouse user needs no ring for that. */
+.page-head h1:focus:not(:focus-visible) {
+  outline: none;
+}
 .page-head p {
   margin-top: 4px;
   font-size: var(--text-sm);
@@ -244,6 +254,10 @@
   font-size: var(--text-xs);
   color: var(--fg-4);
   white-space: nowrap;
+}
+/* The last refresh failed: the time above is the age of old data. */
+.page-head__stale {
+  color: var(--warn);
 }
 
 /* ── Command palette ──────────────────────────────────────────────────── */
@@ -327,7 +341,7 @@
   color: var(--fg-3);
 }
 .palette__hint {
-  margin-left: auto;
+  margin-inline-start: auto;
   max-width: 40%;
   font-size: var(--text-xs);
   color: var(--fg-4);
@@ -339,10 +353,10 @@
   color: var(--fg-3);
 }
 .palette__hint + .palette__go {
-  margin-left: 6px;
+  margin-inline-start: 6px;
 }
 .palette__item:not(:has(.palette__hint)) .palette__go {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .palette__empty {
   padding: 32px 0;
@@ -409,12 +423,13 @@
   gap: 9px;
   width: 100%;
   height: 40px;
-  padding: 0 8px 0 7px;
+  padding-block: 0;
+  padding-inline: 7px 8px;
   border: 0;
   border-radius: var(--radius-md);
   background: none;
   color: var(--fg-1);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   transition: background var(--dur-1) ease;
 }
@@ -472,6 +487,8 @@
   border-radius: var(--radius-lg);
   background: var(--surface-2);
   box-shadow: var(--shadow-pop);
+  /* physical: transforms have no logical form. The menu grows from the sidebar's corner and,
+     beside a collapsed sidebar, slides out of it; RTL mirrors both below. */
   transform-origin: bottom left;
   animation: acct-menu-in var(--dur-2) var(--ease-out);
 }
@@ -490,6 +507,18 @@
     transform: translateX(-4px) scale(0.98);
   }
 }
+[dir='rtl'] .acct-menu {
+  transform-origin: bottom right;
+}
+[dir='rtl'] .acct-menu.is-side {
+  animation-name: acct-menu-in-side-rtl;
+}
+@keyframes acct-menu-in-side-rtl {
+  from {
+    opacity: 0;
+    transform: translateX(4px) scale(0.98);
+  }
+}
 .acct-menu__item {
   display: flex;
   align-items: center;
@@ -500,7 +529,7 @@
   border-radius: var(--radius-sm);
   background: none;
   color: var(--fg-1);
-  text-align: left;
+  text-align: start;
   font-size: var(--text-sm);
   cursor: pointer;
 }
@@ -576,7 +605,7 @@
 
 /* Sidebar mark for a new version or an update ready to switch to. */
 .nav-item__badge {
-  margin-left: auto;
+  margin-inline-start: auto;
   padding: 1px 6px;
   border-radius: 999px;
   background: var(--accent-soft);
@@ -588,7 +617,7 @@
 .sidebar.is-collapsed .nav-item__badge {
   position: absolute;
   top: 5px;
-  right: 5px;
+  inset-inline-end: 5px;
   width: 7px;
   height: 7px;
   padding: 0;

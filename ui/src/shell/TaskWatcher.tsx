@@ -4,12 +4,16 @@ import { useI18n } from '../i18n';
 import { usePrefs } from '../lib/prefs';
 import { useResource } from '../lib/resource';
 import { navigate } from '../lib/router';
-import { taskNotices, taskSnapshot, type TaskSnapshot } from '../lib/task-notices';
+import { tasksActive, taskNotices, taskSnapshot, type TaskSnapshot } from '../lib/task-notices';
 import { useToast } from '../lib/toast';
 
-// The Task Center's default window, so both share one cached request.
+// The Task Center's default window, so both share one cached request (and one poll timer, at the faster of the two).
 const KEY = '/api/agents?hours=24';
-const POLL_MS = 10_000;
+/** While something runs or waits, a change is near: check often. */
+const ACTIVE_MS = 10_000;
+/** All idle: only a new run can start, and the first notice for that is "waiting", which can wait a little. */
+const IDLE_MS = 30_000;
+const pollMs = (data: AgentsResponse | undefined) => (data && tasksActive(data) ? ACTIVE_MS : IDLE_MS);
 
 /**
  * Tells the user when one of Antigravity's own tasks changes state while
@@ -23,7 +27,7 @@ export function TaskWatcher() {
   const { settings } = usePrefs();
   const toast = useToast();
   const mode = settings.taskNotify;
-  const res = useResource<AgentsResponse>(mode === 'off' ? null : KEY, { pollMs: POLL_MS, maxAgeMs: POLL_MS });
+  const res = useResource<AgentsResponse>(mode === 'off' ? null : KEY, { pollMs, maxAgeMs: ACTIVE_MS });
   const seen = useRef<TaskSnapshot | null>(null);
 
   useEffect(() => {

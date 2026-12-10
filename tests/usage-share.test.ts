@@ -108,6 +108,26 @@ describe('shared usage folder', () => {
     ]);
   });
 
+  it("signs other computers' files, so a caller can tell when to read them again", async () => {
+    const dir = tmp('dir');
+    const a = await computer('Laptop', [session({ id: A1 })], [rec(A1, 0)], dir);
+    const b = await computer('Desk', [session({ id: B1 })], [rec(B1, 0)], dir);
+    await b.share.write();
+    const none = await b.share.signature();
+    // Its own file does not count.
+    b.records.push(rec(B1, 1));
+    await b.share.write();
+    expect(await b.share.signature()).toBe(none);
+    await a.share.write();
+    const one = await b.share.signature();
+    expect(one).not.toBe(none);
+    expect(await b.share.signature()).toBe(one);
+    a.records.push(rec(A1, 1));
+    await new Promise((r) => setTimeout(r, 20));
+    await a.share.write();
+    expect(await b.share.signature()).not.toBe(one);
+  });
+
   it('skips a conversation this computer also has, so nothing counts twice', async () => {
     const dir = tmp('dir');
     const a = await computer('Laptop', [session({ id: A1 })], [rec(A1, 0)], dir);

@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SessionMarks } from '../shared/api.js';
 import { isSessionId } from './paths.js';
@@ -74,16 +74,64 @@ export function parseAnnotations(text: string): ParsedAnnotations {
   return out;
 }
 
+/** Files open at once: macOS allows 256 per process, and a long history has thousands of conversations. */
+const READ_CONCURRENCY = 16;
+const CACHE_MAX = 5000;
+/**
+ * A file changed this recently may change again within the same change-time tick (whole seconds
+ * on some file systems), which a size and time check would not notice; it is read again next time.
+ */
+const SETTLE_MS = 2000;
+
+const cache = new Map<string, { mtimeMs: number; size: number; value: ParsedAnnotations }>();
+
+const copyOf = (a: ParsedAnnotations): ParsedAnnotations => ({ ...a, nativeTags: [...a.nativeTags] });
+
+async function readOne(file: string): Promise<ParsedAnnotations | undefined> {
+  const now = Date.now();
+  let st;
+  try {
+    st = await stat(file);
+  } catch {
+    // No file yet: the conversation has no annotations.
+    cache.delete(file);
+    return undefined;
+  }
+  const hit = cache.get(file);
+  if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return copyOf(hit.value);
+  try {
+    const value = parseAnnotations(await readFile(file, 'utf8'));
+    cache.delete(file);
+    if (now - st.mtimeMs > SETTLE_MS) {
+      cache.set(file, { mtimeMs: st.mtimeMs, size: st.size, value });
+      if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+    }
+    return copyOf(value);
+  } catch {
+    cache.delete(file);
+    return undefined;
+  }
+}
+
+/**
+ * Annotations for the given conversations, read a few at a time (all at once ran out of file
+ * handles on macOS); a file unchanged since the last read (same size and change time) is not
+ * read again.
+ */
 export async function readAnnotations(appDataDir: string, ids: readonly string[]): Promise<Map<string, ParsedAnnotations>> {
+  const wanted = ids.filter(isSessionId);
+  const found: (ParsedAnnotations | undefined)[] = new Array(wanted.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < wanted.length) {
+      const i = next++;
+      found[i] = await readOne(join(appDataDir, 'annotations', `${wanted[i]}.pbtxt`));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(READ_CONCURRENCY, wanted.length) }, worker));
   const out = new Map<string, ParsedAnnotations>();
-  await Promise.all(
-    ids.filter(isSessionId).map(async (id) => {
-      try {
-        out.set(id, parseAnnotations(await readFile(join(appDataDir, 'annotations', `${id}.pbtxt`), 'utf8')));
-      } catch {
-        // No file yet: the conversation has no annotations.
-      }
-    }),
-  );
+  wanted.forEach((id, i) => {
+    if (found[i]) out.set(id, found[i]);
+  });
   return out;
 }

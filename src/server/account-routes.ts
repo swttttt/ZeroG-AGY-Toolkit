@@ -4,7 +4,9 @@ import type { AgyQuota } from './agy-quota.js';
 import type { AccountSwitcher } from './account-switch.js';
 import type { AutoSwitch } from './auto-switch.js';
 import type { AccountVault } from './account-vault.js';
+import { z } from 'zod';
 import { HttpError, type Handler, type Reply } from './http.js';
+import { parseBody } from './route-util.js';
 import { accountId, type AccountBook } from './store/accounts.js';
 
 export interface AccountRouteDeps {
@@ -27,6 +29,16 @@ export interface AccountRouteDeps {
 
 const json = (data: unknown, status = 200): Reply => ({ kind: 'json', data, status });
 const ID = /^[0-9a-f]{12}$/;
+
+// Request bodies. The account id's format and confirm are checked by the handlers, each with its own answer.
+const IdConfirmBody = z.object({ id: z.string(), confirm: z.unknown().optional() });
+const SwitchBody = z.object({ to: z.string().nullish(), mode: z.string().nullish(), confirm: z.unknown().optional(), force: z.boolean().nullish(), allowHost: z.boolean().nullish() });
+/** null clears a field. */
+const MetaBody = z.object({ id: z.string(), note: z.string().nullish(), group: z.string().nullish(), proxy: z.string().nullish() });
+/** Without an id: every saved account. */
+const RefreshBody = z.object({ id: z.string().optional() });
+/** A body that does not fit gets the answer these routes give for any bad value. */
+const body = <T>(schema: z.ZodType<T>, raw: unknown) => parseBody(schema, raw, 'bad_param');
 
 /** Checks run against fresh host answers; each says only what was actually observed. */
 export async function accountHealth(adapter: HostAdapter, lowAt: number): Promise<AccountHealth> {
@@ -93,8 +105,13 @@ export function registerAccountRoutes(routes: Map<string, Handler>, deps: Accoun
     const last = deps.agy.lastRunAt;
     return { found: !!s?.bin, version: s?.version ?? null, supported: !!s?.supported, running: s?.running ?? null, ...(last ? { lastRunAt: last } : {}) };
   }
-  const confirmed = (input: { confirm?: unknown } | undefined, what: string) => {
-    if (input?.confirm !== true) throw new HttpError(400, `${what} needs confirm: true`, 'confirm_required');
+  const confirmed = (input: { confirm?: unknown }, what: string) => {
+    if (input.confirm !== true) throw new HttpError(400, `${what} needs confirm: true`, 'confirm_required');
+  };
+  /** The account id itself: its own answer, as before. */
+  const accountOf = (id: string): string => {
+    if (!ID.test(id)) throw new HttpError(400, 'id must be an account id', 'bad_param');
+    return id;
   };
   const needVault = (): AccountVault => {
     if (!vault?.supported) throw new HttpError(501, 'saved sign-ins need the Windows Credential Manager, the macOS Keychain or a Linux keyring', 'unsupported');
@@ -124,50 +141,45 @@ export function registerAccountRoutes(routes: Map<string, Handler>, deps: Accoun
   routes.set('GET /api/accounts', async () => json(await accountsBody()));
 
   // Keeps the signed-in account's sign-in for one-click switching (the user asked for it).
-  routes.set('POST /api/accounts/save', async ({ body }) => {
-    const input = (await body()) as { id?: unknown; confirm?: unknown } | undefined;
-    if (typeof input?.id !== 'string' || !ID.test(input.id)) throw new HttpError(400, 'id must be an account id', 'bad_param');
+  routes.set('POST /api/accounts/save', async (ctx) => {
+    const input = body(IdConfirmBody, await ctx.body());
+    const id = accountOf(input.id);
     confirmed(input, 'saving a sign-in');
     const v = needVault();
     const snap = await deps.host();
     const current = snap.account ? accountId(snap.account) : undefined;
-    if (input.id !== current) throw new HttpError(409, 'only the signed-in account can be saved', 'not_current');
-    const result = await v.save(input.id);
+    if (id !== current) throw new HttpError(409, 'only the signed-in account can be saved', 'not_current');
+    const result = await v.save(id);
     if (result !== 'saved') throw new HttpError(409, `the sign-in could not be saved (${result})`, result.replace('-', '_'));
     return json({ ok: true });
   });
 
-  routes.set('POST /api/accounts/unsave', async ({ body }) => {
-    const input = (await body()) as { id?: unknown; confirm?: unknown } | undefined;
-    if (typeof input?.id !== 'string' || !ID.test(input.id)) throw new HttpError(400, 'id must be an account id', 'bad_param');
+  routes.set('POST /api/accounts/unsave', async (ctx) => {
+    const input = body(IdConfirmBody, await ctx.body());
+    const id = accountOf(input.id);
     confirmed(input, 'removing a saved sign-in');
-    return json({ ok: await needVault().forget(input.id) });
+    return json({ ok: await needVault().forget(id) });
   });
 
   routes.set('GET /api/accounts/switch', async () => json({ job: switcher ? await switcher.status() : null }));
 
   // Closes Antigravity, puts the chosen sign-in in place and starts it again.
-  routes.set('POST /api/accounts/switch', async ({ body }) => {
-    const input = (await body()) as { to?: unknown; mode?: unknown; confirm?: unknown; force?: unknown; allowHost?: unknown } | undefined;
+  routes.set('POST /api/accounts/switch', async (ctx) => {
+    const input = body(SwitchBody, await ctx.body());
     confirmed(input, 'switching accounts');
     needVault();
     if (!switcher) throw new HttpError(501, 'switching is not available here', 'unsupported');
-    const mode = input?.mode === 'add' ? 'add' : input?.mode === 'restore' ? 'restore' : 'switch';
-    const job = await switcher.start({ mode, ...(typeof input?.to === 'string' ? { to: input.to } : {}), force: input?.force === true, allowHost: input?.allowHost === true });
+    const mode = input.mode === 'add' ? 'add' : input.mode === 'restore' ? 'restore' : 'switch';
+    const job = await switcher.start({ mode, ...(typeof input.to === 'string' ? { to: input.to } : {}), force: input.force === true, allowHost: input.allowHost === true });
     return json({ job }, 202);
   });
 
-  routes.set('POST /api/accounts/meta', async ({ body }) => {
-    const input = (await body()) as { id?: unknown; note?: unknown; group?: unknown; proxy?: unknown } | undefined;
-    if (typeof input?.id !== 'string' || !ID.test(input.id)) throw new HttpError(400, 'id must be an account id', 'bad_param');
-    const text = (v: unknown, name: string) => {
-      if (v === undefined || v === null) return v;
-      if (typeof v !== 'string') throw new HttpError(400, `${name} must be text`, 'bad_param');
-      return v;
-    };
+  routes.set('POST /api/accounts/meta', async (ctx) => {
+    const input = body(MetaBody, await ctx.body());
+    const id = accountOf(input.id);
     let rec;
     try {
-      rec = accounts.update(input.id, { note: text(input.note, 'note'), group: text(input.group, 'group'), proxy: text(input.proxy, 'proxy') });
+      rec = accounts.update(id, { note: input.note, group: input.group, proxy: input.proxy });
     } catch (error) {
       if ((error as Error).message === 'bad proxy') throw new HttpError(400, 'proxy must be http://, https://, socks5:// or socks5h:// host:port, without a user name or password', 'bad_proxy');
       throw error;
@@ -176,26 +188,26 @@ export function registerAccountRoutes(routes: Map<string, Handler>, deps: Accoun
     return json(rec);
   });
 
-  routes.set('POST /api/accounts/forget', async ({ body }) => {
-    const input = (await body()) as { id?: unknown; confirm?: unknown } | undefined;
-    if (typeof input?.id !== 'string' || !ID.test(input.id)) throw new HttpError(400, 'id must be an account id', 'bad_param');
-    if (input.confirm !== true) throw new HttpError(400, 'forgetting an account needs confirm: true', 'confirm_required');
-    if (input.id === accounts.activeId) throw new HttpError(409, 'the signed-in account cannot be forgotten', 'active_account');
-    if (!accounts.forget(input.id)) throw new HttpError(404, 'no such account', 'not_found');
+  routes.set('POST /api/accounts/forget', async (ctx) => {
+    const input = body(IdConfirmBody, await ctx.body());
+    const id = accountOf(input.id);
+    confirmed(input, 'forgetting an account');
+    if (id === accounts.activeId) throw new HttpError(409, 'the signed-in account cannot be forgotten', 'active_account');
+    if (!accounts.forget(id)) throw new HttpError(404, 'no such account', 'not_found');
     // Forgetting an account also drops its saved sign-in.
-    if (vault?.supported) await vault.forget(input.id).catch(() => false);
+    if (vault?.supported) await vault.forget(id).catch(() => false);
     return json({ ok: true });
   });
 
   // Reads saved accounts' quota through agy, now (the user pressed refresh): one account, or all of them.
-  routes.set('POST /api/accounts/refresh-quota', async ({ body }) => {
-    const input = (await body()) as { id?: unknown } | undefined;
+  routes.set('POST /api/accounts/refresh-quota', async (ctx) => {
     needVault();
     if (!deps.agy) throw new HttpError(501, "reading other accounts needs Antigravity's CLI (agy)", 'unsupported');
-    if (input?.id !== undefined) {
-      if (typeof input.id !== 'string' || !ID.test(input.id)) throw new HttpError(400, 'id must be an account id', 'bad_param');
-      if (input.id === accounts.activeId) throw new HttpError(409, 'the signed-in account is read from Antigravity', 'active_account');
-      const r = await deps.agy.refresh(input.id);
+    const input = body(RefreshBody, await ctx.body());
+    if (input.id !== undefined) {
+      const id = accountOf(input.id);
+      if (id === accounts.activeId) throw new HttpError(409, 'the signed-in account is read from Antigravity', 'active_account');
+      const r = await deps.agy.refresh(id);
       void deps.auto?.check();
       return json(r.ok ? { ok: true } : { ok: false, code: r.code });
     }

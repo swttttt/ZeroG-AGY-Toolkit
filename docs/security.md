@@ -1,6 +1,6 @@
 [English](security.en.md)
 
-# 安全与隐私审计（2026-12-06，v0.3.0；v0.3.1 补 macOS；v0.3.2 补多设备汇总、智能体规则；v0.5.0 补 macOS / Linux 切换账号、agy 读取额度、低额度切换、本机令牌与命令行 / MCP、SSH 登录同步、多开实例、托盘图标；v0.6.0 补 AI 助手与外部子代理、独立全局代理、SSH 远程读取与设置同步、WSL2、左侧栏入口、窗口里的文件操作与预览、更新后的检查、联网一览，按 v0.6.2 的代码核对）
+# 安全与隐私审计（2026-12-06，v0.3.0；v0.3.1 补 macOS；v0.3.2 补多设备汇总、智能体规则；v0.5.0 补 macOS / Linux 切换账号、agy 读取额度、低额度切换、本机令牌与命令行 / MCP、SSH 登录同步、多开实例、托盘图标；v0.6.0 补 AI 助手与外部子代理、独立全局代理、SSH 远程读取与设置同步、WSL2、左侧栏入口、窗口里的文件操作与预览、更新后的检查、联网一览，按 v0.6.2 的代码核对；v0.6.7 把 AI 服务的密钥和代理密码移出 `settings.json`，并收紧本机服务）
 
 本文件记录 ZeroG 的安全边界、审计方法和结论。结论都有对应的代码或测试；静态检查在 `tests/security.test.ts`，每次 `pnpm test` 都会跑。
 
@@ -9,13 +9,14 @@
 | 项目 | 做法 | 位置 |
 |---|---|---|
 | 监听地址 | 只监听 `127.0.0.1` | `src/server/http.ts`（测试断言） |
-| 认证 | 插件模式下每个 `/api/*` 请求都要 Antigravity 下发的 Sidecar 令牌或本机令牌（下一行），常量时间比较 | `http.ts` `tokensMatch` |
+| 认证 | 插件模式下每个 `/api/*` 请求都要 Antigravity 下发的 Sidecar 令牌（只认 `X-Sidecar-Token` 请求头；v0.6.7 起不再接受网址里的 `?token=`，网址会留在日志和历史记录里）或本机令牌（下一行），常量时间比较 | `http.ts` `tokensMatch` |
 | 本机令牌 | 给命令行、MCP 服务和托盘图标用：只有 Antigravity 启动的 sidecar 生成（32 字节随机数，每次启动重新生成），写在 `~/.zerog/endpoint.json`；只接受来自回环地址的 `Authorization: Bearer`。权限与 Sidecar 令牌相同，见第 13 节 | `src/server/endpoint-file.ts`、`http.ts` |
 | DNS 重绑定 | 独立模式（无令牌）拒绝非本机 `Host` | `isLoopbackHost` |
-| 跨站请求 | 非 GET 请求只接受 `application/json`，跨站表单会被 CORS 预检挡住 | `http.ts` |
+| 跨站请求 | 独立模式（无令牌）：浏览器标明来自其他网站的请求（`Sec-Fetch-Site: cross-site`，或 `Origin` 不是 `127.0.0.1`、`localhost`、`[::1]`，`null` 也算）一律拒绝，回 403 `cross_site`，GET 也不例外（普通 GET 不经预检，有些会读文件或访问语言服务器）。面板本身、`pnpm dev`（47811 上的页面转发到 47810）和不带 `Origin` 的程序（命令行、MCP）不受影响。任何模式下非 GET 请求都只接受 `application/json`，跨站表单会被 CORS 预检挡住 | `http.ts` `isCrossSiteRequest` |
 | 请求体 | 最大 256 KiB | `BODY_LIMIT` |
 | 界面 | CSP：`script-src 'self'`、`object-src 'none'`、`form-action 'none'` 等 | `CSP` |
-| 静态文件 | 解析后的路径必须在 UI 目录内 | `serveStatic` |
+| 静态文件 | 解析后的路径必须在 UI 目录内；每个文件带 `ETag`（内容哈希），`If-None-Match` 对上时回 `304`，仍是 `no-cache` | `serveStatic` |
+| 输入错误 | 接口拒收的值（zod 校验、`BadRequestError`）回 400 和固定的 `code`（`invalid_input` 或接口自己的），不是 500；只有意外错误才完整写进日志 | `http.ts` |
 | 日志 | 写入前屏蔽令牌（`token=`）、CSRF 令牌、`sk-` 和 `AIza` 开头的密钥、`Authorization` / `x-api-key` / `x-goog-api-key` 的值、邮箱；代理地址只以打码形式写入（第 18 节） | `src/server/logger.ts` |
 
 ## 2. 增强模式的调试端口
@@ -89,8 +90,11 @@
 - 设置、索引等数据文件原子写入（临时文件 + 重命名），权限 0600；同一文件的写入排队，Windows 上文件被占用时短暂重试。
 - 诊断包不含对话、提示词、邮箱、凭据，主目录替换为 `~`（有测试）。
 - 账号的代理地址（每个账号可选）明文存在账号记录 `accounts.json` 里，切换到该账号时出现在 Antigravity 的启动参数（`--proxy-server=`）和环境变量里，agy 读取该账号时也用它。代码校验协议（`http`、`https`、`socks5`、`socks5h`）和字符，地址里有用户名或密码直接拒绝（否则会明文写进 `accounts.json` 并出现在启动参数里），和实例的代理一样（见第 15 节）。
-- 卸载：移除插件（留备份）、恢复快捷方式（Windows）或删除 ZeroG 的启动器（macOS、Linux）、删除 ZeroG 在各系统上保存的登录、请托盘助手退出并删除它的文件、删除 `~/.zerog/bin` 里的命令行启动器；不碰 Antigravity 的会话、配置、自己的登录（以及 `agy` 的登录）和其他插件。实例和 SSH 同步日志保留（见 [UNINSTALL.md](UNINSTALL.md)）。卸载器**不**处理的 v0.6 产物：0.6.2 及更早已经恢复过的快捷方式上留下的代理参数（第 18 节）、写进 SSH 主机或 WSL 发行版的登录和 `~/.zerog/synced-settings.json`（第 19 节）、工作区里的 `.zerog/pasted/`（第 21 节）。
-- 设置文件 `<数据目录>/settings.json`（0600）里明文存有 AI 服务的 API 密钥和代理的用户名密码（第 17、18 节）。这两项和共享文件夹、设备名、SSH 读取主机列表等属于「本机设置」（`LOCAL_SETTINGS`）：导出设置、导入前的自动备份（`<数据目录>/settings-backups`，最多 10 份）、经共享文件夹或 SSH 同步的设置都不含它们，诊断包也不含。
+- 卸载：移除插件（留备份）、恢复快捷方式（Windows）或删除 ZeroG 的启动器（macOS、Linux）、删除 ZeroG 在各系统上保存的登录、请托盘助手退出并删除它的文件、删除 `~/.zerog/bin` 里的命令行启动器；不碰 Antigravity 的会话、配置、自己的登录（以及 `agy` 的登录）和其他插件。实例和 SSH 同步日志保留（见 [UNINSTALL.md](UNINSTALL.md)）。卸载器**不**处理的 v0.6 产物：0.6.2 及更早已经恢复过的快捷方式上留下的代理参数（第 18 节）、写进 SSH 主机或 WSL 发行版的登录和 `~/.zerog/synced-settings.json`（第 19 节）、工作区里的 `.zerog/pasted/`（第 21 节）。加密设置里密钥用的那把钥匙（见下）即使加上 `--remove-data` 也留在系统凭据库里。
+- 设置文件 `<数据目录>/settings.json`（0600）从 v0.6.7 起不再明文存放 AI 服务的 API 密钥和代理密码（第 17、18 节）：它们以 AES-256-GCM 加密后放在文件的 `sealed` 里，原来的位置留空（代理地址保留用户名）。32 字节的钥匙放在系统凭据库里，每个数据目录一把，和浏览器保管已存密码的钥匙一样：Windows 凭据管理器（普通凭据 `zerog-agy:settings-key:<数据目录的哈希>`，只在本机）、macOS 登录钥匙串或 Linux Secret Service（服务 `zerog-agy`，账号 `settings-key-<哈希>`）。钥匙在凭据库那边生成（Windows 上在 PowerShell 里），从不出现在命令行或环境变量里，只在有密钥要读或要存时才去取。旧版本明文保存的密钥在第一次启动时移过去；更新时备份的旧 `settings.json`（`~/.zerog/backups/data-*`）里仍是明文，直到这些备份被删除。
+  - 没有凭据库（Linux 上没有 Secret Service）时，密钥照旧明文留在 `settings.json`。凭据库存在但不响应（钥匙环锁着）时，保存新密钥会失败，而不是退回明文；启动时打不开的加密密钥原样留在文件里，凭据库能响应后再取回。钥匙已经没了（凭据被删、数据目录拷到了别的电脑），加密的密钥就再也打不开，需要重新输入（会写日志）。
+  - 以同一用户身份运行的程序都能向凭据库要这把钥匙（Windows 凭据管理器不按程序区分），就像它们能读 `settings.json` 一样；凭据库让密钥不落在文件、数据目录的拷贝和备份里，但挡不住这样的程序（第 7 节）。
+- 这两项和共享文件夹、设备名、SSH 读取主机列表等属于「本机设置」（`LOCAL_SETTINGS`）：导出设置、导入前的自动备份（`<数据目录>/settings-backups`，最多 10 份）、经共享文件夹或 SSH 同步的设置都不含它们，诊断包也不含。
 - 命令行用量（默认开）：只读本机 `~/.gemini/antigravity-cli`、`~/.gemini/agy`、`~/.gemini/antigravity/cli`、`~/.gemini/antigravity/logs`（以及 `ZEROG_CLI_USAGE_DIRS` 列出的目录）里的 `.json` / `.jsonl` / `.log`，跳过文件名含 `oauth`、`token`、`secret`、`credential` 的文件；合计最多 200 个文件、4 层、单个 16 MiB；只取用量数字、模型名、会话 id 和时间，不取提示词或回复，不联网。
 - macOS 和 Linux 的一键切换是实验性的：按 Antigravity 存放登录的方式（钥匙串 / 密钥环里服务 `gemini`、账号 `antigravity` 的条目，没有密钥环时 `~/.gemini/jetski-standalone-oauth-token`）实现，只用钥匙串、密钥环和 Antigravity 的替身测试过，还没有在真实的 Antigravity 上验证。
 - 多设备汇总（默认关闭）：只写用户选定文件夹下 `ZeroG-usage/<随机设备号>.json` 这一个文件（原子写入），内容见 README；v0.6.0 起用户点「推送设置」时另写 `ZeroG-usage/settings-sync.json`（第 19 节）；设备号是随机生成的，和电脑无关。读其他设备的文件时逐个校验（格式、版本、≤ 64 MB、文件名和设备号一致、数字范围），不合格只跳过并在设置里标出，不影响本机数据；同一会话在本机已有时不重复计入。删除只删本机自己那一个文件，从不碰其他设备的文件。共享文件夹必须是已存在、可写的绝对路径。
@@ -113,10 +117,10 @@
 - Homebrew cask 是 `version :latest` + `sha256 :no_check`（下载的是固定文件名，无法预先写死校验值）：用 Homebrew 首次安装时只有安装器对包内清单的逐文件 SHA-256 校验，下载和清单来自同一处。要更严格，就按 INSTALL.md 自己核对签名后再装。之后的更新走应用内更新，必须有签名。
 - 本机令牌（第 13 节）：以同一用户身份运行、能读 `~/.zerog/endpoint.json` 的程序，可以调用 ZeroG 的每个接口，包括切换账号（会关闭并重启 Antigravity）、SSH 同步和实例启停；v0.6 起还包括运行外部子代理（任意任务文字和工作目录，第 17 节）、向 WSL 写登录、推送和拉取设置（第 19 节）。这些接口要求的 `confirm: true` 只是请求里的一个字段（拉取的应用还要带回预览给出的摘要 `expect`，同样只是请求里的一个字段），挡不住拿到令牌的程序。AI 服务的 API 密钥和代理密码不经任何接口返回（所有带设置的回复都打码），保存的密钥也只发往保存时的协议和地址；但拿到令牌的程序仍能借已启用的服务发请求，也能带 `confirm: true` 运行外部子代理。只有 MCP 服务 `zerog-mcp` 是只读的；左侧栏入口 `zerog_panel` 不是（第 20 节）。和调试端口（第 2 节）一样，这防不住本机以同一用户身份运行的恶意程序。
 - 左侧栏入口的 `zerog_api` 工具能调用 ZeroG 的全部接口，它只给页面用、不给智能体用，靠的是 Antigravity 遵守 MCP Apps 的 `visibility: ["app"]` 标记（第 20 节）。宿主不遵守时，智能体也能调用它。
-- 外部子代理（第 17 节）：在 Windows 上取消或超时只结束 ZeroG 直接启动的进程（`node`，或读不懂的 `.cmd` 时的 `cmd.exe`）；它再启动的程序（如 Codex 的本机程序）可能继续运行到自己结束。
 - 带密码的代理经本机中继转发（第 18 节）：中继在 `127.0.0.1` 上不要求认证，本机任何程序（包括其他登录用户的程序）都能借它用这个代理，代理那头看到的是这个用户的账号。中继也没法要求认证：Chromium 的 `--proxy-server` 不带凭据（代理要求认证时 Antigravity 会弹出自己的代理登录框），而放进启动参数的密钥，本机其他程序能从进程列表里读到。中继的端口第一次启动时从 20000–32767 里选定（不在各系统分配给出站连接的端口范围内），记在 ZeroG 的数据文件夹里，以后每次都用它。Antigravity 关着时，本机别的程序可以占用这个端口：之后 Antigravity 启动时经代理的请求就交给了它（HTTPS 的内容仍受 TLS 保护），直到重启 Antigravity；中继改用新端口，把 ZeroG 改过的快捷方式和启动器改到新端口，并在代理设置里提示重启 Antigravity。
 - 自定义 CSS 原样注入 Antigravity 窗口（只转义 `</style`）。它不属于本机设置，所以会随导入的设置文件、共享文件夹里的 `settings-sync.json`、SSH 主机上的 `synced-settings.json` 进来（应用前自动备份当前设置）。能写这些位置的人可以借 CSS 改变窗口外观，或用 `url()` 让窗口连到外部地址。只从自己信任的文件夹和主机拉取设置。
 - 登录在磁盘上的副本：Linux 没有密钥环时，ZeroG 保存的登录是 `~/.zerog/vault` 里只有本人可读的文件（和 Antigravity 自己的备用文件同等保护）；agy 读取额度时，系统临时目录下的 `zerog-agy-*` 里有一份该账号的登录，读完即删，但 ZeroG 服务恰好在这时被强行结束的话会留下。
+- 「在文件夹中显示」和「用默认程序打开」（第 21 节）在 Windows 上仍接受网络共享路径（`\\host\share\…`），照顾放在共享上的工作区：它们先检查文件是否存在，这一步就会连接那台主机，随后由 Explorer 打开。只对来自可信主机的文件点它们；预览会拒绝这类路径。
 - 不支持 `security -i` 的旧版 macOS 上，写入钥匙串时登录会短暂出现在 `security` 的命令行上，同一台电脑上的其他进程这时能看到。
 - macOS 和 Linux 的切换账号、自动切换只用替身测试过（见第 5 节）。
 
@@ -261,14 +265,14 @@ AI 助手把 Antigravity 窗口里的文字发给用户自己配置的模型服�
 | 项目 | 做法 | 位置 |
 |---|---|---|
 | 服务 | 用户添加，最多 20 个；协议 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages、Gemini `generateContent`；地址留空时用 `api.openai.com`、`api.anthropic.com`、`generativelanguage.googleapis.com`，填写时必须以 `http://` 或 `https://` 开头（`http://` 是给本机或局域网的模型服务用的，密钥会明文传输） | `src/server/ai-client.ts`、`store/settings.ts` |
-| 密钥 | 只放在请求头：`Authorization: Bearer`（两种 OpenAI 协议）、`x-api-key`（Anthropic）、`x-goog-api-key`（Gemini），从不放进网址；明文存在 `settings.json`（0600），属于本机设置，不进导出、备份、同步和诊断包（第 5 节）；设置页和所有带设置的回复（`GET`/`POST /api/settings`、导入、重置、恢复、共享文件夹和 SSH 拉取）只拿到打码的密钥（前 4 位 + `•••` + 后 4 位，8 位及以下全部打码）；保存服务时收到空值或打码值（`POST /api/settings` 里只认打码值）表示沿用保存的密钥，但只有协议和地址都没变才沿用，否则要求重新输入（400 `key_required`）；`POST /api/settings` 收到的打码值对不上保存的密钥时被拒绝（400 `secret_masked`），打码值从不会当作密钥保存；日志屏蔽见第 1 节 | `maskApiKey`、`secrets.ts`、`ai-routes.ts` |
+| 密钥 | 只放在请求头：`Authorization: Bearer`（两种 OpenAI 协议）、`x-api-key`（Anthropic）、`x-goog-api-key`（Gemini），从不放进网址；用系统凭据库里的钥匙加密后存在 `settings.json`（没有凭据库时才是明文，第 5 节），属于本机设置，不进导出、备份、同步和诊断包（第 5 节）；设置页和所有带设置的回复（`GET`/`POST /api/settings`、导入、重置、恢复、共享文件夹和 SSH 拉取）只拿到打码的密钥（前 4 位 + `•••` + 后 4 位，8 位及以下全部打码）；保存服务时收到空值或打码值（`POST /api/settings` 里只认打码值）表示沿用保存的密钥，但只有协议和地址都没变才沿用，否则要求重新输入（400 `key_required`）；`POST /api/settings` 收到的打码值对不上保存的密钥时被拒绝（400 `secret_masked`），打码值从不会当作密钥保存；日志屏蔽见第 1 节 | `maskApiKey`、`secrets.ts`、`ai-routes.ts` |
 | 发送的内容 | 思考过程翻译：窗口里每个展开的思考块（≥ 20 字符，每块一次，最多 12,000 字符）；标题翻译：侧栏里看起来是另一种文字的会话标题（≤ 300 字符，最多 4 个同时）；Tab 补全：停止输入 550 毫秒后，草稿的最后 1,200 字符和会话标题（草稿 ≥ 8 字符时）；提示词增强：用户点按钮时的整个草稿（≤ 8,000 字符）。前三项打开后**自动**发送，最后一项只在点击时 | `src/native/enhance-runtime.ts`、`AiHelperService` |
 | 请求与回复 | 每次一个 POST，超时 8–30 秒；回复只当文字放进窗口（`textContent`），不当 HTML；翻译结果只缓存在内存里（最多 400 条）；错误信息最多带回 200 字符 | `callProvider` |
 | 开关在哪里检查 | 窗口和服务端都检查：`/api/ai/translate`（按 `kind` 看思考过程或标题翻译的开关）、`/api/ai/complete`、`/api/ai/enhance-prompt` 在对应开关关闭时返回 409 `feature_off`，不发请求 | `ai-routes.ts` |
 | 测试连接 | 设置页对已保存的服务发一句 `Reply with OK only.`，12 秒超时。接口也接受未保存的配置（协议必须是四种之一，地址必须以 `http://` 或 `https://` 开头）：密钥为空或打码时，只有 id 对上已保存的服务、且协议和地址与保存的一致才用保存的密钥；协议或地址变了返回 400 `key_required`，不发请求；id 对不上已保存的服务时不带密钥发送 | `POST /api/ai/test` |
 | 外部子代理：触发 | 只在用户在设置 → AI 里点「委派执行」时；Codex 和 Claude Code 先弹出确认对话框（写明运行的程序、程序路径、工作目录和任务），确认后才运行；接口对 Codex 和 Claude Code 要求 `confirm: true`（400 `confirm_required`）。窗口里的调用入口不带这个字段，所以从窗口只能经自定义服务运行 | `ui/src/pages/settings-ai.tsx`、`ai-routes.ts` |
 | 外部子代理：找程序 | `ZEROG_CODEX_BIN` / `ZEROG_CLAUDE_BIN`，然后 `PATH`，然后常见安装目录（Windows `%APPDATA%\npm`、`%LOCALAPPDATA%\Programs\<名称>`；其他系统 `~/.local/bin`、`~/.npm-global/bin`、`/opt/homebrew/bin`、`/usr/local/bin`）；Windows 上同一目录里先找 `.cmd`、再找 `.exe` | `findBinary` |
-| 外部子代理：运行 | `codex exec --skip-git-repo-check -` 或 `claude -p --output-format text`：参数固定，任务经标准输入传入，不出现在命令行上（第 3 节）；工作目录是用户填写的路径（不存在时这次运行报错，不改用别处），没填时是主目录；输出最多 512 KiB，超时 10 分钟，可取消。ZeroG 不加、也不去掉这两个程序的任何权限参数：它们能读写哪些文件、能否联网，由它们自己的默认值和用户的配置决定 | `external-agent.ts` |
+| 外部子代理：运行 | `codex exec --skip-git-repo-check -` 或 `claude -p --output-format text`：参数固定，任务经标准输入传入，不出现在命令行上（第 3 节）；工作目录是用户填写的路径（不存在时这次运行报错，不改用别处），没填时是主目录；输出最多 512 KiB，超时 10 分钟，可取消。取消或超时会连同它启动的所有进程一起结束（v0.6.7 起）：Windows 上用 `taskkill /T /F /PID <pid>`（完整路径，参数数组），其他系统上程序在自己的进程组里运行，整组先收到 SIGTERM，5 秒后 SIGKILL。ZeroG 不加、也不去掉这两个程序的任何权限参数：它们能读写哪些文件、能否联网，由它们自己的默认值和用户的配置决定 | `external-agent.ts` |
 | 外部子代理：Windows | Node.js 不经 shell 不能启动 `.cmd`（`EINVAL`），所以 ZeroG 读 npm / pnpm / Yarn 生成的 `.cmd` 包装脚本，直接启动它指向的 `node <脚本>`（`node.exe` 先找 `.cmd` 旁边的，再找 `PATH`）或 `.exe`，不经 shell。读不懂的 `.cmd`（或找不到 `node.exe`）才经 `cmd.exe /d /s /v:off /c` 启动：路径加引号，后面只有固定参数，路径含 `%` 或 `"` 时拒绝运行 | `planCliSpawn` |
 | 外部子代理：经自定义服务 | 任务发给所选的服务（最多 4,096 个输出 token，60 秒） | |
 | 外部子代理：记录 | 最近 50 次只在内存里（任务文字前 400 字符、输出），服务重启即清空；日志只写目标、编号和结果（经服务运行时还有服务名） | `ExternalSubagentManager` |
@@ -283,7 +287,7 @@ AI 助手把 Antigravity 窗口里的文字发给用户自己配置的模型服�
 | 无密码的代理 | 以 `--proxy-server=<地址>` 交给 Antigravity：从 ZeroG 重启进入增强模式、Windows 快捷方式、macOS / Linux 启动器，以及界面显示的手动启动命令 | `buildLaunchFlags` |
 | 有用户名密码的代理 | 凭据不进启动参数：ZeroG 服务在 `127.0.0.1` 的固定端口（第一次启动时从 20000–32767 里选定，记在数据文件夹的 `proxy-relay.json` 里）上开一个转发代理（HTTP 和 CONNECT），Antigravity 的 `--proxy-server` 指向它，由它带着凭据连上游（HTTP 代理用 `Proxy-Authorization: Basic`，SOCKS5 用 RFC 1929 用户名密码；`https://` 上游用 TLS 并校验证书）；客户端发来的 `Proxy-Authorization` 会被去掉。中继启动失败时不加代理参数，Antigravity 直接联网 | `src/server/proxy-relay.ts` |
 | 中继的限制 | 不要求认证（`--proxy-server` 带不了凭据，见第 7 节）；端口被别的程序占用时改用新端口，ZeroG 改过的快捷方式和启动器随之改写，代理设置里提示重启 Antigravity | `ProxyRelay` |
-| 打码 | 日志、`GET /api/proxy`、`GET /api/settings` 等所有带设置的回复和界面里写成 `user:•••@host:port`；明文只在 `settings.json` 里。发回的打码地址必须与保存的一致才沿用保存的密码，否则拒绝（400 `secret_masked`） | `maskProxyUrl`、`secrets.ts` |
+| 打码 | 日志、`GET /api/proxy`、`GET /api/settings` 等所有带设置的回复和界面里写成 `user:•••@host:port`；密码本身只在 `settings.json` 里，用凭据库里的钥匙加密（没有凭据库时是明文，第 5 节）。发回的打码地址必须与保存的一致才沿用保存的密码，否则拒绝（400 `secret_masked`） | `maskProxyUrl`、`secrets.ts` |
 | 强制 HTTP/1.1 | 加 `--disable-http2`；ZeroG 自己启动 Antigravity 时（重启、macOS / Linux 启动器）另设 `GODEBUG=http2client=0`。Windows 快捷方式带不了环境变量，只有前者 | `FORCE_HTTP1_FLAG`、`launchEnv` |
 | 作用范围 | ZeroG 只加上面的启动参数和 `GODEBUG`，不设 `HTTPS_PROXY` 等环境变量；Antigravity 的语言服务器等子进程是否经这个代理，由 Antigravity 决定。ZeroG 服务自己的请求（更新、汇率、AI 服务）不经这个代理，直接连接（sidecar 的环境里 `NODE_USE_ENV_PROXY=0`） | `proxy.ts`、`plugin/sidecars/hub/sidecar.json` |
 | 自动检测 | 用户点击时：读 `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY`（去掉其中的凭据），macOS 上读系统代理（`scutil --proxy`），并探测 `127.0.0.1` 上 14 个常见代理端口（每个 250 毫秒）；只连本机 | `detectLocalProxies` |
@@ -336,6 +340,7 @@ AI 助手把 Antigravity 窗口里的文字发给用户自己配置的模型服�
 | 复制 | 先用窗口自己的剪贴板接口，不行才交给系统工具（第 3 节） | `copyToClipboard` |
 | 离线预览 | `.csv`、`.tsv`、`.xlsx`、`.docx`、`.html`、`.htm`，文件 ≤ 16 MiB；在 ZeroG 服务里解析，不联网、不调用其他程序。表格最多 10 个工作表、每表 500 行 × 60 列，`.docx` 最多 400 段，都以纯文字（`textContent`）显示。`.xlsx` / `.docx` 用 ZeroG 自己的 ZIP 读取器，按实际解压出的字节计量，不信任条目自称的大小：每个条目最多 16 MiB，整个文件最多 64 MiB，超出就报错。HTML 最多 2 MiB，放进 `sandbox=""` 的 iframe（`srcdoc`）：不运行脚本、不提交表单、不开新窗口、拿不到 Antigravity 的页面。`srcdoc` 开头（doctype 之后）加了 ZeroG 的 CSP：`default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'`，并关闭 DNS 预取，所以远程和本地资源都不加载 | `src/core/file-preview.ts`、`enhance-runtime.ts` |
 | 预览接口 | 也可以经 `GET /api/preview?path=` 调用（需要令牌），同样只认这 6 种扩展名 | `routes.ts` |
+| 网络和设备路径 | 预览只打开本机磁盘上的绝对路径：网络共享（`\\host\share\x.csv`、`//host/share/x.csv`、`\\?\UNC\…`）和 Windows 设备路径（`\\.\…`、`\\?\…`）在读取之前就被拒绝，因为在 Windows 上只要打开一次，系统就会连接那台主机并递上用户的登录凭据（NTLM 哈希）。「在文件夹中显示」和「用默认程序打开」仍接受网络共享（第 7 节） | `src/platform/local-path.ts`、`previewLocalFile` |
 | 粘贴为文件（默认关闭） | 写入位置见第 4 节；文字最多 500 万字符，文件约 5 MB（base64 最多 700 万字符） | `native-services.ts` |
 | 切换 git 分支 | 只在该对话的工作区里，只列本地分支；调用方式见第 3 节 | `switchGitBranch` |
 | 打开拖进来的文件夹 | 只在用户把文件夹拖进窗口时；启动方式见第 3 节 | `openProject` |

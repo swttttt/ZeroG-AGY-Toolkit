@@ -110,7 +110,7 @@
   color: var(--fg-3);
 }
 .card__actions {
-  margin-left: auto;
+  margin-inline-start: auto;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -175,8 +175,9 @@
   height: 7px;
   border-radius: 50%;
   flex: none;
-  background: var(--fg-4);
-  color: var(--fg-4);
+  /* An idle dot stays quiet; the label beside it carries the state. */
+  background: var(--fg-faint);
+  color: var(--fg-faint);
 }
 .dot--ok {
   background: var(--ok);
@@ -269,18 +270,22 @@
 }
 .select {
   appearance: none;
-  padding-right: 28px;
+  padding-inline-end: 28px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23868a94' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
+  /* physical: background-position has no logical keywords, so RTL moves the arrow below. */
   background-position: right 10px center;
   cursor: pointer;
+}
+[dir='rtl'] .select {
+  background-position: left 10px center;
 }
 .select option {
   background: var(--surface);
   color: var(--fg-1);
 }
 .input--num {
-  text-align: right;
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
@@ -291,14 +296,14 @@
 }
 .search svg {
   position: absolute;
-  left: 9px;
+  inset-inline-start: 9px;
   width: 14px;
   height: 14px;
   color: var(--fg-3);
   pointer-events: none;
 }
 .search .input {
-  padding-left: 30px;
+  padding-inline-start: 30px;
   width: 100%;
 }
 
@@ -368,7 +373,8 @@
 }
 .meter__fill {
   position: absolute;
-  inset: 0 auto 0 0;
+  inset-block: 0;
+  inset-inline: 0 auto;
   border-radius: inherit;
   background: var(--accent);
   transition: width var(--dur-4) var(--ease-out), background var(--dur-2) ease;
@@ -396,7 +402,7 @@
 .table th {
   height: 30px;
   padding: 0 10px;
-  text-align: left;
+  text-align: start;
   font-size: var(--text-2xs);
   font-weight: var(--weight-medium);
   color: var(--fg-3);
@@ -413,11 +419,11 @@
 }
 .table th:first-child,
 .table td:first-child {
-  padding-left: var(--pad-card);
+  padding-inline-start: var(--pad-card);
 }
 .table th:last-child,
 .table td:last-child {
-  padding-right: var(--pad-card);
+  padding-inline-end: var(--pad-card);
 }
 .table tr:last-child td {
   border-bottom: 0;
@@ -429,7 +435,7 @@
   background: var(--surface-2);
 }
 .table .r {
-  text-align: right;
+  text-align: end;
 }
 .table .num {
   color: var(--fg-1);
@@ -461,7 +467,7 @@
 }
 .share__pct {
   width: 40px;
-  text-align: right;
+  text-align: end;
   font-size: var(--text-xs);
   color: var(--fg-2);
 }
@@ -546,7 +552,7 @@
   flex: none;
 }
 .tip__row .v {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-variant-numeric: tabular-nums;
   color: var(--fg-1);
 }
@@ -557,7 +563,7 @@
 /* ── Toast ────────────────────────────────────────────────────────────── */
 .toasts {
   position: fixed;
-  right: 16px;
+  inset-inline-end: 16px;
   bottom: 16px;
   z-index: var(--z-toast);
   display: flex;
@@ -600,12 +606,13 @@
 }
 .toast__action {
   flex: none;
-  margin: -4px -4px -4px 4px;
+  margin-block: -4px;
+  margin-inline: 4px -4px;
   padding: 4px 8px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-text);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -728,7 +735,7 @@
   align-items: center;
 }
 .export-dialog__note {
-  margin-right: auto;
+  margin-inline-end: auto;
   font-size: var(--text-xs);
   color: var(--fg-3);
 }

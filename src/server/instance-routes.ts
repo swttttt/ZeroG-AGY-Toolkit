@@ -1,5 +1,7 @@
+import { z } from 'zod';
 import { HttpError, type Handler, type Reply } from './http.js';
 import { InstanceError, MAX_INSTANCES, type InstanceManager } from './instances.js';
+import { parseBody } from './route-util.js';
 
 /**
  * Extra Antigravity instances: more Antigravity windows side by side, each with its own
@@ -21,19 +23,22 @@ export interface InstanceRouteDeps {
 const json = (data: unknown, status = 200): Reply => ({ kind: 'json', data, status });
 const ID = /^[0-9a-f]{8}$/;
 
+// Request bodies. An instance's own fields (name, arguments, proxies, folders) are checked by the
+// manager, which says what is wrong with each; the id's format and confirm by the handlers.
+const Fields = z.record(z.string(), z.unknown());
+const IdBody = z.looseObject({ id: z.string(), confirm: z.unknown().optional() });
+const RemoveBody = IdBody.extend({ deleteData: z.boolean().optional() });
+/** A body that does not fit keeps the answer these routes always gave for a bad value. */
+const bodyOf = async <T>(schema: z.ZodType<T>, body: () => Promise<unknown>) => parseBody(schema, await body(), 'bad_param');
+
 export function registerInstanceRoutes(routes: Map<string, Handler>, deps: InstanceRouteDeps): void {
   const { manager } = deps;
 
-  const object = async (body: () => Promise<unknown>): Promise<Record<string, unknown>> => {
-    const value = await body();
-    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new HttpError(400, 'the body must be a JSON object', 'bad_param');
-    return value as Record<string, unknown>;
-  };
-  const idOf = (input: Record<string, unknown>): string => {
-    if (typeof input.id !== 'string' || !ID.test(input.id)) throw new HttpError(400, 'id must be an instance id', 'bad_param');
+  const idOf = (input: { id: string }): string => {
+    if (!ID.test(input.id)) throw new HttpError(400, 'id must be an instance id', 'bad_param');
     return input.id;
   };
-  const confirmed = (input: Record<string, unknown>, what: string) => {
+  const confirmed = (input: { confirm?: unknown }, what: string) => {
     if (input.confirm !== true) throw new HttpError(400, `${what} needs confirm: true`, 'confirm_required');
   };
   const call = async <T>(fn: () => Promise<T>): Promise<T> => {
@@ -59,13 +64,13 @@ export function registerInstanceRoutes(routes: Map<string, Handler>, deps: Insta
   });
 
   routes.set('POST /api/instances', async ({ body }) => {
-    const input = await object(body);
+    const input = await bodyOf(Fields, body);
     const instance = await call(() => manager.create(input));
     return json({ instance } satisfies InstanceSavedResponse, 201);
   });
 
   routes.set('POST /api/instances/update', async ({ body }) => {
-    const input = await object(body);
+    const input = await bodyOf(IdBody, body);
     const id = idOf(input);
     const instance = await call(() => manager.update(id, input));
     return json({ instance } satisfies InstanceSavedResponse);
@@ -73,7 +78,7 @@ export function registerInstanceRoutes(routes: Map<string, Handler>, deps: Insta
 
   // Removing forgets the instance; with deleteData its folder goes to the trash (inside ~/.zerog/instances only).
   routes.set('POST /api/instances/remove', async ({ body }) => {
-    const input = await object(body);
+    const input = await bodyOf(RemoveBody, body);
     const id = idOf(input);
     confirmed(input, 'removing an instance');
     const result = await call(() => manager.remove(id, { deleteData: input.deleteData === true }));
@@ -81,14 +86,14 @@ export function registerInstanceRoutes(routes: Map<string, Handler>, deps: Insta
   });
 
   routes.set('POST /api/instances/launch', async ({ body }) => {
-    const id = idOf(await object(body));
+    const id = idOf(await bodyOf(IdBody, body));
     const result = await call(() => manager.launch(id));
     return json({ ok: true, ...result } satisfies InstanceLaunchResponse);
   });
 
   // Closes it the way the user would: unsaved-changes prompts still appear.
   routes.set('POST /api/instances/stop', async ({ body }) => {
-    const input = await object(body);
+    const input = await bodyOf(IdBody, body);
     const id = idOf(input);
     confirmed(input, 'closing an instance');
     const result = await call(() => manager.stop(id));

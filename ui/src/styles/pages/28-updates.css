@@ -124,12 +124,12 @@
 }
 .upd-notes__li {
   position: relative;
-  padding-left: 14px;
+  padding-inline-start: 14px;
 }
 .upd-notes__li::before {
   content: '';
   position: absolute;
-  left: 3px;
+  inset-inline-start: 3px;
   top: 0.62em;
   width: 4px;
   height: 4px;
@@ -214,10 +214,10 @@
   gap: 8px;
 }
 
-/* The lightweight notice: bottom-right, above the toasts, never modal. */
+/* The lightweight notice: in the bottom end corner, above the toasts, never modal. */
 .upd-card {
   position: fixed;
-  right: 16px;
+  inset-inline-end: 16px;
   bottom: 16px;
   z-index: calc(var(--z-toast, 50) - 1);
   display: flex;
@@ -282,7 +282,8 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  margin: -4px -4px 0 0;
+  margin-block: -4px 0;
+  margin-inline: 0 -4px;
   border: 0;
   border-radius: var(--radius-sm);
   background: none;

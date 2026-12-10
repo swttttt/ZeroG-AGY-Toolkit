@@ -4,6 +4,7 @@ import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promis
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { writeFileAtomic } from '../server/store/atomic.js';
+import { killProcessTree } from '../platform/process-tree.js';
 
 /**
  * Starting Antigravity in "enhanced mode" = with `--remote-debugging-port=0`
@@ -123,7 +124,8 @@ export function runPowerShell(script: string, input: unknown = null, timeoutMs =
     child.stdout.on('data', (d: Buffer) => (out += d.toString('utf8')));
     child.stderr.on('data', (d: Buffer) => (err += d.toString('utf8')));
     const timer = setTimeout(() => {
-      child.kill();
+      // The whole tree: a script that started a program of its own must not leave it running.
+      killProcessTree(child);
       reject(new Error('PowerShell timed out'));
     }, timeoutMs);
     child.on('error', (error) => {

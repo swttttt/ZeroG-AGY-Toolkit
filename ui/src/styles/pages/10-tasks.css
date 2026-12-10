@@ -24,7 +24,8 @@
   justify-content: center;
 }
 
-/* Timeline: one lane per conversation, bars are active spans. */
+/* Timeline: one lane per conversation, bars are active spans. The labels follow the reading
+   direction; time runs left to right in every language, like the charts. */
 .timeline {
   --label-w: 180px;
   display: grid;
@@ -33,27 +34,33 @@
 .timeline__axis {
   position: relative;
   height: 18px;
-  margin-left: var(--label-w);
+  margin-inline-start: var(--label-w);
   font-size: var(--text-2xs);
   color: var(--fg-3);
 }
 .timeline__tick {
   position: absolute;
   top: 0;
+  /* physical: centred on the left offset Tasks.tsx sets, as on a chart axis. */
   transform: translateX(-50%);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .timeline__tick--now {
+  /* physical: "now" sits at the right end of the time axis and ends there. */
   transform: translateX(-100%);
   color: var(--fg-2);
 }
 .timeline__lanes {
   display: grid;
   gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .timeline__lane {
   display: grid;
+  width: 100%;
   grid-template-columns: var(--label-w) minmax(0, 1fr);
   align-items: center;
   height: 28px;
@@ -62,7 +69,7 @@
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--fg-2);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   font: inherit;
   transition: background var(--dur-1) ease;
@@ -79,13 +86,14 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 0 12px 0 6px;
+  padding-block: 0;
+  padding-inline: 6px 12px;
   font-size: var(--text-xs);
 }
 .timeline__track {
   position: relative;
   height: 100%;
-  border-left: 1px solid var(--line-1);
+  border-inline-start: 1px solid var(--line-1);
 }
 .timeline__grid {
   position: absolute;
@@ -143,7 +151,7 @@
   background: transparent;
   color: var(--fg-1);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   transition: background var(--dur-1) ease, border-color var(--dur-1) ease;
 }
@@ -174,7 +182,7 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  padding-left: 16px;
+  padding-inline-start: 16px;
   font-size: var(--text-xs);
   color: var(--fg-2);
 }
@@ -189,7 +197,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
-  padding-left: 16px;
+  padding-inline-start: 16px;
   font-size: var(--text-2xs);
   color: var(--fg-3);
 }
@@ -287,7 +295,7 @@
 }
 .task-current__since {
   flex: none;
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: var(--text-2xs);
   color: var(--fg-3);
 }
@@ -350,7 +358,7 @@
   color: var(--fg-1);
 }
 .chip .subtle {
-  margin-left: 2px;
+  margin-inline-start: 2px;
 }
 
 .step-icon {
@@ -396,7 +404,7 @@
   border-bottom-color: var(--line-2);
 }
 .tool-table .num {
-  text-align: right;
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 .tool-table__tool,
@@ -485,18 +493,20 @@
 .graph__level + .graph__level::before {
   content: '';
   position: absolute;
-  left: 18px;
+  inset-inline-start: 18px;
   top: -10px;
   height: 10px;
-  border-left: 1px solid var(--line-3);
+  border-inline-start: 1px solid var(--line-3);
 }
 .graph__children {
   list-style: none;
-  margin: 0 0 0 18px;
-  padding: 0 0 0 18px;
+  margin: 0;
+  margin-inline-start: 18px;
+  padding: 0;
+  padding-inline-start: 18px;
   display: grid;
   gap: 8px;
-  border-left: 1px solid var(--line-3);
+  border-inline-start: 1px solid var(--line-3);
 }
 .graph__children li {
   position: relative;
@@ -504,7 +514,7 @@
 .graph__children li::before {
   content: '';
   position: absolute;
-  left: -18px;
+  inset-inline-start: -18px;
   top: 50%;
   width: 18px;
   border-top: 1px solid var(--line-3);
@@ -596,7 +606,7 @@
   font-size: var(--text-xs);
 }
 .err-summary__label {
-  margin-right: 4px;
+  margin-inline-end: 4px;
   color: var(--fg-3);
 }
 @media (max-width: 760px) {
@@ -702,7 +712,7 @@
 }
 .native-running {
   margin: 8px 0 12px;
-  padding-left: 18px;
+  padding-inline-start: 18px;
   display: grid;
   gap: 2px;
   font-size: var(--text-xs);

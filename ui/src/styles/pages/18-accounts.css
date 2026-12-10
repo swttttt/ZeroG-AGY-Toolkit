@@ -62,7 +62,7 @@
 }
 .acct-feat__label {
   color: var(--fg-3);
-  margin-right: 2px;
+  margin-inline-end: 2px;
 }
 .acct-feat__item {
   display: inline-flex;
@@ -149,7 +149,7 @@
 .acct-hc__text {
   color: var(--fg-3);
   font-size: var(--text-xs);
-  text-align: right;
+  text-align: end;
   overflow-wrap: anywhere;
 }
 .acct-hc li.is-warn .acct-hc__text,
@@ -182,12 +182,16 @@
   gap: 6px;
   color: var(--fg-1);
 }
+/* physical: a mark on the row's start edge; box-shadow has no logical form, so RTL mirrors it. */
 .acct-table tr.is-current td:first-child {
   box-shadow: inset 2px 0 0 var(--accent);
 }
+[dir='rtl'] .acct-table tr.is-current td:first-child {
+  box-shadow: inset -2px 0 0 var(--accent);
+}
 .acct-table__act {
   white-space: nowrap;
-  text-align: right;
+  text-align: end;
 }
 .acct-q {
   display: flex;
@@ -231,19 +235,20 @@
   display: grid;
   grid-template-columns: 88px minmax(0, 1fr);
   gap: 12px;
-  padding: 6px 0 6px 14px;
+  padding-block: 6px;
+  padding-inline: 14px 0;
   font-size: var(--text-sm);
   color: var(--fg-2);
 }
 .acct-ev li::before {
   content: '';
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 13px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--fg-4);
+  background: var(--fg-faint);
 }
 .acct-ev li.is-ok::before {
   background: var(--ok);
@@ -275,7 +280,7 @@
 .acct-sw li {
   counter-increment: sw;
   position: relative;
-  padding-left: 30px;
+  padding-inline-start: 30px;
   min-height: 20px;
   line-height: 20px;
   font-size: var(--text-sm);
@@ -284,7 +289,7 @@
 .acct-sw li::before {
   content: counter(sw);
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   top: 0;
   width: 20px;
   height: 20px;
@@ -302,7 +307,7 @@
 }
 .acct-sw li.is-now::before {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .acct-sw li.is-done {
   color: var(--fg-2);

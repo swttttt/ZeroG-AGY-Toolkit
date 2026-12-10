@@ -255,7 +255,7 @@ export function ProjectsPage({ route }: { route: Route }) {
 
   return (
     <div className="page">
-      <PageHeader title={t('projects.title')} subtitle={t('projects.subtitle')} updatedAt={detail.updatedAt ?? list.updatedAt} refreshing={detail.refreshing || list.refreshing} onRefresh={() => (list.reload(), detail.reload())}>
+      <PageHeader title={t('projects.title')} subtitle={t('projects.subtitle')} updatedAt={detail.updatedAt || list.updatedAt} stale={detail.stale || list.stale} refreshing={detail.refreshing || list.refreshing} onRefresh={() => (list.reload(), detail.reload())}>
         {projects.length > 1 && (
           <select className="select select--sm proj-pick" aria-label={t('projects.pick')} value={path} onChange={(e) => go({ path: e.target.value })}>
             {projects.map((p) => (

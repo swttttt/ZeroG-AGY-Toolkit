@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
+import { isLocalAbsolutePath, isNetworkOrDevicePath } from '../platform/local-path.js';
 
 /**
  * 100% offline, zero-dependency previewer for Office documents (.xlsx, .csv, .tsv, .docx)
@@ -340,6 +341,10 @@ export function parseDocx(buf: Buffer): { blocks: DocxBlock[]; truncated: boolea
 
 /** Reads and parses a local previewable document (.xlsx/.csv/.tsv/.docx/.html/.htm). */
 export async function previewLocalFile(path: string): Promise<FilePreviewResult> {
+  // The path comes from a page or a conversation: a network share or a device is never opened
+  // (on Windows that alone sends the user's sign-in to the host), and neither is a relative one.
+  if (isNetworkOrDevicePath(path)) throw new Error('Files on network shares and devices are not previewed');
+  if (!isLocalAbsolutePath(path)) throw new Error('path must be absolute');
   const ext = extname(path).toLowerCase();
   if (!PREVIEWABLE_EXTS.has(ext)) throw new Error(`Unsupported preview format: ${ext || '(none)'}`);
   const st = await stat(path);

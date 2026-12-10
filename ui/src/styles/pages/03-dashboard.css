@@ -288,10 +288,10 @@
   color: var(--fg-3);
 }
 .sys-row--sub {
-  padding-left: 22px;
+  padding-inline-start: 22px;
   font-size: var(--text-xs);
 }
 .sys-row--sub .mono {
-  margin-left: auto;
+  margin-inline-start: auto;
   max-width: 45%;
 }

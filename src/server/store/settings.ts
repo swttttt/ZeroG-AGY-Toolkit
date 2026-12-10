@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { EFFECT_SPEED_MAX, EFFECT_SPEED_MIN } from '../../shared/comet.js';
@@ -29,6 +29,9 @@ import {
 } from '../../shared/api.js';
 import { validShortcut } from '../../shared/shortcuts.js';
 import { FALLBACK_LOCALE } from '../../shared/locale.js';
+import type { Logger } from '../logger.js';
+import { HttpError } from '../http.js';
+import type { SecretKeyStore } from '../settings-key.js';
 import { readJson, writeFileAtomic } from './atomic.js';
 import { DEFAULT_UPDATE_SETTINGS, UPDATE_INTERVALS } from '../../shared/update.js';
 
@@ -325,6 +328,87 @@ function same(a: unknown, b: unknown): boolean {
 
 export class SettingsFileError extends Error {}
 
+// ── Secrets ─────────────────────────────────────────────────────────────
+// AI provider keys and the proxy password are the only secrets in the settings. With a
+// credential store (settings-key.ts) settings.json holds them encrypted with a key kept
+// there, under "sealed", and blank in their usual places; without one they stay in place in
+// plain text, as before. Both are local settings: export, backups, the shared folder and the
+// SSH push never carry them either way.
+
+/** Encrypted secrets as settings.json keeps them (AES-256-GCM). */
+const SealedShape = z.object({ v: z.literal(1), iv: z.string().max(64), tag: z.string().max(64), data: z.string().max(200_000) });
+type Sealed = z.infer<typeof SealedShape>;
+const SecretsShape = z.object({
+  providers: z.array(z.object({ id: z.string(), protocol: z.string(), baseUrl: z.string(), apiKey: z.string() })),
+  proxyUrl: z.string().optional(),
+});
+type Secrets = z.infer<typeof SecretsShape>;
+/** Binds the ciphertext to what it is, so it cannot pass for anything else sealed with the same key. */
+const SEAL_AAD = Buffer.from('zerog-settings-secrets-v1');
+
+function seal(key: Buffer, secrets: Secrets): Sealed {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  cipher.setAAD(SEAL_AAD);
+  const data = Buffer.concat([cipher.update(JSON.stringify(secrets), 'utf8'), cipher.final()]);
+  return { v: 1, iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), data: data.toString('base64') };
+}
+
+/** The secrets, or an error when the key is not the one they were sealed with. */
+function unseal(key: Buffer, sealed: Sealed): Secrets {
+  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(sealed.iv, 'base64'));
+  decipher.setAAD(SEAL_AAD);
+  decipher.setAuthTag(Buffer.from(sealed.tag, 'base64'));
+  const text = Buffer.concat([decipher.update(Buffer.from(sealed.data, 'base64')), decipher.final()]).toString('utf8');
+  return SecretsShape.parse(JSON.parse(text));
+}
+
+/**
+ * A proxy URL without its password, written exactly as it was otherwise
+ * (`http://user:pw@host:8080` → `http://user@host:8080`); unchanged when it has none.
+ */
+export function stripProxyPassword(url: string): string {
+  const m = /^([a-z][a-z0-9+.-]*:\/\/)([^/?#]*)(.*)$/is.exec(url);
+  if (!m) return url;
+  const [, scheme, authority, rest] = m as unknown as [string, string, string, string];
+  const at = authority.lastIndexOf('@');
+  const colon = at < 0 ? -1 : authority.slice(0, at).indexOf(':');
+  if (colon < 0) return url;
+  return `${scheme}${authority.slice(0, colon)}${authority.slice(at)}${rest}`;
+}
+
+/** Settings with their secrets taken out (what settings.json holds when they are sealed), and the secrets. */
+export function splitSecrets(s: Settings): { open: Settings; secrets: Secrets | null } {
+  const keyed = s.ai.providers.filter((p) => p.apiKey !== '');
+  const bareProxy = stripProxyPassword(s.proxy.url);
+  if (!keyed.length && bareProxy === s.proxy.url) return { open: s, secrets: null };
+  return {
+    open: { ...s, proxy: { ...s.proxy, url: bareProxy }, ai: { ...s.ai, providers: s.ai.providers.map((p) => (p.apiKey ? { ...p, apiKey: '' } : p)) } },
+    secrets: {
+      providers: keyed.map((p) => ({ id: p.id, protocol: p.protocol, baseUrl: p.baseUrl, apiKey: p.apiKey })),
+      ...(bareProxy !== s.proxy.url ? { proxyUrl: s.proxy.url } : {}),
+    },
+  };
+}
+
+/**
+ * Sealed secrets put back into settings read from the file, each only where it still belongs:
+ * a key goes to the provider it was saved for, at the same protocol and address, and the proxy
+ * password to the same proxy. A secret typed into the file by hand wins.
+ */
+export function mergeSecrets(s: Settings, secrets: Secrets): Settings {
+  const providers = s.ai.providers.map((p) => {
+    if (p.apiKey) return p;
+    const saved = secrets.providers.find((x) => x.id === p.id && x.protocol === p.protocol && x.baseUrl === p.baseUrl);
+    return saved ? { ...p, apiKey: saved.apiKey } : p;
+  });
+  const url = secrets.proxyUrl !== undefined && stripProxyPassword(secrets.proxyUrl) === s.proxy.url ? secrets.proxyUrl : s.proxy.url;
+  return { ...s, proxy: { ...s.proxy, url }, ai: { ...s.ai, providers } };
+}
+
+/** Where the secrets in the settings are kept right now (diagnostics and the documentation). */
+export type SecretStorage = 'none' | 'vault' | 'plain' | 'unavailable';
+
 /** Every setting except this computer's own, in the form 导出设置 writes. */
 export function exportSettings(settings: Settings, app: string, now = new Date()): { format: string; version: number; exportedAt: string; app: string; settings: Partial<Settings> } {
   const out: Record<string, unknown> = {};
@@ -439,6 +523,12 @@ const BACKUP_ID = /^(\d{8})-(\d{6})-(\d{3})-(import|reset|restore)$/;
 export interface SettingsStoreOptions {
   /** The computer's display language as a ZeroG language (src/platform/system-locale.ts); English when not given. */
   systemLocale?: () => Locale;
+  /**
+   * Where the key that seals the secrets is kept (server/settings-key.ts), looked up the first
+   * time a secret is read or saved; null or absent: secrets stay in settings.json in plain text.
+   */
+  secretKeys?: () => Promise<SecretKeyStore | null>;
+  log?: Pick<Logger, 'info' | 'warn'>;
 }
 
 export class SettingsStore {
@@ -446,13 +536,90 @@ export class SettingsStore {
   private readonly file: string;
   private readonly dir: string;
   private readonly systemLocale: () => Locale;
-  private queue: Promise<void> = Promise.resolve();
+  private queue: Promise<unknown> = Promise.resolve();
   private readonly listeners = new Set<(next: Settings, prev: Settings) => void>();
+  private readonly secretKeys?: () => Promise<SecretKeyStore | null>;
+  private keys?: Promise<SecretKeyStore | null>;
+  /**
+   * The key once read: the secrets it opens are in memory anyway, and asking the store on every
+   * save would start PowerShell each time on Windows (about 0.2 s).
+   */
+  private key: Buffer | null = null;
+  private readonly log?: Pick<Logger, 'info' | 'warn'>;
+  /** Secrets in the file that could not be opened (the credential store did not answer): kept as they are. */
+  private unread: Sealed | null = null;
+  private storage: SecretStorage = 'none';
 
   constructor(dataDir: string, opts: SettingsStoreOptions = {}) {
     this.dir = dataDir;
     this.file = join(dataDir, 'settings.json');
     this.systemLocale = opts.systemLocale ?? (() => FALLBACK_LOCALE);
+    this.secretKeys = opts.secretKeys;
+    this.log = opts.log;
+  }
+
+  /** The credential store for the key, asked for once. */
+  private keyStore(): Promise<SecretKeyStore | null> {
+    this.keys ??= this.secretKeys ? this.secretKeys().catch(() => null) : Promise.resolve(null);
+    return this.keys;
+  }
+
+  /** Where the secrets are kept now: nowhere (there are none), sealed with the vault's key, in plain text, or sealed but unreadable. */
+  secretStorage(): SecretStorage {
+    return this.storage;
+  }
+
+  /**
+   * What settings.json gets for `next`: the secrets sealed when there is a credential store, else
+   * as they are. `keepUnread`: secrets that could not be opened stay in the file untouched.
+   */
+  private async fileBody(next: Settings, keepUnread: boolean): Promise<{ body: { version: number; settings: Settings; sealed?: Sealed }; storage: SecretStorage }> {
+    const { open, secrets } = splitSecrets(next);
+    const store = secrets ? await this.keyStore() : null;
+    if (secrets && store) {
+      // No key can be read (the store does not answer): the save fails instead of putting the secrets in plain text.
+      try {
+        this.key ??= await store.obtain();
+      } catch (error) {
+        throw new HttpError(503, `The system credential store did not answer, so nothing was saved: ${(error as Error).message}`.slice(0, 300), 'credential_store');
+      }
+      const sealed = seal(this.key, secrets);
+      return { body: { version: SCHEMA_VERSION, settings: open, sealed }, storage: 'vault' };
+    }
+    const unread = keepUnread ? this.unread : null;
+    return { body: { version: SCHEMA_VERSION, settings: next, ...(unread ? { sealed: unread } : {}) }, storage: unread ? 'unavailable' : secrets ? 'plain' : 'none' };
+  }
+
+  private async writeFile(next: Settings, keepUnread = true): Promise<void> {
+    const { body, storage } = await this.fileBody(next, keepUnread);
+    await writeFileAtomic(this.file, JSON.stringify(body, null, 2));
+    this.storage = storage;
+  }
+
+  /**
+   * Opens sealed secrets with the key from the credential store. Returns the settings with them
+   * put back, or null when they cannot be opened now (they are then kept for later).
+   */
+  private async openSealed(sealed: Sealed, into: Settings): Promise<Settings | null> {
+    const store = await this.keyStore();
+    if (!store) return null;
+    let key = this.key;
+    try {
+      key ??= await store.read();
+    } catch (error) {
+      this.log?.warn('settings', `the credential store did not answer, saved secrets stay sealed: ${(error as Error).message}`);
+      return null;
+    }
+    try {
+      if (!key) throw new Error('no key');
+      const secrets = unseal(key, sealed);
+      this.key = key;
+      return mergeSecrets(into, secrets);
+    } catch {
+      // Sealed with a key that is gone: nothing can open them again.
+      this.log?.warn('settings', 'saved AI provider keys and proxy password could not be opened with the key in the credential store; enter them again');
+      return into;
+    }
   }
 
   /**
@@ -481,8 +648,37 @@ export class SettingsStore {
       const field = SettingsSchema.shape[key].safeParse(source[key]);
       merged[key] = field.success ? field.data : DEFAULT_SETTINGS[key];
     }
-    this.current = this.withLanguage(SettingsSchema.parse(merged));
+    let settings = this.withLanguage(SettingsSchema.parse(merged));
+    // Secrets in plain text: from a version before they were sealed, or where there is no credential store.
+    const plain = splitSecrets(settings).secrets !== null;
+    const sealed = isObject(raw) ? SealedShape.safeParse(raw.sealed) : null;
+    this.unread = null;
+    if (sealed?.success) {
+      const opened = await this.openSealed(sealed.data, settings);
+      if (opened) settings = opened;
+      else this.unread = sealed.data;
+    }
+    this.current = settings;
+    const hasSecrets = splitSecrets(settings).secrets !== null;
+    this.storage = this.unread ? 'unavailable' : !hasSecrets ? 'none' : plain ? 'plain' : 'vault';
+    if (plain && (await this.keyStore())) {
+      // Into the credential store with them; if it does not answer, they stay where they are until the next start.
+      try {
+        await this.serial(() => this.writeFile(this.current));
+        this.log?.info('settings', 'AI provider keys and the proxy password moved out of settings.json into the credential store');
+      } catch (error) {
+        this.storage = 'plain';
+        this.log?.warn('settings', `secrets stay in settings.json for now: ${(error as Error).message}`);
+      }
+    }
     return this.current;
+  }
+
+  /** Runs `job` after every write before it, and before any after it. */
+  private serial<T>(job: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(job);
+    this.queue = run.catch(() => {});
+    return run;
   }
 
   get(): Settings {
@@ -573,15 +769,23 @@ export class SettingsStore {
     return () => this.listeners.delete(fn);
   }
 
-  /** Validates, applies and persists a patch; writes are serialised. */
+  /**
+   * Validates, applies and persists a patch. Updates run one at a time, each on the settings the
+   * one before it left, and the settings in memory change only once the file has them: after a
+   * failed write both still hold the old values, and no listener has run.
+   */
   async update(patch: unknown): Promise<Settings> {
     const parsed = SettingsPatch.parse(patch);
-    const next = this.withLanguage(SettingsSchema.parse({ ...this.current, ...parsed }), parsed);
-    const prev = this.current;
-    this.current = next;
-    const write = this.queue.then(() => writeFileAtomic(this.file, JSON.stringify({ version: SCHEMA_VERSION, settings: next }, null, 2)));
-    this.queue = write.catch(() => {});
-    await write;
+    const { next, prev } = await this.serial(async () => {
+      const prev = this.current;
+      // The credential store may answer now: the secrets it seals come back before anything is saved over them.
+      const opened = this.unread ? await this.openSealed(this.unread, prev) : null;
+      const next = this.withLanguage(SettingsSchema.parse({ ...(opened ?? prev), ...parsed }), parsed);
+      await this.writeFile(next, opened === null);
+      this.current = next;
+      if (opened) this.unread = null;
+      return { next, prev };
+    });
     for (const fn of this.listeners) {
       try {
         fn(next, prev);

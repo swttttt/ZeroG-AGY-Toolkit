@@ -500,7 +500,7 @@ export function PromptsPage({ route }: { route: Route }) {
   const onNew = (s?: PromptSaveRequest) => setSeed(s ?? { title: '', body: '' });
   return (
     <div className="page">
-      <PageHeader title={t('prompts.title')} subtitle={t('prompts.subtitle')} updatedAt={res.updatedAt} refreshing={res.refreshing} onRefresh={() => void res.reload()}>
+      <PageHeader title={t('prompts.title')} subtitle={t('prompts.subtitle')} updatedAt={res.updatedAt} stale={res.stale} refreshing={res.refreshing} onRefresh={() => void res.reload()}>
         <Segmented
           value={tab}
           onChange={(v) => navigate('prompts', v === 'history' ? { tab: 'history' } : {}, true)}

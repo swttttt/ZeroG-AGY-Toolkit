@@ -14,6 +14,7 @@ import type {
   ExternalSubagentTarget,
 } from '../shared/api.js';
 import { cleanEnv } from '../native/launch.js';
+import { killProcessTree, treeSpawnOptions } from '../platform/process-tree.js';
 import { callProvider } from './ai-client.js';
 import type { Logger } from './logger.js';
 
@@ -518,6 +519,11 @@ export class ExternalSubagentManager {
     return this.get(id);
   }
 
+  /** The CLI and whatever it started: a wrapper's real program and its tools would otherwise keep running. */
+  private endProcess(child: ChildProcess): void {
+    killProcessTree(child, { platform: this.deps.platform, env: this.deps.env, spawnFn: this.deps.spawnFn });
+  }
+
   cancel(id: string): boolean {
     const proc = this.procs.get(id);
     const ctrl = this.controllers.get(id);
@@ -526,7 +532,7 @@ export class ExternalSubagentManager {
     run.status = 'cancelled';
     run.finishedAt = new Date().toISOString();
     if (proc) {
-      proc.kill();
+      this.endProcess(proc);
       this.procs.delete(id);
     }
     if (ctrl) {
@@ -675,6 +681,7 @@ export class ExternalSubagentManager {
           env,
           stdio: ['pipe', 'pipe', 'pipe'],
           windowsHide: true,
+          ...treeSpawnOptions(this.deps.platform),
           ...(plan.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
         });
         // The task goes in on stdin, never on the command line; a CLI that exits early must not crash the sidecar.
@@ -713,7 +720,7 @@ export class ExternalSubagentManager {
         resolve({ ...record });
       };
       const timer = setTimeout(() => {
-        child.kill();
+        this.endProcess(child);
         finish(null, `${label} timed out after ${Math.round(timeoutMs / 1000)}s`);
       }, timeoutMs);
       timer.unref?.();

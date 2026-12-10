@@ -20,7 +20,7 @@
   color: var(--fg-3);
 }
 .native-sub__action {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .native-components {
   list-style: none;
@@ -44,7 +44,8 @@
   display: grid;
   justify-items: start;
   gap: 6px;
-  margin: 8px 0 0 21px;
+  margin-block: 8px 0;
+  margin-inline: 21px 0;
 }
 .native-components__opt .subtle {
   font-size: var(--text-xs);
@@ -98,6 +99,9 @@
   color: var(--foreground);
   font-family: 'Google Sans Flex', var(--font-sans);
   user-select: none;
+  /* Antigravity's window keeps its sidebar on the left in every language, so its miniature
+     does too; inside it, start and end are left and right. */
+  direction: ltr;
 }
 .fx-side {
   display: flex;
@@ -105,7 +109,7 @@
   gap: 2px;
   padding: 10px 8px;
   background: var(--ag-side);
-  border-right: 1px solid var(--ag-line);
+  border-inline-end: 1px solid var(--ag-line);
 }
 .fx-row {
   position: relative;
@@ -181,7 +185,7 @@
   place-items: center;
   width: 22px;
   height: 22px;
-  margin-left: auto;
+  margin-inline-start: auto;
   border-radius: 999px;
   background: var(--foreground);
 }
@@ -206,7 +210,8 @@
   align-items: center;
   gap: 6px;
   height: 28px;
-  padding: 0 10px 0 6px;
+  padding-block: 0;
+  padding-inline: 6px 10px;
   border: 1px solid var(--line-2);
   border-radius: var(--radius-pill);
   background: transparent;
@@ -258,6 +263,10 @@
   border-radius: 999px;
   background: linear-gradient(90deg, var(--accent) 0 var(--fill, 33%), var(--surface-3) var(--fill, 33%) 100%);
 }
+/* A range input runs right to left in RTL, so its filled part starts on the right. */
+[dir='rtl'] .fx-speed input::-webkit-slider-runnable-track {
+  background: linear-gradient(270deg, var(--accent) 0 var(--fill, 33%), var(--surface-3) var(--fill, 33%) 100%);
+}
 .fx-speed input::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 14px;
@@ -285,7 +294,7 @@
 }
 .fx-speed__v {
   min-width: 3.2em;
-  text-align: right;
+  text-align: end;
   font-size: var(--text-xs);
   color: var(--fg-2);
 }
@@ -294,7 +303,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .fx-side {
-    border-right: 0;
+    border-inline-end: 0;
     border-bottom: 1px solid var(--ag-line);
   }
 }

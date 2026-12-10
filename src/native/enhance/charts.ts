@@ -48,11 +48,11 @@ export const medianOf = (xs: readonly number[]) => {
   return v.length % 2 ? v[m]! : (v[m - 1]! + v[m]!) / 2;
 };
 
-/** The charts that read numbers out, in the language in force (`lang`). */
-export function createCharts({ t, num, compact, secs, pct }: Format, lang: () => string) {
+/** The charts that read numbers out, in the language in force. */
+export function createCharts({ t, num, compact, secs, pct, df }: Format) {
   const timeOf = (iso: string | undefined) => {
     const d = new Date(iso ?? '');
-    return Number.isFinite(d.getTime()) ? new Intl.DateTimeFormat(lang(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d) : null;
+    return Number.isFinite(d.getTime()) ? df({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d) : null;
   };
   /**
    * The prompt of each call in a turn: what came from the cache at the bottom, new input on top,

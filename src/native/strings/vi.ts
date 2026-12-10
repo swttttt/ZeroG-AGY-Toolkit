@@ -3,6 +3,7 @@ import type { Strings } from '../enhance-strings.js';
 /** Tiếng Việt: the texts ZeroG shows inside Antigravity's window. */
 export const vi: Strings = {
   timeout: 'ZeroG không phản hồi kịp thời',
+  tooLarge: 'Quá lớn để chuyển cho ZeroG',
   copyFailed: 'Không thể ghi vào bộ nhớ tạm',
   openedZeroG: 'Đã mở trong ZeroG',
   openedHint: 'Đã mở trong ZeroG: xem thanh bên phải › Plugins › ZeroG',

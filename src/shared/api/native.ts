@@ -30,6 +30,8 @@ export interface NativeEnhanceStats {
   errors: number;
   /** Set when the components switched themselves off after repeated errors. */
   tripped: string | null;
+  /** The components that switched themselves off after repeated errors (the rest keep running). */
+  off?: string[];
   startedAt: number;
   feedAt: string | null;
   /** Kinds of ZeroG elements currently in the window (input, footer, row, …). */

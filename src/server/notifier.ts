@@ -51,7 +51,7 @@ export class SystemNotifier {
 
   start(): void {
     if (this.timer) return;
-    this.timer = setInterval(() => void this.tick(), TICK_MS);
+    this.timer = setInterval(() => void this.tick().catch((error) => this.deps.log.warn('notify', `check failed: ${(error as Error).message}`)), TICK_MS);
     this.timer.unref?.();
   }
 

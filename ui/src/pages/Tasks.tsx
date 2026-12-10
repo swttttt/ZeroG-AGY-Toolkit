@@ -163,51 +163,53 @@ function Timeline({ data, selected, onSelect }: { data: AgentsResponse; selected
   return (
     <div className="timeline" onMouseLeave={() => setTip(null)}>
       <TimelineAxis ticks={ticks} from={from} span={span} days={data.window.hours > 48} />
-      <div className="timeline__lanes" role="list">
+      {/* A list of buttons: role="listitem" on the button itself would hide that it can be pressed. */}
+      <ul className="timeline__lanes">
         {lanes.map((a) => (
-          <button
-            key={a.id}
-            type="button"
-            role="listitem"
-            className={`timeline__lane ${a.id === selected ? 'is-selected' : ''}`}
-            onClick={() => onSelect(a.id)}
-            aria-label={a.title || a.id}
-          >
-            <span className="timeline__label">
-              <StateDot state={a.state} />
-              <span className="truncate">{a.title || a.id.slice(0, 8)}</span>
-            </span>
-            <span className="timeline__track">
-              {ticks.map((x) => (
-                <span key={x} className="timeline__grid" style={{ left: pct(x) }} />
-              ))}
-              {a.spans.map(([s, e], i) => {
-                const start = Date.parse(s);
-                const end = Date.parse(e);
-                const live = a.state !== 'idle' && i === a.spans.length - 1;
-                return (
-                  <span
-                    key={s}
-                    className={`timeline__bar ${live ? 'is-live' : ''}`}
-                    style={{ left: pct(start), width: `max(3px, ${((end - start) / span) * 100}%)` }}
-                    onMouseMove={(ev) =>
-                      setTip({
-                        x: ev.clientX,
-                        y: ev.clientY,
-                        title: a.title || a.id.slice(0, 8),
-                        rows: [
-                          { label: t('tasks.spanTime'), value: `${fmt.clock(start)} – ${live ? t('tasks.now') : fmt.clock(end)}` },
-                          { label: t('tasks.spanLength'), value: fmt.duration(end - start) },
-                        ],
-                      })
-                    }
-                  />
-                );
-              })}
-            </span>
-          </button>
+          <li key={a.id}>
+            <button
+              type="button"
+              className={`timeline__lane ${a.id === selected ? 'is-selected' : ''}`}
+              onClick={() => onSelect(a.id)}
+              aria-label={a.title || a.id}
+              aria-current={a.id === selected ? 'true' : undefined}
+            >
+              <span className="timeline__label">
+                <StateDot state={a.state} />
+                <span className="truncate">{a.title || a.id.slice(0, 8)}</span>
+              </span>
+              <span className="timeline__track">
+                {ticks.map((x) => (
+                  <span key={x} className="timeline__grid" style={{ left: pct(x) }} />
+                ))}
+                {a.spans.map(([s, e], i) => {
+                  const start = Date.parse(s);
+                  const end = Date.parse(e);
+                  const live = a.state !== 'idle' && i === a.spans.length - 1;
+                  return (
+                    <span
+                      key={s}
+                      className={`timeline__bar ${live ? 'is-live' : ''}`}
+                      style={{ left: pct(start), width: `max(3px, ${((end - start) / span) * 100}%)` }}
+                      onMouseMove={(ev) =>
+                        setTip({
+                          x: ev.clientX,
+                          y: ev.clientY,
+                          title: a.title || a.id.slice(0, 8),
+                          rows: [
+                            { label: t('tasks.spanTime'), value: `${fmt.clock(start)} – ${live ? t('tasks.now') : fmt.clock(end)}` },
+                            { label: t('tasks.spanLength'), value: fmt.duration(end - start) },
+                          ],
+                        })
+                      }
+                    />
+                  );
+                })}
+              </span>
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
       <ChartTip tip={tip} />
     </div>
   );
@@ -324,7 +326,7 @@ function ToolsTab({ detail }: { detail: AgentDetail }) {
       {rows.length > limit && (
         <div className="pad center">
           <Button size="sm" variant="ghost" onClick={() => setLimit((n) => n + PAGE)}>
-            {t('tasks.showMore', { n: rows.length - limit })}
+            {t('common.showMore', { n: rows.length - limit })}
           </Button>
         </div>
       )}
@@ -452,9 +454,8 @@ function Detail({ id, onSelect, onStopped }: { id: string; onSelect: (id: string
   const [confirm, setConfirm] = useState(false);
   const [tree, setTree] = useState(false);
   const [busy, setBusy] = useState(false);
-  const peek = useResource<AgentDetail>(`/api/agents/session?id=${id}`);
-  const running = Boolean(peek.data && peek.data.summary.state !== 'idle');
-  const detail = useResource<AgentDetail>(`/api/agents/session?id=${id}`, { pollMs: running ? 4000 : 30_000, maxAgeMs: 3000 });
+  // Every 4 s while the conversation runs or waits, every 30 s once it is idle.
+  const detail = useResource<AgentDetail>(`/api/agents/session?id=${id}`, { pollMs: (d) => (d && d.summary.state !== 'idle' ? 4000 : 30_000), maxAgeMs: 3000 });
 
   if (detail.loading)
     return (
@@ -721,9 +722,8 @@ export function TasksPage() {
   const now = useNow(15_000);
   const route = useRoute();
   const [hours, setHours] = useState<Hours>('24');
-  const peek = useResource<AgentsResponse>(`/api/agents?hours=${hours}`);
-  const anyRunning = (peek.data?.totals.running ?? 0) > 0;
-  const data = useResource<AgentsResponse>(`/api/agents?hours=${hours}`, { pollMs: anyRunning ? 5000 : 20_000, maxAgeMs: 4000 });
+  // Every 5 s while something runs, every 20 s otherwise (shared with the task notices' poll at 24 h).
+  const data = useResource<AgentsResponse>(`/api/agents?hours=${hours}`, { pollMs: (d) => ((d?.totals.running ?? 0) > 0 ? 5000 : 20_000), maxAgeMs: 4000 });
   const actions = useResource<AgentActionsResponse>('/api/agents/actions');
 
   const agents = data.data?.agents ?? [];
@@ -735,7 +735,7 @@ export function TasksPage() {
 
   return (
     <div className="page">
-      <PageHeader title={t('tasks.title')} subtitle={t('tasks.subtitle')} updatedAt={data.updatedAt} refreshing={data.refreshing} onRefresh={data.reload}>
+      <PageHeader title={t('tasks.title')} subtitle={t('tasks.subtitle')} updatedAt={data.updatedAt} stale={data.stale} refreshing={data.refreshing} onRefresh={data.reload}>
         <Segmented<Hours>
           label={t('tasks.window')}
           value={hours}

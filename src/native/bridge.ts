@@ -9,6 +9,7 @@ import { hostVersionOf } from '../shared/host-anchors.js';
 import { isHubPage, listTargets, portFileCandidates, probeEndpoint, readDevtoolsPort, safePath, type CdpTarget, type EndpointProbe } from './devtools.js';
 import { ENHANCE_BINDING, enhanceConfig, enhanceSource } from './enhance.js';
 import type { EnhanceConfig } from './enhance-runtime.js';
+import { createInbox, MAX_CALL_CHARS, PART_PREFIX, type Inbox } from './enhance/wire.js';
 import type { CustomDictionary } from './custom-dict.js';
 import { builtInTranslation, hasBuiltInTranslation, translationFor } from './i18n/index.js';
 import { nativeRuntime, type RuntimeConfig, type RuntimeStats } from './runtime.js';
@@ -48,8 +49,20 @@ const MAX_BACKOFF_MS = 30_000;
 /** How often the in-window components get fresh data; a hidden window gets it less often. */
 const FEED_MS = 2000;
 const HIDDEN_FEED_MS = 15_000;
-const MAX_MESSAGE = 16 * 1024;
 const NAV_TTL_MS = 120_000;
+/** One window's turn in a bridge tick; a window that takes longer no longer holds up the others. */
+const WINDOW_TICK_MS = 15_000;
+/**
+ * The longest reply ZeroG hands back to a window. Chromium takes DevTools messages of up to 100 MB;
+ * ZeroG's own replies stay far below (an export too long for the clipboard is saved instead), and a
+ * reply past this says so instead of failing somewhere in between.
+ */
+const MAX_REPLY_CHARS = 24 * 1024 * 1024;
+/** CDP's answer when an execution context is gone: the window loaded a new document. */
+const STALE_CONTEXT = /Cannot find context|context with specified id|Execution context was destroyed/i;
+/** The components' entry points, called with arguments instead of compiling a new script each time. */
+const FEED_FN = 'function (feed) { return globalThis.__zerogEnhance ? (globalThis.__zerogEnhance.feed(feed), true) : false; }';
+const REPLY_FN = 'function (id, ok, data) { globalThis.__zerogEnhance?.reply(id, ok, data); return true; }';
 
 /**
  * Runs in ZeroG's world inside Antigravity's window: shows a conversation the way
@@ -93,6 +106,11 @@ interface Page {
   conflict: string | null;
   /** Execution context the binding was added to; a reload makes a new one. */
   bindingCtx: number | null;
+  /** ZeroG's world in the current document, asked for once per document instead of before every call. */
+  ctxId: number | null;
+  ctxAsk: Promise<number> | null;
+  /** Long messages from the window, part by part. */
+  inbox: Inbox;
   conversationId: string | null;
   hidden: boolean;
   lastFeed: string;
@@ -143,6 +161,19 @@ export function runtimeSource(config: RuntimeConfig): string {
   return `(${nativeRuntime.toString()})(${JSON.stringify(config)})`;
 }
 
+/** What a Runtime call answers with. */
+type CdpValue = { result?: { value?: unknown }; exceptionDetails?: { exception?: { description?: string }; text?: string } };
+
+/** Rejects when `work` takes longer than `ms`; the work itself is left to its own timeouts. */
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('the window did not answer in time')), ms);
+    timer.unref?.();
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 /** ZeroG pages the components may open: a page name and simple query, nothing else. */
 export function validRoute(route: unknown): route is string {
   return typeof route === 'string' && route.length <= 200 && /^[a-z-]*(\?[A-Za-z0-9=&_.%-]*)?$/.test(route);
@@ -163,7 +194,11 @@ export class NativeBridge {
   private ticking: Promise<void> | null = null;
   private lastProbe: EndpointProbe = { state: 'missing' };
   private lastError: string | null = null;
-  private appliedKey = '';
+  /** What each runtime was last put in with: a change to one leaves the other running as it is. */
+  private applied = { translate: '', enhance: '' };
+  /** Translation tables by identity: they are built once per language and custom-dictionary revision. */
+  private readonly tableIds = new WeakMap<object, number>();
+  private nextTableId = 0;
   private services: NativeServices | null = null;
   private readonly hostKeys = new Set<string>();
   private nav: { seq: number; route: string; at: number } = { seq: 0, route: '', at: 0 };
@@ -225,13 +260,14 @@ export class NativeBridge {
       if (this.timer) clearTimeout(this.timer);
       this.timer = null;
       this.stopFeed();
-      void this.detachAll();
+      void this.detachAll().catch((error) => this.note(`restoring the windows failed: ${(error as Error).message}`));
       return;
     }
-    const key = JSON.stringify(config);
-    const changed = key !== this.appliedKey;
-    this.appliedKey = key;
-    if (changed) for (const page of this.pages.values()) if (!page.conflict) void this.inject(page, config).catch(() => {});
+    const keys = this.keysOf(config);
+    const which = { translate: keys.translate !== this.applied.translate, enhance: keys.enhance !== this.applied.enhance };
+    this.applied = keys;
+    // The effect-speed slider must not send the whole dictionary to every window again.
+    if (which.translate || which.enhance) for (const page of this.pages.values()) if (!page.conflict) void this.inject(page, config, which).catch(() => {});
     if (config.enhance) this.startFeed();
     else this.stopFeed();
     if (!this.running) {
@@ -239,6 +275,23 @@ export class NativeBridge {
       this.failures = 0;
       this.schedule(0);
     }
+  }
+
+  /**
+   * Keys for the two runtimes. The translation's tables are compared by identity: they are cached
+   * per language and custom-dictionary revision, and serialising a whole dictionary on every
+   * settings change would cost more than the change.
+   */
+  private keysOf(config: BridgeConfig): { translate: string; enhance: string } {
+    const tr = config.translate;
+    let translate = '';
+    if (tr) {
+      const table = tr.translate;
+      let id = table ? this.tableIds.get(table) : undefined;
+      if (table && id === undefined) this.tableIds.set(table, (id = ++this.nextTableId));
+      translate = JSON.stringify([tr.version, tr.collectMisses ?? false, table ? (Object.keys(table.dict).length ? id : JSON.stringify(table)) : null]);
+    }
+    return { translate, enhance: config.enhance ? JSON.stringify(config.enhance) : '' };
   }
 
   private schedule(ms: number): void {
@@ -270,32 +323,39 @@ export class NativeBridge {
       const hubs = targets.filter((t) => isHubPage(t, probe.port!));
       const live = new Set(hubs.map((t) => t.id));
       for (const [id, page] of this.pages) if (!live.has(id) || !page.session.isOpen) this.drop(id);
-      let unanswered = false;
-      for (const target of hubs) if (!this.pages.has(target.id) && !(await this.attach(target, config))) unanswered = true;
-      for (const page of this.pages.values()) {
-        const conflict = await this.detectConflict(page);
-        if (conflict) {
-          if (page.conflict !== conflict || page.scriptId || page.enhanceScriptId) await this.standDownConflict(page, conflict).catch(() => {});
-          continue;
-        }
-        if (page.conflict) {
-          const prev = page.conflict;
-          page.conflict = null;
-          this.opts.log.info('native', `window plugin (${prev}) is no longer active in ${page.path || '/'}; resuming ZeroG in-window components`);
-          await this.inject(page, config).catch(() => {});
-          continue;
-        }
-        // A reload gives the world a new context: the binding has to follow it.
-        if (config.enhance) await this.bind(page).catch(() => {});
-        await this.heal(page, config).catch(() => {});
-        await this.keepOutEarlier(page, config).catch(() => {});
-      }
+      // Windows are looked after side by side: one that hangs only holds up itself.
+      const fresh = hubs.filter((t) => !this.pages.has(t.id));
+      const attached = await Promise.allSettled(fresh.map((target) => withTimeout(this.attach(target, config), WINDOW_TICK_MS)));
+      let unanswered = attached.some((r) => r.status === 'rejected' || !r.value);
+      const tended = await Promise.allSettled([...this.pages.values()].map((page) => withTimeout(this.tend(page, config), WINDOW_TICK_MS)));
+      if (tended.some((r) => r.status === 'rejected')) unanswered = true;
       // A window that did not answer (busy or hung) is asked again less and less often, not every few seconds.
       this.failures = unanswered ? this.failures + 1 : 0;
     } catch (error) {
       this.failures++;
       this.note(`native bridge: ${(error as Error).message}`);
     }
+  }
+
+  /** One window's share of a tick: conflicts, the binding, putting components back. */
+  private async tend(page: Page, config: BridgeConfig): Promise<void> {
+    for (const failed of page.inbox.expire(Date.now())) void this.reply(page, failed.request, false, failed.reason);
+    const conflict = await this.detectConflict(page);
+    if (conflict) {
+      if (page.conflict !== conflict || page.scriptId || page.enhanceScriptId) await this.standDownConflict(page, conflict).catch(() => {});
+      return;
+    }
+    if (page.conflict) {
+      const prev = page.conflict;
+      page.conflict = null;
+      this.opts.log.info('native', `window plugin (${prev}) is no longer active in ${page.path || '/'}; resuming ZeroG in-window components`);
+      await this.inject(page, config).catch(() => {});
+      return;
+    }
+    // A reload gives the world a new context: the binding has to follow it.
+    if (config.enhance) await this.bind(page).catch(() => {});
+    await this.heal(page, config).catch(() => {});
+    await this.keepOutEarlier(page, config).catch(() => {});
   }
 
   private async probe(): Promise<EndpointProbe> {
@@ -324,6 +384,9 @@ export class NativeBridge {
       error: null,
       conflict: null,
       bindingCtx: null,
+      ctxId: null,
+      ctxAsk: null,
+      inbox: createInbox(),
       conversationId: null,
       hidden: false,
       lastFeed: '',
@@ -340,6 +403,9 @@ export class NativeBridge {
       const frame = (params as { frame?: { parentId?: string } }).frame;
       if (frame && !frame.parentId) {
         page.bindingCtx = null;
+        page.ctxId = null;
+        page.ctxAsk = null;
+        page.inbox.clear();
         page.lastFeed = '';
         if (!page.conflict) {
           // The page's own scripts run first; bind once the new document has a world.
@@ -408,22 +474,66 @@ export class NativeBridge {
     }
   }
 
-  private async contextId(page: Page): Promise<number> {
+  /**
+   * ZeroG's world in the window's current document. Same world name → same isolated world, so
+   * asking is idempotent; the answer holds until the window loads a new document (frameNavigated,
+   * or a call that finds the context gone), instead of costing two round trips before every call.
+   */
+  private contextId(page: Page): Promise<number> {
+    if (page.ctxId !== null) return Promise.resolve(page.ctxId);
+    if (page.ctxAsk) return page.ctxAsk;
+    const ask = this.askContext(page);
+    page.ctxAsk = ask;
+    void ask
+      .then((id) => {
+        // A navigation while asking (it clears ctxAsk) makes the answer one for the old document.
+        if (page.ctxAsk === ask) page.ctxId = id;
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (page.ctxAsk === ask) page.ctxAsk = null;
+      });
+    return ask;
+  }
+
+  private async askContext(page: Page): Promise<number> {
     const tree = await page.session.send<{ frameTree: { frame: { id: string } } }>('Page.getFrameTree');
-    // Same world name → same isolated world, so this is idempotent.
     const world = await page.session.send<{ executionContextId: number }>('Page.createIsolatedWorld', { frameId: tree.frameTree.frame.id, worldName: WORLD, grantUniveralAccess: false });
     return world.executionContextId;
   }
 
-  private async evaluate<T>(page: Page, expression: string, timeoutMs = 5000): Promise<T> {
-    const contextId = await this.contextId(page);
-    const res = await page.session.send<{ result?: { value?: unknown }; exceptionDetails?: { exception?: { description?: string }; text?: string } }>(
-      'Runtime.evaluate',
-      { expression, contextId, returnByValue: true, awaitPromise: true },
-      timeoutMs,
+  /** One CDP call in ZeroG's world; a context that went away with its document is asked for again, once. */
+  private async inWorld<T>(page: Page, call: (contextId: number) => Promise<CdpValue>): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+      const contextId = await this.contextId(page);
+      let res: CdpValue;
+      try {
+        res = await call(contextId);
+      } catch (error) {
+        if (attempt === 0 && STALE_CONTEXT.test((error as Error).message)) {
+          if (page.ctxId === contextId) page.ctxId = null;
+          continue;
+        }
+        throw error;
+      }
+      if (res.exceptionDetails) throw new Error((res.exceptionDetails.exception?.description ?? res.exceptionDetails.text ?? 'exception').split('\n')[0]);
+      return res.result?.value as T;
+    }
+  }
+
+  private evaluate<T>(page: Page, expression: string, timeoutMs = 5000): Promise<T> {
+    return this.inWorld<T>(page, (contextId) => page.session.send<CdpValue>('Runtime.evaluate', { expression, contextId, returnByValue: true, awaitPromise: true }, timeoutMs));
+  }
+
+  /** Calls a function in ZeroG's world with JSON arguments: the page compiles nothing new per call. */
+  private callIn<T>(page: Page, fn: string, args: unknown[], timeoutMs = 5000): Promise<T> {
+    return this.inWorld<T>(page, (executionContextId) =>
+      page.session.send<CdpValue>(
+        'Runtime.callFunctionOn',
+        { functionDeclaration: fn, executionContextId, arguments: args.map((value) => ({ value: value ?? null })), returnByValue: true, awaitPromise: true },
+        timeoutMs,
+      ),
     );
-    if (res.exceptionDetails) throw new Error((res.exceptionDetails.exception?.description ?? res.exceptionDetails.text ?? 'exception').split('\n')[0]);
-    return res.result?.value as T;
   }
 
   /**
@@ -499,10 +609,11 @@ export class NativeBridge {
     return this.evaluate(page, source, 10_000);
   }
 
-  private async inject(page: Page, config: BridgeConfig): Promise<void> {
+  /** Puts the runtimes in; `which` limits it to the ones whose config changed. */
+  private async inject(page: Page, config: BridgeConfig, which = { translate: true, enhance: true }): Promise<void> {
     try {
-      page.stats = (await this.install(page, 'scriptId', config.translate ? runtimeSource(config.translate) : null, 'globalThis.__zerogNative?.dispose()')) as RuntimeStats | null;
-      page.enhanceStats = (await this.install(page, 'enhanceScriptId', config.enhance ? enhanceSource(config.enhance) : null, 'globalThis.__zerogEnhance?.dispose()')) as NativeEnhanceStats | null;
+      if (which.translate) page.stats = (await this.install(page, 'scriptId', config.translate ? runtimeSource(config.translate) : null, 'globalThis.__zerogNative?.dispose()')) as RuntimeStats | null;
+      if (which.enhance) page.enhanceStats = (await this.install(page, 'enhanceScriptId', config.enhance ? enhanceSource(config.enhance) : null, 'globalThis.__zerogEnhance?.dispose()')) as NativeEnhanceStats | null;
       page.error = null;
       if (config.enhance) await this.bind(page);
       else page.bindingCtx = null;
@@ -515,18 +626,32 @@ export class NativeBridge {
 
   // ── messages from the components ──────────────────────────────────────
   private onBinding(page: Page, params: { name?: string; payload?: string; executionContextId?: number }): void {
-    if (params.name !== ENHANCE_BINDING || typeof params.payload !== 'string' || params.payload.length > MAX_MESSAGE) return;
+    if (params.name !== ENHANCE_BINDING || typeof params.payload !== 'string' || params.payload.length > MAX_CALL_CHARS) return;
     // Only ZeroG's own world has the binding; a stale context from before a reload is ignored.
     if (page.bindingCtx !== null && params.executionContextId !== page.bindingCtx) return;
+    let payload = params.payload;
+    // A long message comes in parts (enhance/wire.ts); a request whose message is turned away fails at once.
+    if (payload.startsWith(PART_PREFIX)) {
+      const got = page.inbox.take(payload, Date.now());
+      for (const failed of got.failed) {
+        this.note(`window message dropped: ${failed.reason}`);
+        void this.reply(page, failed.request, false, failed.reason);
+      }
+      if (got.message === undefined) return;
+      payload = got.message;
+    }
     let msg: { op?: unknown; id?: unknown; args?: unknown; path?: unknown; hidden?: unknown; keys?: unknown; ids?: unknown };
     try {
-      msg = JSON.parse(params.payload);
+      msg = JSON.parse(payload);
     } catch {
       return;
     }
     if (!msg || typeof msg !== 'object' || typeof msg.op !== 'string') return;
     if (typeof msg.id === 'number' && Number.isSafeInteger(msg.id)) {
-      void this.answer(page, msg.id, msg.op, msg.args && typeof msg.args === 'object' ? (msg.args as Record<string, unknown>) : {});
+      const op = msg.op;
+      void this.answer(page, msg.id, op, msg.args && typeof msg.args === 'object' ? (msg.args as Record<string, unknown>) : {}).catch((error) =>
+        this.note(`window request ${op.slice(0, 40)} failed: ${(error as Error).message}`),
+      );
       return;
     }
     switch (msg.op) {
@@ -580,7 +705,25 @@ export class NativeBridge {
       // What failed and why, never what was asked: the arguments can hold the user's text.
       this.note(`window request ${op.slice(0, 40)} failed: ${String(data).slice(0, 160)}`);
     }
-    await this.evaluate(page, `globalThis.__zerogEnhance?.reply(${id}, ${ok}, ${JSON.stringify(data ?? null)}), true`, 5000).catch((error) => this.note(`reply failed: ${(error as Error).message}`));
+    await this.reply(page, id, ok, data);
+  }
+
+  /** Settles a request of the window's; a reply too large to hand over says so instead. */
+  private async reply(page: Page, id: number, ok: boolean, data: unknown): Promise<void> {
+    if (!page.session.isOpen) return;
+    let size = 0;
+    try {
+      size = JSON.stringify(data ?? null)?.length ?? 0;
+    } catch {
+      // Not JSON (a cycle, a BigInt): the window could not take it either.
+      size = Number.POSITIVE_INFINITY;
+    }
+    if (ok && size > MAX_REPLY_CHARS) {
+      ok = false;
+      data = Number.isFinite(size) ? 'the reply is too large to hand to the window' : 'the reply could not be handed to the window';
+      this.note(`a reply to the window was dropped: ${Number.isFinite(size) ? `more than ${MAX_REPLY_CHARS} characters` : 'not JSON'}`);
+    }
+    await this.callIn(page, REPLY_FN, [id, ok, data ?? null], 5000).catch((error) => this.note(`reply failed: ${(error as Error).message}`));
   }
 
   // ── data for the components ───────────────────────────────────────────
@@ -606,8 +749,7 @@ export class NativeBridge {
       const text = JSON.stringify(feed);
       page.feedAt = Date.now();
       if (text === page.lastFeed) return;
-      const full = JSON.stringify({ ...feed, at: new Date().toISOString() });
-      const delivered = await this.evaluate<boolean>(page, `(globalThis.__zerogEnhance ? (globalThis.__zerogEnhance.feed(${full}), true) : false)`, 5000);
+      const delivered = await this.callIn<boolean>(page, FEED_FN, [{ ...feed, at: new Date().toISOString() }], 5000);
       if (delivered) page.lastFeed = text;
     } catch (error) {
       this.note(`feed: ${(error as Error).message}`);
@@ -742,7 +884,7 @@ export class NativeBridge {
     const pages = [...this.pages.values()];
     if (pages.length) this.opts.log.info('native', `restoring ${pages.length} Antigravity window(s)`);
     await Promise.all(pages.map((p) => this.detach(p)));
-    this.appliedKey = '';
+    this.applied = { translate: '', enhance: '' };
   }
 
   async shutdown(): Promise<void> {

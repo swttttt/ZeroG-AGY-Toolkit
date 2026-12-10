@@ -1,7 +1,47 @@
+import { ZodError, type z } from 'zod';
 import { RpcError } from '../host/ls-client.js';
+import type { Settings } from '../shared/api.js';
 import { HttpError, type Reply } from './http.js';
 import { redactChangeResult } from './secrets.js';
-import { planImport, settingsDigest, type SettingsStore } from './store/settings.js';
+import { planImport, SettingsFileError, settingsDigest, type SettingsStore } from './store/settings.js';
+
+/** A failed check as one readable line: each problem with the field it is about. */
+export function issueText(error: ZodError, max = 3): string {
+  const shown = error.issues.slice(0, max).map((i) => `${i.path.join('.') || 'body'}: ${i.message.replace(/^Invalid input: /, '')}`);
+  const more = error.issues.length - shown.length;
+  return more > 0 ? `${shown.join('; ')} (and ${more} more)` : shown.join('; ');
+}
+
+/**
+ * Checks a request body at the door. A missing body counts as `{}`, as the routes always took it;
+ * one that does not fit the schema is answered 400 with a short message, never a 500 from deeper
+ * in. `code` stays what a route answered before for the same mistake, where the panel knows it.
+ */
+export function parseBody<T>(schema: z.ZodType<T>, raw: unknown, code = 'bad_request'): T {
+  const result = schema.safeParse(raw ?? {});
+  if (!result.success) throw new HttpError(400, issueText(result.error), code);
+  return result.data;
+}
+
+/** Saves a settings change; a value the settings refuse is the caller's mistake (400), not the server's. */
+export async function updateSettings(settings: Pick<SettingsStore, 'update'>, patch: unknown): Promise<Settings> {
+  try {
+    return await settings.update(patch);
+  } catch (error) {
+    if (error instanceof ZodError) throw new HttpError(400, issueText(error, Number.POSITIVE_INFINITY), 'invalid_settings');
+    throw error;
+  }
+}
+
+/** Runs a settings-file step; a file that is not ZeroG settings is answered 400 `not_settings`. */
+export async function settingsFile<T>(step: () => Promise<T>): Promise<T> {
+  try {
+    return await step();
+  } catch (error) {
+    if (error instanceof SettingsFileError) throw new HttpError(400, error.message, 'not_settings');
+    throw error;
+  }
+}
 
 /** TTL memo with in-flight de-duplication: concurrent UI requests share one RPC. */
 export function memo<T>(ttlMs: number, load: () => Promise<T>): () => Promise<T> {

@@ -51,7 +51,7 @@
 }
 .settings__search .input {
   height: 32px;
-  padding-right: 30px;
+  padding-inline-end: 30px;
 }
 .settings__search .input::-webkit-search-cancel-button {
   display: none;
@@ -59,7 +59,7 @@
 .settings__key,
 .settings__clear {
   position: absolute;
-  right: 7px;
+  inset-inline-end: 7px;
 }
 .settings__key {
   pointer-events: none;
@@ -87,7 +87,7 @@
   height: 13px;
   color: inherit;
 }
-/* Search results: one quiet list across sections, the setting's name first, where it lives on the right. */
+/* Search results: one quiet list across sections, the setting's name first, where it lives at the end of the row. */
 .set-results {
   display: grid;
   gap: 2px;
@@ -100,12 +100,13 @@
   display: grid;
   gap: 3px;
   width: 100%;
-  padding: 10px 36px 10px 12px;
+  padding-block: 10px;
+  padding-inline: 12px 36px;
   border: 0;
   border-radius: var(--radius-md);
   background: none;
   font: inherit;
-  text-align: left;
+  text-align: start;
   color: var(--fg-1);
   cursor: pointer;
 }
@@ -127,7 +128,7 @@
   color: var(--accent-text);
 }
 .set-result__where {
-  margin-left: auto;
+  margin-inline-start: auto;
   flex: none;
   font-size: var(--text-xs);
   color: var(--fg-3);
@@ -141,7 +142,7 @@
 }
 .set-result__enter {
   position: absolute;
-  right: 12px;
+  inset-inline-end: 12px;
   top: 50%;
   width: 14px;
   height: 14px;
@@ -192,7 +193,7 @@
   font-size: var(--text-sm);
 }
 .set-changes__where {
-  margin-left: auto;
+  margin-inline-start: auto;
   flex: none;
   font-size: var(--text-xs);
   color: var(--fg-3);
@@ -337,7 +338,7 @@
   color: var(--fg-3);
 }
 .preset-row .r {
-  text-align: right;
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 .preset-model {
@@ -358,7 +359,7 @@
   overflow-wrap: anywhere;
 }
 .preset-mark {
-  margin-left: -5px;
+  margin-inline-start: -5px;
   color: var(--fg-3);
   font-weight: var(--weight-regular, 400);
   cursor: help;
@@ -372,7 +373,7 @@
   font-size: var(--text-xs);
 }
 .preset-foot > :only-child {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .preset-sources {
   display: inline-flex;
@@ -446,7 +447,7 @@
   font-size: var(--text-xs);
 }
 .share-device .r {
-  text-align: right;
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 .req-device {
@@ -505,7 +506,7 @@
   height: 15px;
 }
 .check-table .num {
-  text-align: right;
+  text-align: end;
   font-size: var(--text-xs);
 }
 .check-table__detail {

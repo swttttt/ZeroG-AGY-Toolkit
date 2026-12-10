@@ -51,7 +51,7 @@
   background: transparent;
   color: var(--fg-1);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   transition: background var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
 }
@@ -192,7 +192,7 @@
 }
 .acct-steps {
   margin: 0 0 12px;
-  padding-left: 18px;
+  padding-inline-start: 18px;
   display: grid;
   gap: 6px;
   font-size: var(--text-sm);
@@ -204,7 +204,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 8px;
-  margin: 6px 0 0 -8px;
+  margin-block: 6px 0;
+  margin-inline: -8px 0;
   font-size: var(--text-xs);
 }
 .acct-key {
@@ -220,7 +221,8 @@
   align-items: center;
   gap: 10px;
   min-height: 44px;
-  padding: 8px 8px 8px 14px;
+  padding-block: 8px;
+  padding-inline: 14px 8px;
   border-radius: var(--radius-md);
   border: 1px solid var(--line-2);
   background: var(--surface);
@@ -280,7 +282,7 @@
 .check-table__state {
   font-size: var(--text-xs);
   color: var(--fg-3);
-  text-align: right;
+  text-align: end;
   white-space: nowrap;
 }
 .check-table li.is-missing .check-table__state {

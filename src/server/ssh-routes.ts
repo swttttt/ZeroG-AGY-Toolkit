@@ -1,8 +1,9 @@
+import { z } from 'zod';
 import { HttpError, type Handler, type Reply } from './http.js';
-import { settingsPullReply } from './route-util.js';
+import { parseBody, settingsFile, settingsPullReply, updateSettings } from './route-util.js';
 import { parseTarget, SshSyncError, type SshErrorCode, type SshHost, type SshRestoreResult, type SshStopResult, type SshSyncLogEntry, type SshSyncResult, type SshSyncService } from './ssh-sync.js';
 import type { SshRemoteService } from './ssh-remote.js';
-import { exportSettings, SettingsFileError, type SettingsStore } from './store/settings.js';
+import { exportSettings, type SettingsStore } from './store/settings.js';
 
 /**
  * Sign-in sync to SSH hosts. Everything that changes a remote machine needs `confirm: true`;
@@ -20,6 +21,8 @@ export interface SshRouteDeps {
   remote?: SshRemoteService;
   settings?: SettingsStore;
   version?: string;
+  /** Called when a host's copy of sessions and usage was read again or forgotten. */
+  onRemoteChange?: () => void;
 }
 
 export interface SshHostsResponse {
@@ -39,6 +42,20 @@ export type SshStopResponse = SshStopResult & { ok: true };
 
 const json = (data: unknown, status = 200): Reply => ({ kind: 'json', data, status });
 const ID = /^[0-9a-f]{12}$/;
+
+// The host, given or not, is checked by hostOf (its own answer, bad_host); confirm by confirmed (confirm_required).
+const HostField = z.unknown().optional();
+const HostBody = z.object({ host: HostField });
+const HostConfirmBody = z.object({ host: HostField, confirm: z.unknown().optional() });
+const SyncBody = z.object({
+  host: HostField,
+  account: z.string().regex(ID, 'must be an account id').nullish(),
+  alsoCli: z.boolean().optional(),
+  confirm: z.unknown().optional(),
+});
+const PullBody = z.object({ host: HostField, apply: z.boolean().optional(), expect: z.string().optional() });
+/** A body that does not fit keeps the answer these routes always gave for a bad value. */
+const body = <T>(schema: z.ZodType<T>, raw: unknown) => parseBody(schema, raw, 'bad_param');
 
 const STATUS: Record<SshErrorCode, number> = {
   bad_host: 400,
@@ -92,15 +109,11 @@ export function registerSshRoutes(routes: Map<string, Handler>, deps: SshRouteDe
   if (deps.payloadFor && deps.currentAccountId) {
     const payloadFor = deps.payloadFor;
     const currentAccountId = deps.currentAccountId;
-    routes.set('POST /api/ssh/sync', async ({ body }) => {
-      const input = (await body()) as { host?: unknown; account?: unknown; alsoCli?: unknown; confirm?: unknown } | undefined;
-      const host = hostOf(input?.host);
-      if (input?.account !== undefined && input.account !== null && (typeof input.account !== 'string' || !ID.test(input.account))) {
-        throw new HttpError(400, 'account must be an account id', 'bad_param');
-      }
-      if (input?.alsoCli !== undefined && typeof input.alsoCli !== 'boolean') throw new HttpError(400, 'alsoCli must be true or false', 'bad_param');
+    routes.set('POST /api/ssh/sync', async (ctx) => {
+      const input = body(SyncBody, await ctx.body());
+      const host = hostOf(input.host);
       confirmed(input, 'writing a sign-in to an ssh host');
-      const account = typeof input?.account === 'string' ? input.account : currentAccountId();
+      const account = typeof input.account === 'string' ? input.account : currentAccountId();
       if (!account || !ID.test(account)) throw new HttpError(409, 'no account is signed in; choose one', 'no_account');
       let payload: string | null;
       try {
@@ -109,25 +122,25 @@ export function registerSshRoutes(routes: Map<string, Handler>, deps: SshRouteDe
         throw new HttpError(500, 'the saved sign-in could not be read', 'signin_unreadable');
       }
       if (!payload) throw new HttpError(404, 'that account has no saved sign-in', 'no_signin');
-      const result = await guarded(() => sync.sync({ host, accountId: account, payload, alsoCli: input?.alsoCli === true }));
+      const result = await guarded(() => sync.sync({ host, accountId: account, payload, alsoCli: input.alsoCli === true }));
       const reply: SshSyncResponse = { ok: true, account, ...result };
       return json(reply);
     });
   }
 
   // Puts the host's sign-in files back as they were before the last sync.
-  routes.set('POST /api/ssh/restore', async ({ body }) => {
-    const input = (await body()) as { host?: unknown; confirm?: unknown } | undefined;
-    const host = hostOf(input?.host);
+  routes.set('POST /api/ssh/restore', async (ctx) => {
+    const input = body(HostConfirmBody, await ctx.body());
+    const host = hostOf(input.host);
     confirmed(input, 'restoring the sign-in on an ssh host');
     const reply: SshRestoreResponse = { ok: true, ...(await guarded(() => sync.restore({ host }))) };
     return json(reply);
   });
 
   // Stops this user's Antigravity server on the host, so the next connection starts one with the new sign-in.
-  routes.set('POST /api/ssh/stop-server', async ({ body }) => {
-    const input = (await body()) as { host?: unknown; confirm?: unknown } | undefined;
-    const host = hostOf(input?.host);
+  routes.set('POST /api/ssh/stop-server', async (ctx) => {
+    const input = body(HostConfirmBody, await ctx.body());
+    const host = hostOf(input.host);
     confirmed(input, 'stopping the Antigravity server on an ssh host');
     const reply: SshStopResponse = { ok: true, ...(await guarded(() => sync.stopServer({ host }))) };
     return json(reply);
@@ -141,10 +154,11 @@ export function registerSshRoutes(routes: Map<string, Handler>, deps: SshRouteDe
       return json({ ssh: remote.available(), configuredHosts, hosts: await remote.listCached(configuredHosts) });
     });
 
-    routes.set('POST /api/ssh/remote/pull', async ({ body }) => {
-      const input = (await body()) as { host?: unknown } | undefined;
-      const host = hostOf(input?.host);
-      return json(await guarded(() => remote.pullHost(host)));
+    routes.set('POST /api/ssh/remote/pull', async (ctx) => {
+      const host = hostOf(body(HostBody, await ctx.body()).host);
+      const result = await guarded(() => remote.pullHost(host));
+      deps.onRemoteChange?.();
+      return json(result);
     });
 
     routes.set('POST /api/ssh/remote/pull-all', async () => {
@@ -158,16 +172,18 @@ export function registerSshRoutes(routes: Map<string, Handler>, deps: SshRouteDe
           }
         }),
       );
+      if (hosts.length) deps.onRemoteChange?.();
       return json({ results });
     });
 
     /** Forgets a host: out of the configured list, and the sessions and usage cached from it deleted. Nothing on the host changes. */
-    routes.set('POST /api/ssh/remote/remove', async ({ body }) => {
-      const input = (await body()) as { host?: unknown } | undefined;
-      const host = hostOf(input?.host);
+    routes.set('POST /api/ssh/remote/remove', async (ctx) => {
+      const host = hostOf(body(HostBody, await ctx.body()).host);
       const configured = deps.settings?.get().sshUsageHosts ?? [];
-      if (deps.settings && configured.includes(host)) await deps.settings.update({ sshUsageHosts: configured.filter((h) => h !== host) });
-      return json({ ok: true, host, removed: await remote.removeCache(host) });
+      if (deps.settings && configured.includes(host)) await updateSettings(deps.settings, { sshUsageHosts: configured.filter((h) => h !== host) });
+      const removed = await remote.removeCache(host);
+      deps.onRemoteChange?.();
+      return json({ ok: true, host, removed });
     });
 
     routes.set('GET /api/ssh/remote/sessions', async ({ url }) => {
@@ -180,25 +196,20 @@ export function registerSshRoutes(routes: Map<string, Handler>, deps: SshRouteDe
       const settings = deps.settings;
       const version = deps.version ?? '0.5.0';
 
-      routes.set('POST /api/ssh/settings/push', async ({ body }) => {
-        const input = (await body()) as { host?: unknown; confirm?: unknown } | undefined;
-        const host = hostOf(input?.host);
+      routes.set('POST /api/ssh/settings/push', async (ctx) => {
+        const input = body(HostConfirmBody, await ctx.body());
+        const host = hostOf(input.host);
         confirmed(input, 'pushing settings to an ssh host');
         const exported = exportSettings(settings.get(), version);
         return json(await guarded(() => remote.pushSettings(host, exported)));
       });
 
       // Without apply: what the host's file would change, and its digest. With apply and that digest: takes it.
-      routes.set('POST /api/ssh/settings/pull', async ({ body }) => {
-        const input = (await body()) as { host?: unknown; apply?: unknown; expect?: unknown } | undefined;
-        const host = hostOf(input?.host);
+      routes.set('POST /api/ssh/settings/pull', async (ctx) => {
+        const input = body(PullBody, await ctx.body());
+        const host = hostOf(input.host);
         const file = await guarded(() => remote.pullSettings(host));
-        try {
-          return json({ host, ...(await settingsPullReply(settings, file, input)) });
-        } catch (error) {
-          if (error instanceof SettingsFileError) throw new HttpError(400, error.message, 'not_settings');
-          throw error;
-        }
+        return json({ host, ...(await settingsFile(() => settingsPullReply(settings, file, input))) });
       });
     }
   }

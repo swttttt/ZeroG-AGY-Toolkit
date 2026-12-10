@@ -2,7 +2,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { ZodError } from 'zod';
 import type { Logger } from './logger.js';
 
 export class HttpError extends Error {
@@ -13,6 +14,20 @@ export class HttpError extends Error {
   ) {
     super(message);
   }
+}
+
+/** Input the caller got wrong: always answered with 400, never logged as a failure of ours. */
+export class BadRequestError extends HttpError {
+  constructor(message: string, code = 'bad_request') {
+    super(400, message, code);
+  }
+}
+
+/** A validation error as one readable line: "field.path: what is wrong; …", the first few issues only. */
+export function zodMessage(error: ZodError, max = 5): string {
+  const parts = error.issues.slice(0, max).map((i) => `${i.path.join('.') || 'body'}: ${i.message}`);
+  if (error.issues.length > max) parts.push(`${error.issues.length - max} more`);
+  return parts.join('; ').slice(0, 500);
 }
 
 export interface RequestContext {
@@ -121,6 +136,34 @@ function bearerToken(req: IncomingMessage): string | undefined {
   return m?.[1];
 }
 
+const firstHeader = (value: string | string[] | undefined): string | undefined => (Array.isArray(value) ? value[0] : value)?.trim();
+
+/**
+ * A request a browser sent for a page of another site: one that says so (Sec-Fetch-Site), or one
+ * whose Origin is not this computer. Programs (the command line, MCP clients, curl) send neither
+ * header; the panel's own requests are same-origin, and under `pnpm dev` they come through Vite's
+ * proxy with the dev page's loopback Origin.
+ */
+export function isCrossSiteRequest(headers: IncomingMessage['headers']): boolean {
+  if (firstHeader(headers['sec-fetch-site'])?.toLowerCase() === 'cross-site') return true;
+  const origin = firstHeader(headers.origin);
+  if (origin === undefined || origin === '') return false;
+  // "null": a file:// page, a sandboxed frame or a data: URL, never the panel.
+  try {
+    const u = new URL(origin);
+    return !(u.protocol === 'http:' || u.protocol === 'https:') || !isLoopbackHost(u.host);
+  } catch {
+    return true;
+  }
+}
+
+/** The ETag a response carries, compared the way If-None-Match asks (a list, weak or strong, or *). */
+function etagMatches(header: string | undefined, etag: string): boolean {
+  if (!header) return false;
+  const bare = (t: string) => t.trim().replace(/^W\//, '');
+  return header.split(',').some((t) => t.trim() === '*' || bare(t) === bare(etag));
+}
+
 export function startServer(opts: ServerOptions): Promise<Server> {
   const uiRoot = opts.uiDir ? resolve(opts.uiDir) : undefined;
   const token = opts.token?.trim();
@@ -139,13 +182,25 @@ export function startServer(opts: ServerOptions): Promise<Server> {
   const sendJson = (res: ServerResponse, status: number, data: unknown) =>
     send(res, status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, JSON.stringify(data));
 
-  const serveStatic = async (res: ServerResponse, pathname: string): Promise<boolean> => {
+  /**
+   * A content hash per panel file, made the first time the file is served and kept while its size
+   * and change time stay the same. With it a reopened panel revalidates (no-cache) and gets 304
+   * instead of downloading and parsing the script, the stylesheet and its language file again.
+   */
+  const etags = new Map<string, { size: number; mtimeMs: number; etag: string }>();
+  const serveStatic = async (req: IncomingMessage, res: ServerResponse, pathname: string): Promise<boolean> => {
     if (!uiRoot) return false;
-    const rel = pathname === '/' ? 'index.html' : decodeURIComponent(pathname).replace(/^\/+/, '');
+    let rel: string;
+    try {
+      rel = pathname === '/' ? 'index.html' : decodeURIComponent(pathname).replace(/^\/+/, '');
+    } catch {
+      return false;
+    }
     const file = resolve(uiRoot, normalize(rel));
     if (file !== uiRoot && !file.startsWith(uiRoot + sep)) return false;
+    let info: Awaited<ReturnType<typeof stat>>;
     try {
-      const info = await stat(file);
+      info = await stat(file);
       if (!info.isFile()) return false;
     } catch {
       return false;
@@ -157,7 +212,21 @@ export function startServer(opts: ServerOptions): Promise<Server> {
       'Cache-Control': rel.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
     };
     if (isHtml) headers['Content-Security-Policy'] = CSP;
-    send(res, 200, headers, await readFile(file));
+    const known = etags.get(file);
+    let etag = known && known.size === info.size && known.mtimeMs === info.mtimeMs ? known.etag : undefined;
+    let body: Buffer | undefined;
+    if (!etag) {
+      body = await readFile(file);
+      etag = `"${createHash('sha256').update(body).digest('base64url').slice(0, 27)}"`;
+      etags.set(file, { size: info.size, mtimeMs: info.mtimeMs, etag });
+    }
+    headers.ETag = etag;
+    if (etagMatches(firstHeader(req.headers['if-none-match']), etag)) {
+      delete headers['Content-Type'];
+      send(res, 304, headers, '');
+      return true;
+    }
+    send(res, 200, headers, body ?? (await readFile(file)));
     return true;
   };
 
@@ -179,16 +248,18 @@ export function startServer(opts: ServerOptions): Promise<Server> {
 
       if (pathname.startsWith('/api/')) {
         // Standalone mode has no token: refuse any Host that is not loopback so a
-        // DNS-rebinding page cannot read the API, and make writes JSON-only so a
-        // cross-site form post is always stopped by the CORS preflight.
+        // DNS-rebinding page cannot read the API, refuse what a page of another site
+        // sends (a plain GET needs no preflight, and some of them read files or reach
+        // the language server), and make writes JSON-only so a cross-site form post is
+        // always stopped by the CORS preflight.
         if (!token && !isLoopbackHost(req.headers.host)) return sendJson(res, 403, { error: 'forbidden host', code: 'forbidden' });
+        if (!token && isCrossSiteRequest(req.headers)) return sendJson(res, 403, { error: 'cross-site request refused', code: 'cross_site' });
         if (method !== 'GET' && !String(req.headers['content-type'] ?? '').toLowerCase().startsWith('application/json')) {
           return sendJson(res, 415, { error: 'content-type must be application/json', code: 'unsupported_media_type' });
         }
-        if (token) {
-          const header = req.headers['x-sidecar-token'];
-          const provided = String((Array.isArray(header) ? header[0] : header) ?? url.searchParams.get('token') ?? '');
-          if (!tokensMatch(token, provided) && !localCaller(req)) return sendJson(res, 401, { error: 'unauthorized', code: 'unauthorized' });
+        // The token comes in a header only: one in the URL would end up in logs and history.
+        if (token && !tokensMatch(token, firstHeader(req.headers['x-sidecar-token']) ?? '') && !localCaller(req)) {
+          return sendJson(res, 401, { error: 'unauthorized', code: 'unauthorized' });
         }
         const handler = opts.routes.get(`${method} ${pathname}`);
         if (!handler) {
@@ -215,10 +286,19 @@ export function startServer(opts: ServerOptions): Promise<Server> {
         return sendJson(res, reply.status ?? 200, reply.data);
       }
 
-      if (method === 'GET' && (await serveStatic(res, pathname))) return;
+      if (method === 'GET' && (await serveStatic(req, res, pathname))) return;
       return send(res, 404, { 'Content-Type': 'text/plain; charset=utf-8' }, 'Not found');
     } catch (error) {
+      if (res.headersSent) {
+        res.destroy();
+        return;
+      }
       if (error instanceof HttpError) return sendJson(res, error.status, { error: error.message, code: error.code });
+      // Every route validates with zod: a value it refuses is the caller's mistake, not a crash.
+      if (error instanceof ZodError) {
+        opts.log.debug('http', `${method} ${pathname}: refused input: ${zodMessage(error)}`);
+        return sendJson(res, 400, { error: zodMessage(error), code: 'invalid_input' });
+      }
       opts.log.error('http', `${method} ${pathname}: ${(error as Error).stack ?? String(error)}`);
       return sendJson(res, 500, { error: 'internal error', code: 'internal' });
     }

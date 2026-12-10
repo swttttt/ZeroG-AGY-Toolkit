@@ -3,6 +3,7 @@ import type { Strings } from '../enhance-strings.js';
 /** Polski: the texts ZeroG shows inside Antigravity's window. */
 export const pl: Strings = {
   timeout: 'ZeroG nie odpowiedział na czas',
+  tooLarge: 'Za duże, aby przekazać je do ZeroG',
   copyFailed: 'Nie udało się zapisać do schowka',
   openedZeroG: 'Otwarto w ZeroG',
   openedHint: 'Otwarto w ZeroG: zobacz prawy pasek boczny › Wtyczki › ZeroG',

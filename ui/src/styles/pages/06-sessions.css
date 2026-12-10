@@ -14,7 +14,7 @@
   max-width: 200px;
 }
 .toolbar__count {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: var(--text-xs);
 }
 .split {
@@ -87,7 +87,7 @@
   color: var(--fg-2);
 }
 .session-row__src {
-  margin-right: 6px;
+  margin-inline-end: 6px;
   color: var(--accent-text);
 }
 .session-row__time {

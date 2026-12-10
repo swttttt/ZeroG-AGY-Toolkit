@@ -199,7 +199,7 @@ export function ContextPage({ route }: { route: Route }) {
 
   return (
     <div className="page">
-      <PageHeader title={t('context.title')} subtitle={t('context.subtitle')} updatedAt={ctx.updatedAt} refreshing={ctx.refreshing} onRefresh={ctx.reload}>
+      <PageHeader title={t('context.title')} subtitle={t('context.subtitle')} updatedAt={ctx.updatedAt} stale={ctx.stale} refreshing={ctx.refreshing} onRefresh={ctx.reload}>
         <select
           className="select session-select"
           value={c?.session.id ?? requested}

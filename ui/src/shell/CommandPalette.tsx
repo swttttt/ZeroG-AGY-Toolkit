@@ -1,5 +1,5 @@
 import { ArrowRight, CornerDownLeft, Download, FileCode, FolderSearch, Languages, MessageSquareText, MessagesSquare, Monitor, Moon, PanelLeft, RotateCw, Search, Sun, SquareTerminal, type LucideIcon } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { LOCALES, type FindKind, type FindResponse, type SessionsResponse, type ThemeMode } from '../../../src/shared/api';
 import { Kbd } from '../components/ui';
 import { LOCALE_NAMES, useI18n } from '../i18n';
@@ -31,27 +31,51 @@ function matches(cmd: Command, q: string): boolean {
     .every((part) => hay.includes(part));
 }
 
-export function CommandPalette({ open, onClose, onToggleSidebar }: { open: boolean; onClose: () => void; onToggleSidebar: () => void }) {
+const FOCUSABLE = 'input, button, select, textarea, a[href], [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Mounted only while open (App.tsx), so every opening starts empty. A modal
+ * dialog: Tab stays inside it, and closing gives focus back to whatever had
+ * it before.
+ */
+export function CommandPalette({ onClose, onToggleSidebar }: { onClose: () => void; onToggleSidebar: () => void }) {
   const { t } = useI18n();
   const { update, settings } = usePrefs();
   const toast = useToast();
+  const uid = useId();
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const sessions = useResource<SessionsResponse>(open ? '/api/sessions' : null);
+  const sessions = useResource<SessionsResponse>('/api/sessions');
   // What the conversations say, from the local index (when it is on).
   const q = useDebounced(query.trim(), 220);
   const longEnough = q.length >= minQuery(q);
-  const found = useResource<FindResponse>(open && settings.sessionIndex && longEnough ? `/api/explorer/find?q=${encodeURIComponent(q)}&limit=6` : null, { maxAgeMs: 10_000 });
+  const found = useResource<FindResponse>(settings.sessionIndex && longEnough ? `/api/explorer/find?q=${encodeURIComponent(q)}&limit=6` : null, { maxAgeMs: 10_000 });
 
   useEffect(() => {
-    if (open) {
-      setQuery('');
-      setIndex(0);
-      requestAnimationFrame(() => inputRef.current?.focus());
+    const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    inputRef.current?.focus();
+    return () => {
+      // Back to where the user was, unless they have since put focus somewhere else on purpose.
+      const now = document.activeElement;
+      if (opener?.isConnected && (!now || now === document.body || dialogRef.current?.contains(now))) opener.focus({ preventScroll: true });
+    };
+  }, []);
+
+  const trapFocus = (e: ReactKeyboardEvent) => {
+    if (e.key !== 'Tab' || !dialogRef.current) return;
+    const items = [...dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hasAttribute('disabled'));
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (!first || !last) return;
+    const active = document.activeElement;
+    if (e.shiftKey ? active === first || !dialogRef.current.contains(active) : active === last || !dialogRef.current.contains(active)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
     }
-  }, [open]);
+  };
 
   const commands = useMemo<Command[]>(() => {
     const pages: Command[] = ALL_ITEMS.map((item) => ({
@@ -128,23 +152,33 @@ export function CommandPalette({ open, onClose, onToggleSidebar }: { open: boole
     listRef.current?.querySelector<HTMLElement>(`[data-index="${index}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [index]);
 
-  if (!open) return null;
-
   const run = (cmd: Command | undefined) => {
     if (!cmd) return;
     onClose();
     void cmd.run();
   };
 
-  let lastGroup = '';
+  // Consecutive commands of one group, each group a labelled group of options (headings are not options).
+  const groups: { name: string; items: { cmd: Command; i: number }[] }[] = [];
+  filtered.forEach((cmd, i) => {
+    const last = groups[groups.length - 1];
+    if (last?.name === cmd.group) last.items.push({ cmd, i });
+    else groups.push({ name: cmd.group, items: [{ cmd, i }] });
+  });
+  const optionId = (i: number) => `${uid}-opt-${i}`;
+
   return (
     <div className="palette-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="palette" role="dialog" aria-modal="true" aria-label={t('nav.search')}>
+      <div className="palette" role="dialog" aria-modal="true" aria-label={t('nav.search')} ref={dialogRef} onKeyDown={trapFocus}>
         <div className="palette__input">
           <Search />
           <input
             ref={inputRef}
             value={query}
+            role="combobox"
+            aria-expanded="true"
+            aria-autocomplete="list"
+            aria-label={t('nav.search')}
             placeholder={t('palette.placeholder')}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -162,29 +196,32 @@ export function CommandPalette({ open, onClose, onToggleSidebar }: { open: boole
                 onClose();
               }
             }}
-            aria-activedescendant={filtered[index] ? `cmd-${index}` : undefined}
-            aria-controls="palette-list"
+            aria-activedescendant={filtered[index] ? optionId(index) : undefined}
+            aria-controls={`${uid}-list`}
           />
           <Kbd>Esc</Kbd>
         </div>
-        <div className="palette__list" id="palette-list" role="listbox" ref={listRef}>
-          {filtered.length === 0 && <div className="palette__empty">{t('palette.empty')}</div>}
-          {filtered.map((cmd, i) => {
-            const head = cmd.group !== lastGroup ? cmd.group : null;
-            lastGroup = cmd.group;
-            const Icon = cmd.icon;
-            return (
-              <div key={cmd.id}>
-                {head && <div className="palette__group">{head}</div>}
-                <div id={`cmd-${i}`} data-index={i} role="option" aria-selected={i === index} className={`palette__item ${i === index ? 'is-active' : ''}`} onMouseMove={() => setIndex(i)} onClick={() => run(cmd)}>
-                  <Icon className="palette__icon" />
-                  <span className="truncate">{cmd.label}</span>
-                  {cmd.hint && <span className="palette__hint truncate">{cmd.hint}</span>}
-                  {i === index && <ArrowRight className="palette__go" />}
-                </div>
+        {filtered.length === 0 && <div className="palette__empty">{t('palette.empty')}</div>}
+        <div className="palette__list" id={`${uid}-list`} role="listbox" aria-label={t('nav.search')} ref={listRef} hidden={filtered.length === 0}>
+          {groups.map((g, gi) => (
+            <div key={`${gi}:${g.name}`} role="group" aria-labelledby={`${uid}-group-${gi}`}>
+              {/* Names the group (aria-labelledby reads hidden text); not an option itself. */}
+              <div className="palette__group" id={`${uid}-group-${gi}`} aria-hidden="true">
+                {g.name}
               </div>
-            );
-          })}
+              {g.items.map(({ cmd, i }) => {
+                const Icon = cmd.icon;
+                return (
+                  <div key={cmd.id} id={optionId(i)} data-index={i} role="option" aria-selected={i === index} className={`palette__item ${i === index ? 'is-active' : ''}`} onMouseMove={() => setIndex(i)} onClick={() => run(cmd)}>
+                    <Icon className="palette__icon" aria-hidden />
+                    <span className="truncate">{cmd.label}</span>
+                    {cmd.hint && <span className="palette__hint truncate">{cmd.hint}</span>}
+                    {i === index && <ArrowRight className="palette__go" aria-hidden />}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </div>
         <div className="palette__foot">
           <span>

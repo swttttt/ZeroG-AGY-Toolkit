@@ -115,7 +115,9 @@ export class AccountSwitcher {
   /** Keeps checking while a job is open (after a restart too: call once at start). */
   watch(): void {
     if (this.timer) return;
-    this.timer = setInterval(() => void this.tick(), 3000);
+    // A check that fails (the job file cannot be written, say) is tried again on the next tick;
+    // unhandled, the rejection would end the service.
+    this.timer = setInterval(() => void this.tick().catch((error) => this.deps.log.warn('accounts', `switch check failed: ${(error as Error).message}`)), 3000);
     this.timer.unref?.();
   }
 

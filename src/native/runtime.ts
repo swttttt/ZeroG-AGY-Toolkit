@@ -147,6 +147,15 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
   let cfg: RuntimeConfig = initial;
   let dict = new Map<string, [string, Scope | null]>();
   let templates: Array<[RegExp, string]> = [];
+  /**
+   * Templates by the first character a match must start with: a string is tried only against the
+   * few hundred that could match it, in their original order. Ones that can start anywhere are in
+   * every list (and in `anyStart`, for strings no bucket starts with).
+   */
+  let byFirst = new Map<string, Array<[RegExp, string]>>();
+  let anyStart: Array<[RegExp, string]> = [];
+  /** blocked() per element, text and attribute answers apart; forgotten when the config changes. */
+  let blockedMemo = new WeakMap<Element, number>();
   let units: Record<string, string> = {};
   const texts = new WeakMap<Text, { orig: string; out: string }>();
   const attrs = new WeakMap<Element, Map<string, { orig: string; out: string }>>();
@@ -181,6 +190,9 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
     cfg = next;
     dict = new Map();
     templates = [];
+    byFirst = new Map();
+    anyStart = [];
+    blockedMemo = new WeakMap();
     units = {};
     const t = next.translate;
     if (!t) return;
@@ -195,6 +207,34 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
       }
     }
     units = t.units;
+    bucketTemplates();
+  }
+
+  /**
+   * The lower-cased character every match of `re` starts with, or '' when it can start with more
+   * than one: an anchored pattern whose first item is a plain letter or digit that must appear,
+   * with no top-level alternative.
+   */
+  function firstChar(re: RegExp): string {
+    const src = re.source;
+    if (re.flags.includes('m') || src[0] !== '^' || !/^[A-Za-z0-9]$/.test(src[1] ?? '') || /^[?*{]/.test(src[2] ?? '')) return '';
+    let depth = 0;
+    let inClass = false;
+    for (let i = 1; i < src.length; i++) {
+      const c = src[i];
+      if (c === '\\') i++;
+      else if (inClass) inClass = c !== ']';
+      else if (c === '[') inClass = true;
+      else if (c === '(') depth++;
+      else if (c === ')') depth--;
+      else if (c === '|' && depth === 0) return '';
+    }
+    return src[1]!.toLowerCase();
+  }
+  function bucketTemplates(): void {
+    const firsts = templates.map(([re]) => firstChar(re));
+    anyStart = templates.filter((_, i) => !firsts[i]);
+    for (const c of new Set(firsts)) if (c) byFirst.set(c, templates.filter((_, i) => !firsts[i] || firsts[i] === c));
   }
 
   function duration(text: string): string {
@@ -242,7 +282,7 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
       if (scope === 'control' && !el.closest(CONTROL_CTX)) return null;
       return zh;
     }
-    for (const [re, replacement] of templates) {
+    for (const [re, replacement] of byFirst.get(key[0]!.toLowerCase()) ?? anyStart) {
       const m = re.exec(key);
       if (!m) continue;
       // {n|t} needs a dictionary hit; half-translated text is worse than none.
@@ -264,7 +304,16 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
     return null;
   }
 
+  /** Whether `el` is the user's content or otherwise kept out; asked once per element and kind. */
   function blocked(el: Element, attribute = false): boolean {
+    const known = blockedMemo.get(el) ?? 0;
+    const asked = attribute ? 4 : 1;
+    if (known & asked) return (known & (asked << 1)) !== 0;
+    const answer = blockedNow(el, attribute);
+    blockedMemo.set(el, known | asked | (answer ? asked << 1 : 0));
+    return answer;
+  }
+  function blockedNow(el: Element, attribute: boolean): boolean {
     if (el.closest(attribute ? ATTR_EXCLUDE : EXCLUDE) || el.closest(USER_TITLES)) return true;
     // An attribute on an element inside a form field (not the field itself) is still the user's content.
     if (attribute && el.parentElement?.closest(FORM_FIELDS.join(','))) return true;
@@ -363,10 +412,11 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
     const current = node.nodeValue ?? '';
     const rec = texts.get(node);
     if (rec && current === rec.out) return;
-    const zh = translate(current, parent);
-    if (zh === null || blocked(parent)) {
+    // Kept-out text is never looked up: the check is cheap, the lookup is not.
+    const zh = blocked(parent) ? null : translate(current, parent);
+    if (zh === null) {
       if (rec) texts.delete(node);
-      if (zh === null && collect) noteMiss(current, parent);
+      if (collect) noteMiss(current, parent);
       return;
     }
     const out = withSpace(current, zh);
@@ -386,8 +436,8 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
       return r && p.nodeValue === r.out ? r.orig : (p.nodeValue ?? '');
     });
     const joined = sources.join('');
-    const zh = translate(joined, parent);
-    if (zh !== null && !blocked(parent)) {
+    const zh = blocked(parent) ? null : translate(joined, parent);
+    if (zh !== null) {
       const out = withSpace(joined, zh);
       const changed = parts.some((p, i) => p.nodeValue !== (i === 0 ? out : ''));
       if (changed && !allowTextWrite(parts[0]!)) {
@@ -428,8 +478,8 @@ export function nativeRuntime(initial: RuntimeConfig): RuntimeStats {
       return;
     }
     if (rec && current === rec.out) return;
-    const zh = translate(current, el);
-    if (zh === null || blocked(el, true)) {
+    const zh = blocked(el, true) ? null : translate(current, el);
+    if (zh === null) {
       map?.delete(name);
       return;
     }

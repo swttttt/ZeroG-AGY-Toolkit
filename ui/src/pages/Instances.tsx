@@ -231,7 +231,7 @@ export function InstancesPage() {
   const full = !!data && data.instances.length >= data.max;
   return (
     <div className="page">
-      <PageHeader title={t('instances.title')} subtitle={t('instances.subtitle')} updatedAt={res.updatedAt} refreshing={res.refreshing} onRefresh={res.reload}>
+      <PageHeader title={t('instances.title')} subtitle={t('instances.subtitle')} updatedAt={res.updatedAt} stale={res.stale} refreshing={res.refreshing} onRefresh={res.reload}>
         <Button variant="primary" icon={Plus} disabled={!data?.supported || full} onClick={() => setEditing(null)}>
           {t('instances.create')}
         </Button>

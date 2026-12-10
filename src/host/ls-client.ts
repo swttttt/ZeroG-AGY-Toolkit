@@ -88,26 +88,38 @@ export class LsClient {
 
   private async request<S extends z.ZodType>(method: HostRpcMethod, body: unknown, schema: S, options: CallOptions): Promise<z.infer<S>> {
     const controller = new AbortController();
+    // One limit for the whole exchange, body included: callers share one pending request, so a
+    // language server that sends its headers and then stalls must not hold all of them for
+    // minutes. The race stops waiting even when a fetch does not stop reading on abort.
+    const timedOut = new Promise<never>((_, reject) => {
+      controller.signal.addEventListener('abort', () => reject(new RpcError('timeout', method, 'timed out')), { once: true });
+    });
+    timedOut.catch(() => {});
     const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? this.defaultTimeoutMs);
     let response: Response;
+    let text: string;
     try {
-      response = await this.fetchImpl(hostRpcUrl(this.endpoint.address, method), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-codeium-csrf-token': this.endpoint.csrfToken,
-        },
-        body: JSON.stringify(body ?? {}),
-        signal: controller.signal,
-      });
+      response = await Promise.race([
+        this.fetchImpl(hostRpcUrl(this.endpoint.address, method), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-codeium-csrf-token': this.endpoint.csrfToken,
+          },
+          body: JSON.stringify(body ?? {}),
+          signal: controller.signal,
+        }),
+        timedOut,
+      ]);
+      text = await Promise.race([response.text(), timedOut]);
     } catch (error) {
-      const aborted = (error as Error).name === 'AbortError';
+      if (error instanceof RpcError) throw error;
+      const aborted = (error as Error).name === 'AbortError' || controller.signal.aborted;
       throw new RpcError(aborted ? 'timeout' : 'unreachable', method, aborted ? 'timed out' : (error as Error).message);
     } finally {
       clearTimeout(timer);
     }
 
-    const text = await response.text();
     if (!response.ok) {
       const code: RpcErrorCode = response.status === 501 || response.status === 404 ? 'unimplemented' : 'http';
       throw new RpcError(code, method, `HTTP ${response.status} ${text.slice(0, 160)}`, response.status);

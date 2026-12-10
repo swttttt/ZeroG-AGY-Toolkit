@@ -11,7 +11,8 @@
   width: 264px;
   max-width: 100%;
   height: var(--control-h);
-  padding: 0 9px 0 10px;
+  padding-block: 0;
+  padding-inline: 10px 9px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line-2);
   background: var(--surface-inset);
@@ -303,7 +304,7 @@
   color: var(--bad);
 }
 .fontpick__note {
-  margin-right: auto;
+  margin-inline-end: auto;
   font-size: var(--text-2xs);
   color: var(--fg-3);
 }

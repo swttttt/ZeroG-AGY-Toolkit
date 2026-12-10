@@ -18,6 +18,8 @@ export interface SshRemotePullResult {
   fetchedAt: string;
   sessions: number;
   records: number;
+  /** The host's answer stopped before its end: the conversation it stopped in was left out. */
+  truncated?: boolean;
 }
 
 export interface SshRemoteStatusResponse {

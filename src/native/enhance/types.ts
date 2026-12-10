@@ -71,6 +71,10 @@ export interface EnhanceConfig {
   ai?: { enabled: boolean; translateThinking: boolean; translateTitles: boolean; tabComplete: boolean; promptEnhance: boolean };
 }
 
+/**
+ * What the components report. `tripped` names the parts that switched themselves off after
+ * repeated errors (null when none did); `off` lists those parts by name.
+ */
 export type EnhanceStats = NativeEnhanceStats;
 
 export interface EnhanceApi {

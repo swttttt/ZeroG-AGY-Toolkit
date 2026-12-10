@@ -1,0 +1,14 @@
+# The workflows pin every action to a full commit SHA (the release workflow holds the signing
+# key, so a moved tag must not change what runs there). Dependabot keeps those pins current:
+# one grouped pull request a month that names the new versions.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: CI

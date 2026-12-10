@@ -7,7 +7,8 @@
 .usage-chip {
   height: 28px;
   max-width: 320px;
-  padding: 0 3px 0 10px;
+  padding-block: 0;
+  padding-inline: 10px 3px;
   border-color: var(--accent-ring);
   background: var(--accent-soft);
   color: var(--fg-1);
@@ -38,7 +39,7 @@
   border-radius: 3px;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   text-decoration: underline transparent;
   text-underline-offset: 3px;
   transition: color var(--dur-1) ease, text-decoration-color var(--dur-1) ease;

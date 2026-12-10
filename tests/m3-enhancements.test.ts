@@ -49,7 +49,9 @@ describe('M3: git branch listing and safe switching', () => {
   it('lists local branches and switches safely in a real Git repository', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'zerog-git-m3-'));
     dirs.push(dir);
-    const run = (args: string[]) => execFileSync('git', args, { cwd: dir, env: { ...process.env, GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 't@example.com' } });
+    // stdio 'pipe': execFileSync passes git's stderr ("Switched to a new branch", line-ending
+    // warnings) to the test output unless told otherwise.
+    const run = (args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 't@example.com' } });
     run(['init', '-b', 'main']);
     writeFileSync(join(dir, 'a.txt'), 'hello\n');
     run(['add', 'a.txt']);

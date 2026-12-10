@@ -298,7 +298,7 @@ export function UsagePage() {
 
   return (
     <div className="page">
-      <PageHeader title={t('usage.title')} subtitle={t('usage.subtitle')} updatedAt={usage.updatedAt} refreshing={usage.refreshing} onRefresh={usage.reload}>
+      <PageHeader title={t('usage.title')} subtitle={t('usage.subtitle')} updatedAt={usage.updatedAt} stale={usage.stale} refreshing={usage.refreshing} onRefresh={usage.reload}>
         <RangePicker state={state} cycles={r?.cycles ?? []} onPick={(range, from, to) => set({ range, from, to })} />
         <Button icon={Download} onClick={() => doExport('csv')} loading={exporting === 'csv'} disabled={!r || r.totals.calls === 0}>
           {t('usage.exportCsv')}

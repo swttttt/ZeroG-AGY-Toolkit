@@ -36,10 +36,24 @@ export interface Fmt {
 
 const DASH = '—';
 
+const fmts = new Map<Locale, Fmt>();
+
+/**
+ * The formatters of a language, built once and shared: every row of a long
+ * list asks for them, and building Intl objects is what costs.
+ */
 export function createFmt(locale: Locale): Fmt {
+  let f = fmts.get(locale);
+  if (!f) fmts.set(locale, (f = buildFmt(locale)));
+  return f;
+}
+
+function buildFmt(locale: Locale): Fmt {
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style: 'short' });
   const dtf = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   const dayf = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' });
+  const clockf = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' });
+  const shortDayf = new Intl.DateTimeFormat(locale, { month: 'numeric', day: 'numeric' });
   const unit = (u: 'day' | 'hour' | 'minute' | 'second', n: number) => nf(locale, { style: 'unit', unit: u, unitDisplay: 'narrow', maximumFractionDigits: 0 }).format(n);
 
   return {
@@ -80,12 +94,12 @@ export function createFmt(locale: Locale): Fmt {
     clock: (v) => {
       const d = v === undefined ? undefined : new Date(v);
       if (!d || Number.isNaN(d.getTime())) return DASH;
-      return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(d);
+      return clockf.format(d);
     },
     shortDay: (v) => {
       const d = v === undefined ? undefined : new Date(v);
       if (!d || Number.isNaN(d.getTime())) return DASH;
-      return new Intl.DateTimeFormat(locale, { month: 'numeric', day: 'numeric' }).format(d);
+      return shortDayf.format(d);
     },
     usd: (n) => {
       if (n === undefined || !Number.isFinite(n)) return DASH;

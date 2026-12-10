@@ -30,5 +30,5 @@
   border: 1px solid var(--line-2);
   font-size: var(--text-xs);
   direction: ltr;
-  text-align: left;
+  text-align: start;
 }

@@ -14,7 +14,7 @@
   display: inline-flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .native-dict__langs {
   display: flex;
@@ -48,7 +48,7 @@
 }
 .native-dict__at {
   font-size: var(--text-xs);
-  margin-left: 4px;
+  margin-inline-start: 4px;
 }
 .native-dict__problems {
   margin: 12px 0 4px;
@@ -59,7 +59,7 @@
 }
 .native-dict__problems ul {
   margin: 4px 0 0;
-  padding-left: 18px;
+  padding-inline-start: 18px;
   font-size: var(--text-xs);
 }
 .native-dict__problems li + li {
@@ -78,7 +78,8 @@
   align-items: center;
   gap: 6px 10px;
   min-height: 40px;
-  padding: 6px 8px 6px 12px;
+  padding-block: 6px;
+  padding-inline: 12px 8px;
   border-bottom: 1px solid var(--line-1);
   font-size: var(--text-sm);
   color: var(--fg-1);
@@ -180,7 +181,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--fg-4, var(--line-2));
+  background: var(--fg-faint);
   flex: none;
 }
 .agent-rule__state--ok i {

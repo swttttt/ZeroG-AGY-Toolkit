@@ -171,7 +171,8 @@ export class MacAutoRelaunch {
     if (this.timer) return;
     this.timer = setTimeout(() => {
       this.timer = null;
-      void this.check();
+      // Reading the guard file, relaunching, recording it: any of it can fail, never silently.
+      void this.check().catch((error) => this.deps.log.warn('native', `macOS auto-relaunch failed: ${(error as Error).message}`));
     }, delayMs);
     this.timer.unref?.();
   }

@@ -24,7 +24,8 @@ import { carryOver, hasLegacy, legacyLeft, legacyOf, retire } from './legacy.js'
 import { applyPackage, hubDirOf, rollbackSlot, runningSlot } from '../update/apply.js';
 import { BUILD_MANIFEST, parseManifest, PLUGIN_ID, type PluginPackage } from '../update/package.js';
 import { listSlots, readPointer } from '../update/slots.js';
-import { createPosixVault } from '../server/vault-posix.js';
+import { folderTag } from '../server/settings-key.js';
+import { createPosixVault, detectStore, type SecretStore, ZG_SERVICE } from '../server/vault-posix.js';
 import { LINUX_DESKTOP_MARK, LINUX_DESKTOP_NAME, SHORTCUT_RESTORE_SCRIPT } from '../native/launch.js';
 import { TrayManager, TRAY_DIR, TRAY_STATE_FILE } from '../tray/manager.js';
 
@@ -526,6 +527,42 @@ export async function forgetSavedSignIns({ run = cmdkey, log = console.log as Lo
 }
 
 /**
+ * With --remove-data: the keys that sealed the AI provider keys and proxy password in the
+ * settings being deleted (src/server/settings-key.ts). A key belongs to one data folder; only
+ * the two inside ZeroG's data folder go (the installed copy's and a standalone run's), so a
+ * development copy or an instance elsewhere keeps its own.
+ */
+export async function forgetSettingsKeys({
+  loc,
+  run = cmdkey,
+  store,
+  log = console.log as Log,
+  platform = process.platform,
+}: { loc: Locations; run?: CmdRunner; store?: SecretStore | null; log?: Log; platform?: NodeJS.Platform }): Promise<number> {
+  const tags = [...new Set([loc.sidecarData, join(loc.data, 'standalone', 'data')].map((dir) => folderTag(dir, platform)))];
+  let removed = 0;
+  if (platform === 'win32') {
+    const text = await run(['/list']);
+    for (const tag of tags) {
+      const target = `zerog-agy:settings-key:${tag}`;
+      if (!new RegExp(`target=${target}(?![0-9a-z:-])`).test(text)) continue;
+      try {
+        await run([`/delete:${target}`]);
+        removed++;
+      } catch (error) {
+        log(`Could not remove the settings key ${target}: ${(error as Error).message}`);
+      }
+    }
+  } else if (platform === 'darwin' || platform === 'linux') {
+    const keyring = store === undefined ? await detectStore(platform) : store;
+    if (!keyring) return 0;
+    for (const tag of tags) if (await keyring.delete(ZG_SERVICE, `settings-key-${tag}`).catch(() => false)) removed++;
+  }
+  if (removed) log('Removed the key that protected the AI provider keys and proxy password in the deleted settings.');
+  return removed;
+}
+
+/**
  * What ZeroG put in ~/.zerog beside its backups: the tray / menu-bar icon (asked to quit first, as
  * it keeps running after Antigravity closes), its state, and the `zerog` command-line launchers,
  * which would point at the removed plugin.
@@ -571,6 +608,7 @@ export async function uninstall(
 
   if (opts.removeData && existsSync(loc.data)) {
     // Only ZeroG's own settings and caches. Conversations live elsewhere and are never touched.
+    if (opts.signIns) await forgetSettingsKeys({ loc, ...opts.signIns, log, platform }).catch((error: Error) => log(`The settings key was not removed: ${error.message}`));
     await rm(loc.data, { recursive: true, force: true });
     log(`ZeroG data removed: ${loc.data}`);
   } else if (existsSync(loc.data)) {

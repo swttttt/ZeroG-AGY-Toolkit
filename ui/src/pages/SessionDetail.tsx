@@ -136,7 +136,8 @@ export function SessionDetail({ session, data, focusStep, onClose }: { session: 
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [forkTurn, setForkTurn] = useState<SessionTurn | null>(null);
   const [forking, setForking] = useState(false);
-  const usage = useResource<UsageReport>('/api/usage?days=365');
+  // This conversation's calls only (the server filters): the whole year's report was fetched to show one row.
+  const usage = useResource<UsageReport>(`/api/usage?days=365&session=${encodeURIComponent(session.id)}`);
   const row = usage.data?.bySession.find((r) => r.key === session.id);
   // The key changes when the conversation does, so turns are fetched again.
   const turns = useResource<TurnsResponse>(`/api/explorer/turns?id=${session.id}&v=${encodeURIComponent(session.modifiedAt ?? '')}-${session.stepCount}`, { maxAgeMs: 60_000 });

@@ -6,7 +6,9 @@ import type { SessionSummary } from '../shared/api.js';
 import type { Logger } from '../server/logger.js';
 import { readJson, writeFileAtomic } from '../server/store/atomic.js';
 import { dedupeCalls, normaliseGenerations, unifyModelIds, type GenerationRecord } from '../telemetry/generations.js';
-import { readTranscript } from '../telemetry/transcript.js';
+import { storedConversations } from '../telemetry/subagents.js';
+import { TranscriptReader } from '../telemetry/transcript.js';
+import { mapLimit } from './concurrency.js';
 
 const CACHE_VERSION = 1;
 const CacheFile = z.object({
@@ -19,6 +21,19 @@ interface Entry {
   records: GenerationRecord[];
 }
 
+interface Metadata {
+  at: number;
+  metadata: GeneratorMetadata;
+  stepTimes: Map<number, string>;
+}
+
+/** Conversations whose metadata is kept for a moment: every running one, and the few being looked at. */
+const RECENT_MAX = 16;
+/** Changed records are written this long after the last change, so a running agent costs a write now and then, not one per poll. */
+const WRITE_DELAY_MS = 15_000;
+/** How often conversations Antigravity deleted are looked for in the cache. */
+const PRUNE_EVERY_MS = 60 * 60_000;
+
 /**
  * Records read for a conversation at or after its last change are current. A subagent's
  * change time comes from the host while it is loaded and from its stored file (written a
@@ -29,17 +44,21 @@ export function cacheCurrent(readFor: string, modifiedAt: string): boolean {
   return readFor === modifiedAt || Date.parse(readFor) >= Date.parse(modifiedAt);
 }
 
-async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = new Array(items.length);
-  let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const i = next++;
-      out[i] = await fn(items[i]!);
-    }
-  });
-  await Promise.all(workers);
-  return out;
+/** Field by field; a field missing on one side equals one that is undefined (the cache file drops those). */
+function sameRecord(a: GenerationRecord, b: GenerationRecord): boolean {
+  const x = a as unknown as Record<string, unknown>;
+  const y = b as unknown as Record<string, unknown>;
+  for (const k of Object.keys(x)) if (x[k] !== y[k]) return false;
+  for (const k of Object.keys(y)) if (!(k in x) && y[k] !== undefined) return false;
+  return true;
+}
+
+export const sameRecords = (a: readonly GenerationRecord[], b: readonly GenerationRecord[]): boolean => a.length === b.length && a.every((r, i) => sameRecord(r, b[i]!));
+
+export interface TelemetryOptions {
+  /** Tests: the clock and the write delay. */
+  now?: () => number;
+  writeDelayMs?: number;
 }
 
 /**
@@ -52,15 +71,35 @@ export class TelemetryService {
   private loaded = false;
   private dirty = false;
   private readonly file: string;
-  private recent = new Map<string, { at: number; metadata: GeneratorMetadata; stepTimes: Map<number, string> }>();
+  private readonly recent = new Map<string, Metadata>();
+  /** One request per conversation at a time: the window feed, the attention list, the notifier and the pages ask together. */
+  private readonly inflight = new Map<string, Promise<Metadata>>();
+  private readonly transcripts: TranscriptReader;
+  private writeTimer: NodeJS.Timeout | undefined;
+  private prunedAt = 0;
+  private changes = 0;
+  private readonly now: () => number;
+  private readonly writeDelayMs: number;
 
   constructor(
     private readonly adapter: HostAdapter,
     private readonly appDataDir: string,
     dataDir: string,
     private readonly log: Logger,
+    opts: TelemetryOptions = {},
   ) {
     this.file = join(dataDir, 'cache', 'usage-records.json');
+    this.transcripts = new TranscriptReader(appDataDir);
+    this.now = opts.now ?? Date.now;
+    this.writeDelayMs = opts.writeDelayMs ?? WRITE_DELAY_MS;
+  }
+
+  /**
+   * Goes up whenever a conversation's records change (or one is dropped), so a caller that keeps
+   * something built from records() can tell, without comparing them, that it is out of date.
+   */
+  get revision(): number {
+    return this.changes;
   }
 
   private async ensureLoaded(): Promise<void> {
@@ -84,15 +123,48 @@ export class TelemetryService {
     });
   }
 
+  private schedulePersist(): void {
+    if (!this.dirty || this.writeTimer) return;
+    this.writeTimer = setTimeout(() => {
+      this.writeTimer = undefined;
+      void this.persist();
+    }, this.writeDelayMs);
+    this.writeTimer.unref?.();
+  }
+
+  /** Writes what is waiting for the delay (at shutdown). */
+  async flush(): Promise<void> {
+    if (this.writeTimer) clearTimeout(this.writeTimer);
+    this.writeTimer = undefined;
+    await this.persist();
+  }
+
   /** Metadata for one session, memoised briefly so a page load issues one RPC. */
   async metadata(sessionId: string, maxAgeMs = 5000): Promise<{ metadata: GeneratorMetadata; stepTimes: Map<number, string> }> {
     const hit = this.recent.get(sessionId);
-    if (hit && Date.now() - hit.at < maxAgeMs) return hit;
-    const [metadata, transcript] = await Promise.all([this.adapter.generatorMetadata(sessionId), readTranscript(this.appDataDir, sessionId)]);
-    const value = { at: Date.now(), metadata, stepTimes: transcript.stepTimes };
-    this.recent.set(sessionId, value);
-    if (this.recent.size > 4) this.recent.delete(this.recent.keys().next().value!);
-    return value;
+    if (hit && this.now() - hit.at < maxAgeMs) {
+      this.keep(sessionId, hit);
+      return hit;
+    }
+    const pending = this.inflight.get(sessionId);
+    if (pending) return pending;
+    const run = (async (): Promise<Metadata> => {
+      const [metadata, transcript] = await Promise.all([this.adapter.generatorMetadata(sessionId), this.transcripts.read(sessionId)]);
+      const value: Metadata = { at: this.now(), metadata, stepTimes: transcript.stepTimes };
+      this.keep(sessionId, value);
+      return value;
+    })().finally(() => {
+      if (this.inflight.get(sessionId) === run) this.inflight.delete(sessionId);
+    });
+    this.inflight.set(sessionId, run);
+    return run;
+  }
+
+  /** Most recently used last; the oldest goes past RECENT_MAX. */
+  private keep(id: string, value: Metadata): void {
+    this.recent.delete(id);
+    this.recent.set(id, value);
+    while (this.recent.size > RECENT_MAX) this.recent.delete(this.recent.keys().next().value!);
   }
 
   async records(sessions: readonly SessionSummary[]): Promise<{ records: GenerationRecord[]; scanned: number; failed: number }> {
@@ -105,8 +177,13 @@ export class TelemetryService {
       try {
         const { metadata, stepTimes } = await this.metadata(s.id, s.running ? 3000 : 60_000);
         const records = normaliseGenerations(s.id, metadata, stepTimes);
-        this.cache.set(s.id, { modifiedAt, records });
-        this.dirty = true;
+        const changed = !cached || !sameRecords(cached.records, records);
+        // A running conversation is read again anyway; a finished one keeps its change time, so it is not read again after a restart.
+        if (changed || (!s.running && cached.modifiedAt !== modifiedAt)) {
+          this.cache.set(s.id, { modifiedAt, records });
+          this.dirty = true;
+          if (changed) this.changes++;
+        }
         return records;
       } catch (error) {
         failed++;
@@ -114,9 +191,29 @@ export class TelemetryService {
         return cached?.records ?? [];
       }
     });
-    await this.persist();
+    await this.prune(sessions);
+    this.schedulePersist();
     // Across conversations too: one may only have calls under the host's model id, and a fork repeats its parent's calls.
     const created = new Map(sessions.map((s) => [s.id, s.createdAt]));
     return { records: dedupeCalls(unifyModelIds(lists.flat()), (id) => created.get(id)), scanned: sessions.length, failed };
+  }
+
+  /**
+   * Drops conversations Antigravity no longer keeps, so the cache does not grow forever. What
+   * Antigravity keeps is read from its conversation files, which are there whether or not it
+   * runs; a folder that cannot be read or is empty says nothing, and nothing is dropped then.
+   */
+  private async prune(listed: readonly SessionSummary[]): Promise<void> {
+    if (this.now() - this.prunedAt < PRUNE_EVERY_MS) return;
+    this.prunedAt = this.now();
+    const stored = await storedConversations(this.appDataDir);
+    if (!stored.length) return;
+    const keep = new Set([...stored.map((c) => c.id), ...listed.map((s) => s.id)]);
+    for (const id of [...this.cache.keys()]) {
+      if (keep.has(id)) continue;
+      this.cache.delete(id);
+      this.dirty = true;
+      this.changes++;
+    }
   }
 }

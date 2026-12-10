@@ -9,7 +9,24 @@ export function createFormat(current: () => Pick<EnhanceConfig, 'lang' | 'string
     if (params) for (const [k, v] of Object.entries(params)) s = s.split(`{${k}}`).join(String(v));
     return s;
   }
-  const nf = (opts: Intl.NumberFormatOptions) => new Intl.NumberFormat(current().lang, opts);
+  // Building a formatter costs far more than using one, and a pass formats hundreds of figures:
+  // each is made once per language and set of options, and the lot goes when the language changes.
+  const made = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat | Intl.RelativeTimeFormat>();
+  let madeFor = '';
+  function cached<T extends Intl.NumberFormat | Intl.DateTimeFormat | Intl.RelativeTimeFormat>(kind: string, opts: object, make: (lang: string) => T): T {
+    const lang = current().lang;
+    if (lang !== madeFor) {
+      made.clear();
+      madeFor = lang;
+    }
+    const key = `${kind}${JSON.stringify(opts)}`;
+    let f = made.get(key) as T | undefined;
+    if (!f) made.set(key, (f = make(lang)));
+    return f;
+  }
+  const nf = (opts: Intl.NumberFormatOptions) => cached('n', opts, (lang) => new Intl.NumberFormat(lang, opts));
+  const df = (opts: Intl.DateTimeFormatOptions) => cached('d', opts, (lang) => new Intl.DateTimeFormat(lang, opts));
+  const rtf = (opts: Intl.RelativeTimeFormatOptions) => cached('r', opts, (lang) => new Intl.RelativeTimeFormat(lang, opts));
   const num = (n: number) => nf({ maximumFractionDigits: 0 }).format(n);
   // Three significant digits read at a glance in every language: 6090万, 60.9M, 421万, 67.7K.
   const compact = (n: number) => (Math.abs(n) < 10_000 ? num(n) : nf({ notation: 'compact', maximumSignificantDigits: 3 }).format(n));
@@ -54,17 +71,17 @@ export function createFormat(current: () => Pick<EnhanceConfig, 'lang' | 'string
     const now = new Date();
     const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     const days = Math.round((day(at) - day(now)) / 86_400_000);
-    const hm = new Intl.DateTimeFormat(current().lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
+    const hm = df({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at);
     if (days <= 0) return hm;
-    if (days < 7) return `${new Intl.DateTimeFormat(current().lang, { weekday: 'short' }).format(at)} ${hm}`;
-    return new Intl.DateTimeFormat(current().lang, { month: 'short', day: 'numeric' }).format(at);
+    if (days < 7) return `${df({ weekday: 'short' }).format(at)} ${hm}`;
+    return df({ month: 'short', day: 'numeric' }).format(at);
   }
   function until(iso: string | undefined): string | null {
     const at = Date.parse(iso ?? '');
     if (!Number.isFinite(at)) return null;
     return duration(Math.max(0, at - Date.now()));
   }
-  return { t, nf, num, compact, used, tokenTitle, pct, money, secs, duration, clock, resetClock, until };
+  return { t, nf, df, rtf, num, compact, used, tokenTitle, pct, money, secs, duration, clock, resetClock, until };
 }
 
 export type Format = ReturnType<typeof createFormat>;

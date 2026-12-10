@@ -55,7 +55,7 @@
   font-size: var(--text-xs);
   color: var(--fg-2);
   word-break: break-all;
-  text-align: right;
+  text-align: end;
 }
 .foot-sep {
   flex: 1;
@@ -199,5 +199,5 @@
   grid-template-columns: 160px minmax(0, 1fr);
 }
 .kv--wide .path {
-  text-align: left;
+  text-align: start;
 }

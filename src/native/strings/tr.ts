@@ -3,6 +3,7 @@ import type { Strings } from '../enhance-strings.js';
 /** Türkçe: the texts ZeroG shows inside Antigravity's window. */
 export const tr: Strings = {
   timeout: 'ZeroG zamanında yanıt vermedi',
+  tooLarge: 'ZeroG\'ye iletmek için fazla büyük',
   copyFailed: 'Panoya yazılamadı',
   openedZeroG: 'ZeroG’de açıldı',
   openedHint: 'ZeroG’de açıldı: sağ kenar çubuğunda Eklentiler › ZeroG bölümüne bakın',

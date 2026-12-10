@@ -13,8 +13,9 @@ import type {
   ExternalCliDetectionMap,
   ExternalSubagentTarget,
 } from '../shared/api.js';
+import { z } from 'zod';
 import { HttpError, type Handler } from './http.js';
-import { json } from './route-util.js';
+import { json, parseBody, updateSettings } from './route-util.js';
 import { AiHelperService, callProvider, maskApiKey, testProvider } from './ai-client.js';
 import { isValidCliModel, MAX_DELEGATION_DEPTH, type ExternalSubagentManager } from './external-agent.js';
 import { CliModelDiscovery, fetchProviderModels } from './model-discovery.js';
@@ -27,6 +28,48 @@ const TARGETS: readonly ExternalSubagentTarget[] = ['codex', 'claude', 'gemini',
 const MAX_CHAT_MESSAGES = 40;
 const MAX_WAIT_MS = 25_000;
 type AiFeature = 'translateThinking' | 'translateTitles' | 'tabComplete' | 'promptEnhance';
+
+// Request bodies. A field left out or null is not given; whether one is required, and the limits
+// on values, are checked by the handlers, each with its own answer.
+const text = z.string().nullish();
+const num = z.number().nullish();
+/** A provider being edited: what the form sends (the saved one's other fields may come along). */
+const ProviderDraft = z
+  .object({ id: z.string().optional(), name: z.string().optional(), protocol: z.string().optional(), baseUrl: z.string().optional(), apiKey: z.string().optional(), model: z.string().optional(), enabled: z.boolean().optional() })
+  .loose();
+const ProviderPick = z.object({ providerId: text, provider: ProviderDraft.nullish() });
+const ChatBody = z.object({ providerId: text, model: text, system: text, messages: z.array(z.unknown()).optional(), prompt: text, maxTokens: num, temperature: num, source: text, depth: num });
+const TranslateBody = z.object({ text, targetLang: text, kind: text, providerId: text });
+const CompleteBody = z.object({ draft: text, title: text, lang: text, providerId: text });
+const EnhanceBody = z.object({ draft: text, lang: text, providerId: text });
+const RunBody = z.object({
+  target: text,
+  prompt: text,
+  source: text,
+  depth: num,
+  confirm: z.unknown().optional(),
+  providerId: text,
+  cliId: text,
+  cwd: text,
+  system: text,
+  model: text,
+  timeoutMs: num,
+  waitMs: num,
+});
+const IdBody = z.object({ id: text });
+const ProviderSaveBody = ProviderDraft.extend({ setDefault: z.boolean().nullish() });
+const CliSaveBody = z.object({ id: text, name: text, command: text, args: z.array(z.unknown()).nullish(), enabled: z.boolean().optional() });
+const FeaturesBody = z.object({
+  defaultProviderId: z.string().optional(),
+  translateThinking: z.boolean().optional(),
+  translateTitles: z.boolean().optional(),
+  tabComplete: z.boolean().optional(),
+  promptEnhance: z.boolean().optional(),
+  allowMcpDelegation: z.boolean().optional(),
+  allowExternalToAgy: z.boolean().optional(),
+});
+/** A body that does not fit gets the answer these routes give for any bad value. */
+const body = <T>(schema: z.ZodType<T>, raw: unknown) => parseBody(schema, raw, 'bad_param');
 
 /** The in-window helpers run only while their switch in Settings → AI is on, whoever calls. */
 function requireFeature(settings: SettingsStore, feature: AiFeature): void {
@@ -149,12 +192,12 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
     return json(status);
   });
 
-  routes.set('POST /api/ai/test', async ({ body }) => {
-    const input = (await body()) as { providerId?: unknown; provider?: Partial<AiProviderConfig> } | undefined;
+  routes.set('POST /api/ai/test', async (ctx) => {
+    const input = body(ProviderPick, await ctx.body());
     let target: AiProviderConfig | null = null;
-    if (typeof input?.providerId === 'string' && input.providerId) {
+    if (typeof input.providerId === 'string' && input.providerId) {
       target = settings.get().ai.providers.find((p) => p.id === input.providerId) ?? null;
-    } else if (input?.provider && typeof input.provider.model === 'string' && typeof input.provider.protocol === 'string') {
+    } else if (input.provider && typeof input.provider.model === 'string' && typeof input.provider.protocol === 'string') {
       const protocol = input.provider.protocol as AiProtocol;
       if (!PROTOCOLS.includes(protocol)) throw new HttpError(400, 'invalid protocol', 'bad_param');
       const baseUrl = typeof input.provider.baseUrl === 'string' ? input.provider.baseUrl.trim() : '';
@@ -191,14 +234,14 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
   });
 
   /** Fetches the live model catalog from a saved or draft custom HTTP LLM provider. */
-  routes.set('POST /api/ai/providers/models', async ({ body }) => {
-    const input = (await body()) as { providerId?: unknown; provider?: Partial<AiProviderConfig> } | undefined;
+  routes.set('POST /api/ai/providers/models', async (ctx) => {
+    const input = body(ProviderPick, await ctx.body());
     let target: Pick<AiProviderConfig, 'protocol' | 'baseUrl' | 'apiKey'> | null = null;
-    const pid = typeof input?.providerId === 'string' ? input.providerId.trim() : '';
+    const pid = typeof input.providerId === 'string' ? input.providerId.trim() : '';
     if (pid) {
       const found = settings.get().ai.providers.find((p) => p.id === pid);
       if (found) target = { protocol: found.protocol, baseUrl: found.baseUrl, apiKey: found.apiKey };
-    } else if (input?.provider && typeof input.provider.protocol === 'string') {
+    } else if (input.provider && typeof input.provider.protocol === 'string') {
       const protocol = input.provider.protocol as AiProtocol;
       if (!PROTOCOLS.includes(protocol)) throw new HttpError(400, 'invalid protocol', 'bad_param');
       const baseUrl = typeof input.provider.baseUrl === 'string' ? input.provider.baseUrl.trim() : '';
@@ -218,39 +261,29 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
   });
 
   /** Multi-turn chat / one-shot ask against any configured custom LLM provider (Workbench + MCP `zerog_ask_model`). */
-  routes.set('POST /api/ai/chat', async ({ body }) => {
-    const input = (await body()) as {
-      providerId?: unknown;
-      model?: unknown;
-      system?: unknown;
-      messages?: unknown;
-      prompt?: unknown;
-      maxTokens?: unknown;
-      temperature?: unknown;
-      source?: unknown;
-      depth?: unknown;
-    } | undefined;
-    const source = input?.source === 'mcp' ? 'mcp' : 'ui';
+  routes.set('POST /api/ai/chat', async (ctx) => {
+    const input = body(ChatBody, await ctx.body());
+    const source = input.source === 'mcp' ? 'mcp' : 'ui';
     if (source === 'mcp') {
-      const depth = clamp(input?.depth, 0, 10, 0);
+      const depth = clamp(input.depth, 0, 10, 0);
       checkMcpDelegation(settings, 'provider', depth);
     }
-    const providerId = typeof input?.providerId === 'string' && input.providerId.trim() ? input.providerId.trim() : undefined;
+    const providerId = typeof input.providerId === 'string' && input.providerId.trim() ? input.providerId.trim() : undefined;
     const baseProvider = pickAiProvider(settings, providerId);
     if (!baseProvider) throw new HttpError(409, 'No enabled AI provider configured', 'no_provider');
-    const overrideModel = typeof input?.model === 'string' && input.model.trim() ? input.model.trim().slice(0, 160) : undefined;
+    const overrideModel = typeof input.model === 'string' && input.model.trim() ? input.model.trim().slice(0, 160) : undefined;
     const provider: AiProviderConfig = overrideModel ? { ...baseProvider, model: overrideModel } : baseProvider;
 
-    const messages = input?.messages !== undefined ? parseMessages(input.messages) : null;
-    if (input?.messages !== undefined && (!messages || !messages.length)) {
+    const messages = input.messages !== undefined ? parseMessages(input.messages) : null;
+    if (input.messages !== undefined && (!messages || !messages.length)) {
       throw new HttpError(400, 'messages must be a non-empty array of { role, content }', 'bad_param');
     }
-    const prompt = typeof input?.prompt === 'string' && input.prompt.trim() ? input.prompt.trim() : undefined;
+    const prompt = typeof input.prompt === 'string' && input.prompt.trim() ? input.prompt.trim() : undefined;
     if (!messages?.length && !prompt) throw new HttpError(400, 'prompt or messages are required', 'bad_param');
 
-    const system = typeof input?.system === 'string' && input.system.trim() ? input.system.trim().slice(0, 8000) : undefined;
-    const maxTokens = Math.round(clamp(input?.maxTokens, 16, 8192, 2048));
-    const temperature = clamp(input?.temperature, 0, 2, 0.3);
+    const system = typeof input.system === 'string' && input.system.trim() ? input.system.trim().slice(0, 8000) : undefined;
+    const maxTokens = Math.round(clamp(input.maxTokens, 16, 8192, 2048));
+    const temperature = clamp(input.temperature, 0, 2, 0.3);
     const res = await callProvider(provider, {
       ...(system ? { system } : {}),
       ...(messages?.length ? { messages } : { prompt }),
@@ -270,9 +303,9 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
     return json(reply);
   });
 
-  routes.set('POST /api/ai/translate', async ({ body }) => {
-    const input = (await body()) as { text?: unknown; targetLang?: unknown; kind?: unknown; providerId?: unknown } | undefined;
-    if (typeof input?.text !== 'string' || !input.text.trim()) throw new HttpError(400, 'text is required', 'bad_param');
+  routes.set('POST /api/ai/translate', async (ctx) => {
+    const input = body(TranslateBody, await ctx.body());
+    if (typeof input.text !== 'string' || !input.text.trim()) throw new HttpError(400, 'text is required', 'bad_param');
     const kind = input.kind === 'title' ? 'title' : 'thinking';
     requireFeature(settings, kind === 'title' ? 'translateTitles' : 'translateThinking');
     const provider = pickAiProvider(settings, typeof input.providerId === 'string' ? input.providerId : undefined);
@@ -281,9 +314,9 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
     return json(await ai.translate(provider, { text: input.text, targetLang, kind }));
   });
 
-  routes.set('POST /api/ai/complete', async ({ body }) => {
-    const input = (await body()) as { draft?: unknown; title?: unknown; lang?: unknown; providerId?: unknown } | undefined;
-    if (typeof input?.draft !== 'string') throw new HttpError(400, 'draft is required', 'bad_param');
+  routes.set('POST /api/ai/complete', async (ctx) => {
+    const input = body(CompleteBody, await ctx.body());
+    if (typeof input.draft !== 'string') throw new HttpError(400, 'draft is required', 'bad_param');
     requireFeature(settings, 'tabComplete');
     const provider = pickAiProvider(settings, typeof input.providerId === 'string' ? input.providerId : undefined);
     if (!provider) throw new HttpError(409, 'No enabled AI provider configured', 'no_provider');
@@ -291,9 +324,9 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
     return json(await ai.complete(provider, { draft: input.draft, ...(typeof input.title === 'string' ? { title: input.title } : {}), lang }));
   });
 
-  routes.set('POST /api/ai/enhance-prompt', async ({ body }) => {
-    const input = (await body()) as { draft?: unknown; lang?: unknown; providerId?: unknown } | undefined;
-    if (typeof input?.draft !== 'string' || !input.draft.trim()) throw new HttpError(400, 'draft is required', 'bad_param');
+  routes.set('POST /api/ai/enhance-prompt', async (ctx) => {
+    const input = body(EnhanceBody, await ctx.body());
+    if (typeof input.draft !== 'string' || !input.draft.trim()) throw new HttpError(400, 'draft is required', 'bad_param');
     requireFeature(settings, 'promptEnhance');
     const provider = pickAiProvider(settings, typeof input.providerId === 'string' ? input.providerId : undefined);
     if (!provider) throw new HttpError(409, 'No enabled AI provider configured', 'no_provider');
@@ -308,7 +341,7 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
     const cfg = settings.get().ai;
     const clis = detectAllClis(subagents);
     const cliModels = await discovery.discoverAll(false).catch(() => undefined);
-    const body: DelegationTargetsResponse = {
+    const reply: DelegationTargetsResponse = {
       allowMcpDelegation: Boolean(cfg.allowMcpDelegation),
       allowExternalToAgy: Boolean(cfg.allowExternalToAgy),
       defaultProviderId: cfg.defaultProviderId,
@@ -318,13 +351,13 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
       customClis: resolveCustomClis(subagents, cfg.customClis).filter((c) => c.enabled),
       activeRuns: typeof subagents.active === 'function' ? subagents.active() : subagents.list().filter((r) => r.status === 'running'),
     };
-    return json(body);
+    return json(reply);
   });
 
-  const resolveRunParams = (input: Record<string, unknown> | undefined) => {
-    const target = parseTarget(input?.target);
+  const resolveRunParams = (input: z.infer<typeof RunBody>) => {
+    const target = parseTarget(input.target);
     if (!target) throw new HttpError(400, `target must be one of ${TARGETS.join(', ')}`, 'bad_param');
-    if (typeof input?.prompt !== 'string' || !input.prompt.trim()) throw new HttpError(400, 'prompt is required', 'bad_param');
+    if (typeof input.prompt !== 'string' || !input.prompt.trim()) throw new HttpError(400, 'prompt is required', 'bad_param');
     const source = input.source === 'mcp' ? ('mcp' as const) : ('ui' as const);
     const depth = Math.floor(clamp(input.depth, 0, 10, 0));
     if (source === 'mcp') {
@@ -346,12 +379,12 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
     const system = typeof input.system === 'string' && input.system.trim() ? input.system.trim().slice(0, 8000) : undefined;
     const model = typeof input.model === 'string' && input.model.trim() ? input.model.trim() : undefined;
     if (model && !isValidCliModel(model)) throw new HttpError(400, 'model contains invalid characters', 'bad_param');
-    const timeoutMs = input.timeoutMs !== undefined ? Math.round(clamp(input.timeoutMs, 1000, 15 * 60_000, 10 * 60_000)) : undefined;
+    const timeoutMs = input.timeoutMs !== undefined && input.timeoutMs !== null ? Math.round(clamp(input.timeoutMs, 1000, 15 * 60_000, 10 * 60_000)) : undefined;
     return { target, prompt: input.prompt, system, cwd, ...(model ? { model } : {}), provider, customCli, timeoutMs, source, depth };
   };
 
-  routes.set('POST /api/ai/subagents/run', async ({ body }) => {
-    const params = resolveRunParams((await body()) as Record<string, unknown> | undefined);
+  routes.set('POST /api/ai/subagents/run', async (ctx) => {
+    const params = resolveRunParams(body(RunBody, await ctx.body()));
     if (params.target === 'codex' && typeof subagents.ensurePreferredCodex === 'function') await subagents.ensurePreferredCodex();
     try {
       return json(await subagents.run(params));
@@ -361,11 +394,11 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
     }
   });
 
-  routes.set('POST /api/ai/subagents/start', async ({ body }) => {
-    const raw = (await body()) as Record<string, unknown> | undefined;
-    const params = resolveRunParams(raw);
+  routes.set('POST /api/ai/subagents/start', async (ctx) => {
+    const input = body(RunBody, await ctx.body());
+    const params = resolveRunParams(input);
     if (params.target === 'codex' && typeof subagents.ensurePreferredCodex === 'function') await subagents.ensurePreferredCodex();
-    const waitMs = Math.round(clamp(raw?.waitMs, 0, MAX_WAIT_MS, 0));
+    const waitMs = Math.round(clamp(input.waitMs, 0, MAX_WAIT_MS, 0));
     try {
       const started = subagents.start(params);
       if (waitMs > 0 && started.status === 'running') {
@@ -388,19 +421,19 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
     return json(run);
   });
 
-  routes.set('POST /api/ai/subagents/cancel', async ({ body }) => {
-    const input = (await body()) as { id?: unknown } | undefined;
-    if (typeof input?.id !== 'string' || !input.id) throw new HttpError(400, 'id is required', 'bad_param');
+  routes.set('POST /api/ai/subagents/cancel', async (ctx) => {
+    const input = body(IdBody, await ctx.body());
+    if (typeof input.id !== 'string' || !input.id) throw new HttpError(400, 'id is required', 'bad_param');
     return json({ ok: subagents.cancel(input.id) });
   });
 
   // Safe provider CRUD: never returns raw API keys to the UI, and preserves existing key when blank/masked.
-  routes.set('POST /api/ai/providers/save', async ({ body }) => {
-    const input = (await body()) as Partial<AiProviderConfig> & { setDefault?: boolean } | undefined;
-    if (!input || typeof input.name !== 'string' || !input.name.trim() || typeof input.model !== 'string' || !input.model.trim()) {
+  routes.set('POST /api/ai/providers/save', async (ctx) => {
+    const input = body(ProviderSaveBody, await ctx.body());
+    if (typeof input.name !== 'string' || !input.name.trim() || typeof input.model !== 'string' || !input.model.trim()) {
       throw new HttpError(400, 'name and model are required', 'bad_param');
     }
-    const protocol = input.protocol;
+    const protocol = input.protocol as AiProtocol | undefined;
     if (!protocol || !PROTOCOLS.includes(protocol)) {
       throw new HttpError(400, 'invalid protocol', 'bad_param');
     }
@@ -421,28 +454,28 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
     };
     const providers = existing ? cur.providers.map((p) => (p.id === id ? nextProvider : p)) : [...cur.providers, nextProvider];
     const defaultProviderId = input.setDefault || !cur.defaultProviderId ? id : cur.defaultProviderId;
-    await settings.update({ ai: { ...cur, providers, defaultProviderId } });
+    await updateSettings(settings, { ai: { ...cur, providers, defaultProviderId } });
     return json({ ok: true, id, defaultProviderId });
   });
 
-  routes.set('POST /api/ai/providers/delete', async ({ body }) => {
-    const input = (await body()) as { id?: unknown } | undefined;
-    if (typeof input?.id !== 'string' || !input.id) throw new HttpError(400, 'id is required', 'bad_param');
+  routes.set('POST /api/ai/providers/delete', async (ctx) => {
+    const { id } = body(IdBody, await ctx.body());
+    if (typeof id !== 'string' || !id) throw new HttpError(400, 'id is required', 'bad_param');
     const cur = settings.get().ai;
-    const providers = cur.providers.filter((p) => p.id !== input.id);
-    const defaultProviderId = cur.defaultProviderId === input.id ? (providers[0]?.id ?? '') : cur.defaultProviderId;
-    await settings.update({ ai: { ...cur, providers, defaultProviderId } });
+    const providers = cur.providers.filter((p) => p.id !== id);
+    const defaultProviderId = cur.defaultProviderId === id ? (providers[0]?.id ?? '') : cur.defaultProviderId;
+    await updateSettings(settings, { ai: { ...cur, providers, defaultProviderId } });
     return json({ ok: true, defaultProviderId });
   });
 
   // Custom local CLI agent CRUD (prompts always travel via stdin; arguments are a validated string array).
-  routes.set('POST /api/ai/clis/save', async ({ body }) => {
-    const input = (await body()) as Partial<CustomCliAgentConfig> | undefined;
-    const name = typeof input?.name === 'string' ? input.name.trim() : '';
-    const command = typeof input?.command === 'string' ? input.command.trim() : '';
+  routes.set('POST /api/ai/clis/save', async (ctx) => {
+    const input = body(CliSaveBody, await ctx.body());
+    const name = typeof input.name === 'string' ? input.name.trim() : '';
+    const command = typeof input.command === 'string' ? input.command.trim() : '';
     if (!name || !command) throw new HttpError(400, 'name and command are required', 'bad_param');
     if (/[\0\r\n"%]/.test(command)) throw new HttpError(400, 'command contains forbidden characters', 'bad_param');
-    const rawArgs = Array.isArray(input?.args) ? input.args : [];
+    const rawArgs = input.args ?? [];
     const args: string[] = [];
     for (const a of rawArgs.slice(0, 20)) {
       if (typeof a !== 'string') throw new HttpError(400, 'args must be an array of strings', 'bad_param');
@@ -453,45 +486,28 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
     }
     const cur = settings.get().ai;
     const list = cur.customClis ?? [];
-    const id = typeof input?.id === 'string' && input.id.trim() ? input.id.trim() : `cli-${Date.now().toString(36)}`;
-    const nextCli: CustomCliAgentConfig = { id, name, command, args, enabled: input?.enabled !== false };
+    const id = typeof input.id === 'string' && input.id.trim() ? input.id.trim() : `cli-${Date.now().toString(36)}`;
+    const nextCli: CustomCliAgentConfig = { id, name, command, args, enabled: input.enabled !== false };
     const existing = list.some((c) => c.id === id);
     const customClis = existing ? list.map((c) => (c.id === id ? nextCli : c)) : [...list, nextCli];
-    await settings.update({ ai: { ...cur, customClis } });
+    await updateSettings(settings, { ai: { ...cur, customClis } });
     return json({ ok: true, id, cli: typeof subagents.resolveCustomCli === 'function' ? subagents.resolveCustomCli(nextCli) : { ...nextCli, available: false } });
   });
 
-  routes.set('POST /api/ai/clis/delete', async ({ body }) => {
-    const input = (await body()) as { id?: unknown } | undefined;
-    if (typeof input?.id !== 'string' || !input.id) throw new HttpError(400, 'id is required', 'bad_param');
+  routes.set('POST /api/ai/clis/delete', async (ctx) => {
+    const { id } = body(IdBody, await ctx.body());
+    if (typeof id !== 'string' || !id) throw new HttpError(400, 'id is required', 'bad_param');
     const cur = settings.get().ai;
-    const customClis = (cur.customClis ?? []).filter((c) => c.id !== input.id);
-    await settings.update({ ai: { ...cur, customClis } });
+    const customClis = (cur.customClis ?? []).filter((c) => c.id !== id);
+    await updateSettings(settings, { ai: { ...cur, customClis } });
     return json({ ok: true });
   });
 
-  routes.set('POST /api/ai/features', async ({ body }) => {
-    const input = (await body()) as
-      | Partial<
-          Pick<
-            ReturnType<SettingsStore['get']>['ai'],
-            'defaultProviderId' | 'translateThinking' | 'translateTitles' | 'tabComplete' | 'promptEnhance' | 'allowMcpDelegation' | 'allowExternalToAgy'
-          >
-        >
-      | undefined;
+  routes.set('POST /api/ai/features', async (ctx) => {
+    const input = body(FeaturesBody, await ctx.body());
     const cur = settings.get().ai;
-    await settings.update({
-      ai: {
-        ...cur,
-        ...(typeof input?.defaultProviderId === 'string' ? { defaultProviderId: input.defaultProviderId } : {}),
-        ...(typeof input?.translateThinking === 'boolean' ? { translateThinking: input.translateThinking } : {}),
-        ...(typeof input?.translateTitles === 'boolean' ? { translateTitles: input.translateTitles } : {}),
-        ...(typeof input?.tabComplete === 'boolean' ? { tabComplete: input.tabComplete } : {}),
-        ...(typeof input?.promptEnhance === 'boolean' ? { promptEnhance: input.promptEnhance } : {}),
-        ...(typeof input?.allowMcpDelegation === 'boolean' ? { allowMcpDelegation: input.allowMcpDelegation } : {}),
-        ...(typeof input?.allowExternalToAgy === 'boolean' ? { allowExternalToAgy: input.allowExternalToAgy } : {}),
-      },
-    });
+    // Only the switches given change.
+    await updateSettings(settings, { ai: { ...cur, ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)) } });
     return json({ ok: true });
   });
 }
