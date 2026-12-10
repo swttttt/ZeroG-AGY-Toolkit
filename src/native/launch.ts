@@ -1,6 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { writeFileAtomic } from '../server/store/atomic.js';
@@ -208,10 +208,9 @@ function cleanExtraArgs(args: readonly string[] | undefined): string[] {
   return (args ?? []).filter((a) => a !== DEBUG_FLAG && SAFE_FLAG.test(a));
 }
 
-const RELAUNCH_SCRIPT = String.raw`param([string]$Exe, [string]$Log, [string]$Lnk, [string]$Flags = '${DEBUG_FLAG}', [string]$ForceHttp1 = '0')
+const RELAUNCH_SCRIPT = String.raw`param([string]$Exe, [string]$Log, [string]$Flags = '${DEBUG_FLAG}', [string]$ForceHttp1 = '0')
 $ErrorActionPreference = 'Continue'
 function Write-Log([string]$m) { Add-Content -LiteralPath $Log -Value ("{0} {1}" -f (Get-Date).ToString('o'), $m) -Encoding UTF8 }
-if ($Lnk) { Remove-Item -LiteralPath $Lnk -Force -ErrorAction SilentlyContinue }
 $exePath = [IO.Path]::GetFullPath($Exe)
 $name = [IO.Path]::GetFileNameWithoutExtension($exePath)
 function Get-Running { @(Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -and ([IO.Path]::GetFullPath($_.Path) -ieq $exePath) } catch { $false } }) }
@@ -254,35 +253,46 @@ export async function relaunchEnhanced(exe: string, stateDir: string, platform: 
 }
 
 /**
- * Runs a PowerShell script that has to outlive Antigravity (and so this sidecar):
- * written to the state folder and started through Explorer, which gives it a clean
- * environment. The script receives -Lnk to delete its launcher.
+ * Runs a PowerShell script that has to outlive Antigravity (and so this sidecar): written to
+ * the state folder and started by a short PowerShell with `Start-Process`, hidden, with none of
+ * Antigravity's or ZeroG's environment variables.
+ *
+ * That outlives Antigravity. Node puts the children it starts into a job object that ends
+ * them when this sidecar exits, but the job lets their own children leave it, so the script
+ * the short PowerShell starts is in no job that closes with Antigravity; its parent is gone a
+ * moment later, so nothing that ends a process tree reaches it either. Starting PowerShell
+ * detached from here instead does not work: without a console it quits before running the
+ * script.
+ *
+ * Until 0.6.7 this went through a shortcut opened by Explorer. Security software treats a
+ * shortcut that runs hidden PowerShell as malware: it blocked the switch, and Explorer said the
+ * shortcut had no app to open it. No shortcut is written any more.
  */
-export async function startDetachedScript(stateDir: string, name: string, scriptText: string, params: Record<string, string>): Promise<void> {
+export async function startDetachedScript(stateDir: string, name: string, scriptText: string, params: Record<string, string>, run: (script: string, input: unknown) => Promise<string> = runPowerShell): Promise<void> {
+  // Each value is quoted on a command line: a quote, a line break or a trailing backslash (which
+  // would escape the closing quote) could split it into extra arguments.
+  for (const v of Object.values(params)) if (/["\r\n]|\\$/.test(v)) throw new Error('a path contains a quote, a line break or a trailing backslash');
   await mkdir(stateDir, { recursive: true });
   const script = join(stateDir, `${name}.ps1`);
-  const lnk = join(stateDir, `${name}-${Date.now()}.lnk`);
   await writeFileAtomic(script, `\ufeff${scriptText}`);
-  // Each value is quoted on a command line: a quote, a line break or a trailing backslash (which would
-  // escape the closing quote) could split it into extra arguments.
-  for (const v of Object.values(params)) if (/["\r\n]|\\$/.test(v)) throw new Error('a path contains a quote, a line break or a trailing backslash');
-  const named = Object.entries(params)
-    .map(([k, v]) => `-${k} "${v}"`)
-    .join(' ');
-  const args = `-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "${script}" ${named} -Lnk "${lnk}"`;
-  await runPowerShell(
-    `$in = $env:ZEROG_PS_INPUT | ConvertFrom-Json
-$sh = New-Object -ComObject WScript.Shell
-$l = $sh.CreateShortcut($in.lnk)
-$l.TargetPath = $in.target
-$l.Arguments = $in.args
-$l.WindowStyle = 7
-$l.Save()
-'[]'`,
-    { lnk, target: POWERSHELL, args },
-  );
-  const child = spawn('explorer.exe', [lnk], { detached: true, stdio: 'ignore', windowsHide: true });
-  child.unref();
+  await removeOldLaunchers(stateDir, name);
+  const named = Object.entries(params).map(([k, v]) => ` -${k} "${v}"`).join('');
+  const args = `-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${script}"${named}`;
+  await run(START_DETACHED, { file: POWERSHELL, args, cwd: stateDir });
+}
+
+/** Starts the script hidden, outside this sidecar's job, with none of Antigravity's or ZeroG's variables. */
+const START_DETACHED = String.raw`$in = $env:ZEROG_PS_INPUT | ConvertFrom-Json
+foreach ($k in @(Get-ChildItem env: | Where-Object { $_.Name -match '^(ELECTRON_|ANTIGRAVITY_|ZEROG_|VSCODE_)' } | ForEach-Object { $_.Name })) { Remove-Item -LiteralPath "env:$k" }
+$p = Start-Process -FilePath $in.file -ArgumentList $in.args -WorkingDirectory $in.cwd -WindowStyle Hidden -PassThru
+ConvertTo-Json -InputObject @($p.Id) -Compress`;
+
+/** Shortcuts the launcher of 0.6.7 and earlier left behind (security software may have blocked them). */
+async function removeOldLaunchers(dir: string, name: string): Promise<void> {
+  const prefix = `${name}-`;
+  for (const file of await readdir(dir).catch(() => [] as string[])) {
+    if (file.startsWith(prefix) && /^\d+\.lnk$/i.test(file.slice(prefix.length))) await rm(join(dir, file), { force: true }).catch(() => {});
+  }
 }
 
 export async function lastRelaunch(stateDir: string): Promise<RelaunchRecord | null> {

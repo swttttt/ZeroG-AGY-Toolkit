@@ -8,6 +8,10 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 - For maintainers: **CI runs its actions on Node 24**, with no more warnings that Node 20 is deprecated: checkout v7, setup-node v7, pnpm/action-setup v6, upload-artifact v7 and download-artifact v8, each still pinned to a commit SHA.
 
+### Fixed
+
+- **Security software no longer blocks account switching on Windows.** The helper that switches accounts, restarts Antigravity in enhanced mode or shows the tray icon was started through a shortcut that ran PowerShell hidden, which security software treats as malware: it warned about a suspicious program, and Explorer said the shortcut had no app to open it, so nothing happened. ZeroG now starts the helper without a shortcut, and deletes the ones earlier versions left in `~/.zerog` the next time it starts that helper.
+
 ## [0.6.7] — 2026-12-10 · Less work in every window, encrypted secrets, and fixes from a full review
 
 ### Changed

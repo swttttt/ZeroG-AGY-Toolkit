@@ -275,7 +275,7 @@ describe('TrayManager', () => {
       expect(launches).toHaveLength(1);
       const script = join(tray, 'tray-win.ps1');
       expect(launches[0]!.file).toMatch(/powershell\.exe$/i);
-      expect(launches[0]!.args).toEqual(['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script]);
+      expect(launches[0]!.args).toEqual(['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script]);
       expect(launches[0]!.cwd).toBe(tray);
       expect(launches[0]!.env).toEqual({ PATH: '', HOME: home });
       const text = await readFile(script, 'utf8');
@@ -463,9 +463,8 @@ describe('Windows helper script', () => {
   const script = windowsTrayScript({ dir: HOSTILE_DIR_WIN, labels: HOSTILE_LABELS });
 
   it('carries the folder and the labels as single-quoted literals', () => {
-    expect(script.split('\r\n').slice(0, 5)).toEqual([
+    expect(script.split('\r\n').slice(0, 4)).toEqual([
       expect.stringMatching(/^# Written by ZeroG-AGY-Toolkit/),
-      'param([string]$Lnk)',
       `$Dir = ${psQuote(HOSTILE_DIR_WIN)}`,
       `$ScriptId = '${WIN_SCRIPT_ID}'`,
       `$DefaultLabelsJson = ${psQuote(JSON.stringify(HOSTILE_LABELS))}`,

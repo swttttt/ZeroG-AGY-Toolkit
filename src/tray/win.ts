@@ -14,7 +14,6 @@ import type { TrayLabels } from './state.js';
  */
 const WIN_BODY = String.raw`
 $ErrorActionPreference = 'Stop'
-if ($Lnk) { Remove-Item -LiteralPath $Lnk -Force -ErrorAction SilentlyContinue }
 $Root = Split-Path -Parent $Dir
 $StatePath = Join-Path $Root 'tray-state.json'
 $EndpointPath = Join-Path $Root 'endpoint.json'
@@ -468,14 +467,13 @@ export const WIN_SCRIPT_ID = createHash('sha256').update(WIN_BODY).digest('hex')
 export const WIN_SCRIPT_NAME = 'tray-win.ps1';
 
 /**
- * The script file: `param` first (the launcher passes -Lnk), then the folder, the script id and
- * the fallback labels as single-quoted literals, then the fixed body.
+ * The script file: the folder, the script id and the fallback labels as single-quoted literals,
+ * then the fixed body.
  */
 export function windowsTrayScript(opts: { dir: string; labels: TrayLabels }): string {
   if (/[\r\n\0]/.test(opts.dir)) throw new Error('the tray folder contains a line break');
   return [
     '# Written by ZeroG-AGY-Toolkit: the tray icon. It shows ~/.zerog/tray-state.json and asks ZeroG on 127.0.0.1 to switch accounts.',
-    'param([string]$Lnk)',
     `$Dir = ${psQuote(opts.dir)}`,
     `$ScriptId = ${psQuote(WIN_SCRIPT_ID)}`,
     `$DefaultLabelsJson = ${psQuote(JSON.stringify(opts.labels))}`,

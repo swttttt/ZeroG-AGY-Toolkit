@@ -1,6 +1,6 @@
 [English](security.en.md)
 
-# 安全与隐私审计（2026-12-06，v0.3.0；v0.3.1 补 macOS；v0.3.2 补多设备汇总、智能体规则；v0.5.0 补 macOS / Linux 切换账号、agy 读取额度、低额度切换、本机令牌与命令行 / MCP、SSH 登录同步、多开实例、托盘图标；v0.6.0 补 AI 助手与外部子代理、独立全局代理、SSH 远程读取与设置同步、WSL2、左侧栏入口、窗口里的文件操作与预览、更新后的检查、联网一览，按 v0.6.2 的代码核对；v0.6.7 把 AI 服务的密钥和代理密码移出 `settings.json`，并收紧本机服务）
+# 安全与隐私审计（2026-12-06，v0.3.0；v0.3.1 补 macOS；v0.3.2 补多设备汇总、智能体规则；v0.5.0 补 macOS / Linux 切换账号、agy 读取额度、低额度切换、本机令牌与命令行 / MCP、SSH 登录同步、多开实例、托盘图标；v0.6.0 补 AI 助手与外部子代理、独立全局代理、SSH 远程读取与设置同步、WSL2、左侧栏入口、窗口里的文件操作与预览、更新后的检查、联网一览，按 v0.6.2 的代码核对；v0.6.7 把 AI 服务的密钥和代理密码移出 `settings.json`，并收紧本机服务；v0.6.8 在 Windows 上不再经快捷方式启动辅助脚本）
 
 本文件记录 ZeroG 的安全边界、审计方法和结论。结论都有对应的代码或测试；静态检查在 `tests/security.test.ts`，每次 `pnpm test` 都会跑。
 
@@ -43,9 +43,8 @@
 |---|---|
 | `git`（项目页、工作区） | `execFile` + 参数数组；`-c core.fsmonitor=false -c diff.external= --no-pager`；`GIT_TERMINAL_PROMPT=0`；超时 |
 | PowerShell（快捷方式、重启、账号切换） | `spawn` + 参数数组，脚本用 `-EncodedCommand` 传入；**所有输入走环境变量 `ZEROG_PS_INPUT` 里的 JSON**，不拼进脚本文字 |
-| 分离运行的脚本（重启、切换账号） | 脚本写到 ZeroG 状态目录，经 Explorer 启动；参数值拒绝引号、换行和**结尾反斜杠**（结尾反斜杠会转义右引号，本次审计新增） |
+| 分离运行的脚本（重启、切换账号、托盘） | 脚本写到 ZeroG 状态目录，由一个短暂的 PowerShell 用 `Start-Process` 隐藏启动，不带 Antigravity 和 ZeroG 的环境变量；不再写快捷方式（0.6.7 及以前经 Explorer 打开 `.lnk`，被安全软件当成恶意程序拦下；留下的会被删掉）；参数值拒绝引号、换行和**结尾反斜杠**（结尾反斜杠会转义右引号，本次审计新增） |
 | `cmdkey.exe`（卸载时清理保存的登录） | `execFile` + 参数数组；目标名只取严格匹配 `zerog-agy:acct:<12 位十六进制>` / `zerog-agy:backup` 的条目 |
-| `explorer.exe`（启动分离运行的脚本） | 参数数组，只打开 ZeroG 自己写的 `.lnk` |
 | macOS 重启（`/bin/sh` 分离运行） | 脚本内容是固定文本（`MAC_RELAUNCH_SCRIPT`），写到 ZeroG 状态目录；App 路径、Bundle ID、名称、参数都作为位置参数传入并始终加引号；App 路径拒绝换行；退出用 `osascript` 的 `on run argv` 接收 Bundle ID，不拼进 AppleScript 文字；不使用 `kill` |
 | macOS 启动器（`osacompile`） | `execFile` + 参数数组；App 路径写成转义过引号和反斜杠的 AppleScript 字符串，运行时再经 `quoted form of` 交给 `open -a`；图标文件名含路径分隔符时不使用 |
 | `plutil` / `PlistBuddy` | 只读取 Antigravity 的 `Info.plist`（Bundle ID、图标名、可执行文件名） |
@@ -250,7 +249,7 @@ Antigravity 一次只登录一个账号。其他账号的额度可以交给 Anti
 | 项目 | 做法 | 位置 |
 |---|---|---|
 | 开关 | 设置 → 外观 → 通知 →「托盘 / 菜单栏图标」，默认关闭；只有 Antigravity 启动的 sidecar 会启动它，开发版和独立运行的服务从不启动 | `src/tray/manager.ts`、`main.ts` |
-| 助手进程 | Windows：PowerShell 脚本（NotifyIcon）；macOS：`osascript -l JavaScript` 的菜单栏程序；Linux：`yad`（从菜单切换还需要 `curl`）。脚本内容固定在代码里，写到 `~/.zerog/tray/`；作为独立进程运行（Windows 经 Explorer 启动，其他系统在自己的会话里），不带 Antigravity 和 ZeroG 的环境变量；Antigravity 关闭后继续运行，显示最后的数据 | `src/tray/{manager,win,mac,linux}.ts` |
+| 助手进程 | Windows：PowerShell 脚本（NotifyIcon）；macOS：`osascript -l JavaScript` 的菜单栏程序；Linux：`yad`（从菜单切换还需要 `curl`）。脚本内容固定在代码里，写到 `~/.zerog/tray/`；作为独立进程运行（Windows 由 `Start-Process` 隐藏启动，其他系统在自己的会话里），不带 Antigravity 和 ZeroG 的环境变量；Antigravity 关闭后继续运行，显示最后的数据 | `src/tray/{manager,win,mac,linux}.ts` |
 | 显示的数据 | `~/.zerog/tray-state.json`（0600）：账号标签（用户备注或打码邮箱）、账号短哈希、套餐、额度比例和重置时间、今天的用量和估算费用、Antigravity 的路径和启动参数、界面文字（18 种语言）；没有令牌或登录。文字先去掉控制字符和双向覆盖字符 | `src/tray/state.ts` |
 | 其他文件 | `~/.zerog/tray/`：`helper.json`（助手写的进程号和心跳）、`stop`（ZeroG 请它退出）、`quit.json`（用户选了「退出托盘」）、助手脚本（脚本被删除时助手也退出）；Linux 另有 `linux.txt`（ZeroG 排好的菜单文字） | `manager.ts` |
 | 网络 | 自己不联网。「切换到」用 `endpoint.json` 里的令牌向 `127.0.0.1` 上的 ZeroG 发请求，只在 ZeroG 运行时可用，否则切换项置灰；令牌不写日志 | `win.ts`、`mac.ts`、`linux.ts` |

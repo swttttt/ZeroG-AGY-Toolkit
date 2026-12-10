@@ -235,9 +235,8 @@ $out | ConvertTo-Json -Compress
  * (or clear it, to add an account) → start Antigravity again. Any failure after
  * the backup puts the old sign-in back before Antigravity starts.
  */
-export const SWITCH_SCRIPT = String.raw`param([string]$Job, [string]$Log, [string]$Lnk)
+export const SWITCH_SCRIPT = String.raw`param([string]$Job, [string]$Log)
 $ErrorActionPreference = 'Stop'
-if ($Lnk) { Remove-Item -LiteralPath $Lnk -Force -ErrorAction SilentlyContinue }
 $j = [IO.File]::ReadAllText($Job) | ConvertFrom-Json
 $jobId = [string]$j.id
 function Write-Log([string]$m) { Add-Content -LiteralPath $Log -Value ("{0} {1} {2}" -f (Get-Date).ToString('o'), $jobId, $m) -Encoding UTF8 }

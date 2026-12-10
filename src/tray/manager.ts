@@ -11,7 +11,7 @@ import { WIN_SCRIPT_ID, WIN_SCRIPT_NAME, windowsTrayScript } from './win.js';
 
 /**
  * Starts, stops and feeds the tray / menu-bar helper. The helper is a separate process that
- * outlives Antigravity (started through Explorer on Windows, in its own session elsewhere, with
+ * outlives Antigravity (started detached on Windows, in its own session elsewhere, with
  * none of Antigravity's or ZeroG's environment), so the tray stays after Antigravity is closed and
  * shows the last figures ZeroG published.
  *
@@ -406,7 +406,7 @@ export class TrayManager {
     let args: string[];
     if (this.platform === 'win32') {
       file = POWERSHELL;
-      args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script.file];
+      args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script.file];
     } else if (this.platform === 'darwin') {
       file = '/usr/bin/osascript';
       args = ['-l', 'JavaScript', script.file];
@@ -419,7 +419,7 @@ export class TrayManager {
       return;
     }
     if (this.platform === 'win32') {
-      // Through Explorer, like the relaunch and switch helpers: out of Antigravity's process tree and environment.
+      // Started detached, like the relaunch and switch helpers, so it outlives Antigravity (see startDetachedScript).
       await startDetachedScript(this.dir, WIN_SCRIPT_NAME.replace(/\.ps1$/, ''), script.text.replace(/^\ufeff/, ''), {});
       return;
     }
