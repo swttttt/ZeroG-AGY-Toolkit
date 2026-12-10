@@ -4,6 +4,8 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.7] — 2026-12-10 · Less work in every window, encrypted secrets, and fixes from a full review
+
 ### Changed
 - **Less work in Antigravity's window while a reply streams.** A change in the page used to redraw all of ZeroG's components 150 ms later, about six times a second while a reply streamed, each pass searching the whole page some 80 times and reading layout between writes. Now only the components that follow the changed area (conversation, input box, sidebar, title bar, menus) update, on the next frame, with every layout read before any write: 0.87 ms per pass instead of 2.75 ms, 12 element look-ups instead of 42. The input bar and the stylesheet are rebuilt only when their data or style settings change, a hidden window keeps only its title count, and the window soak test averages 2.4 ms per cycle instead of 3.3. ZeroG now reaches each window once per page load instead of three round trips per update, serves several windows side by side, and a settings change re-sends only the part of ZeroG it affects.
 - **Faster interface translation in Antigravity's window.** Text that is never translated (the conversation, code, the input box) is now recognised first and remembered per element, and each text is tried against the about 75 patterns that can match its first character instead of all 435. A test compares the result with the old way for every language: it is identical.
