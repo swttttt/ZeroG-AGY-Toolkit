@@ -3,19 +3,20 @@ name: Release
 # Only a version tag (vX.Y.Z or vX.Y.Z-beta.N) makes a release. Ordinary commits never do, so
 # they never reach the in-app updater: it reads published GitHub Releases and nothing else.
 #
-#   preflight  tag = package.json version, on main, not released yet, signing key present and
-#              belonging to keys/update-signing.pub
+#   preflight  tag = package.json version, on main, not released yet, keys/update-signing.pub there
 #   test       every check on Windows, macOS and Linux
 #   build      the universal zip, once (its timestamps come from the build, so it is made in one
 #              place and every package below wraps the very same bytes)
 #   package    the native packages, each on its own system: .exe (IExpress), .dmg (hdiutil), .deb
-#   publish    SHA256SUMS.txt over every asset, signed; the GitHub release; download it all again
-#              and check every checksum and the signature
+#   publish    waits for the maintainer's approval (the `release` environment); SHA256SUMS.txt over
+#              every asset, signed; the GitHub release; download it all again and check every
+#              checksum and the signature
 #
 # Releases are always signed. Builds carry the public key from keys/update-signing.pub, and their
 # updater installs nothing without a valid SHA256SUMS.txt.sig from the matching private key, which
-# lives only in the ZEROG_SIGNING_KEY repository secret (and the maintainer's offline copy). Key
-# rotation: docs/security.md, section 9.
+# lives only in the ZEROG_SIGNING_KEY secret of the `release` environment (and the maintainer's
+# offline copy). That environment needs a maintainer's approval, so the key reaches one job only,
+# `publish`, and only after a person has approved that run. Key rotation: docs/security.md, section 9.
 on:
   push:
     tags: ['v*.*.*']
@@ -59,17 +60,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-      - name: The signing key is there and belongs to the key installed copies trust
-        # keys/update-signing.pub, or keys/update-signing.previous.pub during a key rotation.
+      - name: The public key installed copies trust is there
+        # The private key is not checked here: only `publish` can read it, after approval, and
+        # `release.mjs --sums` refuses to sign with a key that does not belong to this public key.
         run: |
           if [ ! -s keys/update-signing.pub ]; then echo "::error::keys/update-signing.pub is missing: builds would carry no update key"; exit 1; fi
-          if [ -z "$ZEROG_SIGNING_KEY" ]; then
-            echo "::error::The ZEROG_SIGNING_KEY repository secret is not set. Every build carries keys/update-signing.pub and installed copies refuse unsigned releases: add the matching Ed25519 private key (PEM) under Settings > Secrets and variables > Actions, then re-run this workflow."
-            exit 1
-          fi
-          node scripts/release.mjs --check-key
-        env:
-          ZEROG_SIGNING_KEY: ${{ secrets.ZEROG_SIGNING_KEY }}
 
   test:
     name: test · ${{ matrix.os }}
@@ -163,6 +158,9 @@ jobs:
     needs: [preflight, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # ZEROG_SIGNING_KEY is a secret of this environment, which needs a maintainer's approval: the
+    # job waits here, after every package is built, until someone approves this run.
+    environment: release
     permissions:
       contents: write
     # This job holds the signing key, so it installs no dependencies: release.mjs --sums and
@@ -179,7 +177,12 @@ jobs:
           merge-multiple: true
 
       - name: Checksums over every asset, signed and verified
-        run: node scripts/release.mjs --sums
+        run: |
+          if [ -z "$ZEROG_SIGNING_KEY" ]; then
+            echo "::error::ZEROG_SIGNING_KEY is not set. Installed copies refuse unsigned releases: add the Ed25519 private key (PEM) that belongs to keys/update-signing.pub as a secret of the release environment (Settings > Environments > release), then re-run this job."
+            exit 1
+          fi
+          node scripts/release.mjs --sums
         env:
           ZEROG_SIGNING_KEY: ${{ secrets.ZEROG_SIGNING_KEY }}
 

@@ -9,6 +9,7 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 - **Typing in Antigravity's input box no longer redraws every ZeroG component.** Each keystroke ran a full pass over all of them (sidebar rows, the message rail, replies, the overview); now only the parts that follow the input box update.
 - **The "Running" group at the top of the sidebar keeps its buttons while the clocks tick.** It was built again every second while a conversation ran, so its hover tooltips flickered, keyboard focus was lost and a click could land between two versions; now only the times change, and the list is rebuilt when a conversation joins, leaves or changes state.
 - For maintainers: **the release's signing step installs no dependencies.** `release.mjs --sums` checks the checksum list and its signature with Node's own crypto, so the `publish` job, the only one with `ZEROG_SIGNING_KEY`, no longer runs `pnpm install`: no package or install script runs next to the key that every installed copy trusts.
+- For maintainers: **publishing a release waits for your approval.** `ZEROG_SIGNING_KEY` moves from the repository's secrets to the `release` environment, which needs a maintainer's approval; only the `publish` job uses that environment, so the key is read by one job, after every package is built and after a person has approved the run. `preflight` no longer reads the key; `release.mjs --sums` still refuses a key that does not belong to `keys/update-signing.pub`.
 
 ### Fixed
 

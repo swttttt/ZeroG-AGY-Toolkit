@@ -142,7 +142,7 @@
 | 临时文件 | 下载放在 `~/.zerog/updates/<版本>/`，校验失败、安装完成或取消时删除 | `manager.ts` |
 | 日志 | 更新日志同样经过脱敏；更新历史只在本机 | `logger.ts`、`history.ts` |
 
-发布侧（`.github/workflows/release.yml`）：只有 `v*` 标签触发。先检查（任何一项不满足立即失败）：标签等于 `package.json` 版本、提交在 `main` 上、`package.json` 里的仓库就是正在发布的仓库、同名发布不存在（已发布的版本从不覆盖）、签名私钥存在且与公钥配对。然后三个系统上跑完全部测试；通用 zip 只在 Ubuntu 上构建一次（构建时间写在包里，各系统分别构建会得到不同的字节），Windows、macOS、Linux 三个任务在各自系统上把**同一个** zip 包装成 `.exe`、`.dmg`、`.deb`，并从安装包装进一次性配置试一遍；最后 `SHA256SUMS.txt` 列出全部文件并签名，发布后重新下载，用 `sha256sum -c` 核对每个文件，再用 OpenSSL（不是我们自己的代码）按公钥验证签名。普通提交不会产生发布，也就不会通知任何用户。
+发布侧（`.github/workflows/release.yml`）：只有 `v*` 标签触发。先检查（任何一项不满足立即失败）：标签等于 `package.json` 版本、提交在 `main` 上、`package.json` 里的仓库就是正在发布的仓库、同名发布不存在（已发布的版本从不覆盖）、公钥文件存在。然后三个系统上跑完全部测试；通用 zip 只在 Ubuntu 上构建一次（构建时间写在包里，各系统分别构建会得到不同的字节），Windows、macOS、Linux 三个任务在各自系统上把**同一个** zip 包装成 `.exe`、`.dmg`、`.deb`，并从安装包装进一次性配置试一遍；最后的 `publish` 任务要等维护者批准（`release` 环境）才开始，`SHA256SUMS.txt` 列出全部文件并签名，发布后重新下载，用 `sha256sum -c` 核对每个文件，再用 OpenSSL（不是我们自己的代码）按公钥验证签名。普通提交不会产生发布，也就不会通知任何用户。
 
 ## 9. 发布签名（Ed25519）
 
@@ -152,7 +152,7 @@
 | 默认签名 | 配置了公钥（`keys/update-signing.pub`）时，没有私钥 `ZEROG_SIGNING_KEY` 就不写校验清单、发布流程失败；私钥必须与公钥配对（用私钥签一条随机测试消息、用公钥验证）；`dist` 里的构建必须带同一个公钥；写完后用更新器自己的代码重新核对清单和签名 | `release.mjs` |
 | 演练 | `ZEROG_ALLOW_UNSIGNED=1` 只给本地和 CI 演练：大字警告，`release.json` 写 `"signed": false`，这种文件不得发布（发布工作流不设这个变量）。拉取请求的 CI 不需要任何 Secret；端到端测试每次生成一次性密钥对，真实验证签名，并验证没有签名的发布不能安装、另一把密钥签的发布被拒绝 | `ci.yml`、`e2e-update.mjs` |
 | 公钥 | `keys/update-signing.pub`，构建时写进 ZeroG（`ZEROG_UPDATE_PUBKEY` 只给测试构建换用别的公钥）；`release.json` 记录签名公钥的指纹 `signingKey`（SPKI 的 SHA-256） | `scripts/lib.mjs` |
-| 私钥保管 | 只有两份：仓库的加密 Secret `ZEROG_SIGNING_KEY`（PEM），和维护者离线保存的一份（不放在联网电脑或任何仓库里）。工作流里只有 `preflight`（检查配对）和 `publish`（签名）两个任务拿得到；脚本从不打印私钥，出错信息不含密钥内容；`pnpm lint` 拒绝提交任何私钥 | `release.yml`、`scripts/lint.mjs` |
+| 私钥保管 | 只有两份：`release` 环境里的加密 Secret `ZEROG_SIGNING_KEY`（PEM），和维护者离线保存的一份（不放在联网电脑或任何仓库里）。这个环境要维护者批准才放行，所以工作流里只有 `publish`（签名）一个任务拿得到私钥，而且要等有人批准了这次发布；仓库级别不再存放这个 Secret；脚本从不打印私钥，出错信息不含密钥内容；`pnpm lint` 拒绝提交任何私钥 | `release.yml`、`scripts/lint.mjs` |
 | 发布后核对 | 重新下载整个发布，`sha256sum -c`，再用 OpenSSL 按公钥验证签名 | `release.yml` |
 
 **密钥轮换。** 已安装的副本只认自己构建时带的公钥，所以新公钥只能装在一个**用旧私钥签名**的发布里送过去：
