@@ -112,8 +112,7 @@ describe('comet engine', () => {
     engine.sync(layer, host, RUNNING);
     engine.leave(layer);
     expect(layer.hasAttribute('data-leaving')).toBe(true);
-    await wait(300);
-    expect(layer.isConnected).toBe(false);
+    await vi.waitFor(() => expect(layer.isConnected).toBe(false), { timeout: 3000 });
     expect(engine.stats().layers).toBe(0);
   });
 
@@ -126,8 +125,7 @@ describe('comet engine', () => {
     engine.hold(true);
     a.host.remove();
     engine.hold(false);
-    await wait();
-    expect(engine.stats().layers).toBe(1);
+    await vi.waitFor(() => expect(engine?.stats().layers).toBe(1), { timeout: 3000 });
     engine.drop(b.layer);
     expect(engine.stats().layers).toBe(0);
   });
@@ -156,7 +154,8 @@ describe('comet engine', () => {
       engine = createCometEngine();
       const { host, layer } = composer();
       engine.sync(layer, host, RUNNING);
-      await wait(200);
+      // Frames until the head is well along the top edge.
+      await vi.waitFor(() => expect(heads.at(-1)?.[0]).toBeGreaterThan(27 + 20), { timeout: 3000 });
       const fadeIns = () => fades.filter(([, from]) => from === 0).length;
       expect(fadeIns()).toBe(1);
       const before = heads.at(-1)!;
@@ -167,7 +166,8 @@ describe('comet engine', () => {
       let mark = heads.length;
       layer.replaceChildren();
       engine.sync(layer, host, RUNNING);
-      await wait(40);
+      // A frame drawn since.
+      await vi.waitFor(() => expect(heads.length).toBeGreaterThan(mark), { timeout: 3000 });
       expect(layer.querySelectorAll('canvas')).toHaveLength(1);
       expect(Math.hypot(heads[mark]![0] - before[0], heads[mark]![1] - before[1])).toBeLessThan(2);
 
@@ -178,8 +178,7 @@ describe('comet engine', () => {
       const next = document.createElement('span');
       host.append(next);
       engine.sync(next, host, RUNNING);
-      await wait(40);
-      expect(heads.length).toBeGreaterThan(mark);
+      await vi.waitFor(() => expect(heads.length).toBeGreaterThan(mark), { timeout: 3000 });
       expect(Math.hypot(heads.at(-1)![0] - last[0], heads.at(-1)![1] - last[1])).toBeLessThan(40);
       expect(fadeIns()).toBe(1);
     } finally {

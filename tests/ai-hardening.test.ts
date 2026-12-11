@@ -6,10 +6,11 @@ import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
 import { bridgeScript } from '../src/cli/mcp-app';
 import { AiHelperService } from '../src/server/ai-client';
-import { registerAiRoutes } from '../src/server/ai-routes';
+import { createAiHelpers, registerAiRoutes, type AiHelpers } from '../src/server/ai-routes';
 import { ExternalSubagentManager, planCliSpawn } from '../src/server/external-agent';
 import type { Handler } from '../src/server/http';
 import { createLogger } from '../src/server/logger';
+import { createNativeServices } from '../src/server/native-services';
 import { createRoutes, type RouteDeps } from '../src/server/routes';
 import { SettingsStore } from '../src/server/store/settings';
 import type { AiProviderConfig, ExternalSubagentRun, Settings, SettingsChangeResult } from '../src/shared/api';
@@ -295,6 +296,34 @@ describe('in-window AI helpers follow their switches on the server too', () => {
     expect(await failure(call('POST /api/ai/translate', { text: 'Fix the bug', kind: 'thinking' }))).toMatchObject({ code: 'feature_off' });
     expect((await call('POST /api/ai/complete', { draft: 'Refactor the login handler' })).data).toHaveProperty('completion');
     expect(await failure(call('POST /api/ai/enhance-prompt', { draft: 'fix auth' }))).toMatchObject({ code: 'feature_off' });
+  });
+
+  it('gives the window’s requests the same checks and answers as the routes', async () => {
+    const s = await settingsStore();
+    const { seen, fetchFn } = recordingFetch();
+    const window = (ai?: AiHelpers) =>
+      createNativeServices({
+        paths: { appDataDir: tempDir('app'), dataDir: tempDir('data') } as never,
+        adapter: {} as never,
+        telemetry: {} as never,
+        settings: s,
+        tracker: {} as never,
+        log: quiet,
+        routes: new Map(),
+        host: async () => ({ quota: null }) as never,
+        sessions: async () => [],
+        workspacePath: (_l, raw) => raw,
+        ...(ai ? { ai } : {}),
+      });
+    const services = window(createAiHelpers(s, new AiHelperService(fetchFn)));
+    expect(await failure(services.call('aiTranslate', { text: 'Fix the bug', kind: 'title' }))).toMatchObject({ code: 'feature_off' });
+    await s.update({ ai: { ...s.get().ai, translateTitles: true } });
+    expect(await failure(services.call('aiTranslate', { text: '  ', kind: 'title' }))).toMatchObject({ status: 400, code: 'bad_param' });
+    expect(await failure(services.call('aiTranslate', { text: 42, kind: 'title' }))).toMatchObject({ status: 400, code: 'bad_param' });
+    expect(await services.call('aiTranslate', { text: 'Fix the bug', kind: 'title' })).toMatchObject({ translated: 'OK' });
+    expect(seen).toHaveLength(1);
+    // Without the helpers (as in a server that has none) the request is not available.
+    await expect(window().call('aiComplete', { draft: 'x' })).rejects.toThrow('not available');
   });
 
   it('runs a local CLI only with confirm: true', async () => {

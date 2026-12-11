@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,6 +10,8 @@ import { legacyOf, legacyWindow, retire, retireAtStart } from '../src/installer/
 import { readPointer, writePointer } from '../src/update/slots';
 
 const silent = () => {};
+/** A program that stays in its working folder for a while, and says when it is running. */
+const HOLD = "process.stdout.write('ready'); setTimeout(() => {}, 30000)";
 
 /** A sidecar that answers like the real one: '/' and /api/meta with the given version (and checks the token). */
 const answering = (version: string) => `import { createServer } from 'node:http';
@@ -189,9 +192,10 @@ describe('installer', () => {
   it.runIf(process.platform === 'win32')('sets aside the earlier plugin.json while a process runs from its folder', async () => {
     const { gemini, loc } = profile();
     const oldPlugin = oldInstall(gemini);
-    const holder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { cwd: oldPlugin, stdio: 'ignore' });
+    const holder = spawn(process.execPath, ['-e', HOLD], { cwd: oldPlugin, stdio: ['ignore', 'pipe', 'ignore'] });
     try {
-      await new Promise((r) => setTimeout(r, 300));
+      // Running from the folder (and so holding it) once it says so.
+      await once(holder.stdout!, 'data');
       expect(await retire(loc, legacyOf(loc), silent)).toBe('in-use');
       expect(existsSync(join(oldPlugin, 'plugin.json.retired'))).toBe(true);
       expect(existsSync(join(oldPlugin, 'plugin.json'))).toBe(false);
@@ -230,9 +234,9 @@ describe('installer', () => {
   it.runIf(process.platform === 'win32')('leaves a plugin in use untouched and cleans up its staging copy', async () => {
     const { gemini, loc } = profile();
     await install({ source: fakeBuild('1.0.0'), loc, log: silent });
-    const holder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { cwd: loc.target, stdio: 'ignore' });
+    const holder = spawn(process.execPath, ['-e', HOLD], { cwd: loc.target, stdio: ['ignore', 'pipe', 'ignore'] });
     try {
-      await new Promise((r) => setTimeout(r, 300));
+      await once(holder.stdout!, 'data');
       await expect(install({ source: fakeBuild('1.1.0'), loc, log: silent })).rejects.toMatchObject({ code: 'IN_USE' });
       expect(JSON.parse(readFileSync(join(loc.target, 'plugin.json'), 'utf8')).version).toBe('1.0.0');
       expect(readdirSync(join(gemini, 'config')).filter((n) => n.includes('staging'))).toEqual([]);

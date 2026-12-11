@@ -15,7 +15,7 @@ import type {
 } from '../shared/api.js';
 import { z } from 'zod';
 import { HttpError, type Handler } from './http.js';
-import { json, parseBody, updateSettings } from './route-util.js';
+import { body, json, updateSettings } from './route-util.js';
 import { AiHelperService, callProvider, maskApiKey, testProvider } from './ai-client.js';
 import { isValidCliModel, MAX_DELEGATION_DEPTH, type ExternalSubagentManager } from './external-agent.js';
 import { CliModelDiscovery, fetchProviderModels } from './model-discovery.js';
@@ -69,8 +69,6 @@ const FeaturesBody = z.object({
   allowMcpDelegation: z.boolean().optional(),
   allowExternalToAgy: z.boolean().optional(),
 });
-/** A body that does not fit gets the answer these routes give for any bad value. */
-const body = <T>(schema: z.ZodType<T>, raw: unknown) => parseBody(schema, raw, 'bad_param');
 
 /** The in-window helpers run only while their switch in Settings → AI is on, whoever calls. */
 function requireFeature(settings: SettingsStore, feature: AiFeature): void {
@@ -166,9 +164,58 @@ function checkMcpDelegation(settings: SettingsStore, target: ExternalSubagentTar
   }
 }
 
+/** The AI helpers Antigravity's window uses: translating thinking and titles, finishing a draft, improving a prompt. */
+export interface AiHelpers {
+  /** `input`: { text, targetLang?, kind?: 'thinking' | 'title', providerId? }. */
+  translate(input: unknown): Promise<{ translated: string; cached: boolean }>;
+  /** `input`: { draft, title?, lang?, providerId? }. */
+  complete(input: unknown): Promise<{ completion: string }>;
+  /** `input`: { draft, lang?, providerId? }. */
+  enhancePrompt(input: unknown): Promise<{ enhanced: string }>;
+}
+
+/**
+ * The window's AI helpers, for the routes and the window alike. Their input is checked as a
+ * request body is (bad_param), and each runs only while its switch in Settings → AI is on, with
+ * the provider asked for or the default one; the answers and error codes are the routes' own.
+ */
+export function createAiHelpers(settings: SettingsStore, ai: AiHelperService): AiHelpers {
+  const provider = (providerId: unknown): AiProviderConfig => {
+    const picked = pickAiProvider(settings, typeof providerId === 'string' ? providerId : undefined);
+    if (!picked) throw new HttpError(409, 'No enabled AI provider configured', 'no_provider');
+    return picked;
+  };
+  const langOf = (raw: unknown): string => (typeof raw === 'string' && raw.trim() ? raw.trim() : settings.get().language);
+  return {
+    async translate(raw) {
+      const input = body(TranslateBody, raw);
+      if (typeof input.text !== 'string' || !input.text.trim()) throw new HttpError(400, 'text is required', 'bad_param');
+      const kind = input.kind === 'title' ? 'title' : 'thinking';
+      requireFeature(settings, kind === 'title' ? 'translateTitles' : 'translateThinking');
+      const target = provider(input.providerId);
+      return ai.translate(target, { text: input.text, targetLang: langOf(input.targetLang), kind });
+    },
+    async complete(raw) {
+      const input = body(CompleteBody, raw);
+      if (typeof input.draft !== 'string') throw new HttpError(400, 'draft is required', 'bad_param');
+      requireFeature(settings, 'tabComplete');
+      const target = provider(input.providerId);
+      return ai.complete(target, { draft: input.draft, ...(typeof input.title === 'string' ? { title: input.title } : {}), lang: langOf(input.lang) });
+    },
+    async enhancePrompt(raw) {
+      const input = body(EnhanceBody, raw);
+      if (typeof input.draft !== 'string' || !input.draft.trim()) throw new HttpError(400, 'draft is required', 'bad_param');
+      requireFeature(settings, 'promptEnhance');
+      const target = provider(input.providerId);
+      return ai.enhancePrompt(target, { draft: input.draft, lang: langOf(input.lang) });
+    },
+  };
+}
+
 export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps): void {
   const { settings, ai, subagents } = deps;
   const discovery = deps.modelDiscovery ?? new CliModelDiscovery();
+  const helpers = createAiHelpers(settings, ai);
 
   routes.set('GET /api/ai/status', async () => {
     if (typeof subagents.ensurePreferredCodex === 'function') await subagents.ensurePreferredCodex().catch(() => {});
@@ -315,36 +362,9 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
     return json(reply);
   });
 
-  routes.set('POST /api/ai/translate', async (ctx) => {
-    const input = body(TranslateBody, await ctx.body());
-    if (typeof input.text !== 'string' || !input.text.trim()) throw new HttpError(400, 'text is required', 'bad_param');
-    const kind = input.kind === 'title' ? 'title' : 'thinking';
-    requireFeature(settings, kind === 'title' ? 'translateTitles' : 'translateThinking');
-    const provider = pickAiProvider(settings, typeof input.providerId === 'string' ? input.providerId : undefined);
-    if (!provider) throw new HttpError(409, 'No enabled AI provider configured', 'no_provider');
-    const targetLang = typeof input.targetLang === 'string' && input.targetLang.trim() ? input.targetLang.trim() : settings.get().language;
-    return json(await ai.translate(provider, { text: input.text, targetLang, kind }));
-  });
-
-  routes.set('POST /api/ai/complete', async (ctx) => {
-    const input = body(CompleteBody, await ctx.body());
-    if (typeof input.draft !== 'string') throw new HttpError(400, 'draft is required', 'bad_param');
-    requireFeature(settings, 'tabComplete');
-    const provider = pickAiProvider(settings, typeof input.providerId === 'string' ? input.providerId : undefined);
-    if (!provider) throw new HttpError(409, 'No enabled AI provider configured', 'no_provider');
-    const lang = typeof input.lang === 'string' && input.lang.trim() ? input.lang.trim() : settings.get().language;
-    return json(await ai.complete(provider, { draft: input.draft, ...(typeof input.title === 'string' ? { title: input.title } : {}), lang }));
-  });
-
-  routes.set('POST /api/ai/enhance-prompt', async (ctx) => {
-    const input = body(EnhanceBody, await ctx.body());
-    if (typeof input.draft !== 'string' || !input.draft.trim()) throw new HttpError(400, 'draft is required', 'bad_param');
-    requireFeature(settings, 'promptEnhance');
-    const provider = pickAiProvider(settings, typeof input.providerId === 'string' ? input.providerId : undefined);
-    if (!provider) throw new HttpError(409, 'No enabled AI provider configured', 'no_provider');
-    const lang = typeof input.lang === 'string' && input.lang.trim() ? input.lang.trim() : settings.get().language;
-    return json(await ai.enhancePrompt(provider, { draft: input.draft, lang }));
-  });
+  routes.set('POST /api/ai/translate', async (ctx) => json(await helpers.translate(await ctx.body())));
+  routes.set('POST /api/ai/complete', async (ctx) => json(await helpers.complete(await ctx.body())));
+  routes.set('POST /api/ai/enhance-prompt', async (ctx) => json(await helpers.enhancePrompt(await ctx.body())));
 
   routes.set('GET /api/ai/subagents', async () => json({ clis: detectAllClis(subagents), runs: subagents.list() }));
 

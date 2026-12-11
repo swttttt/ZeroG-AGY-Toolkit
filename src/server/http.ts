@@ -23,11 +23,15 @@ export class BadRequestError extends HttpError {
   }
 }
 
-/** A validation error as one readable line: "field.path: what is wrong; …", the first few issues only. */
-export function zodMessage(error: ZodError, max = 5): string {
-  const parts = error.issues.slice(0, max).map((i) => `${i.path.join('.') || 'body'}: ${i.message}`);
-  if (error.issues.length > max) parts.push(`${error.issues.length - max} more`);
-  return parts.join('; ').slice(0, 500);
+/**
+ * A failed check as one readable line: each of the first `max` problems with the field it is about
+ * ("field.path: what is wrong; …"), then how many more there are. The routes' request bodies and
+ * the server's own catch-all for a refused value both put it this way.
+ */
+export function issueText(error: ZodError, max = 5): string {
+  const shown = error.issues.slice(0, max).map((i) => `${i.path.join('.') || 'body'}: ${i.message.replace(/^Invalid input: /, '')}`);
+  const more = error.issues.length - shown.length;
+  return more > 0 ? `${shown.join('; ')} (and ${more} more)` : shown.join('; ');
 }
 
 export interface RequestContext {
@@ -310,8 +314,9 @@ export function startServer(opts: ServerOptions): Promise<Server> {
       if (error instanceof HttpError) return sendJson(res, error.status, { error: error.message, code: error.code });
       // Every route validates with zod: a value it refuses is the caller's mistake, not a crash.
       if (error instanceof ZodError) {
-        opts.log.debug('http', `${method} ${pathname}: refused input: ${zodMessage(error)}`);
-        return sendJson(res, 400, { error: zodMessage(error), code: 'invalid_input' });
+        const text = issueText(error).slice(0, 500);
+        opts.log.debug('http', `${method} ${pathname}: refused input: ${text}`);
+        return sendJson(res, 400, { error: text, code: 'invalid_input' });
       }
       opts.log.error('http', `${method} ${pathname}: ${(error as Error).stack ?? String(error)}`);
       return sendJson(res, 500, { error: 'internal error', code: 'internal' });

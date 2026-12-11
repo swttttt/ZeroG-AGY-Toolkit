@@ -1,14 +1,42 @@
 # The workflows pin every action to a full commit SHA (the release workflow holds the signing
 # key, so a moved tag must not change what runs there). Dependabot keeps those pins current:
 # one grouped pull request a month that names the new versions.
+#
+# The packages in package.json / pnpm-lock.yaml: once a week, minor and patch updates in two
+# grouped pull requests, one for what ships in the plugin (react, react-dom, zod, lucide-react) and
+# one for the build and test tools. A new major version gets a pull request of its own. Nothing is
+# proposed before it has been public for a while (cooldown), so a broken or hijacked release that
+# is pulled again within days never reaches a pull request here.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ['*']
     commit-message:
       prefix: CI
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+      semver-minor-days: 7
+      semver-patch-days: 3
+    groups:
+      runtime:
+        dependency-type: production
+        update-types: [minor, patch]
+      dev-tooling:
+        dependency-type: development
+        update-types: [minor, patch]
+    commit-message:
+      prefix: Deps

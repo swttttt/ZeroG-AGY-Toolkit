@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AutoShortcuts, LaunchFlagsUpkeep } from '../src/native/auto';
 import { CONFLICT_PROBE, NativeBridge, runtimeConfig } from '../src/native/bridge';
 import { isHubPage, portFileCandidates, probeEndpoint, readDevtoolsPort, safePath, type CdpTarget } from '../src/native/devtools';
@@ -409,7 +409,8 @@ describe('NativeBridge conflict detection and stand-down', () => {
     const bridge = new NativeBridge({ version: 't', dataDir: dir, settings: () => settings, log: quiet, env: { ZEROG_DEVTOOLS_PORT_FILE: portFile } });
     try {
       bridge.apply();
-      await new Promise((r) => setTimeout(r, 120));
+      // The first tick finds the conflict; status() waits for a tick that is still running.
+      await vi.waitFor(async () => expect((await bridge.status()).windows[0]?.conflict).toBe('agy-powertools'), { timeout: 5000 });
       const st = await bridge.status();
       expect(st.windows).toHaveLength(1);
       expect(st.windows[0]!.conflict).toBe('agy-powertools');
@@ -428,7 +429,9 @@ describe('NativeBridge conflict detection and stand-down', () => {
         env: { ZEROG_DEVTOOLS_PORT_FILE: portFile, ZEROG_ALLOW_CONFLICT: '1' },
       });
       forced.apply();
-      await new Promise((r) => setTimeout(r, 150));
+      await vi.waitFor(() => expect(calls.slice(prevLen)).toContain('Page.addScriptToEvaluateOnNewDocument'), { timeout: 5000 });
+      // The script goes in during the first tick: let that tick finish before shutting down.
+      await forced.status();
       forcedCalls.push(...calls.slice(prevLen));
       expect(forcedCalls).toContain('Page.addScriptToEvaluateOnNewDocument');
       await forced.shutdown();
@@ -471,7 +474,10 @@ describe('NativeBridge conflict detection and stand-down', () => {
     const bridge = new NativeBridge({ version: 't', dataDir: dir, settings: () => settings, log: quiet, env: { ZEROG_DEVTOOLS_PORT_FILE: portFile } });
     try {
       bridge.apply();
-      await new Promise((r) => setTimeout(r, 150));
+      // Both scripts go in during the first tick; status() then waits for that tick to finish,
+      // so the tick called below never overlaps it.
+      await vi.waitFor(() => expect(seq).toBeGreaterThanOrEqual(2), { timeout: 5000 });
+      await bridge.status();
       expect(seq).toBe(2);
       // Now the other plugin attaches: invoke the bridge tick directly to verify immediate stand-down.
       otherActive = true;

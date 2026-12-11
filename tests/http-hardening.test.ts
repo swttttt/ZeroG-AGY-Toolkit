@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { BadRequestError, isCrossSiteRequest, startServer, zodMessage, type Handler } from '../src/server/http';
+import { BadRequestError, isCrossSiteRequest, issueText, startServer, type Handler } from '../src/server/http';
 import { createLogger } from '../src/server/logger';
 
 interface Res {
@@ -184,11 +184,11 @@ describe('HTTP server (sidecar mode): hardening', () => {
   });
 });
 
-describe('zodMessage', () => {
+describe('issueText', () => {
   it('names the first few problems and how many more there are', () => {
     const r = z.array(z.number()).safeParse(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
     expect(r.success).toBe(false);
-    const msg = zodMessage(r.error!);
+    const msg = issueText(r.error!);
     expect(msg).toMatch(/^0: /);
     expect(msg).toMatch(/2 more/);
     expect(msg.length).toBeLessThanOrEqual(500);

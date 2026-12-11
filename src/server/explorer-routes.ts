@@ -19,7 +19,7 @@ import type {
 import { z } from 'zod';
 import { HttpError, type Handler } from './http.js';
 import type { Logger } from './logger.js';
-import { hostError, intParam, json, memo, parseBody } from './route-util.js';
+import { body, hostError, intParam, json, memo } from './route-util.js';
 import type { ActionLog } from './store/actions.js';
 import type { SessionIndex } from './store/session-index.js';
 import { MAX_TAGS_PER_SESSION, type SessionMeta } from './store/session-meta.js';
@@ -99,8 +99,6 @@ const VisitBody = z.object({ id: z.string() });
 const GroupsBody = z.object({ op: z.string().optional(), id: z.string().optional(), name: z.string().optional(), color: z.number().optional() });
 const ForkBody = z.object({ id: z.string(), step: z.number(), confirm: z.unknown().optional() });
 const IndexBody = z.object({ op: z.string().optional() });
-/** A body that does not fit gets the answer these routes give for any bad value. */
-const body = <T>(schema: z.ZodType<T>, raw: unknown) => parseBody(schema, raw, 'bad_param');
 
 export function registerExplorerRoutes(routes: Map<string, Handler>, deps: ExplorerDeps): void {
   const { adapter, telemetry, settings, actions, log, index, meta, paths } = deps;

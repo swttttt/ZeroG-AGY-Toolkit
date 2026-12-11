@@ -23,11 +23,11 @@ pnpm dev            # API on 127.0.0.1:47810 + UI with hot reload on 127.0.0.1:4
 
 ## Checks
 
-Run all of them before opening a pull request — CI runs the same on Windows, macOS and Linux:
+Run all of them before opening a pull request — CI runs lint and the type check once on Linux, and the rest on Windows, macOS and Linux:
 
 ```sh
 pnpm lint           # repository checks (control characters, secrets, shell scripts, JSON, links, README navigation), then the code rules in biome.json
-pnpm typecheck
+pnpm typecheck      # the TypeScript code, then the scripts in scripts/ (JSDoc, tsconfig.scripts.json)
 pnpm test           # vitest; `pnpm test:coverage` adds a coverage report in coverage/
 pnpm build
 pnpm smoke          # starts the built service in a throw-away profile
@@ -66,9 +66,9 @@ pnpm e2e            # end-to-end update test: real builds, loopback release feed
    { "zh-CN": ["子代理的用量在 Antigravity 卸载后仍会计入", "…"], "ja": ["…", "…"], "…": [] }
    ```
    The release puts it into `release.json`, and the update card in Antigravity's window shows these lines in the interface language (English when a release has none). `tests/release-notes.test.ts` fails while a language or an entry is missing.
-3. Merge to `main`, wait for CI to pass.
+3. Merge to `main`, wait for the CI and Lint workflows to pass. A push tests the current image of each system; before a release, also run the full matrix (the older Ubuntu and Windows images, every system on Node.js 22.13 and 24) on `main`: Actions → CI → Run workflow. It also runs by itself every Monday.
 4. Tag the commit on `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-5. The release workflow checks the tag against the version, runs every test on three systems, builds the package, writes `SHA256SUMS.txt` and signs it with the `ZEROG_SIGNING_KEY` secret (the workflow stops before anything is built or published when that secret is missing or does not match `keys/update-signing.pub`), publishes the GitHub release and downloads it again to verify. Only then do installed copies see the update.
+5. The release workflow checks the tag against the version, runs every test on three systems, builds the package (the same commit always gives the same zip: its timestamps are the commit's), records build provenance for the zips and the native packages (`gh attestation verify <file> --repo swttttt/ZeroG-AGY-Toolkit`), writes `SHA256SUMS.txt` and signs it with the `ZEROG_SIGNING_KEY` secret (the workflow stops before anything is built or published when that secret is missing or does not match `keys/update-signing.pub`), publishes the GitHub release and downloads it again to verify. Only then do installed copies see the update.
 6. Pin the Homebrew cask to the published release (stable releases only): `node scripts/cask.mjs X.Y.Z`. It downloads that release's `SHA256SUMS.txt` and `SHA256SUMS.txt.sig`, checks the signature against `keys/update-signing.pub` (`keys/update-signing.previous.pub` while a key rotation runs, like the release workflow) with Node's own crypto (no dependencies), and writes the version and the SHA-256 of `ZeroG-AGY-Toolkit-vX.Y.Z-universal.zip` into `Casks/zerog-agy-toolkit.rb`; it changes nothing when the signature does not verify. Commit the cask on `main` and push. Until then Homebrew keeps installing the previous release, which then updates itself.
 
 Only versions that passed the full release workflow are published as stable; anything less is a beta (pre-release).

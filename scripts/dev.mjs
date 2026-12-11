@@ -10,6 +10,7 @@ const API_PORT = Number(process.env.ZEROG_PORT || 47810);
 const UI_PORT = Number(process.env.ZEROG_UI_PORT || 47811);
 const outfile = join(root, '.dev', 'server.mjs');
 
+/** @type {import('node:child_process').ChildProcess | undefined} */
 let child;
 const restart = () => {
   child?.kill();

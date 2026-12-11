@@ -11,9 +11,14 @@ import { capture, main, packagingFile, releaseDir, remove, run, tempDir, throwaw
 
 const dmgName = `${top}-macos.dmg`;
 const VOLUME = 'ZeroG-AGY-Toolkit';
+/** @param {number} ms */
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** hdiutil now and then fails with "Resource busy" on CI machines; a second try usually works. */
+/**
+ * hdiutil now and then fails with "Resource busy" on CI machines; a second try usually works.
+ * @param {string[]} args
+ * @param {import('node:child_process').ExecFileSyncOptions} [opts]
+ */
 async function hdiutil(args, opts = {}) {
   for (let attempt = 1; ; attempt++) {
     try {

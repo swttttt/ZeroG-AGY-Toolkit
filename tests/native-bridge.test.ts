@@ -288,7 +288,8 @@ describe('installs into one window', () => {
       return send(method, params);
     });
     await vi.waitFor(() => expect(calls.filter((c) => c.method === 'Page.addScriptToEvaluateOnNewDocument').length).toBe(6), { timeout: 2000 });
-    await wait(50);
+    // Every queued install has finished.
+    await (page as { injecting?: Promise<unknown> }).injecting;
     expect([...registered.values()].sort()).toEqual(['enhance', 'translate']);
     expect(page.enhanceScriptId && registered.get(page.enhanceScriptId)).toBe('enhance');
   });
@@ -354,16 +355,16 @@ describe('a tick over several windows', () => {
     b.probe = async () => ({ state: 'ok', port, browser: 'Chrome/152.0' });
     const done = vi.fn();
     void b.tick().then(done);
-    await wait(150);
-    // The healthy window got its turn (conflict check, binding) while the other one still hangs.
-    expect(fine.calls.some((c) => c.method === 'Runtime.addBinding')).toBe(true);
+    // The healthy window gets its turn (conflict check, binding) while the other one still hangs.
+    await vi.waitFor(() => expect(fine.calls.some((c) => c.method === 'Runtime.addBinding')).toBe(true), { timeout: 5000 });
     expect(hung.calls.some((c) => c.method === 'Runtime.addBinding')).toBe(false);
     expect(done).not.toHaveBeenCalled();
     // Once it answers, its turn comes too.
     for (const r of release) r();
-    await wait(50);
-    expect(hung.calls.some((c) => c.method === 'Runtime.addBinding')).toBe(true);
-    expect(done).toHaveBeenCalled();
+    await vi.waitFor(() => {
+      expect(hung.calls.some((c) => c.method === 'Runtime.addBinding')).toBe(true);
+      expect(done).toHaveBeenCalled();
+    }, { timeout: 5000 });
   });
 });
 
@@ -377,8 +378,7 @@ describe('work started from a timer or an event', () => {
     process.on('unhandledRejection', unhandled);
     try {
       (b as unknown as { onBinding(p: unknown, a: unknown): void }).onBinding(page, { name: '__zerogSend', payload: JSON.stringify({ id: 1, op: 'paste', args: {} }), executionContextId: 5 });
-      await wait(30);
-      expect(warn).toHaveBeenCalledWith('native', expect.stringContaining('window request paste failed: boom'));
+      await vi.waitFor(() => expect(warn).toHaveBeenCalledWith('native', expect.stringContaining('window request paste failed: boom')), { timeout: 3000 });
       expect(unhandled).not.toHaveBeenCalled();
     } finally {
       process.off('unhandledRejection', unhandled);
@@ -401,8 +401,7 @@ describe('work started from a timer or an event', () => {
     process.on('unhandledRejection', unhandled);
     try {
       auto.schedule(1);
-      await wait(40);
-      expect(warn).toHaveBeenCalledWith('native', 'macOS auto-relaunch failed: endpoint gone');
+      await vi.waitFor(() => expect(warn).toHaveBeenCalledWith('native', 'macOS auto-relaunch failed: endpoint gone'), { timeout: 3000 });
       expect(unhandled).not.toHaveBeenCalled();
     } finally {
       process.off('unhandledRejection', unhandled);

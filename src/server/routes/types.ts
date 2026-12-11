@@ -18,7 +18,7 @@ import type { HostWatch } from '../host-check.js';
 import type { Handler } from '../http.js';
 import type { InstanceManager } from '../instances.js';
 import type { Logger } from '../logger.js';
-import type { NativeUpdater } from '../native-services.js';
+import type { NativeUpdater } from '../native/types.js';
 import type { ProcessMeter } from '../perf.js';
 import type { ProxyManager } from '../proxy.js';
 import type { RouteServices } from '../services/index.js';

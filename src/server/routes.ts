@@ -3,7 +3,7 @@ import { baseName, isAbsolutePath, isDirectory } from '../core/git.js';
 import { registerNativeRoutes } from '../native/routes.js';
 import { registerAgentRuleRoutes } from './agent-rules.js';
 import { AiHelperService } from './ai-client.js';
-import { registerAiRoutes } from './ai-routes.js';
+import { createAiHelpers, registerAiRoutes } from './ai-routes.js';
 import { registerExplorerRoutes } from './explorer-routes.js';
 import { ExternalSubagentManager } from './external-agent.js';
 import type { Handler } from './http.js';
@@ -41,6 +41,8 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
   const services = createRouteServices(deps);
   const ctx: RouteContext = { deps, routes, services };
   const { loadSessions, git } = services;
+  // One AI helper service (and translation cache) for the AI routes and Antigravity's window.
+  const ai = deps.ai ?? new AiHelperService();
 
   registerHostRoutes(ctx);
   registerUsageRoutes(ctx);
@@ -87,6 +89,7 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
       index: deps.explorer?.index,
       quotaHistory: deps.quotaHistory,
       updates: deps.updates,
+      ai: createAiHelpers(settings, ai),
       git,
       forecasts: services.forecasts,
       contexts: services.contexts,
@@ -113,7 +116,7 @@ export function createRoutes(deps: RouteDeps): Map<string, Handler> {
 
   registerAiRoutes(routes, {
     settings,
-    ai: deps.ai ?? new AiHelperService(),
+    ai,
     subagents: deps.externalSubagents ?? new ExternalSubagentManager({ log }),
     modelDiscovery: new CliModelDiscovery({
       log,

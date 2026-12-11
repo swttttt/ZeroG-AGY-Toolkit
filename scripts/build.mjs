@@ -16,6 +16,7 @@ import { join, relative, sep } from 'node:path';
 import * as esbuild from 'esbuild';
 import { build as viteBuild } from 'vite';
 import {
+  buildTime,
   cliBuildOptions,
   installerBuildOptions,
   loaderBuildOptions,
@@ -36,6 +37,8 @@ const out = join(root, 'dist', PLUGIN_DIR_NAME);
 const sidecarDir = join(out, 'sidecars', SIDECAR_ID);
 const slotDir = join(sidecarDir, 'app', version);
 const started = Date.now();
+// The last commit's time, not now: the same commit builds the same bytes (see buildTime in lib.mjs).
+const builtAt = buildTime().toISOString();
 
 await rm(out, { recursive: true, force: true });
 await mkdir(slotDir, { recursive: true });
@@ -76,6 +79,10 @@ for (const doc of ['README.md', 'CHANGELOG.md', 'LICENSE']) {
 }
 
 // 5. Integrity manifest
+/**
+ * @param {string} dir
+ * @returns {Promise<string[]>}
+ */
 async function walk(dir) {
   const files = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -85,15 +92,17 @@ async function walk(dir) {
   }
   return files;
 }
-const files = (await walk(out)).sort();
+// In the order of the forward-slash paths, so the manifest comes out the same on every system.
+const files = (await walk(out)).map((file) => ({ file, rel: relative(out, file).split(sep).join('/') })).sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
+/** @type {Record<string, string>} */
 const entries = {};
 let bytes = 0;
-for (const file of files) {
+for (const { file, rel } of files) {
   const data = await readFile(file);
   bytes += (await stat(file)).size;
-  entries[relative(out, file).split(sep).join('/')] = createHash('sha256').update(data).digest('hex');
+  entries[rel] = createHash('sha256').update(data).digest('hex');
 }
-await writeFile(join(out, 'zerog-manifest.json'), `${JSON.stringify({ name: 'zerog', version, layout: 2, builtAt: new Date().toISOString(), files: entries }, null, 2)}\n`);
+await writeFile(join(out, 'zerog-manifest.json'), `${JSON.stringify({ name: 'zerog', version, layout: 2, builtAt, files: entries }, null, 2)}\n`);
 
 // 6. Installer
 await mkdir(join(root, 'dist', 'installer'), { recursive: true });

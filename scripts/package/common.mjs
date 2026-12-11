@@ -20,12 +20,31 @@ export const zipName = `${top}-universal.zip`;
 export const zipPath = join(releaseDir, zipName);
 export const tryInstall = process.argv.includes('--try');
 
-export const logger = (tag) => (msg) => console.log(`[package:${tag}] ${msg}`);
+/** @typedef {import('node:child_process').ExecFileSyncOptions} ExecFileSyncOptions */
+
+/** @param {string} tag */
+export const logger = (tag) => /** @param {string} msg */ (msg) => console.log(`[package:${tag}] ${msg}`);
+/**
+ * @param {string} cmd
+ * @param {string[]} args
+ * @param {ExecFileSyncOptions} [opts]
+ */
 export const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: 'inherit', ...opts });
+/**
+ * @param {string} cmd
+ * @param {string[]} args
+ * @param {ExecFileSyncOptions} [opts]
+ */
 export const capture = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'inherit'], ...opts }).toString();
+/** @param {string} label */
 export const tempDir = (label) => mkdtempSync(join(tmpdir(), `zerog-${label}-`));
+/** @param {string} path */
 export const remove = (path) => rmSync(path, { recursive: true, force: true, maxRetries: 3 });
-/** A source file from packaging/, with the line endings the target system needs. */
+/**
+ * A source file from packaging/, with the line endings the target system needs.
+ * @param {string} rel
+ * @param {string} [eol]
+ */
 export const packagingFile = (rel, eol = '\n') => Buffer.from(readFileSync(join(root, 'packaging', ...rel.split('/')), 'utf8').replace(/\r?\n/g, eol));
 
 export function releaseZip() {
@@ -33,10 +52,14 @@ export function releaseZip() {
   return readFileSync(zipPath);
 }
 
-/** Unpacks the release zip into dir with the updater's own zip reader, keeping executable bits; returns the release folder. */
+/**
+ * Unpacks the release zip into dir with the updater's own zip reader, keeping executable bits; returns the release folder.
+ * @param {string} dir
+ */
 export async function unpackRelease(dir) {
   const esbuild = await import('esbuild');
   const tools = tempDir('package-tools');
+  /** @type {typeof import('../../src/update/zip.js').readZip} */
   let readZip;
   try {
     await esbuild.build({
@@ -89,12 +112,16 @@ export function throwawayProfile() {
   };
 }
 
-/** Runs main() and turns a failure into one clear line and exit code 1. */
+/**
+ * Runs main() and turns a failure into one clear line and exit code 1.
+ * @param {string} tag
+ * @param {(say: (msg: string) => void) => Promise<void>} fn
+ */
 export async function main(tag, fn) {
   try {
     await fn(logger(tag));
   } catch (error) {
-    console.error(`[package:${tag}] FAILED: ${error.message}`);
+    console.error(`[package:${tag}] FAILED: ${/** @type {Error} */ (error).message}`);
     process.exit(1);
   }
 }

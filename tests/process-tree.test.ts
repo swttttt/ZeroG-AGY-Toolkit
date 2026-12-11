@@ -57,19 +57,23 @@ describe('ending a program with everything it started', () => {
     for (const outcome of [128, 'error'] as const) {
       const child = fakeChild(4242);
       killProcessTree(child as unknown as ChildProcess, { platform: 'win32', env: {}, spawnFn: fakeKiller(outcome).spawnFn });
-      await new Promise((r) => setTimeout(r, 5));
-      expect(child.kill, String(outcome)).toHaveBeenCalled();
+      await vi.waitFor(() => expect(child.kill, String(outcome)).toHaveBeenCalled());
     }
   });
 
-  it('signals the whole group elsewhere, then forces it after a grace period', async () => {
-    const child = fakeChild(777);
-    const kill = vi.fn();
-    killProcessTree(child as unknown as ChildProcess, { platform: 'linux', kill, graceMs: 10 });
-    expect(kill).toHaveBeenCalledWith(-777, 'SIGTERM');
-    await new Promise((r) => setTimeout(r, 40));
-    expect(kill).toHaveBeenCalledWith(-777, 'SIGKILL');
-    expect(child.kill).not.toHaveBeenCalled();
+  it('signals the whole group elsewhere, then forces it after a grace period', () => {
+    vi.useFakeTimers();
+    try {
+      const child = fakeChild(777);
+      const kill = vi.fn();
+      killProcessTree(child as unknown as ChildProcess, { platform: 'linux', kill, graceMs: 10 });
+      expect(kill).toHaveBeenCalledWith(-777, 'SIGTERM');
+      vi.advanceTimersByTime(10);
+      expect(kill).toHaveBeenCalledWith(-777, 'SIGKILL');
+      expect(child.kill).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('falls back to the program alone when it leads no group, or never started', () => {
@@ -86,18 +90,24 @@ describe('ending a program with everything it started', () => {
     expect(never.kill).toHaveBeenCalled();
   });
 
-  it('forces the program alone too when it outlives the grace period, unless it has ended', async () => {
+  it('forces the program alone too when it outlives the grace period, unless it has ended', () => {
     const noGroup = () => {
       throw Object.assign(new Error('ESRCH'), { code: 'ESRCH' });
     };
-    const stubborn = fakeChild(779);
-    killProcessTree(stubborn as unknown as ChildProcess, { platform: 'linux', kill: noGroup, graceMs: 10 });
-    const ended = fakeChild(780);
-    killProcessTree(ended as unknown as ChildProcess, { platform: 'linux', kill: noGroup, graceMs: 10 });
-    ended.exitCode = 0;
-    await new Promise((r) => setTimeout(r, 40));
-    expect(stubborn.kill.mock.calls).toEqual([[], ['SIGKILL']]);
-    expect(ended.kill.mock.calls).toEqual([[]]);
+    // Fake timers: both grace periods have run out once the clock moves, however slow the machine.
+    vi.useFakeTimers();
+    try {
+      const stubborn = fakeChild(779);
+      killProcessTree(stubborn as unknown as ChildProcess, { platform: 'linux', kill: noGroup, graceMs: 10 });
+      const ended = fakeChild(780);
+      killProcessTree(ended as unknown as ChildProcess, { platform: 'linux', kill: noGroup, graceMs: 10 });
+      ended.exitCode = 0;
+      vi.advanceTimersByTime(10);
+      expect(stubborn.kill.mock.calls).toEqual([[], ['SIGKILL']]);
+      expect(ended.kill.mock.calls).toEqual([[]]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('really ends a grandchild on this system', async () => {

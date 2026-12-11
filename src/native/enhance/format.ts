@@ -81,7 +81,20 @@ export function createFormat(current: () => Pick<EnhanceConfig, 'lang' | 'string
     if (!Number.isFinite(at)) return null;
     return duration(Math.max(0, at - Date.now()));
   }
-  return { t, nf, df, rtf, num, compact, used, tokenTitle, pct, money, secs, duration, clock, resetClock, until };
+  /** "3 minutes ago", in the window's language; under a minute reads as one. */
+  function ago(iso: string | undefined): string | null {
+    const at = Date.parse(iso ?? '');
+    if (!Number.isFinite(at)) return null;
+    const sec = Math.max(0, (Date.now() - at) / 1000);
+    const f = rtf({ numeric: 'auto' });
+    if (sec < 3600) return f.format(-Math.max(1, Math.round(sec / 60)), 'minute');
+    if (sec < 86_400) return f.format(-Math.round(sec / 3600), 'hour');
+    return f.format(-Math.round(sec / 86_400), 'day');
+  }
+  return { t, nf, df, rtf, num, compact, used, tokenTitle, pct, money, secs, duration, clock, resetClock, until, ago };
 }
+
+/** Whitespace collapsed, ends trimmed. */
+export const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 export type Format = ReturnType<typeof createFormat>;

@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { HttpError, type Handler, type Reply } from './http.js';
+import { HttpError, type Handler } from './http.js';
 import { ALLOWED_INSTANCE_ARGS, InstanceError, MAX_INSTANCES, type InstanceManager } from './instances.js';
-import { parseBody } from './route-util.js';
+import { body, json } from './route-util.js';
 
 /**
  * Extra Antigravity instances: more Antigravity windows side by side, each with its own
@@ -20,7 +20,6 @@ export interface InstanceRouteDeps {
   manager: InstanceManager;
 }
 
-const json = (data: unknown, status = 200): Reply => ({ kind: 'json', data, status });
 const ID = /^[0-9a-f]{8}$/;
 
 // Request bodies. An instance's own fields (name, arguments, proxies, folders) are checked by the
@@ -28,8 +27,6 @@ const ID = /^[0-9a-f]{8}$/;
 const Fields = z.record(z.string(), z.unknown());
 const IdBody = z.looseObject({ id: z.string(), confirm: z.unknown().optional() });
 const RemoveBody = IdBody.extend({ deleteData: z.boolean().optional() });
-/** A body that does not fit keeps the answer these routes always gave for a bad value. */
-const bodyOf = async <T>(schema: z.ZodType<T>, body: () => Promise<unknown>) => parseBody(schema, await body(), 'bad_param');
 
 export function registerInstanceRoutes(routes: Map<string, Handler>, deps: InstanceRouteDeps): void {
   const { manager } = deps;
@@ -64,37 +61,37 @@ export function registerInstanceRoutes(routes: Map<string, Handler>, deps: Insta
     return json(body);
   });
 
-  routes.set('POST /api/instances', async ({ body }) => {
-    const input = await bodyOf(Fields, body);
+  routes.set('POST /api/instances', async (ctx) => {
+    const input = body(Fields, await ctx.body());
     const instance = await call(() => manager.create(input));
     return json({ instance } satisfies InstanceSavedResponse, 201);
   });
 
-  routes.set('POST /api/instances/update', async ({ body }) => {
-    const input = await bodyOf(IdBody, body);
+  routes.set('POST /api/instances/update', async (ctx) => {
+    const input = body(IdBody, await ctx.body());
     const id = idOf(input);
     const instance = await call(() => manager.update(id, input));
     return json({ instance } satisfies InstanceSavedResponse);
   });
 
   // Removing forgets the instance; with deleteData its folder goes to the trash (inside ~/.zerog/instances only).
-  routes.set('POST /api/instances/remove', async ({ body }) => {
-    const input = await bodyOf(RemoveBody, body);
+  routes.set('POST /api/instances/remove', async (ctx) => {
+    const input = body(RemoveBody, await ctx.body());
     const id = idOf(input);
     confirmed(input, 'removing an instance');
     const result = await call(() => manager.remove(id, { deleteData: input.deleteData === true }));
     return json({ ok: true, ...result } satisfies InstanceRemoveResponse);
   });
 
-  routes.set('POST /api/instances/launch', async ({ body }) => {
-    const id = idOf(await bodyOf(IdBody, body));
+  routes.set('POST /api/instances/launch', async (ctx) => {
+    const id = idOf(body(IdBody, await ctx.body()));
     const result = await call(() => manager.launch(id));
     return json({ ok: true, ...result } satisfies InstanceLaunchResponse);
   });
 
   // Closes it the way the user would: unsaved-changes prompts still appear.
-  routes.set('POST /api/instances/stop', async ({ body }) => {
-    const input = await bodyOf(IdBody, body);
+  routes.set('POST /api/instances/stop', async (ctx) => {
+    const input = body(IdBody, await ctx.body());
     const id = idOf(input);
     confirmed(input, 'closing an instance');
     const result = await call(() => manager.stop(id));

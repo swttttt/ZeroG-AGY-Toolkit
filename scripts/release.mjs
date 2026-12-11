@@ -40,13 +40,25 @@ import { dirname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { pkg, PLUGIN_DIR_NAME, PRODUCT, root, SIDECAR_ID, updatePublicKey, version } from './lib.mjs';
 
+/** @typedef {import('node:crypto').KeyObject} KeyObject */
+/**
+ * The key a release is signed with, checked against the public key installed copies trust.
+ * @typedef {object} Signer
+ * @property {KeyObject} key the private key (never printed)
+ * @property {KeyObject} publicKey
+ * @property {string} publicPem
+ * @property {string} fingerprint
+ * @property {string} [rotatesTo] a key rotation: the fingerprint of the new key this build carries
+ */
+
+/** @type {Record<string, 'zip' | 'sums' | 'check-key'>} */
 const MODES = { '--zip': 'zip', '--sums': 'sums', '--check-key': 'check-key' };
 const flags = process.argv.slice(2);
 if (flags.length > 1 || flags.some((f) => !(f in MODES))) {
   console.error(`[release] usage: node scripts/release.mjs [${Object.keys(MODES).join(' | ')}]`);
   process.exit(2);
 }
-const mode = flags.length ? MODES[flags[0]] : 'all';
+const mode = flags.length ? MODES[/** @type {string} */ (flags[0])] : 'all';
 
 const top = `${PRODUCT}-v${version}`;
 const zipName = `${top}-universal.zip`;
@@ -60,6 +72,7 @@ const outDir = join(root, 'release');
 const zipPath = join(outDir, zipName);
 const beta = version.includes('-');
 
+/** @param {string} msg */
 const say = (msg) => console.log(`[release] ${msg}`);
 
 /** docs/release-notes/<version>.json as release.json's "highlights", when the version has one. */
@@ -71,7 +84,9 @@ function releaseHighlights() {
   if (!ok) throw new Error(`docs/release-notes/${version}.json must map each language to a list of non-empty lines`);
   return { highlights };
 }
+/** @param {Buffer | string} buf */
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
+/** @param {number} n */
 const kib = (n) => `${(n / 1024).toFixed(0)} KiB`;
 
 // ── the signing key ─────────────────────────────────────────────────────────
@@ -87,8 +102,13 @@ const rotating = !process.env.ZEROG_UPDATE_PUBKEY && existsSync(previousFile);
 const trustedPem = rotating ? readFileSync(previousFile, 'utf8').trim() : publicPem;
 const trustedSource = rotating ? 'keys/update-signing.previous.pub' : publicSource;
 const allowUnsigned = process.env.ZEROG_ALLOW_UNSIGNED === '1';
+/** @param {KeyObject} publicKey */
 const fingerprint = (publicKey) => `SHA256:${createHash('sha256').update(publicKey.export({ type: 'spki', format: 'der' })).digest('base64').replace(/=+$/, '')}`;
 
+/**
+ * @param {string} pem
+ * @param {string} source where the key came from, for the error message
+ */
 function readPublicKey(pem, source) {
   let key;
   try {
@@ -104,6 +124,7 @@ function readPublicKey(pem, source) {
  * The private key from ZEROG_SIGNING_KEY, proven to belong to the public key installed copies
  * trust (a test message signed with it must verify with that public key). Null when the release
  * may stay unsigned: no public key configured, or ZEROG_ALLOW_UNSIGNED=1. Never printed.
+ * @returns {Signer | null}
  */
 function signingKey() {
   const raw = process.env.ZEROG_SIGNING_KEY?.trim();
@@ -126,6 +147,7 @@ function signingKey() {
   if (!verify(null, probe, publicKey, sign(null, probe, key))) {
     throw new Error(`ZEROG_SIGNING_KEY does not belong to the public key in ${trustedSource}: every installed copy would refuse this release`);
   }
+  /** @type {Signer} */
   const signer = { key, publicKey, publicPem: publicKey.export({ type: 'spki', format: 'pem' }).toString(), fingerprint: fingerprint(publicKey) };
   if (rotating) {
     signer.rotatesTo = fingerprint(readPublicKey(publicPem, publicSource));
@@ -151,7 +173,10 @@ function warnUnsigned() {
   );
 }
 
-/** The build in dist/ must carry the public key this release is signed for. */
+/**
+ * The build in dist/ must carry the public key this release is signed for.
+ * @param {string} plugin the built plugin folder
+ */
 function checkEmbeddedKey(plugin) {
   if (!publicPem) return;
   const body = publicPem
@@ -166,7 +191,15 @@ function checkEmbeddedKey(plugin) {
 }
 
 // ── the updater's own code, compiled from its source ────────────────────────
+/**
+ * @typedef {object} UpdaterTools
+ * @property {typeof import('../src/update/package.js').readPluginPackage} readPluginPackage
+ * @property {typeof import('../src/update/zip.js').writeZip} writeZip
+ * @property {typeof import('../src/update/zip.js').readZip} readZip
+ */
+/** @type {UpdaterTools | undefined} */
 let tools;
+/** @returns {Promise<UpdaterTools>} */
 async function updaterTools() {
   if (tools) return tools;
   const esbuild = await import('esbuild');
@@ -188,7 +221,7 @@ async function updaterTools() {
       outfile: join(dir, 'tools.mjs'),
       logLevel: 'warning',
     });
-    tools = await import(pathToFileURL(join(dir, 'tools.mjs')).href);
+    tools = /** @type {UpdaterTools} */ (await import(pathToFileURL(join(dir, 'tools.mjs')).href));
     return tools;
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -204,12 +237,20 @@ async function buildZip() {
   if (manifest.layout !== 2) throw new Error('dist/zerog has no version slot: run "pnpm build"');
   checkEmbeddedKey(plugin);
 
+  /** @type {(dir: string) => string[]} */
   const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
+  /** @param {string} p */
   const posix = (p) => p.split(sep).join('/');
+  /** @param {string} rel */
   const lf = (rel) => Buffer.from(readFileSync(join(root, rel), 'utf8').replace(/\r\n/g, '\n'));
 
+  /** @type {{ path: string, data: Buffer, exec?: boolean }[]} */
   const files = [];
-  for (const file of walk(plugin).sort()) files.push({ path: `${top}/dist/${PLUGIN_DIR_NAME}/${posix(relative(plugin, file))}`, data: readFileSync(file) });
+  // In the order of the forward-slash paths, so the zip comes out the same on every system.
+  const pluginFiles = walk(plugin)
+    .map((file) => ({ file, rel: posix(relative(plugin, file)) }))
+    .sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
+  for (const { file, rel } of pluginFiles) files.push({ path: `${top}/dist/${PLUGIN_DIR_NAME}/${rel}`, data: readFileSync(file) });
   files.push({ path: `${top}/dist/installer/zerog-install.mjs`, data: readFileSync(join(root, 'dist', 'installer', 'zerog-install.mjs')) });
   const extras = ['install.ps1', 'install.sh', 'uninstall.ps1', 'uninstall.sh', 'scripts/node.sh', 'README.md', 'README.en.md', 'CHANGELOG.md', 'LICENSE', 'docs/INSTALL.md', 'docs/INSTALL_AGENT.md', 'docs/UPDATE.md', 'docs/UNINSTALL.md', 'docs/TROUBLESHOOTING.md', 'docs/COMPATIBILITY.md', 'docs/EXTENSIONS.md'];
   for (const rel of extras) {
@@ -227,7 +268,12 @@ async function buildZip() {
     if (old.startsWith(`${PRODUCT}-v`) || [stableZipName, SUMS, SIG, 'release.json'].includes(old)) rmSync(join(outDir, old), { force: true });
   }
 
-  const archive = writeZip(files, new Date(manifest.builtAt));
+  // Every entry carries the build's time ("builtAt": the commit's, see buildTime in lib.mjs). ZIP
+  // keeps a local date and time with no zone, so the UTC fields are written: the same commit gives
+  // the same zip in every time zone (the release runners use UTC anyway).
+  const built = new Date(manifest.builtAt);
+  const stamp = new Date(built.getUTCFullYear(), built.getUTCMonth(), built.getUTCDate(), built.getUTCHours(), built.getUTCMinutes(), built.getUTCSeconds());
+  const archive = writeZip(files, stamp);
   writeFileSync(zipPath, archive);
   copyFileSync(zipPath, join(outDir, stableZipName));
   const meta = {
@@ -276,7 +322,7 @@ async function buildZip() {
     const sidecar = await bootSidecar(join(unpacked, 'sidecars', SIDECAR_ID), { timeoutMs: 20_000 });
     try {
       const res = await fetch(`${sidecar.base}/api/meta`, { headers: { 'X-Sidecar-Token': sidecar.token } });
-      const body = res.ok ? await res.json() : null;
+      const body = res.ok ? /** @type {{ version?: string }} */ (await res.json()) : null;
       if (body?.version !== version) throw new Error(`the unpacked plugin answered with version ${body?.version ?? 'none'}`);
     } finally {
       await sidecar.stop();
@@ -296,14 +342,24 @@ async function buildZip() {
 // the key. These two read the list and check the signature exactly like src/update/verify.ts does,
 // with node:crypto only; tests/update-core.test.ts covers that module, and the workflow checks the
 // published signature again with OpenSSL.
+/**
+ * @param {string} text
+ * @returns {Map<string, string>} file name → SHA-256
+ */
 function parseChecksums(text) {
   const out = new Map();
   for (const line of text.split(/\r?\n/)) {
     const m = /^([0-9a-fA-F]{64})\s+\*?(\S.*?)\s*$/.exec(line.trim());
-    if (m) out.set(m[2], m[1].toLowerCase());
+    // Both groups always match.
+    if (m) out.set(/** @type {string} */ (m[2]), /** @type {string} */ (m[1]).toLowerCase());
   }
   return out;
 }
+/**
+ * @param {string} message
+ * @param {string} signatureBase64
+ * @param {string} publicKeyPem
+ */
 function verifySignature(message, signatureBase64, publicKeyPem) {
   try {
     const key = createPublicKey(publicKeyPem);
@@ -316,6 +372,7 @@ function verifySignature(message, signatureBase64, publicKeyPem) {
   }
 }
 
+/** @param {Signer | null} signer */
 async function writeSums(signer) {
   if (!existsSync(zipPath)) throw new Error(`release/${zipName} is missing: run "node scripts/release.mjs --zip" first`);
   const known = [zipName, stableZipName, ...PACKAGES];
@@ -325,11 +382,13 @@ async function writeSums(signer) {
   const assets = known.filter((n) => existsSync(join(outDir, n)));
   if (!assets.includes(stableZipName)) throw new Error(`release/${stableZipName} is missing: run "node scripts/release.mjs --zip" again`);
   const data = new Map(assets.map((n) => [n, readFileSync(join(outDir, n))]));
-  if (!data.get(stableZipName).equals(data.get(zipName))) throw new Error(`${stableZipName} differs from ${zipName}`);
+  /** @param {string} name one of the assets */
+  const bytesOf = (name) => /** @type {Buffer} */ (data.get(name));
+  if (!bytesOf(stableZipName).equals(bytesOf(zipName))) throw new Error(`${stableZipName} differs from ${zipName}`);
 
   const meta = JSON.parse(readFileSync(join(outDir, 'release.json'), 'utf8'));
-  if (meta.version !== version || meta.sha256 !== sha(data.get(zipName))) throw new Error('release.json does not describe the zip in release/: run "node scripts/release.mjs --zip" again');
-  meta.assets = assets.map((name) => ({ name, bytes: data.get(name).length, sha256: sha(data.get(name)) }));
+  if (meta.version !== version || meta.sha256 !== sha(bytesOf(zipName))) throw new Error('release.json does not describe the zip in release/: run "node scripts/release.mjs --zip" again');
+  meta.assets = assets.map((name) => ({ name, bytes: bytesOf(name).length, sha256: sha(bytesOf(name)) }));
   meta.signed = !!signer;
   delete meta.signingKey;
   delete meta.nextSigningKey;
@@ -339,7 +398,7 @@ async function writeSums(signer) {
   const metaText = Buffer.from(`${JSON.stringify(meta, null, 2)}\n`);
   writeFileSync(join(outDir, 'release.json'), metaText);
 
-  const sums = Buffer.from([...assets.map((n) => `${sha(data.get(n))}  ${n}\n`), `${sha(metaText)}  release.json\n`].join(''));
+  const sums = Buffer.from([...assets.map((n) => `${sha(bytesOf(n))}  ${n}\n`), `${sha(metaText)}  release.json\n`].join(''));
   writeFileSync(join(outDir, SUMS), sums);
   rmSync(join(outDir, SIG), { force: true });
   if (signer) writeFileSync(join(outDir, SIG), `${sign(null, sums, signer.key).toString('base64')}\n`);
@@ -363,7 +422,8 @@ try {
   if (mode === 'check-key') {
     if (!process.env.ZEROG_SIGNING_KEY?.trim()) throw new Error('ZEROG_SIGNING_KEY is not set');
     if (!trustedPem) throw new Error('no public key is configured (keys/update-signing.pub or ZEROG_UPDATE_PUBKEY)');
-    const signer = signingKey();
+    // Not null: the key is set and a public key is configured (both checked above).
+    const signer = /** @type {Signer} */ (signingKey());
     say(`ZEROG_SIGNING_KEY belongs to the public key in ${trustedSource} (${signer.fingerprint})`);
     if (signer.rotatesTo) say(`key rotation: builds will carry the new key in ${publicSource} (${signer.rotatesTo})`);
   } else {
@@ -375,6 +435,6 @@ try {
     if (mode !== 'zip' && !signer) warnUnsigned();
   }
 } catch (error) {
-  console.error(`[release] FAILED: ${error.message}`);
+  console.error(`[release] FAILED: ${/** @type {Error} */ (error).message}`);
   process.exit(1);
 }

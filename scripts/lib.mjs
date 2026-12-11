@@ -1,8 +1,10 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+/** @type {{ version: string, repository?: string | { url?: string }, engines?: { node?: string } }} */
 export const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$/;
@@ -11,7 +13,36 @@ if (override && !SEMVER.test(override)) throw new Error(`ZEROG_BUILD_VERSION is 
 /** The version being built: package.json, or ZEROG_BUILD_VERSION for test builds of a "next" version. */
 export const version = override || pkg.version;
 
-/** owner/name of the official GitHub repository, read from package.json "repository". */
+/**
+ * The time a build records: "builtAt" in zerog-manifest.json and release.json, and every timestamp
+ * in the release zip. Building the same commit again gives the same bytes, so anyone can rebuild a
+ * release and compare. SOURCE_DATE_EPOCH (seconds, the reproducible-builds convention) when set,
+ * else the time of the last commit, else now (a source tree without git history).
+ * @param {NodeJS.ProcessEnv} [env]
+ * @param {string} [dir] the source tree
+ * @returns {Date}
+ */
+export function buildTime(env = process.env, dir = root) {
+  const epoch = env.SOURCE_DATE_EPOCH;
+  if (epoch) {
+    if (!/^\d+$/.test(epoch)) throw new Error(`SOURCE_DATE_EPOCH is not a number of seconds: ${epoch}`);
+    return new Date(Number(epoch) * 1000);
+  }
+  if (existsSync(join(dir, '.git'))) {
+    try {
+      const committed = execFileSync('git', ['log', '-1', '--format=%ct'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      if (/^\d+$/.test(committed)) return new Date(Number(committed) * 1000);
+    } catch {
+      // No git program, or no commit yet: now.
+    }
+  }
+  return new Date();
+}
+
+/**
+ * owner/name of the official GitHub repository, read from package.json "repository".
+ * @param {{ repository?: string | { url?: string } }} [p]
+ */
 export function repoSlug(p = pkg) {
   const url = typeof p.repository === 'string' ? p.repository : p.repository?.url;
   const m = /github\.com[/:]([A-Za-z0-9-]+\/[A-Za-z0-9._-]+?)(?:\.git)?$/.exec(url ?? '');

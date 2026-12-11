@@ -14,7 +14,9 @@ import { join } from 'node:path';
 import { main, packagingFile, releaseDir, releaseZip, remove, run, tempDir, throwawayProfile, top, tryInstall, version } from './common.mjs';
 
 const exeName = `${top}-windows-setup.exe`;
+/** @param {Buffer} buf */
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
+/** @param {number} ms */
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 await main('windows', async (say) => {

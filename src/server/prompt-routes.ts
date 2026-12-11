@@ -2,8 +2,8 @@ import { z, ZodError } from 'zod';
 import { promptHistory } from '../core/prompts.js';
 import { listProjects } from '../core/projects.js';
 import type { PromptHistoryResponse, PromptInsertResult, PromptsResponse, PromptTemplate, SessionSummary, Settings } from '../shared/api.js';
-import { HttpError, type Handler, type Reply } from './http.js';
-import { issueText, parseBody } from './route-util.js';
+import { HttpError, issueText, type Handler } from './http.js';
+import { body, json } from './route-util.js';
 import type { PromptStore } from './store/prompts.js';
 import type { SessionIndex } from './store/session-index.js';
 
@@ -18,19 +18,15 @@ export interface PromptRouteDeps {
   branchOf?: (path: string) => Promise<string | undefined>;
 }
 
-const json = (data: unknown, status = 200): Reply => ({ kind: 'json', data, status });
-
 // Request bodies. A template's own fields are checked by the store (invalid_prompt); ids by idOf.
 /** A template as the editor sends it, or one put back after a delete (with all its fields). */
 const SaveBody = z.looseObject({ project: z.string().nullish() });
 const IdBody = z.object({ id: z.string() });
 const FavoriteBody = IdBody.extend({ favorite: z.boolean() });
 const InsertBody = z.object({ text: z.string(), id: z.string().nullish() });
-/** A body that does not fit gets the answer these routes give for any bad value. */
-const body = <T>(schema: z.ZodType<T>, raw: unknown, code = 'bad_param') => parseBody(schema, raw, code);
 
 function badInput(error: unknown): never {
-  if (error instanceof ZodError) throw new HttpError(400, issueText(error), 'invalid_prompt');
+  if (error instanceof ZodError) throw new HttpError(400, issueText(error, 3), 'invalid_prompt');
   if (error instanceof RangeError) throw new HttpError(error.message.startsWith('no such') ? 404 : 400, error.message, error.message.startsWith('no such') ? 'not_found' : 'invalid_prompt');
   throw error;
 }

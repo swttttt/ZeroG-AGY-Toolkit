@@ -5,8 +5,8 @@ import type { AccountSwitcher } from './account-switch.js';
 import type { AutoSwitch } from './auto-switch.js';
 import type { AccountVault } from './account-vault.js';
 import { z } from 'zod';
-import { HttpError, type Handler, type Reply } from './http.js';
-import { parseBody } from './route-util.js';
+import { HttpError, type Handler } from './http.js';
+import { body, json } from './route-util.js';
 import { accountId, type AccountBook } from './store/accounts.js';
 
 export interface AccountRouteDeps {
@@ -27,7 +27,6 @@ export interface AccountRouteDeps {
   gate?: () => Promise<HostGate>;
 }
 
-const json = (data: unknown, status = 200): Reply => ({ kind: 'json', data, status });
 const ID = /^[0-9a-f]{12}$/;
 
 // Request bodies. The account id's format and confirm are checked by the handlers, each with its own answer.
@@ -37,8 +36,6 @@ const SwitchBody = z.object({ to: z.string().nullish(), mode: z.string().nullish
 const MetaBody = z.object({ id: z.string(), note: z.string().nullish(), group: z.string().nullish(), proxy: z.string().nullish() });
 /** Without an id: every saved account. */
 const RefreshBody = z.object({ id: z.string().optional() });
-/** A body that does not fit gets the answer these routes give for any bad value. */
-const body = <T>(schema: z.ZodType<T>, raw: unknown) => parseBody(schema, raw, 'bad_param');
 
 /** Checks run against fresh host answers; each says only what was actually observed. */
 export async function accountHealth(adapter: HostAdapter, lowAt: number): Promise<AccountHealth> {

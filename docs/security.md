@@ -106,6 +106,7 @@
 - `pnpm audit`（2026-12-06）：**No known vulnerabilities found**。
 - 发行包里的运行时代码：服务端只打包 `zod`；界面打包 `react`、`react-dom`、`lucide-react`。其余都是开发依赖，不进发行包。
 - 发行包附 SHA-256，插件目录附逐文件 SHA-256 清单，安装时逐个核对。
+- 更新（v0.6.9 起）：Dependabot 每周提出 npm 更新，次版本和补丁按运行时依赖和开发依赖分两组，主版本逐个提出，都要等过冷却期（补丁 3 天、次版本 7 天、主版本 14 天）；GitHub Actions 的更新等 7 天。所有 action 仍按提交 SHA 固定。
 
 ## 7. 已知的剩余风险
 
@@ -142,7 +143,7 @@
 | 临时文件 | 下载放在 `~/.zerog/updates/<版本>/`，校验失败、安装完成或取消时删除 | `manager.ts` |
 | 日志 | 更新日志同样经过脱敏；更新历史只在本机 | `logger.ts`、`history.ts` |
 
-发布侧（`.github/workflows/release.yml`）：只有 `v*` 标签触发。先检查（任何一项不满足立即失败）：标签等于 `package.json` 版本、提交在 `main` 上、`package.json` 里的仓库就是正在发布的仓库、同名发布不存在（已发布的版本从不覆盖）、公钥文件存在。然后三个系统上跑完全部测试；通用 zip 只在 Ubuntu 上构建一次（构建时间写在包里，各系统分别构建会得到不同的字节），Windows、macOS、Linux 三个任务在各自系统上把**同一个** zip 包装成 `.exe`、`.dmg`、`.deb`，并从安装包装进一次性配置试一遍；最后的 `publish` 任务要等维护者批准（`release` 环境）才开始，`SHA256SUMS.txt` 列出全部文件并签名，发布后重新下载，用 `sha256sum -c` 核对每个文件，再用 OpenSSL（不是我们自己的代码）按公钥验证签名。普通提交不会产生发布，也就不会通知任何用户。
+发布侧（`.github/workflows/release.yml`）：只有 `v*` 标签触发。先检查（任何一项不满足立即失败）：标签等于 `package.json` 版本、提交在 `main` 上、`package.json` 里的仓库就是正在发布的仓库、同名发布不存在（已发布的版本从不覆盖）、公钥文件存在。然后三个系统上跑完全部测试；通用 zip 只在 Ubuntu 上构建一次，Windows、macOS、Linux 三个任务在各自系统上把**同一个** zip 包装成 `.exe`、`.dmg`、`.deb`，并从安装包装进一次性配置试一遍；接着 `attest` 任务（v0.6.9 起；不检出代码、不装依赖，只有它有 `id-token: write` 和 `attestations: write`）经 Sigstore 公共实例为两个 zip、`.exe`、`.dmg`、`.deb` 生成 SLSA 构建来源证明，存进 GitHub 的证明库，并逐个用 `gh attestation verify` 核对（任何人都可以这样核对：`gh attestation verify <文件> --repo swttttt/ZeroG-AGY-Toolkit`）；最后的 `publish` 任务要等维护者批准（`release` 环境）才开始，`SHA256SUMS.txt` 列出全部文件并签名，发布后重新下载，用 `sha256sum -c` 核对每个文件，再用 OpenSSL（不是我们自己的代码）按公钥验证签名。普通提交不会产生发布，也就不会通知任何用户。v0.6.9 起通用 zip 可以复现：构建时间取打标签的那次提交的时间（或 `SOURCE_DATE_EPOCH`），zip 里的时间按 UTC 写入，文件顺序固定，所以同一次提交在任何系统上都得到逐字节相同的 zip（`.exe`、`.dmg`、`.deb` 不在此列）。
 
 ## 9. 发布签名（Ed25519）
 
@@ -340,7 +341,7 @@ AI 助手把 Antigravity 窗口里的文字发给用户自己配置的模型服�
 | 离线预览 | `.csv`、`.tsv`、`.xlsx`、`.docx`、`.html`、`.htm`，文件 ≤ 16 MiB；在 ZeroG 服务里解析，不联网、不调用其他程序。表格最多 10 个工作表、每表 500 行 × 60 列，`.docx` 最多 400 段，都以纯文字（`textContent`）显示。`.xlsx` / `.docx` 用 ZeroG 自己的 ZIP 读取器，按实际解压出的字节计量，不信任条目自称的大小：每个条目最多 16 MiB，整个文件最多 64 MiB，超出就报错。v0.6.9 起只解压预览要读的条目（`.docx` 是 `word/document.xml`；`.xlsx` 是共享字符串、工作簿、它的关系文件和最多 10 个工作表；图片和嵌入文件从不解压），在 zlib 的线程池里解压，同时进行的读取先预留各自在 64 MiB 里的份额。HTML 最多 2 MiB，放进 `sandbox=""` 的 iframe（`srcdoc`）：不运行脚本、不提交表单、不开新窗口、拿不到 Antigravity 的页面。`srcdoc` 开头（doctype 之后）加了 ZeroG 的 CSP：`default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'`，并关闭 DNS 预取，所以远程和本地资源都不加载 | `src/core/file-preview.ts`、`enhance-runtime.ts` |
 | 预览接口 | 也可以经 `GET /api/preview?path=` 调用（需要令牌），同样只认这 6 种扩展名 | `routes.ts` |
 | 网络和设备路径 | 预览只打开本机磁盘上的绝对路径：网络共享（`\\host\share\x.csv`、`//host/share/x.csv`、`\\?\UNC\…`）和 Windows 设备路径（`\\.\…`、`\\?\…`）在读取之前就被拒绝，因为在 Windows 上只要打开一次，系统就会连接那台主机并递上用户的登录凭据（NTLM 哈希）。v0.6.9 起「在文件夹中显示」和「用默认程序打开」也拒绝这类路径，Windows 上只接受不带备用数据流的盘符路径（盘符之后不能再有 `:`） | `src/platform/local-path.ts`、`previewLocalFile`、`reveal.ts` |
-| 粘贴为文件（默认关闭） | 写入位置见第 4 节；文字最多 500 万字符，文件约 5 MB（base64 最多 700 万字符） | `native-services.ts` |
+| 粘贴为文件（默认关闭） | 写入位置见第 4 节；文字最多 500 万字符，文件约 5 MB（base64 最多 700 万字符） | `native-services.ts`, `src/server/native/files.ts` |
 | 切换 git 分支 | 只在该对话的工作区里，只列本地分支；调用方式见第 3 节 | `switchGitBranch` |
 | 打开拖进来的文件夹 | 只在用户把文件夹拖进窗口时；启动方式见第 3 节 | `openProject` |
 

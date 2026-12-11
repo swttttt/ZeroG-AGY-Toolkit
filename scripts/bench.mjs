@@ -21,10 +21,19 @@ import { join } from 'node:path';
 import { bootSidecar } from './boot.mjs';
 import { pkg, PLUGIN_DIR_NAME, root, SIDECAR_ID } from './lib.mjs';
 
+/** @typedef {import('./boot.mjs').BootedSidecar} BootedSidecar */
+/** @typedef {{ rssMb: number, heapMb: number }} Memory */
+
 const argv = process.argv.slice(2);
+/**
+ * @template T
+ * @param {string} name
+ * @param {T} fallback
+ * @returns {string | T}
+ */
 const opt = (name, fallback) => {
   const i = argv.indexOf(`--${name}`);
-  return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback;
+  return i >= 0 && argv[i + 1] !== undefined ? /** @type {string} */ (argv[i + 1]) : fallback;
 };
 const external = opt('url', null);
 const requests = Number(opt('requests', external ? 20 : 200));
@@ -33,8 +42,10 @@ const jsonOut = opt('json', null);
 const soakSec = Number(opt('soak', 0));
 
 const sidecar = external ? null : await bootSidecar(join(root, 'dist', PLUGIN_DIR_NAME, 'sidecars', SIDECAR_ID));
-const base = external ?? sidecar.base;
-const headers = { 'X-Sidecar-Token': external ? (opt('token', '') ?? '') : sidecar.token };
+// Without --url the sidecar was started above.
+const base = external ?? /** @type {BootedSidecar} */ (sidecar).base;
+const headers = { 'X-Sidecar-Token': external ? (opt('token', '') ?? '') : /** @type {BootedSidecar} */ (sidecar).token };
+/** @param {string} path */
 const get = async (path) => {
   const res = await fetch(`${base}${path}`, { headers });
   const body = await res.arrayBuffer();
@@ -42,11 +53,14 @@ const get = async (path) => {
 };
 const perf = async () => JSON.parse(Buffer.from((await get('/api/diagnostics')).body).toString('utf8')).perf.server;
 
+/** @param {number[]} ms */
 function stats(ms) {
   const v = [...ms].sort((a, b) => a - b);
-  const q = (p) => v[Math.min(v.length - 1, Math.floor(p * v.length))];
-  return { n: v.length, p50: round(q(0.5)), p95: round(q(0.95)), max: round(v.at(-1)) };
+  /** @param {number} p */
+  const q = (p) => /** @type {number} */ (v[Math.min(v.length - 1, Math.floor(p * v.length))]);
+  return { n: v.length, p50: round(q(0.5)), p95: round(q(0.95)), max: round(/** @type {number} */ (v.at(-1))) };
 }
+/** @param {number} n */
 const round = (n) => Math.round(n * 100) / 100;
 
 // Endpoints: without Antigravity the host calls fail fast, so these measure ZeroG's own overhead.
@@ -54,7 +68,23 @@ const endpoints = external
   ? ['/api/meta', '/api/host', '/api/sessions', '/api/usage?days=30', '/api/quota', '/api/agents', '/api/attention', '/api/diagnostics']
   : ['/', '/api/meta', '/api/settings', '/api/sessions', '/api/diagnostics'];
 
-const result = { tool: `ZeroG-AGY-Toolkit ${pkg.version}`, mode: external ? 'running server' : 'built sidecar, empty profile', node: process.version, platform: `${process.platform}-${process.arch}`, at: new Date().toISOString() };
+/**
+ * Filled in step by step below; printed only when every step finished.
+ * @typedef {object} BenchResult
+ * @property {string} tool
+ * @property {string} mode
+ * @property {string} node
+ * @property {string} platform
+ * @property {string} at
+ * @property {number} [startupMs]
+ * @property {Memory} memoryAfterWarmup
+ * @property {Record<string, { status: number, n: number, p50: number, p95: number, max: number }>} latency
+ * @property {{ requests: number, cpuMs: number, cpuPctOfOneCore: number }} underLoad
+ * @property {Memory} memoryAfterLoad
+ * @property {{ seconds: number, cpuMs: number, cpuPctOfOneCore: number } & Memory} idle
+ * @property {{ seconds: number, requests: number, cpuPctOfOneCore: number, heapMbFirstThird: number, heapMbLastThird: number, rssMbFirstThird: number, rssMbLastThird: number, series: ({ sec: number } & Memory)[] }} [soak]
+ */
+const result = /** @type {BenchResult} */ ({ tool: `ZeroG-AGY-Toolkit ${pkg.version}`, mode: external ? 'running server' : 'built sidecar, empty profile', node: process.version, platform: `${process.platform}-${process.arch}`, at: new Date().toISOString() });
 try {
   if (sidecar) result.startupMs = sidecar.startupMs;
   // Warm-up: first requests compile code paths and fill caches.
@@ -88,6 +118,7 @@ try {
   result.idle = { seconds: idleSec, cpuMs: i1.cpuMs - i0.cpuMs, cpuPctOfOneCore: round(((i1.cpuMs - i0.cpuMs) / (performance.now() - w0)) * 100), rssMb: i1.rssMb, heapMb: i1.heapMb };
 
   if (soakSec > 0) {
+    /** @type {({ sec: number } & Memory)[]} */
     const series = [];
     const start = performance.now();
     const c0 = (await perf()).cpuMs;
@@ -100,12 +131,16 @@ try {
         series.push({ sec: Math.round(elapsed / 1000), rssMb: p.rssMb, heapMb: p.heapMb });
         nextSample += 10_000;
       }
-      await get(endpoints[sent++ % endpoints.length]);
+      await get(/** @type {string} */ (endpoints[sent++ % endpoints.length]));
       await new Promise((r) => setTimeout(r, 200));
     }
     const last = await perf();
     series.push({ sec: soakSec, rssMb: last.rssMb, heapMb: last.heapMb });
     const third = Math.max(1, Math.floor(series.length / 3));
+    /**
+     * @param {({ sec: number } & Memory)[]} xs
+     * @param {keyof Memory} k
+     */
     const avg = (xs, k) => round(xs.reduce((a, x) => a + x[k], 0) / xs.length);
     result.soak = {
       seconds: soakSec,

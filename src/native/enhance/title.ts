@@ -73,6 +73,8 @@ export function createTitle(ctx: EnhanceCtx): Feature {
       watched = null;
       if (prefix && document.title.startsWith(prefix)) document.title = document.title.slice(prefix.length);
       prefix = '';
+      writes = [];
+      off = false;
     },
     rearm() {
       off = false;

@@ -1,27 +1,62 @@
 name: CI
 
+# Tests, builds, the end-to-end update test and the installers, on every system.
+#
+#   push, pull request   the current image of each system (ubuntu-24.04, windows-latest,
+#                        macos-latest) on Node.js 22.13, the oldest ZeroG supports, plus Node.js 24
+#                        on Linux; the installers on the same three systems
+#   weekly, by hand      everything above on the older images too (ubuntu-22.04, windows-2022), and
+#                        every image on both Node.js versions: Actions > CI > Run workflow
+#
+# A change that touches documentation only skips this workflow. lint.yml runs for every change:
+# lint, the type check, and the release notes test for CHANGELOG.md and docs/release-notes/.
 on:
   push:
     branches: [main]
+    # The same list twice (push, pull_request).
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'assets/**'
+      - 'screenshots/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/dependabot.yml'
+      - '.github/workflows/lint.yml'
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'assets/**'
+      - 'screenshots/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/dependabot.yml'
+      - '.github/workflows/lint.yml'
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A push does not cancel the weekly run on main, nor the other way round.
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  check:
+  test:
     name: ${{ matrix.os }} · Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-22.04, windows-latest, windows-2022, macos-latest]
-        node: ['22.13', '24']
+        os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["ubuntu-24.04","ubuntu-22.04","windows-latest","windows-2022","macos-latest"]' || '["ubuntu-24.04","windows-latest","macos-latest"]') }}
+        node: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["22.13","24"]' || '["22.13"]') }}
+        # The newest Node.js on Linux on every run (part of the full matrix already).
+        include:
+          - os: ubuntu-24.04
+            node: '24'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -30,8 +65,7 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm typecheck
+      # Lint and the type check do not depend on the system: lint.yml runs them once.
       - run: pnpm test
       - run: pnpm build
       - name: Smoke-test the bundled sidecar
@@ -47,7 +81,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-22.04, windows-latest, windows-2022, macos-latest]
+        # The older images weekly and by hand only, like the tests above.
+        os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["ubuntu-24.04","ubuntu-22.04","windows-latest","windows-2022","macos-latest"]' || '["ubuntu-24.04","windows-latest","macos-latest"]') }}
     env:
       # A throw-away Antigravity profile: the runner's own home is never touched.
       ZEROG_GEMINI_DIR: ${{ github.workspace }}/../profile/.gemini

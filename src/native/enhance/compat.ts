@@ -75,6 +75,9 @@ export function createCompat(ctx: EnhanceCtx): CompatFeature {
     dispose() {
       if (anchorsTimer) clearTimeout(anchorsTimer);
       anchorsTimer = null;
+      anchorSeen.clear();
+      keysAt = 0;
+      anchorsAt = 0;
     },
     seen: () => [...anchorSeen].sort(),
   };

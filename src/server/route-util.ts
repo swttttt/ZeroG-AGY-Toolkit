@@ -1,27 +1,24 @@
 import { ZodError, type z } from 'zod';
 import { RpcError } from '../host/ls-client.js';
 import type { Settings } from '../shared/api.js';
-import { HttpError, type Reply } from './http.js';
+import { HttpError, issueText, type Reply } from './http.js';
 import { redactChangeResult } from './secrets.js';
 import { planImport, SettingsFileError, settingsDigest, type SettingsStore } from './store/settings.js';
 
-/** A failed check as one readable line: each problem with the field it is about. */
-export function issueText(error: ZodError, max = 3): string {
-  const shown = error.issues.slice(0, max).map((i) => `${i.path.join('.') || 'body'}: ${i.message.replace(/^Invalid input: /, '')}`);
-  const more = error.issues.length - shown.length;
-  return more > 0 ? `${shown.join('; ')} (and ${more} more)` : shown.join('; ');
-}
-
 /**
  * Checks a request body at the door. A missing body counts as `{}`, as the routes always took it;
- * one that does not fit the schema is answered 400 with a short message, never a 500 from deeper
- * in. `code` stays what a route answered before for the same mistake, where the panel knows it.
+ * one that does not fit the schema is answered 400 with a short message naming the first three
+ * problems, never a 500 from deeper in. `code` stays what a route answered before for the same
+ * mistake, where the panel knows it.
  */
 export function parseBody<T>(schema: z.ZodType<T>, raw: unknown, code = 'bad_request'): T {
   const result = schema.safeParse(raw ?? {});
-  if (!result.success) throw new HttpError(400, issueText(result.error), code);
+  if (!result.success) throw new HttpError(400, issueText(result.error, 3), code);
   return result.data;
 }
+
+/** A request body as the routes take one: a body that does not fit gets the answer they give for any bad value (bad_param, unless `code` says otherwise). */
+export const body = <T>(schema: z.ZodType<T>, raw: unknown, code = 'bad_param'): T => parseBody(schema, raw, code);
 
 /** Saves a settings change; a value the settings refuse is the caller's mistake (400), not the server's. */
 export async function updateSettings(settings: Pick<SettingsStore, 'update'>, patch: unknown): Promise<Settings> {

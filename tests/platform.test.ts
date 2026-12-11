@@ -3,7 +3,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createPlatformAdapter, hostRestartSidecar, installedPluginDir } from '../src/platform/adapter';
 import { detectPlatform, parseOsRelease, wslVersion } from '../src/platform/detect';
 
@@ -104,8 +104,7 @@ describe('platform adapter', () => {
     const exits: number[] = [];
     const sidecar = createPlatformAdapter({ home: p.home, env: { ANTIGRAVITY_SIDECAR_WEB_PORT: '1234' }, hubDir: p.hub, configDir: p.config, dataDir: 'd', exit: (c) => exits.push(c) });
     expect(await sidecar.restartService()).toEqual({ via: 'exit', ok: true });
-    await new Promise((r) => setTimeout(r, 400));
-    expect(exits).toEqual([75]);
+    await vi.waitFor(() => expect(exits).toEqual([75]), { timeout: 3000 });
     const standalone = createPlatformAdapter({ home: p.home, env: {}, hubDir: null, configDir: p.config, dataDir: 'd', exit: (c) => exits.push(c) });
     expect(await standalone.restartService()).toMatchObject({ via: 'none', ok: false });
   });

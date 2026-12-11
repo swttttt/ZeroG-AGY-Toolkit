@@ -1,0 +1,17 @@
+{
+  // The build, release, signing and packaging scripts are plain JavaScript that Node.js runs as they
+  // are. `pnpm typecheck` checks them with this file, as strictly as the TypeScript code: JSDoc
+  // carries the types. A module the tests import has its types in scripts/<name>.d.mts, and the
+  // scripts that import it see those, so a new export goes there too.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "lib": ["ES2023"],
+    "types": ["node"]
+  },
+  "include": ["scripts/**/*.mjs", "scripts/**/*.d.mts"],
+  // Not typed yet.
+  "exclude": ["scripts/e2e-update.mjs", "scripts/smoke.mjs"]
+}

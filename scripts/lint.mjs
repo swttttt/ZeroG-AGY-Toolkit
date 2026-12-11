@@ -16,7 +16,12 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const release = process.argv.includes('--release');
+/** @type {string[]} */
 const problems = [];
+/**
+ * @param {string} file
+ * @param {string} msg
+ */
 const fail = (file, msg) => problems.push(`${file}: ${msg}`);
 
 const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { cwd: root })
@@ -27,6 +32,7 @@ const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclud
 
 const TEXT = new Set(['.ts', '.tsx', '.mts', '.mjs', '.js', '.json', '.md', '.css', '.html', '.yml', '.yaml', '.sh', '.ps1', '.txt', '.svg', '']);
 const BINARY_NAMES = new Set(['LICENSE']);
+/** @type {[RegExp, string][]} */
 const SECRET_PATTERNS = [
   [/-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----/, 'a private key'],
   [/\bgh[pousr]_[A-Za-z0-9]{36,}\b/, 'a GitHub token'],
@@ -59,16 +65,16 @@ for (const file of files) {
     try {
       JSON.parse(text);
     } catch (error) {
-      fail(file, `invalid JSON: ${error.message}`);
+      fail(file, `invalid JSON: ${/** @type {Error} */ (error).message}`);
     }
   }
   if (file.startsWith('tests/') && /\b(?:it|describe|test)\.only\(/.test(text)) fail(file, 'a focused test (.only) would skip the others');
 
   if (ext === '.md') {
     for (const m of text.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
-      const target = m[1];
+      const target = /** @type {string} */ (m[1]);
       if (/^(?:[a-z]+:|#|mailto:)/i.test(target)) continue;
-      const path = normalize(join(root, dirname(file), decodeURI(target.split('#')[0])));
+      const path = normalize(join(root, dirname(file), decodeURI(/** @type {string} */ (target.split('#')[0]))));
       if (!existsSync(path)) fail(file, `broken link: ${target}`);
     }
   }
@@ -85,7 +91,7 @@ if (readmes.length > 1) {
       continue;
     }
     // The first line lists every language in a fixed order; the README's own language is bold and has no link.
-    const items = readFileSync(join(root, f), 'utf8').split('\n')[0].split(' | ');
+    const items = /** @type {string} */ (readFileSync(join(root, f), 'utf8').split('\n')[0]).split(' | ');
     const bad = items.length !== LANGUAGES.length || items.some((item, i) => (i === at ? !/^\*\*[^*[\]]+\*\*$/.test(item) : !item.endsWith(`](${LANGUAGES[i]})`)));
     if (bad) fail(f, 'first line must be the language navigation, in the fixed order, with its own language in bold');
   }

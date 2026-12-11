@@ -21,6 +21,10 @@ const OPT = `/opt/${PACKAGE}`;
 // Debian sorts "~" before anything, so 1.2.0~beta.1 comes before 1.2.0 (a "-" would mean a Debian revision).
 const debVersion = version.replace('-', '~');
 
+/**
+ * @param {string} cmd
+ * @param {string[]} args
+ */
 const works = (cmd, args) => {
   try {
     run(cmd, args, { stdio: 'ignore' });
@@ -47,6 +51,7 @@ await main('linux', async (say) => {
 
     // Owned by root (--root-owner-group); folders 0755, files 0644, programs 0755, whatever the umask.
     let bytes = 0;
+    /** @param {string} dir */
     const normalize = (dir) => {
       chmodSync(dir, 0o755);
       for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -95,14 +100,17 @@ await main('linux', async (say) => {
       if (!fields.includes(want)) throw new Error(`${debName}: control field missing (${want})`);
     }
     const contents = capture('dpkg-deb', ['--contents', built]).split('\n').filter(Boolean);
+    /** @param {string} path */
     const entry = (path) => contents.find((l) => l.endsWith(` .${path}`));
-    for (const [path, mode] of [
+    /** @type {[path: string, mode: string][]} */
+    const expected = [
       [`${OPT}/install.sh`, '-rwxr-xr-x'],
       [`${OPT}/uninstall.sh`, '-rwxr-xr-x'],
       [`${OPT}/dist/zerog/zerog-manifest.json`, '-rw-r--r--'],
       ['/usr/bin/zerog-agy-install', '-rwxr-xr-x'],
       ['/usr/bin/zerog-agy-uninstall', '-rwxr-xr-x'],
-    ]) {
+    ];
+    for (const [path, mode] of expected) {
       const line = entry(path);
       if (!line?.startsWith(`${mode} root/root `)) throw new Error(`${debName}: ${path} is missing or not ${mode} root/root (${line ?? 'absent'})`);
     }

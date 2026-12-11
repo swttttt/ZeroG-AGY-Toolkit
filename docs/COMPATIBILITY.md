@@ -14,11 +14,11 @@ ZeroG says exactly how well each system is tested. The same level is shown by th
 | System | Level | Notes |
 |---|---|---|
 | Windows 11 x64 | **Verified** | Antigravity 2.38.0. Also tested in CI (`windows-latest`). |
-| Windows 10 x64 | **CI** | Windows Server 2022 runner (same code base as Windows 10 21H2). |
+| Windows 10 x64 | **CI** | Windows Server 2022 runner (same code base as Windows 10 21H2), weekly. |
 | Windows on ARM | Experimental | |
 | macOS 11+ on Apple Silicon | **CI** | `macos-latest` runner (arm64). Not yet run with Antigravity on a Mac. |
 | macOS 11+ on Intel | Experimental | No Intel runner in CI. |
-| Ubuntu 22.04 / 24.04 LTS, x64 | **CI** | `ubuntu-22.04`, `ubuntu-24.04` runners. Not yet run with Antigravity for Linux. |
+| Ubuntu 22.04 / 24.04 LTS, x64 | **CI** | `ubuntu-24.04` on every change, `ubuntu-22.04` weekly. Not yet run with Antigravity for Linux. |
 | Other Linux distributions, Linux on ARM | Experimental | Needs a desktop session for Antigravity. |
 | WSL2 | Experimental | Scenario detection and `--target windows / linux` are implemented; not tested on a WSL2 machine yet. |
 | WSL1, Windows 7/8, macOS 10.15 and older | Unsupported | |
@@ -100,10 +100,12 @@ Everything ZeroG uses from Antigravity is named in one place: the window parts a
 
 ## What CI runs
 
-On every pull request and push to `main` ([ci.yml](../.github/workflows/ci.yml)):
+On every pull request and push to `main`, lint, the type check (including `scripts/`) and the release-notes test run once on `ubuntu-24.04` with Node.js 22.13 ([lint.yml](../.github/workflows/lint.yml)), also for documentation-only changes. Changes to anything but documentation also run [ci.yml](../.github/workflows/ci.yml):
 
-- `ubuntu-24.04`, `ubuntu-22.04`, `windows-latest`, `windows-2022`, `macos-latest` × Node.js 22.13 and 24: lint, type check, unit and integration tests, build, a smoke test of the built service, and the **end-to-end update test** (`scripts/e2e-update.mjs`: real builds installed with the installer, a loopback release feed, real restarts through a stand-in for Antigravity's API, checksum refusal, broken and crashing releases rolled back).
-- On each system: build the release package, unpack it like a user, then `install`, `--doctor`, install again, `--restore` and uninstall in a throw-away profile; `shellcheck` on the shell scripts; a Windows PowerShell 5.1 parse check of the PowerShell scripts.
+- `ubuntu-24.04`, `windows-latest` and `macos-latest` with Node.js 22.13, plus `ubuntu-24.04` with Node.js 24: unit and integration tests, build, a smoke test of the built service, and the **end-to-end update test** (`scripts/e2e-update.mjs`: real builds installed with the installer, a loopback release feed, real restarts through a stand-in for Antigravity's API, checksum refusal, broken and crashing releases rolled back).
+- On the same three systems: build the release package, unpack it like a user, then `install`, `--doctor`, install again, `--restore` and uninstall in a throw-away profile; `shellcheck` on the shell scripts; a Windows PowerShell 5.1 parse check of the PowerShell scripts.
+
+Every Monday, and by hand before a release, the full set runs: `ubuntu-24.04`, `ubuntu-22.04`, `windows-latest`, `windows-2022` and `macos-latest` × Node.js 22.13 and 24, and the installer check on all five.
 
 A version tag additionally runs the release workflow ([release.yml](../.github/workflows/release.yml)) before anything is published.
 

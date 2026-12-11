@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { HttpError, type Handler } from './http.js';
-import { json, parseBody } from './route-util.js';
+import { body, json } from './route-util.js';
 import { inspectWsl, isValidDistroName, restartWslServer, restoreWslCredentials, syncWslCredentials, type WslDeps } from '../platform/wsl.js';
 
 export interface WslRouteDeps {
@@ -14,8 +14,6 @@ const ACCOUNT_ID = /^[0-9a-f]{12}$/;
 // The distro name is checked by isValidDistroName, confirm by confirmed (each with its own answer).
 const DistroBody = z.object({ distro: z.string(), confirm: z.unknown().optional() });
 const SyncBody = DistroBody.extend({ account: z.string().optional(), alsoCli: z.boolean().optional() });
-/** A body that does not fit keeps the answer these routes always gave for a bad value. */
-const body = <T>(schema: z.ZodType<T>, raw: unknown) => parseBody(schema, raw, 'bad_param');
 
 export function registerWslRoutes(routes: Map<string, Handler>, deps: WslRouteDeps): void {
   const confirmed = (input: { confirm?: unknown }, what: string) => {

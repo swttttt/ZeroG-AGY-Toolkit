@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { HttpError, type Handler, type Reply } from './http.js';
-import { parseBody, settingsFile, settingsPullReply, updateSettings } from './route-util.js';
+import { HttpError, type Handler } from './http.js';
+import { body, json, settingsFile, settingsPullReply, updateSettings } from './route-util.js';
 import { parseTarget, SshSyncError, type SshErrorCode, type SshHost, type SshRestoreResult, type SshStopResult, type SshSyncLogEntry, type SshSyncResult, type SshSyncService } from './ssh-sync.js';
 import type { SshRemoteService } from './ssh-remote.js';
 import { exportSettings, type SettingsStore } from './store/settings.js';
@@ -40,7 +40,6 @@ export type SshSyncResponse = SshSyncResult & { ok: true; account: string };
 export type SshRestoreResponse = SshRestoreResult & { ok: true };
 export type SshStopResponse = SshStopResult & { ok: true };
 
-const json = (data: unknown, status = 200): Reply => ({ kind: 'json', data, status });
 const ID = /^[0-9a-f]{12}$/;
 
 // The host, given or not, is checked by hostOf (its own answer, bad_host); confirm by confirmed (confirm_required).
@@ -54,8 +53,6 @@ const SyncBody = z.object({
   confirm: z.unknown().optional(),
 });
 const PullBody = z.object({ host: HostField, apply: z.boolean().optional(), expect: z.string().optional() });
-/** A body that does not fit keeps the answer these routes always gave for a bad value. */
-const body = <T>(schema: z.ZodType<T>, raw: unknown) => parseBody(schema, raw, 'bad_param');
 
 const STATUS: Record<SshErrorCode, number> = {
   bad_host: 400,
