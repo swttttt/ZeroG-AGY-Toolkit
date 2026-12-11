@@ -115,6 +115,62 @@ describe('settings changes', () => {
   });
 });
 
+describe('a component setting in a window that runs the components', () => {
+  const evaluated = (calls: Call[]) => calls.filter((c) => c.method === 'Runtime.evaluate' && String(c.params.expression).includes('__zgEnhance'));
+  const configured = (calls: Call[]) => calls.filter((c) => c.method === 'Runtime.callFunctionOn' && String(c.params.functionDeclaration).includes('.configure(config)'));
+  const registered = (calls: Call[]) => calls.filter((c) => c.method === 'Page.addScriptToEvaluateOnNewDocument' && String(c.params.source).includes('__zgEnhance'));
+
+  it('reaches them through configure(): the window compiles nothing, and its next documents start with it', async () => {
+    const { page, calls } = fakePage('p1');
+    page.enhanceScriptId = null;
+    (bridge as unknown as Bridge).pages.set('p1', page);
+    bridge.apply();
+    await wait();
+    expect(evaluated(calls)).toHaveLength(1);
+    calls.length = 0;
+    const before = settings.nativeUi.runGlow;
+    settings = { ...settings, nativeUi: { ...settings.nativeUi, runGlow: !before } };
+    bridge.apply();
+    await wait();
+    expect(evaluated(calls)).toEqual([]);
+    const handed = configured(calls).map((c) => (c.params.arguments as Array<{ value: { features: { runGlow: boolean } } }>)[0]!.value);
+    expect(handed.map((c) => c.features.runGlow)).toEqual([!before]);
+    // A reload runs the registered script: it carries the new config, and only one is registered.
+    const script = registered(calls);
+    expect(script).toHaveLength(1);
+    expect(String(script[0]!.params.source)).toContain(`"runGlow":${!before}`);
+    expect(calls.filter((c) => c.method === 'Page.removeScriptToEvaluateOnNewDocument')).toHaveLength(1);
+    expect(page.enhanceScriptId).toMatch(/^s\d+$/);
+  });
+
+  it('puts the whole script in again where they are gone from the document, without registering it again', async () => {
+    let running = true;
+    const { page, calls } = fakePage('p1', ({ method, params }) =>
+      method === 'Runtime.callFunctionOn' && String(params.functionDeclaration).includes('.configure(config)') ? { result: { value: running ? { renders: 1 } : null } } : undefined,
+    );
+    page.enhanceScriptId = null;
+    const b = bridge as unknown as Bridge & { inject(page: unknown, config: unknown, which: { translate: boolean; enhance: boolean }): Promise<void> };
+    const components = { translate: false, enhance: true };
+    b.pages.set('p1', page);
+    bridge.apply();
+    await wait();
+    // Asked again with the same settings (heal, an earlier install stood down): configure only.
+    calls.length = 0;
+    await b.inject(page, null, components);
+    expect(configured(calls)).toHaveLength(1);
+    expect(evaluated(calls)).toEqual([]);
+    expect(registered(calls)).toEqual([]);
+    expect(page.enhanceStats).toEqual({ renders: 1 });
+    // Something took them out of the document: the script is run there again; its registration stands.
+    running = false;
+    calls.length = 0;
+    await b.inject(page, null, components);
+    expect(evaluated(calls)).toHaveLength(1);
+    expect(registered(calls)).toEqual([]);
+    expect(calls.some((c) => c.method === 'Page.removeScriptToEvaluateOnNewDocument')).toBe(false);
+  });
+});
+
 describe('safe mode', () => {
   it('takes the components out of the windows when its file appears, and lets them back once it is gone', async () => {
     const { page, calls } = fakePage('p1');
@@ -219,10 +275,18 @@ describe('installs into one window', () => {
     (bridge as unknown as Bridge).pages.set('p1', page);
     bridge.apply();
     // A slider dragged: several component settings in a row, each before the last install finished.
+    const toggle = () => (settings = { ...settings, nativeUi: { ...settings.nativeUi, runGlow: !settings.nativeUi.runGlow } });
     for (let i = 0; i < 4; i++) {
-      settings = { ...settings, nativeUi: { ...settings.nativeUi, runGlow: !settings.nativeUi.runGlow } };
+      toggle();
       bridge.apply();
     }
+    // Each install uses the settings as they are when its turn comes; they keep moving meanwhile, so
+    // every turn has a new config to register.
+    const send = page.session.send.getMockImplementation()!;
+    page.session.send.mockImplementation(async (method: string, params: Record<string, unknown> = {}) => {
+      if (method === 'Page.addScriptToEvaluateOnNewDocument' && String(params.source).includes('__zgEnhance')) toggle();
+      return send(method, params);
+    });
     await vi.waitFor(() => expect(calls.filter((c) => c.method === 'Page.addScriptToEvaluateOnNewDocument').length).toBe(6), { timeout: 2000 });
     await wait(50);
     expect([...registered.values()].sort()).toEqual(['enhance', 'translate']);

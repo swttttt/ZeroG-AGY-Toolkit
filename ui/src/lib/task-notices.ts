@@ -1,8 +1,8 @@
-import type { AgentState, AgentsResponse, StepState, TaskNotify } from '../../../src/shared/api';
+import type { AgentState, AgentStatesResponse, StepState, TaskNotify } from '../../../src/shared/api';
 
 const OPEN: ReadonlySet<StepState> = new Set(['running', 'pending', 'waiting']);
 
-/** What the watcher remembers between two polls of /api/agents. */
+/** What the watcher remembers between two polls of /api/agents/states. */
 export interface TaskSnapshot {
   agents: Map<string, AgentState>;
   tasks: Map<string, { sessionId: string; title?: string; command?: string }>;
@@ -14,11 +14,11 @@ export type TaskNotice =
   | { kind: 'background'; sessionId: string; title: string };
 
 /** Something can still change state: a conversation runs or waits, or a background task is open. */
-export function tasksActive(data: AgentsResponse): boolean {
+export function tasksActive(data: AgentStatesResponse): boolean {
   return data.agents.some((a) => a.state !== 'idle') || data.background.some((b) => OPEN.has(b.state));
 }
 
-export function taskSnapshot(data: AgentsResponse): TaskSnapshot {
+export function taskSnapshot(data: AgentStatesResponse): TaskSnapshot {
   return {
     agents: new Map(data.agents.map((a) => [a.id, a.state])),
     tasks: new Map(data.background.filter((b) => OPEN.has(b.state)).map((b) => [b.id, { sessionId: b.sessionId, title: b.title, command: b.command }])),
@@ -31,7 +31,7 @@ export function taskSnapshot(data: AgentsResponse): TaskSnapshot {
  * if it is already waiting for approval, and a background task is reported
  * done only after it was seen open and is now gone or finished.
  */
-export function taskNotices(prev: TaskSnapshot, data: AgentsResponse, next: TaskSnapshot, mode: TaskNotify): TaskNotice[] {
+export function taskNotices(prev: TaskSnapshot, data: AgentStatesResponse, next: TaskSnapshot, mode: TaskNotify): TaskNotice[] {
   if (mode === 'off') return [];
   const out: TaskNotice[] = [];
   for (const a of data.agents) {

@@ -13,6 +13,7 @@ import type {
   AgentDetail,
   AgentRulesInfo,
   AgentsResponse,
+  AgentStatesResponse,
   AgentSummary,
   AiStatusResponse,
   AttentionResponse,
@@ -34,6 +35,7 @@ import type {
   Locale,
   MetaResponse,
   NativeAction,
+  NativeBrief,
   NativeMissesResponse,
   NativeStatus,
   ProjectDetail,
@@ -374,6 +376,12 @@ export const agents: AgentsResponse = {
   source: 'official',
   fetchedAt: ago(0),
 };
+/** /api/agents/states: what the task notices read of the same conversations. */
+export const agentStates: AgentStatesResponse = {
+  agents: agents.agents.map((a) => ({ id: a.id, title: a.title, state: a.state, ...(a.current ? { current: { state: a.current.state } } : {}) })),
+  background: agents.background,
+  fetchedAt: agents.fetchedAt,
+};
 export const agentDetail: AgentDetail = {
   summary: agent,
   tools: [
@@ -550,6 +558,11 @@ export const native = (language: Locale): NativeStatus => ({
     manualCommand: '"Antigravity.exe" --remote-debugging-port=9333',
   },
 });
+/** /api/native/brief: the same status without the launch scan. */
+export const nativeBrief = (language: Locale): NativeBrief => {
+  const { launch, ...rest } = native(language);
+  return { ...rest, launch: { supported: launch.supported, exe: launch.exe } };
+};
 export const nativeActions: { actions: NativeAction[] } = { actions: [{ id: 'n1', at: ago(2 * HOUR), action: 'relaunch', ok: true }] };
 export const dictionary = (language: Locale): CustomDictionaryInfo => ({ path: 'C:/Users/dev/.zerog/dictionary.json', exists: true, loadedAt: ago(HOUR), revision: 3, languages: [{ lang: language, entries: 2, blank: 1 }], error: null, issues: [{ code: 'empty_key', lang: language }], skipped: 1 });
 export const misses = (language: Locale): NativeMissesResponse => ({ collecting: true, language, misses: ['Open Agent Manager', 'Review changes'] });

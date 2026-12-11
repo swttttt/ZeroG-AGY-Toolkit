@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { aggregateUsage, estimateCost, findPrice, outputTps, percentile, recordsToCsv } from '../src/core/usage';
 import { GeneratorMetadataResponse } from '../src/host/schemas';
 import type { PriceRule } from '../src/shared/api';
+import { globRegExp } from '../src/shared/pricing';
 import { normaliseGenerations, unifyModelIds, type GenerationRecord } from '../src/telemetry/generations';
 import { SESSION_ID, session } from './helpers';
 
@@ -39,6 +40,40 @@ describe('pricing', () => {
   it('prices a call without tokens at nothing, with or without a rule', () => {
     expect(estimateCost({ model: 'MODEL_PLACEHOLDER_M535', input: 0, output: 0, cacheRead: 0 }, rules)).toBe(0);
     expect(estimateCost({ model: 'gemini-x-pro', input: 0, output: 0, cacheRead: 0 }, rules)).toBe(0);
+  });
+
+  it('compiles each pattern once and resolves each model once per list of rules', () => {
+    expect(globRegExp('gemini-*-pro')).toBe(globRegExp('gemini-*-pro'));
+    const list: PriceRule[] = [{ ...rules[0]!, pattern: 'gemini-*-flash' }, ...rules];
+    const call = { model: 'gemini-y-pro', input: 1_000_000, output: 0, cacheRead: 0 };
+    expect(estimateCost(call, list)).toBe(2);
+    const test = vi.spyOn(RegExp.prototype, 'test');
+    try {
+      for (let i = 0; i < 1000; i++) estimateCost(call, list);
+      expect(test).not.toHaveBeenCalled();
+      // Another list (the settings changed) is worked out again.
+      expect(estimateCost(call, [...list])).toBe(2);
+      expect(test).toHaveBeenCalled();
+    } finally {
+      test.mockRestore();
+    }
+  });
+
+  it('never answers from a list of rules as it was before it changed', () => {
+    const list: PriceRule[] = [{ pattern: 'gemini-*', inputPerMTok: 1, outputPerMTok: 0, cacheReadPerMTok: 0 }];
+    const call = (model: string) => estimateCost({ model, input: 1_000_000, output: 0, cacheRead: 0 }, list);
+    expect(call('gemini-a')).toBe(1);
+    expect(call('claude-a')).toBeUndefined();
+    // A price changed in place is read from the rule.
+    list[0]!.inputPerMTok = 3;
+    expect(call('gemini-a')).toBe(3);
+    // A pattern changed, or a rule added, in place.
+    list[0] = { ...list[0]!, pattern: 'gemini-b*' };
+    expect(call('gemini-a')).toBeUndefined();
+    list.push({ pattern: 'claude-*', inputPerMTok: 5, outputPerMTok: 0, cacheReadPerMTok: 0 });
+    expect(call('claude-a')).toBe(5);
+    list[1]!.pattern = 'nothing';
+    expect(call('claude-a')).toBeUndefined();
   });
 });
 

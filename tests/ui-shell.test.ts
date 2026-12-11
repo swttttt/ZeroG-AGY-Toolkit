@@ -2,7 +2,7 @@
 import { act, createElement, type ComponentType } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { ExplorerResponse, Locale, Settings } from '../src/shared/api';
+import type { AgentsResponse, ExplorerResponse, Locale, Settings } from '../src/shared/api';
 import { SESSION_ID } from './helpers';
 import { messages as ar } from '../ui/src/i18n/locales/ar';
 import { messages as en } from '../ui/src/i18n/locales/en';
@@ -23,6 +23,7 @@ const api = {
   locales: [] as { locale: string; release: () => void }[],
   holdLocales: false,
   explorer: fx.explorer as ExplorerResponse,
+  agents: fx.agents as AgentsResponse,
   /** Changes to the settings the sidecar answers with. */
   settings: {} as Partial<Settings>,
   /** Every GET, in order. */
@@ -39,7 +40,8 @@ const GET: Record<string, () => unknown> = {
   '/api/accounts/health': () => fx.accountHealth,
   '/api/accounts/switch-check': () => fx.switchCheck,
   '/api/sessions': () => fx.sessions,
-  '/api/agents': () => fx.agents,
+  '/api/agents': () => api.agents,
+  '/api/agents/states': () => fx.agentStates,
   '/api/agents/actions': () => fx.agentActions,
   '/api/quota': () => fx.quota,
   '/api/context': () => fx.context,
@@ -48,6 +50,7 @@ const GET: Record<string, () => unknown> = {
   '/api/usage/requests': () => fx.usageRequests,
   '/api/explorer': () => api.explorer,
   '/api/native': () => fx.native(currentLocale),
+  '/api/native/brief': () => fx.nativeBrief(currentLocale),
   '/api/update': () => fx.update,
   '/api/update/history': () => fx.updateHistory,
 };
@@ -108,6 +111,7 @@ afterEach(async () => {
   for (const l of api.locales.splice(0)) l.release();
   api.holdLocales = false;
   api.explorer = fx.explorer;
+  api.agents = fx.agents;
   api.settings = {};
   api.gets = [];
 });
@@ -307,8 +311,21 @@ describe('what pages ask for', () => {
     api.settings = { dashboard: { ...fx.settings('en').dashboard, hidden: ['tokens', 'activity'] } };
     // As the panel remembers it from its last run, so the first paint has the same layout.
     await show('', 'en', api.settings);
-    expect(api.gets.some((u) => u.startsWith('/api/usage?days=30')), 'shown cards still load').toBe(true);
-    expect(api.gets.filter((u) => u.startsWith('/api/usage?days=90')), 'only the two hidden cards use 90 days').toEqual([]);
+    expect(api.gets.some((u) => u.startsWith('/api/usage?range=30d')), 'shown cards still load').toBe(true);
+    expect(api.gets.filter((u) => u.startsWith('/api/usage?range=90d')), 'only the two hidden cards use 90 days').toEqual([]);
+  });
+
+  it('the dashboard’s 30 days are the usage page’s: opening it after the dashboard asks for nothing new', async () => {
+    await show('');
+    expect(api.gets.filter((u) => u.startsWith('/api/usage?'))).toEqual(['/api/usage?range=30d', '/api/usage?range=90d']);
+    await go('usage');
+    expect(api.gets.filter((u) => u === '/api/usage?range=30d')).toHaveLength(1);
+    expect(api.gets.some((u) => u.includes('days=30')), 'no second key for the same report').toBe(false);
+  });
+
+  it('the task notices poll the conversations’ states, not the Task Center’s data', async () => {
+    await show('');
+    expect(api.gets.filter((u) => u.startsWith('/api/agents'))).toEqual(['/api/agents/states']);
   });
 
   it('a conversation’s usage is asked for that conversation only', async () => {
@@ -357,5 +374,29 @@ describe('conversation list', () => {
     expect(rows()).toBe(450);
     expect(more()).toBeUndefined();
     expect(host!.textContent, 'the count is of every match, not of the rows drawn').toContain('450 sessions');
+  });
+});
+
+describe('task list', () => {
+  it('draws 100 conversations at a time in the timeline and the list, and starts over in another window', async () => {
+    const base = fx.agents.agents[1]!;
+    const many = Array.from({ length: 230 }, (_, i) => ({ ...base, id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, title: `Task ${i}` }));
+    api.agents = { ...fx.agents, agents: many };
+    await show('tasks');
+    const rows = () => host!.querySelectorAll('.task-list > li').length;
+    const lanes = () => host!.querySelectorAll('.timeline__lanes > li').length;
+    const more = () => [...host!.querySelectorAll('button')].filter((b) => b.textContent?.startsWith('Show more'));
+    expect([rows(), lanes()]).toEqual([100, 100]);
+    expect(more().map((b) => b.textContent)).toEqual(['Show more (130 left)', 'Show more (130 left)']);
+    await act(async () => more()[1]!.click());
+    expect([rows(), lanes()], 'one batch more in both').toEqual([200, 200]);
+    await act(async () => more()[0]!.click());
+    expect([rows(), lanes()]).toEqual([230, 230]);
+    expect(more()).toEqual([]);
+    expect(host!.textContent, 'the count is of every conversation, not of the rows drawn').toContain('230');
+    const week = [...host!.querySelectorAll('button')].find((b) => b.textContent === '7 days')!;
+    await act(async () => week.click());
+    await settle();
+    expect([rows(), lanes()]).toEqual([100, 100]);
   });
 });

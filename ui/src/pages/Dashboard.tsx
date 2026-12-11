@@ -19,8 +19,9 @@ type Metric = 'tokens' | 'cache' | 'calls';
 const useHost = () => useResource<HostSnapshot>('/api/host', { pollMs: 30_000 });
 const useSessions = () => useResource<SessionsResponse>('/api/sessions', { pollMs: 20_000 });
 const useContextReport = () => useResource<ContextReport>('/api/context', { pollMs: 20_000 });
-const useUsage30 = () => useResource<UsageReport>('/api/usage?days=30', { pollMs: 60_000 });
-const useUsage90 = () => useResource<UsageReport>('/api/usage?days=90', { pollMs: 120_000 });
+// The usage page's keys for these ranges (days=30 and days=90 give the same reports), so both pages share one cache entry.
+const useUsage30 = () => useResource<UsageReport>('/api/usage?range=30d', { pollMs: 60_000 });
+const useUsage90 = () => useResource<UsageReport>('/api/usage?range=90d', { pollMs: 120_000 });
 const useAttention = () => useResource<AttentionResponse>('/api/attention', { pollMs: 20_000 });
 const useWorkspace = () => useResource<WorkspaceResponse>('/api/workspace', { pollMs: 30_000 });
 

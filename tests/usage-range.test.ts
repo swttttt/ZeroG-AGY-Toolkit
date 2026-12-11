@@ -36,6 +36,7 @@ describe('usage ranges', () => {
 
   it('keeps the old days=N form', () => {
     expect(resolve({ days: '30' })).toEqual(resolve({ range: '30d' }));
+    expect(resolve({ days: '90' })).toEqual(resolve({ range: '90d' }));
     expect(resolve({ days: '14' })).toMatchObject({ range: 'custom', from: local(23, 0, 0, 10) });
     expect(code(() => resolve({ days: '0' }))).toBe('bad_param');
     expect(code(() => resolve({ days: '1.5' }))).toBe('bad_param');

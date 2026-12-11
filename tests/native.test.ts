@@ -16,7 +16,7 @@ import { ShortcutManager } from '../src/native/launch';
 import { ActionLog } from '../src/server/store/actions';
 import { DEFAULT_SETTINGS, SettingsStore } from '../src/server/store/settings';
 import type { Handler } from '../src/server/http';
-import type { NativeAction, Settings } from '../src/shared/api';
+import type { NativeAction, NativeBrief, NativeStatus, Settings } from '../src/shared/api';
 
 const quiet = { info() {}, warn() {}, error() {}, debug() {}, recent: () => [] } as never;
 
@@ -187,6 +187,24 @@ describe('native routes', () => {
     expect(status.windows).toEqual([]);
     expect(status.translate).toEqual({ enabled: true, language: 'zh-CN', available: true, builtIn: true, custom: 0, collecting: false });
     expect(status.launch.manualCommand).toContain('--remote-debugging-port=0');
+  });
+
+  it('answers the brief status, which the panel polls on every page, without the launch scan', async () => {
+    const env = { ZEROG_DEVTOOLS_PORT_FILE: join(dir, 'none'), APPDATA: join(dir, 'none'), ZEROG_ANTIGRAVITY_EXE: join(dir, 'Antigravity.exe') };
+    const bridge = new NativeBridge({ version: 't', dataDir: dir, settings: () => settings, log: quiet, env });
+    // On Windows the shortcut scan starts PowerShell: count it instead.
+    let scans = 0;
+    const shortcuts = { supported: true, list: async () => (scans++, []), managed: async () => (scans++, []) };
+    const own = new Map<string, Handler>();
+    registerNativeRoutes(own, { bridge, shortcuts: shortcuts as never, stateDir: join(dir, 'state'), actions: new ActionLog<NativeAction>(dir, 'native-actions.json'), sessions: async () => [], log: quiet, env });
+    const get = async <T>(key: string) => ((await own.get(key)!({ url: new URL('http://x/'), method: 'GET', body: async () => ({}) })) as { data: T }).data;
+
+    const brief = await get<NativeBrief>('GET /api/native/brief');
+    expect(scans).toBe(0);
+    expect(brief.launch).toEqual({ supported: true, exe: env.ZEROG_ANTIGRAVITY_EXE });
+    const { launch, ...full } = await get<NativeStatus>('GET /api/native');
+    expect(scans, 'the full status still lists the shortcuts').toBeGreaterThan(0);
+    expect({ ...brief, checkedAt: '' }).toEqual({ ...full, checkedAt: '', launch: { supported: launch.supported, exe: launch.exe } });
   });
 
   it('write actions need an explicit confirm', async () => {

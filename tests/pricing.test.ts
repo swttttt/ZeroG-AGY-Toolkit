@@ -69,6 +69,21 @@ describe('built-in prices', () => {
     expect(estimateCost(call('gemini-4-neon', 1_000_000, 0), activePricing(custom))).toBe(9);
     expect(estimateCost(call('gemini-3-flash', 1_000_000, 0), activePricing(custom))).toBeUndefined();
   });
+
+  it('prices with the table in the settings now, not one from before a change', async () => {
+    const store = new SettingsStore(dir());
+    await store.load();
+    const cost = (model: string) => estimateCost(call(model, 1_000_000, 0), activePricing(store.get()));
+    expect(cost('gemini-4-neon')).toBe(3);
+    await store.update({ pricingSource: 'custom', pricing: [{ pattern: 'gemini-4-*', inputPerMTok: 9, outputPerMTok: 9, cacheReadPerMTok: 9 }] });
+    expect(cost('gemini-4-neon')).toBe(9);
+    expect(cost('gemini-3-flash')).toBeUndefined();
+    await store.update({ pricing: [{ pattern: 'gemini-4-neon', inputPerMTok: 7, outputPerMTok: 7, cacheReadPerMTok: 7 }, { pattern: 'gemini-*', inputPerMTok: 1, outputPerMTok: 1, cacheReadPerMTok: 1 }] });
+    expect(cost('gemini-4-neon')).toBe(7);
+    expect(cost('gemini-3-flash')).toBe(1);
+    await store.update({ pricingSource: 'preset' });
+    expect(cost('gemini-4-neon')).toBe(3);
+  });
 });
 
 describe('display currency', () => {

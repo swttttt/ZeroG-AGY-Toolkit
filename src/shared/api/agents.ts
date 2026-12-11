@@ -118,6 +118,25 @@ export interface AgentsResponse {
   fetchedAt: string;
 }
 
+/** One conversation as the task notices see it. */
+export interface AgentStateInfo {
+  id: string;
+  title: string;
+  state: AgentState;
+  /** The tool step in progress, or the last finished one when idle (as AgentSummary.current). */
+  current?: { state: StepState };
+}
+
+/**
+ * GET /api/agents/states: what the task notices poll on every page, each conversation's state and
+ * the open background tasks, without the Task Center's statistics, timeline, tokens and MCP servers.
+ */
+export interface AgentStatesResponse {
+  agents: AgentStateInfo[];
+  background: BackgroundTaskInfo[];
+  fetchedAt: string;
+}
+
 export interface AgentDetail {
   summary: AgentSummary;
   tools: ToolCallRecord[];

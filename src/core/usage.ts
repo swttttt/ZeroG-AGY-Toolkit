@@ -1,4 +1,5 @@
 import { tokensUsed, type CompactionStats, type PriceRule, type ReliabilityStats, type SessionSummary, type TokenTotals, type UsageBucket, type UsageByKey, type UsageDay, type UsageReport, type UsageSeries } from '../shared/api.js';
+import { globRegExp } from '../shared/pricing.js';
 import type { GenerationRecord } from '../telemetry/generations.js';
 import { analyzeUsage } from './analysis.js';
 import { localDay, localHour, outputTps, percentile, recordTime, responseMs, weekStart } from './records.js';
@@ -17,13 +18,31 @@ function add(t: TokenTotals, r: GenerationRecord): void {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-function globToRegExp(pattern: string): RegExp {
-  const escaped = pattern.trim().replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
-  return new RegExp(`^${escaped}$`, 'i');
+/**
+ * Per list of price rules: which rule each model id resolved to (its index, -1 for none), and the
+ * patterns that answer came from. Changed settings give a new list; a list changed in place no
+ * longer has the same patterns and is worked out again. Prices are always read from the rule itself.
+ */
+const resolved = new WeakMap<readonly PriceRule[], { patterns: string[]; byModel: Map<string, number> }>();
+
+function samePatterns(patterns: readonly string[], rules: readonly PriceRule[]): boolean {
+  if (patterns.length !== rules.length) return false;
+  for (let i = 0; i < rules.length; i++) if (patterns[i] !== rules[i]!.pattern) return false;
+  return true;
 }
 
 export function findPrice(model: string, rules: readonly PriceRule[]): PriceRule | undefined {
-  return rules.find((r) => r.pattern.trim() && globToRegExp(r.pattern).test(model));
+  let memo = resolved.get(rules);
+  if (!memo || !samePatterns(memo.patterns, rules)) {
+    memo = { patterns: rules.map((r) => r.pattern), byModel: new Map() };
+    resolved.set(rules, memo);
+  }
+  let at = memo.byModel.get(model);
+  if (at === undefined) {
+    at = rules.findIndex((r) => r.pattern.trim() && globRegExp(r.pattern).test(model));
+    memo.byModel.set(model, at);
+  }
+  return at >= 0 ? rules[at] : undefined;
 }
 
 /** USD for one record, or undefined when no price rule matches the model. A call without tokens costs nothing, priced or not. */

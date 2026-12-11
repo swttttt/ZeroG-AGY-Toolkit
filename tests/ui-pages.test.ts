@@ -65,7 +65,7 @@ const dictionaries = new Map<Locale, Messages>([['zh-CN', zhCN]]);
 
 const HOST_DOWN: Reply = { status: 503, body: { error: 'unreachable', code: 'host_unreachable' } };
 /** Endpoints that read Antigravity: with it closed the sidecar answers them 503 (src/server/routes.ts). */
-const HOST_BACKED = new Set(['/api/sessions', '/api/search', '/api/usage', '/api/usage/requests', '/api/context', '/api/agents', '/api/agents/session', '/api/quota', '/api/explorer', '/api/explorer/find', '/api/explorer/turns', '/api/workspace', '/api/projects', '/api/projects/detail', '/api/prompts', '/api/prompts/history']);
+const HOST_BACKED = new Set(['/api/sessions', '/api/search', '/api/usage', '/api/usage/requests', '/api/context', '/api/agents', '/api/agents/states', '/api/agents/session', '/api/quota', '/api/explorer', '/api/explorer/find', '/api/explorer/turns', '/api/workspace', '/api/projects', '/api/projects/detail', '/api/prompts', '/api/prompts/history']);
 
 function get(path: string, q: URLSearchParams): Reply | undefined {
   if (!api.up && HOST_BACKED.has(path)) return HOST_DOWN;
@@ -82,7 +82,7 @@ function get(path: string, q: URLSearchParams): Reply | undefined {
     case '/api/search':
       return ok(fx.search);
     case '/api/usage':
-      return ok(fx.usage(Number(q.get('days')) || 30));
+      return ok(fx.usage(Number(q.get('days')) || Number(/^(\d+)d$/.exec(q.get('range') ?? '')?.[1]) || 30));
     case '/api/usage/requests':
       return ok(fx.usageRequests);
     case '/api/context':
@@ -105,6 +105,8 @@ function get(path: string, q: URLSearchParams): Reply | undefined {
       return ok(fx.find);
     case '/api/agents':
       return ok(fx.agents);
+    case '/api/agents/states':
+      return ok(fx.agentStates);
     case '/api/agents/session':
       return ok(fx.agentDetail);
     case '/api/agents/actions':
@@ -137,6 +139,8 @@ function get(path: string, q: URLSearchParams): Reply | undefined {
       return ok(q.get('target') ? fx.cliModelsAll[q.get('target') as keyof typeof fx.cliModelsAll] : fx.cliModelsAll);
     case '/api/native':
       return ok(fx.native(api.locale));
+    case '/api/native/brief':
+      return ok(fx.nativeBrief(api.locale));
     case '/api/native/actions':
       return ok(fx.nativeActions);
     case '/api/native/dictionary':

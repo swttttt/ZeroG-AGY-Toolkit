@@ -174,6 +174,14 @@ export interface NativeStatus {
   launch: NativeLaunchInfo;
 }
 
+/**
+ * GET /api/native/brief: the status without the launch scan (the shortcuts, which on Windows are
+ * listed by PowerShell, and the last relaunch), for what the panel polls outside the native settings.
+ */
+export interface NativeBrief extends Omit<NativeStatus, 'launch'> {
+  launch: Pick<NativeLaunchInfo, 'supported' | 'exe'>;
+}
+
 export interface NativeAction {
   id: string;
   at: string;

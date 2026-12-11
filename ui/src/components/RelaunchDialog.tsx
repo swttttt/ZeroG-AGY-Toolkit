@@ -30,6 +30,7 @@ export function RelaunchDialog({ open, onClose }: { open: boolean; onClose: () =
       await postJson('/api/native/relaunch', { confirm: true, allowRunning: running.length > 0 && accept });
       toast(t('native.relaunchStarted'));
       invalidate('/api/native');
+      invalidate('/api/native/brief');
       invalidate('/api/native/actions');
       onClose();
     } catch (error) {

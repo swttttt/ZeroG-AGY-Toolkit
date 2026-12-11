@@ -73,11 +73,16 @@ export interface SummaryOptions {
   tokens?: AgentSummary['tokens'];
 }
 
+/** The tool step in progress, or the last finished one when none is open. */
+export function currentTool(steps: readonly CompactStep[]): CompactStep | undefined {
+  const tools = steps.filter(isToolStep);
+  return [...tools].reverse().find(isOpenStep) ?? tools.at(-1);
+}
+
 export function summarize(session: SessionSummary, steps: readonly CompactStep[], opts: SummaryOptions): AgentSummary {
   const spans = activitySpans(steps, opts.now);
   const tools = steps.filter(isToolStep);
-  const open = [...tools].reverse().find(isOpenStep);
-  const last = open ?? tools.at(-1);
+  const last = currentTool(steps);
   const planStep = [...steps].reverse().find((s) => s.plan);
   const plan = planStep?.plan;
   const background = new Set(steps.filter((s) => s.movedToBackgroundAt && s.taskId).map((s) => s.taskId));

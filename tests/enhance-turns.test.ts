@@ -51,6 +51,44 @@ describe('turn labels', () => {
     expect(label(3)).toContain('3');
     expect(api().stats().errors).toBe(0);
   });
+
+  it('read only the head of each message, and follow a message whose text changes in place', async () => {
+    // Where the page reads an element's whole text.
+    let proto: object | null = Object.getPrototypeOf(document.createElement('div'));
+    while (proto && !Object.getOwnPropertyDescriptor(proto, 'textContent')) proto = Object.getPrototypeOf(proto);
+    const whole = Object.getOwnPropertyDescriptor(proto!, 'textContent')!;
+    let read = 0;
+    Object.defineProperty(proto!, 'textContent', {
+      ...whole,
+      get(this: Element) {
+        if (this.matches?.('[data-testid="user-message-content"]')) read++;
+        return whole.get!.call(this);
+      },
+    });
+    try {
+      const contents = document.querySelectorAll('[data-testid="user-message-content"]');
+      // The key runs across several text nodes and the whitespace between them.
+      contents[0]!.innerHTML = '<b>Fix</b>   the\n  login <i>bug</i>';
+      (0, eval)(enhanceSource(enhanceConfig({ ...DEFAULT_SETTINGS, language: 'en' }, 't', 'win32')!));
+      const feed = (summaries: unknown[], at: string) =>
+        api().feed({ at, quota: null, rows: {}, groups: {}, conversation: { id: SESSION_ID, title: 'T', state: 'idle', stepCount: 9, turns: 3, marks: { starred: false, pinned: false }, summaries } } as unknown as NativeFeed);
+      feed([turn(0, 'Fix the login bug', 1), turn(1, LOG, 2), turn(2, 'Now add tests', 3)], 'x');
+      await wait();
+      const label = (i: number) => document.querySelectorAll('[data-testid="worked-for-collapsible"]')[i]!.querySelector('[data-zg="turn"]')?.textContent ?? null;
+      expect(label(0)).toContain('1');
+      expect(label(2)).toContain('2');
+      expect(label(3)).toContain('3');
+      // Antigravity puts new text into the same element: the next pass keys it by that.
+      (contents[2]!.firstChild as Text).data = 'Now add the integration tests';
+      feed([turn(0, 'Fix the login bug', 1), turn(1, LOG, 2), turn(2, 'Now add the integration tests', 7)], 'y');
+      await wait();
+      expect(label(3)).toContain('7');
+      expect(read).toBe(0);
+      expect(api().stats().errors).toBe(0);
+    } finally {
+      Object.defineProperty(proto!, 'textContent', whole);
+    }
+  });
 });
 
 describe('number and date formats', () => {

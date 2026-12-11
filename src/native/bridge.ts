@@ -63,6 +63,12 @@ const STALE_CONTEXT = /Cannot find context|context with specified id|Execution c
 /** The components' entry points, called with arguments instead of compiling a new script each time. */
 const FEED_FN = 'function (feed) { return globalThis.__zerogEnhance ? (globalThis.__zerogEnhance.feed(feed), true) : false; }';
 const REPLY_FN = 'function (id, ok, data) { globalThis.__zerogEnhance?.reply(id, ok, data); return true; }';
+/**
+ * A new config for components already running in the document, as their own script would hand it
+ * over (nativeEnhance with the same version); null when none of this version run there.
+ */
+const CONFIGURE_FN =
+  'function (config) { const z = globalThis.__zerogEnhance; if (!z || z.version !== config.version) return null; z.configure(config); return z.stats(); }';
 /** What a window may ask of ZeroG: the requests the components make, nothing else. */
 const ALLOWED_REQUESTS: ReadonlySet<string> = new Set(WINDOW_REQUESTS);
 
@@ -122,6 +128,8 @@ interface Page {
   healedAt: number;
   /** The last install into this window; the next one waits for it (see inject). */
   injecting?: Promise<void>;
+  /** The config the components' registered script was made with (JSON), while enhanceScriptId is set. */
+  enhanceSent?: string;
 }
 
 export interface BridgeOptions {
@@ -610,16 +618,47 @@ export class NativeBridge {
 
   /** Registers one runtime for future reloads of the window and runs it in the current document. */
   private async install(page: Page, which: 'scriptId' | 'enhanceScriptId', source: string | null, dispose: string): Promise<unknown> {
-    const old = page[which];
-    if (old) await page.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: old }).catch(() => {});
-    page[which] = null;
     if (!source) {
+      const old = page[which];
+      if (old) await page.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: old }).catch(() => {});
+      page[which] = null;
       if (old) await this.evaluate(page, `${dispose}, true`, 3000).catch(() => {});
       return null;
     }
+    await this.register(page, which, source);
+    return this.evaluate(page, source, 10_000);
+  }
+
+  /** Puts `source` in place of the runtime's registered script: it runs in the window's next documents only. */
+  private async register(page: Page, which: 'scriptId' | 'enhanceScriptId', source: string): Promise<void> {
+    const old = page[which];
+    if (old) await page.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: old }).catch(() => {});
+    page[which] = null;
     const added = await page.session.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source, worldName: WORLD });
     page[which] = added.identifier;
-    return this.evaluate(page, source, 10_000);
+  }
+
+  /**
+   * The components into one window. Once this bridge has put them in, a new config (a settings
+   * change, heal, a queued install) goes to the running ones as an argument of configure(): the
+   * window compiles nothing new. The script registered for its next documents is replaced only when
+   * the config differs from the one it was made with, so a reload still starts with the newest
+   * settings. Where no components of this version run in the document (something removed them),
+   * the whole script goes in again.
+   */
+  private async installEnhance(page: Page, config: EnhanceConfig): Promise<unknown> {
+    const key = JSON.stringify(config);
+    if (!page.enhanceScriptId) {
+      const stats = await this.install(page, 'enhanceScriptId', enhanceSource(config), 'globalThis.__zerogEnhance?.dispose()');
+      page.enhanceSent = key;
+      return stats;
+    }
+    if (page.enhanceSent !== key) {
+      await this.register(page, 'enhanceScriptId', enhanceSource(config));
+      page.enhanceSent = key;
+    }
+    const stats = await this.callIn<NativeEnhanceStats | null>(page, CONFIGURE_FN, [config], 10_000);
+    return stats ?? this.evaluate(page, enhanceSource(config), 10_000);
   }
 
   /**
@@ -645,7 +684,10 @@ export class NativeBridge {
   private async injectNow(page: Page, config: BridgeConfig, which: { translate: boolean; enhance: boolean }): Promise<void> {
     try {
       if (which.translate) page.stats = (await this.install(page, 'scriptId', config.translate ? runtimeSource(config.translate) : null, 'globalThis.__zerogNative?.dispose()')) as RuntimeStats | null;
-      if (which.enhance) page.enhanceStats = (await this.install(page, 'enhanceScriptId', config.enhance ? enhanceSource(config.enhance) : null, 'globalThis.__zerogEnhance?.dispose()')) as NativeEnhanceStats | null;
+      if (which.enhance)
+        page.enhanceStats = (
+          config.enhance ? await this.installEnhance(page, config.enhance) : await this.install(page, 'enhanceScriptId', null, 'globalThis.__zerogEnhance?.dispose()')
+        ) as NativeEnhanceStats | null;
       page.error = null;
       if (config.enhance) await this.bind(page);
       else page.bindingCtx = null;

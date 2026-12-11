@@ -55,10 +55,24 @@ function rulesFor(m: PresetModel, mode: PricingMode, now: Date): PriceRule[] {
   }));
 }
 
-const glob = (pattern: string) => new RegExp(`^${pattern.trim().replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`, 'i');
+/** Compiled once per pattern: a usage report prices every call, and a call is tried against rule after rule. */
+const globs = new Map<string, RegExp>();
+/** Typed-in tables (at most 100 rules) come and go with the settings; patterns no longer used are not kept forever. */
+const GLOBS_KEPT = 512;
+
+/** A price pattern (`*` for any run of characters, case ignored) as a regular expression. */
+export function globRegExp(pattern: string): RegExp {
+  let re = globs.get(pattern);
+  if (!re) {
+    if (globs.size >= GLOBS_KEPT) globs.clear();
+    re = new RegExp(`^${pattern.trim().replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`, 'i');
+    globs.set(pattern, re);
+  }
+  return re;
+}
 
 /** The built-in model a model id is priced as, if any. */
-export const presetModelFor = (model: string): PresetModel | undefined => PRICE_PRESET.models.find((m) => m.patterns.some((p) => glob(p).test(model)));
+export const presetModelFor = (model: string): PresetModel | undefined => PRICE_PRESET.models.find((m) => m.patterns.some((p) => globRegExp(p).test(model)));
 
 /** The price rules every cost estimate uses. */
 export function activePricing(s: Pick<Settings, 'pricing' | 'pricingSource' | 'pricingMode'>, now = new Date()): PriceRule[] {

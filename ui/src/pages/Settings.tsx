@@ -179,7 +179,8 @@ function Pricing() {
   const { t } = useI18n();
   const toast = useToast();
   const { settings, loaded, update } = usePrefs();
-  const usage = useResource<UsageReport>('/api/usage?days=30');
+  // The usage page's key for its default 30 days, so the two share one cached report.
+  const usage = useResource<UsageReport>('/api/usage?range=30d');
   const [rules, setRules] = useState<DraftRule[]>(() => settings.pricing.map(toDraft));
   const [note, setNote] = useState(settings.pricingNote);
   const [saving, setSaving] = useState(false);

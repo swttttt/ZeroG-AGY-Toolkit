@@ -35,6 +35,7 @@ import type {
   ToolKind,
 } from '../shared/api.js';
 import type { CometEngine, EffectLevel, EffectPalette } from '../shared/comet.js';
+import { HOST_TEXT_GUARDS } from '../host/contract.js';
 import { chartHead, createCharts, keyWalk, legend } from './enhance/charts.js';
 import { el, icon, mark, reducedMotion, setText, svgEl } from './enhance/dom.js';
 import { createFormat } from './enhance/format.js';
@@ -2880,14 +2881,34 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
 
   /** The user messages on the page matched to ZeroG's turns by their text, newest first (older ones load in pages). */
   /**
-   * A user message's first 40 characters as the turn summaries key them. A pasted log can be
-   * megabytes: only its head is normalised, and the whole only when whitespace ate the head.
+   * A user message's first 40 characters, whitespace collapsed (norm), as the turn summaries key
+   * them. Every pass that matches turns asks for every message on the page, and a pasted log can be
+   * megabytes: only the first text of the message is read, never all of it (textContent copies the
+   * whole). Read afresh each time, so a message Antigravity edits or draws again gets its new key.
    */
   function turnKey(user: Element): string {
-    const raw = user.querySelector('[data-testid="user-message-content"]')?.textContent ?? '';
-    const head = raw.length > 400 ? raw.slice(0, 400) : raw;
-    const key = norm(head).slice(0, 40);
-    return key.length < 40 && head.length < raw.length ? norm(raw).slice(0, 40) : key;
+    const content = user.querySelector('[data-testid="user-message-content"]');
+    if (!content) return '';
+    // Collapsed like norm, but a trailing space stays: the next text may follow it.
+    let head = '';
+    // The text nodes in document order, as textContent joins them.
+    let n: Node | null = content.firstChild;
+    while (n) {
+      if (n.nodeType === 3) {
+        const data = (n as Text).data;
+        for (let at = 0; at < data.length; at += 400) {
+          head = (head + data.slice(at, at + 400)).replace(/\s+/g, ' ').trimStart();
+          // Past 40 characters, nothing that follows changes the first 40.
+          if (head.length > 40) return head.slice(0, 40);
+        }
+      }
+      if (n.firstChild) n = n.firstChild;
+      else {
+        while (n && n !== content && !n.nextSibling) n = n.parentNode;
+        n = n && n !== content ? n.nextSibling : null;
+      }
+    }
+    return head.trimEnd();
   }
   /** Turn summaries by user message; asked for by the turn labels and the rail, worked out once a pass. */
   function matchTurns(conv: NativeConversationFeed, users: readonly Element[]): Map<Element, NativeTurnSummary> {
@@ -3204,41 +3225,66 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     if (kids.length === 1 && !isHorizontalFlex(kids[0]!)) return { target: kids[0]!, wrap: false };
     return { target: host, wrap: true };
   }
-  function renderReplies(): void {
+  /** Where each step block's line goes, worked out once per block: finding it takes computed styles. */
+  const replyMounts = new WeakMap<Element, { target: Element; wrap: boolean }>();
+  /** The lines this pass writes, found by its reads (measureReplies); null when there are none to show. */
+  let replyPlan: { conv: NativeConversationFeed; lines: Array<{ s: NativeTurnSummary; target: Element; wrap: boolean }> } | null = null;
+  function mountOf(host: Element): { target: Element; wrap: boolean } {
+    const known = replyMounts.get(host);
+    if (known && (known.target === host || (known.target.isConnected && host.contains(known.target)))) return known;
+    const mount = replyMount(host);
+    replyMounts.set(host, mount);
+    return mount;
+  }
+  function measureReplies(): void {
+    replyPlan = null;
     const conv = currentConv();
+    if (!cfg.features.replyStats || !conv || !conv.summaries.some((s) => s.usage)) return;
+    // Each step's outermost block by its number, once: a turn's line goes under the last block in its range.
+    const byStep = new Map<number, Element>();
+    for (const e of document.querySelectorAll('[data-step-index]')) {
+      if (e.closest('[data-zg]')) continue;
+      const n = Number(e.getAttribute('data-step-index'));
+      if (!Number.isInteger(n) || n < 0 || byStep.has(n)) continue;
+      // The outermost element of a step: an inner one with the same number would split the line off.
+      if (e.parentElement?.closest(`[data-step-index="${n}"]`)) continue;
+      byStep.set(n, e);
+    }
+    const steps = [...byStep.keys()].sort((a, b) => a - b);
+    const busy = conv.state === 'running' || conv.state === 'waiting';
+    const last = conv.summaries[conv.summaries.length - 1];
+    const lines: Array<{ s: NativeTurnSummary; target: Element; wrap: boolean }> = [];
+    for (const s of conv.summaries) {
+      // The turn still running gets its line once it is done: its figures change with every call.
+      if (!s.usage || (busy && s === last)) continue;
+      // The highest step number at or below the turn's last step.
+      let lo = 0;
+      let hi = steps.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (steps[mid]! <= s.endStep) lo = mid + 1;
+        else hi = mid;
+      }
+      const n = steps[lo - 1];
+      if (n === undefined || n < s.step) continue;
+      lines.push({ s, ...mountOf(byStep.get(n)!) });
+    }
+    replyPlan = { conv, lines };
+  }
+  function renderReplies(): void {
+    const plan = replyPlan;
+    replyPlan = null;
     const lines = [...document.querySelectorAll('[data-zg="reply"]')];
-    if (!cfg.features.replyStats || !conv || !conv.summaries.some((s) => s.usage)) {
+    if (!plan) {
       for (const l of lines) l.remove();
       for (const e of document.querySelectorAll('[data-zg-rwrap]')) e.removeAttribute('data-zg-rwrap');
       return;
     }
-    const blocks: Array<[number, Element]> = [];
-    for (const e of document.querySelectorAll('[data-step-index]')) {
-      if (e.closest('[data-zg]')) continue;
-      const n = Number(e.getAttribute('data-step-index'));
-      if (!Number.isInteger(n) || n < 0) continue;
-      // The outermost element of a step: an inner one with the same number would split the line off.
-      if (e.parentElement?.closest(`[data-step-index="${n}"]`)) continue;
-      blocks.push([n, e]);
-    }
-    const busy = conv.state === 'running' || conv.state === 'waiting';
-    const last = conv.summaries[conv.summaries.length - 1];
+    const { conv } = plan;
     const keep = new Set<Element>();
     const wrapped = new Set<Element>();
-    for (const s of conv.summaries) {
-      const u = s.usage;
-      // The turn still running gets its line once it is done: its figures change with every call.
-      if (!u || (busy && s === last)) continue;
-      let host: Element | null = null;
-      let best = -1;
-      for (const [n, e] of blocks) {
-        if (n >= s.step && n <= s.endStep && n > best) {
-          best = n;
-          host = e;
-        }
-      }
-      if (!host) continue;
-      const { target, wrap } = replyMount(host);
+    for (const { s, target, wrap } of plan.lines) {
+      const u = s.usage!;
       if (wrap) {
         target.setAttribute('data-zg-rwrap', '');
         wrapped.add(target);
@@ -3916,6 +3962,23 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
    * while the first is still being saved. If saving fails, the text is pasted as usual: nothing is lost.
    */
   const LARGE_FILE_BYTES = 100 * 1024;
+  /**
+   * A file's bytes as base64, read and encoded by the browser itself: built a character at a time in
+   * script, a file of a few megabytes held up Antigravity's window while it was pasted.
+   */
+  function base64Of(file: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        // data:[type];base64,…: an empty file may come back as no more than "data:".
+        const url = typeof reader.result === 'string' ? reader.result : '';
+        const comma = url.indexOf(',');
+        resolve(comma < 0 ? '' : url.slice(comma + 1));
+      };
+      reader.onerror = () => reject(reader.error ?? new Error('the file could not be read'));
+      reader.readAsDataURL(file);
+    });
+  }
   const REF_FILE_EXT = /\.(log|txt|md|json|jsonl|csv|tsv|xlsx|docx|html|htm|xml|yaml|yml|sql|ts|tsx|js|jsx|py|go|rs|java|c|cpp|h|sh)$/i;
   function handleLargeFiles(files: FileList, ed: HTMLElement, ev: Event): boolean {
     if (!cfg.features.pasteToFile || !files.length) return false;
@@ -3934,14 +3997,8 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
         const ref = `@${rel ?? hostPath}`;
         void pasteInto(ed, `${ref} `, at).then(() => toast(t('fileRefInserted', { name: file.name })));
       } else if (id && file.size <= 5_000_000) {
-        void file
-          .arrayBuffer()
-          .then((buf) => {
-            const bytes = new Uint8Array(buf);
-            let bin = '';
-            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]!);
-            return rpc<{ ok: boolean; path?: string; rel?: string }>('pasteFile', { id, name: file.name, contentBase64: btoa(bin) }, 30_000);
-          })
+        void base64Of(file)
+          .then((contentBase64) => rpc<{ ok: boolean; path?: string; rel?: string }>('pasteFile', { id, name: file.name, contentBase64 }, 30_000))
           .then(async (r) => {
             if (!r.ok || !r.path) return;
             const ref = `@${r.rel ?? r.path}`;
@@ -5165,7 +5222,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   async function scrollToTurn(index: number, key: string): Promise<void> {
     for (let attempt = 0; attempt < 25; attempt++) {
       const users = [...userMessages()] as HTMLElement[];
-      const hit = users.find((u) => norm(u.querySelector('[data-testid="user-message-content"]')?.textContent ?? '').slice(0, 40) === key);
+      const hit = users.find((u) => turnKey(u) === key);
       if (hit) {
         hit.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
         return;
@@ -5316,7 +5373,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     // 'feed': a run that ends makes its last thinking final.
     { name: 'aithink', on: ['conversation', 'feed', 'think'], run: renderAiThinking, off: removeOwn('[data-zg="think-tr"]') },
     { name: 'aititle', on: ['sidebar', 'feed'], run: renderAiTitles, off: restoreTitles },
-    { name: 'replies', on: ['conversation', 'feed', 'route'], run: renderReplies, off: removeOwn('[data-zg="reply"]') },
+    { name: 'replies', on: ['conversation', 'feed', 'route'], measure: measureReplies, run: renderReplies, off: removeOwn('[data-zg="reply"]') },
     { name: 'rail', on: ['conversation', 'feed', 'route'], run: renderRail, off: removeOwn('[data-zg="rail"]') },
     { name: 'menu', on: ['menus'], run: renderModelMenu, off: removeOwn('[data-zg="mq"]') },
     { name: 'quick', on: ['titlebar', 'feed', 'route'], run: renderQuick, off: removeOwn('[data-zg="qa"]') },
@@ -5409,14 +5466,85 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     ['[data-testid="pane-titlebar-toolbar"]', 'titlebar'],
     ['[data-testid="model-selector-panel"],[role="dialog"],[role="menu"],[role="listbox"]', 'menus'],
   ];
-  const ROW = '[data-testid="conversation-row-sidebar"]';
-  function regionOf(target: Element, nodes: readonly Node[]): Region {
-    for (const [sel, region] of REGIONS) if (target.closest(sel)) return region;
-    // Rows coming and going change the sidebar's list, not the rows themselves.
-    if (nodes.length && nodes.every((n) => n.nodeType === 1 && ((n as Element).matches(ROW) || (n as Element).querySelector(ROW)))) return 'sidebar';
+  const ANY_REGION = REGIONS.map(([sel]) => sel).join(',');
+  /** The window's own regions: menus and dialogs float over it. */
+  const APP_REGION = REGIONS.filter(([, region]) => region !== 'menus')
+    .map(([sel]) => sel)
+    .join(',');
+  /**
+   * Antigravity's terminals (as the host contract names them for the translation, which leaves them
+   * alone as well) and code editors: they redraw themselves all the time, a line of output or a
+   * scrolled line at a time, and hold nothing a part reads.
+   */
+  const QUIET = [...HOST_TEXT_GUARDS.filter((s) => s.includes('terminal')), '.xterm', '.monaco-editor', '.cm-editor'].join(',');
+  /** Children of <body> that hold Antigravity's own window (one of its regions was found in them once). */
+  const appLayers = new WeakSet<Element>();
+  /** The one region an element that came or went is, or holds; 'page' when it holds several. */
+  function regionIn(n: Element): Region | null {
+    if (!n.matches(ANY_REGION) && !n.querySelector(ANY_REGION)) return null;
+    let found: Region | null = null;
+    for (const [sel, region] of REGIONS) {
+      if (!n.matches(sel) && !n.querySelector(sel)) continue;
+      if (found) return 'page';
+      found = region;
+    }
+    return found;
+  }
+  /**
+   * Whether `target` is <body> itself or in a layer of its own over the window: a child of <body>
+   * that holds none of the window's own regions (a tooltip, a hover card, a popover, a menu).
+   * `layers` remembers the answer for the rest of one batch of changes.
+   */
+  function inOverlay(target: Element, layers: Map<Element, boolean>): boolean {
+    const body = document.body;
+    if (!body) return false;
+    if (target === body) return true;
+    let layer = target;
+    while (layer.parentElement && layer.parentElement !== body) layer = layer.parentElement;
+    if (layer.parentElement !== body || appLayers.has(layer)) return false;
+    let over = layers.get(layer);
+    if (over === undefined) {
+      over = !layer.querySelector(APP_REGION);
+      if (!over) appLayers.add(layer);
+      layers.set(layer, over);
+    }
+    return over;
+  }
+  /**
+   * Where in Antigravity's window a change happened: a region; 'page' when there is no telling
+   * (every part looks); null when no part has anything to do with it.
+   */
+  function regionOf(target: Element, nodes: readonly Node[], layers: Map<Element, boolean>): Region | null {
+    for (const [sel, region] of REGIONS) {
+      const at = target.closest(sel);
+      if (!at) continue;
+      // A terminal or an editor inside the region redrawing itself. Not in the input box: that may
+      // well be an editor itself.
+      if (region !== 'input') for (let e: Element | null = target; e && e !== at; e = e.parentElement) if (e.matches(QUIET)) return null;
+      return region;
+    }
+    if (target.closest(QUIET)) return null;
+    // A pass over every part is due anyway.
+    if (dirty === null) return 'page';
+    // By what came or went: rows in the sidebar's list, a menu or a dialog opening, the overview
+    // pane. Everything in one region, or no telling.
+    let found: Region | null = null;
+    let plain = false;
+    for (const n of nodes) {
+      if (isIgnored(n)) continue;
+      const region = n.nodeType === 1 ? regionIn(n as Element) : null;
+      if (region === 'page' || (region && found && region !== found)) return 'page';
+      if (region) found = region;
+      else plain = true;
+    }
+    if (found && !plain) return found;
+    // Over the window: only what follows menus and dialogs looks.
+    if ((!found || found === 'menus') && inOverlay(target, layers)) return 'menus';
     return 'page';
   }
+  const CONVERSATION = REGIONS[0]![0];
   function onMutations(records: MutationRecord[]): void {
+    const layers = new Map<Element, boolean>();
     // Changes ZeroG or another window plugin made itself don't need another pass.
     for (const r of records) {
       const target = r.target as Element;
@@ -5427,12 +5555,13 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
       if (target.closest?.(IGNORED_ROOT)) continue;
       const nodes = [...r.addedNodes, ...r.removedNodes];
       if (nodes.length && nodes.every(isIgnored)) continue;
-      const region = regionOf(target, nodes);
-      if (region === 'conversation') {
+      const region = regionOf(target, nodes, layers);
+      // A terminal's output in the conversation asks for no pass, but it is activity all the same.
+      if (region === 'conversation' || (region === null && target.closest(CONVERSATION))) {
         stall.lastAt = Date.now();
         stall.dismissedAt = 0;
       }
-      schedule(region);
+      if (region) schedule(region);
     }
   }
   function onInput(ev: Event): void {
@@ -5546,6 +5675,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     orb = null;
     for (const e of document.querySelectorAll('[data-zg="glow"],[data-zg="rowglow"]')) comets?.drop(e as HTMLElement);
     railUsers = [];
+    replyPlan = null;
     pop = null;
     palette = null;
     modal = null;

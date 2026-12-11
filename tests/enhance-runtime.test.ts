@@ -1107,6 +1107,49 @@ describe('turn figures, charts and the quota halo', () => {
     expect(step6.hasAttribute('data-zg-rwrap')).toBe(false);
   });
 
+  it('finds where every line goes before writing any, once per block, and by step number', async () => {
+    chat();
+    for (const n of [1, 4, 6]) {
+      const step = document.querySelector(`.px-2[data-step-index="${n}"]`) as HTMLElement;
+      step.style.display = 'flex';
+      step.style.flexDirection = 'row';
+      step.innerHTML = `<div style="display:flex;flex-direction:column"><div data-testid="planner-response-text">Answer ${n}</div></div>`;
+    }
+    const events: string[] = [];
+    const style = window.getComputedStyle.bind(window);
+    vi.spyOn(globalThis, 'getComputedStyle').mockImplementation((e: Element, pseudo?: string | null) => {
+      if (e.closest?.('[data-step-index]')) events.push('read');
+      return style(e, pseudo);
+    });
+    const append = Node.prototype.appendChild;
+    vi.spyOn(Node.prototype, 'appendChild').mockImplementation(function (this: Node, child: Node) {
+      if ((child as Element).getAttribute?.('data-zg') === 'reply') events.push('write');
+      return append.call(this, child) as never;
+    } as never);
+    try {
+      inject(config());
+      // Blocks at steps 1, 4 and 6: the middle turn (steps 2–3) has none of its own.
+      const summaries = [turn(0, 0, 1, usage()), turn(1, 2, 3, usage()), turn(2, 4, 6, usage())];
+      api().feed({ ...FEED, conversation: { ...FEED.conversation!, state: 'idle', turns: 3, summaries } });
+      await wait();
+      const block = (n: number) => document.querySelector(`.px-2[data-step-index="${n}"]`)!;
+      expect(block(1).querySelector('[data-zg="reply"]')).not.toBeNull();
+      expect(block(4).querySelector('[data-zg="reply"]')).toBeNull();
+      expect(block(6).querySelector('[data-zg="reply"]')).not.toBeNull();
+      expect(zg('reply')).toHaveLength(2);
+      expect(events.filter((e) => e === 'write')).toHaveLength(2);
+      expect(events.lastIndexOf('read')).toBeLessThan(events.indexOf('write'));
+      // New figures for the same blocks: written again, without reading their styles again.
+      events.length = 0;
+      api().feed({ ...FEED, at: 'later', conversation: { ...FEED.conversation!, state: 'idle', turns: 3, summaries: summaries.map((s) => ({ ...s, usage: usage({ calls: 9 }) })) } });
+      await wait();
+      expect(zg('reply')).toHaveLength(2);
+      expect(events.filter((e) => e === 'read')).toEqual([]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it('keeps a hover card open while the pointer moves onto it, and closes it once the pointer leaves both', async () => {
     chat();
     inject(config());
@@ -1458,7 +1501,8 @@ describe('overview panel: task, quota, subagents, staying open', () => {
     inject(config());
     api().feed(FEED);
     await wait();
-    const nudge = () => document.body.appendChild(document.createElement('i'));
+    // A change in the window that no region claims: every part looks.
+    const nudge = () => document.querySelector('main')!.appendChild(document.createElement('i'));
 
     // Open when leaving; Antigravity closes it in the next conversation: opened again.
     history.pushState({}, '', `/c/${OTHER}`);
@@ -1507,7 +1551,7 @@ describe('overview panel: task, quota, subagents, staying open', () => {
     await wait();
     history.pushState({}, '', `/c/${OTHER}`);
     toggle.setAttribute('aria-pressed', 'false');
-    document.body.appendChild(document.createElement('i'));
+    document.querySelector('main')!.appendChild(document.createElement('i'));
     await wait(800);
     expect(clicks).toBe(0);
   });
@@ -2200,5 +2244,41 @@ describe('files in replies and long pastes', () => {
     expect(sent.filter((m) => m.op === 'paste' || m.op === 'pasteFile')).toEqual([]);
     expect(drop(true).defaultPrevented).toBe(true);
     await vi.waitFor(() => expect(sent.filter((m) => m.op === 'pasteFile')).toHaveLength(1));
+  });
+
+  it('saves a dropped file byte for byte, and turns one past the limit away with a message', async () => {
+    inject(config({ features: { ...config().features, pasteToFile: true } }));
+    api().feed(withWorkspace);
+    await wait();
+    const ed = editor();
+    const drop = (file: File) => {
+      const ev = new Event('drop', { bubbles: true, cancelable: true }) as Event & { dataTransfer?: unknown };
+      ev.dataTransfer = { files: [file], types: ['Files'], getData: () => '' };
+      Object.defineProperty(ev, 'isTrusted', { value: true });
+      ed.dispatchEvent(ev);
+      return ev;
+    };
+    // Every byte value, and a length that is no multiple of three.
+    const bytes = Uint8Array.from({ length: 3001 }, (_, i) => (i * 37) & 255);
+    // Encoded by the browser, not a character at a time in script.
+    const chars = vi.spyOn(String, 'fromCharCode');
+    expect(drop(new File([bytes], 'dump.log', { type: 'application/octet-stream' })).defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(sent.filter((m) => m.op === 'pasteFile')).toHaveLength(1));
+    expect(chars.mock.calls.length).toBeLessThan(bytes.length);
+    chars.mockRestore();
+    const args = (sent.find((m) => m.op === 'pasteFile') as { args: { name: string; contentBase64: string } }).args;
+    expect(args.name).toBe('dump.log');
+    expect(args.contentBase64).toBe(Buffer.from(bytes).toString('base64'));
+    // An empty file is saved as one.
+    drop(new File([], 'empty.txt', { type: 'text/plain' }));
+    await vi.waitFor(() => expect(sent.filter((m) => m.op === 'pasteFile')).toHaveLength(2));
+    expect((sent.filter((m) => m.op === 'pasteFile')[1] as { args: { contentBase64: string } }).args.contentBase64).toBe('');
+    // Past 5 MB: not read, and the user is told.
+    const big = new File(['x'], 'huge.log', { type: 'text/plain' });
+    Object.defineProperty(big, 'size', { value: 5_000_001 });
+    expect(drop(big).defaultPrevented).toBe(true);
+    await wait(50);
+    expect(sent.filter((m) => m.op === 'pasteFile')).toHaveLength(2);
+    expect(document.querySelector('.zg-toast')!.textContent).toContain('huge.log');
   });
 });

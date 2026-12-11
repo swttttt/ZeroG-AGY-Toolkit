@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { parseAnnotations, readAnnotations, unquote } from '../src/host/annotations';
 import type { RawStep } from '../src/host/schemas';
-import { CAPS, codeSpan, conversationMarkdown, excerpt, exportSteps, extractItems, extractTurns, matchTerms, plain, settledSteps } from '../src/core/session-extract';
+import { CAPS, codeSpan, conversationMarkdown, excerpt, exportSteps, extractItems, extractTurns, fold, matchTerms, plain, settledSteps } from '../src/core/session-extract';
 import { SessionIndex } from '../src/server/store/session-index';
 import { MAX_TAGS_PER_SESSION, SessionMeta, cleanTag } from '../src/server/store/session-meta';
 import { ActionLog } from '../src/server/store/actions';
@@ -129,6 +129,41 @@ describe('session extraction', () => {
     expect(ex.ranges[0]![0]).toBeLessThan(30);
   });
 
+  it('highlights the original characters when lowercasing changes the length', () => {
+    // `İ` lowercases to two code units (i plus a combining dot); the rest keep their length,
+    // astral letters (𐐀 → 𐐨) and the final sigma included.
+    expect('İ'.toLowerCase()).toHaveLength(2);
+    const text = 'İstanbul İzmir 𐐀 ΟΔΟΣ report';
+    const shown = (query: string) => matchTerms(text, query.toLowerCase().split(' '))?.map(([a, b]) => text.slice(a, b));
+    expect(shown('report')).toEqual(['report']);
+    expect(shown('zmir')).toEqual(['zmir']);
+    expect(shown('İzmir report')).toEqual(['İzmir', 'report']);
+    expect(shown('𐐀 οδος')).toEqual(['𐐀', 'ΟΔΟΣ']);
+    // A match that ends inside what one character became covers that whole character.
+    expect(shown('i')).toEqual(['İ']);
+    expect(shown('̇s')).toEqual(['İs']);
+    expect(shown('yarn')).toBeUndefined();
+
+    // Text that keeps its length is searched as before.
+    expect(fold('already lower')).toEqual({ lower: 'already lower' });
+    expect(fold('Mixed Case')).toEqual({ lower: 'mixed case' });
+    expect(fold('İa').from).toEqual(new Uint32Array([0, 0, 1, 2]));
+
+    // Should another character ever grow when lowercased, it is mapped back character by character.
+    const own = String.prototype.toLowerCase;
+    const lower = vi.spyOn(String.prototype, 'toLowerCase').mockImplementation(function (this: string) {
+      return own.call(this).replace(/ß/g, 'ss');
+    });
+    try {
+      const straße = 'İ Straße X';
+      const folded = fold(straße);
+      expect(folded.lower).toBe('i̇ strasse x');
+      expect(matchTerms(straße, ['ss', 'x'], folded)?.map(([a, b]) => straße.slice(a, b))).toEqual(['ß', 'X']);
+    } finally {
+      lower.mockRestore();
+    }
+  });
+
   it('strips Markdown for previews', () => {
     expect(plain('# Title\n- **bold** and `code`\n> quote [link](http://x)')).toBe('Title\nbold and code\nquote link');
   });
@@ -230,6 +265,26 @@ describe('session index', () => {
     expect(e.items.filter((i) => i.k === 'message').map((i) => i.t)).toEqual(['first question', 'second question', 'third']);
     expect(index.find('git status', new Map(), { kinds: ['command'] }).total).toBe(1);
     expect(index.find('git status', new Map(), { kinds: ['message'] }).total).toBe(0);
+  });
+
+  it('lowercases each text once, not on every search, and highlights the original characters', async () => {
+    const { host, index } = setup();
+    // Sixty characters that grow when lowercased ahead of the match: the excerpt starts after them.
+    const text = `${'İ'.repeat(60)} needle in İzmir`;
+    host.set(SESSION_ID, [user(0, text), reply(1, 'Plain reply about a needle')]);
+    await index.refresh([session({ stepCount: 2 })]);
+    const marked = (q: string) => index.find(q, new Map()).hits.map((h) => h.ranges.map(([a, b]) => h.text.slice(a, b)));
+    expect(marked('needle İzmir')).toEqual([['needle', 'İzmir']]);
+    expect(marked('NEEDLE')).toEqual([['needle'], ['needle']]);
+
+    const lower = vi.spyOn(String.prototype, 'toLowerCase');
+    try {
+      index.find('needle', new Map());
+      // Only the query itself.
+      expect(lower).toHaveBeenCalledTimes(1);
+    } finally {
+      lower.mockRestore();
+    }
   });
 
   it('starts over when a conversation got shorter and drops deleted ones', async () => {

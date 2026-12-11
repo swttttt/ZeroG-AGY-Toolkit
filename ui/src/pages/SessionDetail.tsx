@@ -1,6 +1,6 @@
 import { AppWindow, Archive, ArchiveRestore, Copy, Download, FileDown, GitBranch, Layers, Pin, Plus, Star, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ExplorerResponse, ExplorerSession, ForkResult, MetaPatchResult, NativeStatus, SessionMetaPatch, SessionTurn, TurnsResponse, UsageReport } from '../../../src/shared/api';
+import type { ExplorerResponse, ExplorerSession, ForkResult, MetaPatchResult, NativeBrief, SessionMetaPatch, SessionTurn, TurnsResponse, UsageReport } from '../../../src/shared/api';
 import { ConfirmDialog } from '../components/dialog';
 import { ExportDialog } from '../components/ExportDialog';
 import { ErrorState, SkeletonRows } from '../components/states';
@@ -158,8 +158,9 @@ export function SessionDetail({ session, data, focusStep, onClose }: { session: 
   };
 
 
-  // Only offered while ZeroG is attached to an Antigravity window (enhanced mode).
-  const native = useResource<NativeStatus>('/api/native', { pollMs: 30_000 });
+  // Only offered while ZeroG is attached to an Antigravity window (enhanced mode); the brief status
+  // has the windows without the launch scan.
+  const native = useResource<NativeBrief>('/api/native/brief', { pollMs: 30_000 });
   const canOpen = (native.data?.windows.length ?? 0) > 0;
   const [opening, setOpening] = useState(false);
   const openInHost = async () => {

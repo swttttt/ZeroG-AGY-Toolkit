@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import type { FindHit, FindKind, IndexStatus, SessionSummary, SessionTurn } from '../../shared/api.js';
 import type { RawStep } from '../../host/schemas.js';
-import { excerpt, extractItems, extractTurns, matchTerms, settledSteps, type IndexItem } from '../../core/session-extract.js';
+import { excerpt, extractItems, extractTurns, fold, matchTerms, settledSteps, type Folded, type IndexItem } from '../../core/session-extract.js';
 import { readJson, writeFileAtomic } from './atomic.js';
 
 /**
@@ -65,6 +65,12 @@ export class SessionIndex {
   private readonly changed = new Set<string>();
   private readonly dropped = new Set<string>();
   private manifest = '';
+  /**
+   * Each item's text lowercased, made the first time a search reaches it and kept in memory only
+   * (never written): the command palette searches on every keystroke. Items are never changed in
+   * place; one read again is a new object, and one dropped takes its entry along.
+   */
+  private readonly folded = new WeakMap<IndexItem, Folded>();
 
   constructor(
     dataDir: string,
@@ -241,7 +247,12 @@ export class SessionIndex {
       if (opts.ids && !opts.ids.has(id)) continue;
       for (const item of e.items) {
         if (kinds && !kinds.has(item.k)) continue;
-        const ranges = matchTerms(item.t, terms);
+        let folded = this.folded.get(item);
+        if (!folded) {
+          folded = fold(item.t);
+          this.folded.set(item, folded);
+        }
+        const ranges = matchTerms(item.t, terms, folded);
         if (!ranges) continue;
         total++;
         if (hits.length >= limit) continue;

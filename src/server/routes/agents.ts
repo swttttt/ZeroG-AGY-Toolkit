@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { compactStep } from '../../agents/steps.js';
-import { backgroundFrom, summarize, tokensBySession } from '../../agents/tracker.js';
+import { compactStep, type CompactStep } from '../../agents/steps.js';
+import { agentState, backgroundFrom, currentTool, summarize, tokensBySession } from '../../agents/tracker.js';
 import { isSessionId } from '../../host/paths.js';
-import type { AgentActionsResponse, AgentsResponse, BackgroundTaskInfo, CliInfo } from '../../shared/api.js';
+import type { AgentActionsResponse, AgentStateInfo, AgentStatesResponse, AgentsResponse, BackgroundTaskInfo, CliInfo, SessionSummary } from '../../shared/api.js';
 import { HttpError } from '../http.js';
 import { hostError, intParam, json, memo, parseBody } from '../route-util.js';
 import { mapSettled } from '../../core/concurrency.js';
@@ -29,14 +29,28 @@ export function registerAgentRoutes({ deps, routes, services }: RouteContext): v
     }),
   );
 
+  /** The conversations a window covers: those running, and those active in it. */
+  const trackedSince = async (from: number) => (await services.loadSessions()).filter((s) => s.running || Date.parse(s.modifiedAt ?? '') >= from || Date.parse(s.lastUserInputAt ?? '') >= from);
+  const readSteps = (tracked: SessionSummary[]) => mapSettled(tracked, 2, (s) => tracker.steps(s));
+
+  /** Background tasks: the host's live list plus the open ones seen in tracked conversations. */
+  const openBackground = (tracked: SessionSummary[], stepLists: (CompactStep[] | Error | undefined)[], host: BackgroundTaskInfo[] | null) => {
+    const background = new Map<string, BackgroundTaskInfo>();
+    for (const [i, s] of tracked.entries()) {
+      const steps = stepLists[i];
+      if (steps && !(steps instanceof Error)) for (const b of backgroundFrom(steps, s.id)) if (b.state === 'running' || b.state === 'pending' || b.state === 'waiting') background.set(b.id, b);
+    }
+    for (const b of host ?? []) if (b.id) background.set(b.id, b);
+    return [...background.values()];
+  };
+
   routes.set('GET /api/agents', async ({ url }) => {
     const hours = intParam(url, 'hours', 24, 1, 168);
     const now = Date.now();
     const from = now - hours * 3_600_000;
-    const list = await services.loadSessions();
-    const tracked = list.filter((s) => s.running || Date.parse(s.modifiedAt ?? '') >= from || Date.parse(s.lastUserInputAt ?? '') >= from);
+    const tracked = await trackedSince(from);
     const [stepLists, usage, mcpState, bg] = await Promise.all([
-      mapSettled(tracked, 2, (s) => tracker.steps(s)),
+      readSteps(tracked),
       telemetry.records(tracked).catch(() => ({ records: [], scanned: 0, failed: tracked.length })),
       settled(mcp(), 'mcp'),
       settled(hostBackground(), 'background tasks'),
@@ -68,14 +82,6 @@ export function registerAgentRoutes({ deps, routes, services }: RouteContext): v
         if (st.state === 'error' || (st.exitCode !== undefined && st.exitCode !== 0)) errors++;
       }
     }
-    // Background tasks: the host's live list plus those seen in tracked conversations.
-    const background = new Map<string, BackgroundTaskInfo>();
-    for (const [i, s] of tracked.entries()) {
-      const steps = stepLists[i];
-      if (steps && !(steps instanceof Error)) for (const b of backgroundFrom(steps, s.id)) if (b.state === 'running' || b.state === 'pending' || b.state === 'waiting') background.set(b.id, b);
-    }
-    for (const b of bg ?? []) if (b.id) background.set(b.id, b);
-
     const data: AgentsResponse = {
       agents,
       window: { from: new Date(from).toISOString(), to: new Date(now).toISOString(), hours },
@@ -87,11 +93,30 @@ export function registerAgentRoutes({ deps, routes, services }: RouteContext): v
         activeMs: agents.reduce((sum, a) => sum + a.spans.reduce((t, [x, y]) => t + (Date.parse(y) - Date.parse(x)), 0), 0),
       },
       mcp: mcpState,
-      background: [...background.values()],
+      background: openBackground(tracked, stepLists, bg),
       failed,
       source: 'official',
       fetchedAt: new Date(now).toISOString(),
     };
+    return json(data);
+  });
+
+  // What the task notices poll on every page of the panel: each conversation's state and the open
+  // background tasks. The step histories come from the tracker's cache as for the Task Center; the
+  // token counts, MCP servers, timeline and statistics are left out.
+  routes.set('GET /api/agents/states', async ({ url }) => {
+    const hours = intParam(url, 'hours', 24, 1, 168);
+    const now = Date.now();
+    const tracked = await trackedSince(now - hours * 3_600_000);
+    const [stepLists, bg] = await Promise.all([readSteps(tracked), settled(hostBackground(), 'background tasks')]);
+    const agents: AgentStateInfo[] = [];
+    for (const [i, s] of tracked.entries()) {
+      const steps = stepLists[i];
+      if (!steps || steps instanceof Error) continue;
+      const current = currentTool(steps);
+      agents.push({ id: s.id, title: s.title, state: agentState(s, steps), ...(current ? { current: { state: current.state } } : {}) });
+    }
+    const data: AgentStatesResponse = { agents, background: openBackground(tracked, stepLists, bg), fetchedAt: new Date(now).toISOString() };
     return json(data);
   });
 

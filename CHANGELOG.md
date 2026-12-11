@@ -13,6 +13,17 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 - **"Roll back" works after an update, not only for a few seconds.** The version before was deleted about 3 seconds after the new one proved itself, so the rollback button and the installer's `--rollback` had nothing to go back to. It now stays until the next update proves itself, an update that fails does not cost it, and the version you roll back from is skipped instead of installing itself again. A rollback by hand keeps ZeroG's data as it is now; only a failed update is undone together with its data.
 - **The panel shows English, not Chinese, when its language file cannot be loaded, and tries again.** The language already on screen stays; with nothing loaded yet, English (ZeroG's fallback language) is shown. The file is asked for again when the panel is shown again or the ZeroG service answers again, at most 5 times, at least 10 seconds apart.
 - **Waiting for ZeroG to restart after an update asks once a second in all, and every 10 seconds in a background tab.** Two separate checks ran every second each, also in hidden tabs, for up to 15 minutes.
+- **The panel no longer starts PowerShell about once a minute on Windows.** The restart banner and a conversation's page polled the full window status, which scans Antigravity's shortcuts; they now poll a light status without that scan, and once ZeroG is attached to Antigravity the banner checks only every 5 minutes.
+- **Task notices poll only each conversation's state** and the open background tasks, not the Task Center's statistics, timeline, token counts and MCP servers.
+- **The dashboard, the custom prices card and the Usage page share one 30-day (and 90-day) report** instead of requesting the same report twice.
+- **The Task Center shows 100 conversations at a time,** with "Show more", and no longer redraws every row when nothing changed. This matters most in the 7-day view.
+- **Previews of `.docx` and `.xlsx` files inflate only the parts they show, off the main thread.** A document full of pictures no longer holds up every other request while it opens, and one with more than 64 MiB of pictures now opens instead of failing. Large tables keep only the 500 rows shown and count the rest.
+- **Search lowercases each text once, not on every keystroke,** so the command palette stays quick on a large index (about 10 times faster per keystroke on 20,000 items).
+- **Cost estimates reuse compiled price patterns,** so usage reports with many calls are priced about 40 times faster; a price changed in Settings applies at once.
+- **Changing a setting no longer makes each Antigravity window recompile ZeroG's whole in-window script.** Only the new settings are handed to the running components, and a reload still starts with them.
+- **Terminals, editors and tooltips no longer wake every in-window component.** Output in a terminal, typing or scrolling in an editor and hover cards cause no pass; opening a menu, dialog or the overview pane refreshes only the parts that follow them.
+- **Long messages and reply statistics cost less on every pass.** A pasted log in a message is no longer copied in full to match turns, and where each reply's line goes is worked out once, with no style reads between writes.
+- **Pasting or dropping a large file into the input box no longer freezes Antigravity's window** while it is encoded (up to 5 MB, as before).
 - For maintainers: **`scripts/cask.mjs <version>` pins the cask** after checking the release's `SHA256SUMS.txt` signature with Node's own crypto (CONTRIBUTING, release step 6). Installing from a source checkout uses `pnpm install --frozen-lockfile` (through corepack when pnpm is missing) and never falls back to npm, which ignored the lockfile.
 
 ### Fixed
@@ -24,6 +35,7 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 - **A hung `agy`, keyring or ssh call no longer keeps a task busy until restart.** On timeout the call now ends at once, with every process it started, and the temporary sign-in agy read from is always deleted.
 - **Updates and installs retry a folder Windows reports busy.** An antivirus scanner or the search indexer holding a just-written folder made the update fail; renames now retry for about 2 seconds.
 - **A page whose reply is not valid JSON shows an error with Retry** instead of its loading placeholder for good.
+- **Search highlights land on the right words when the text contains `İ`** (Turkish dotted capital I), which used to shift them.
 
 ### Security
 

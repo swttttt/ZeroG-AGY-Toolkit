@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { Window } from 'happy-dom';
 import { afterEach, describe, expect, it } from 'vitest';
-import { isPreviewableFile, parseDelimited, parseDocx, parseXlsx, previewLocalFile, readZipEntries } from '../src/core/file-preview';
+import { isPreviewableFile, openZip, parseDelimited, parseDocx, parseXlsx, previewLocalFile } from '../src/core/file-preview';
 import { enhanceConfig, EXTERNAL_PLUGIN_ROOTS } from '../src/native/enhance';
 import { nativeEnhance, type EnhanceApi } from '../src/native/enhance-runtime';
 import { DEFAULT_SETTINGS } from '../src/server/store/settings';
@@ -101,7 +101,7 @@ describe('M5: offline Office (.xlsx/.csv/.tsv/.docx) and HTML preview', () => {
       'xl/worksheets/sheet2.xml':
         '<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Owner</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>ZeroG</t></is></c></row></sheetData></worksheet>',
     });
-    const sheets = parseXlsx(xlsxBuf);
+    const sheets = await parseXlsx(xlsxBuf);
     expect(sheets).toHaveLength(2);
     expect(sheets[0]).toMatchObject({ name: 'Sales', headers: ['Item', 'Qty'], rows: [['Apple & Pear', '42']] });
     expect(sheets[1]).toMatchObject({ name: 'Meta', headers: ['Owner'], rows: [['ZeroG']] });
@@ -110,7 +110,7 @@ describe('M5: offline Office (.xlsx/.csv/.tsv/.docx) and HTML preview', () => {
       'word/document.xml':
         '<w:document><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Architecture</w:t></w:r></w:p><w:p><w:r><w:t>Hello &amp; welcome.</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Col1</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Col2</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>',
     });
-    const doc = parseDocx(docxBuf);
+    const doc = await parseDocx(docxBuf);
     expect(doc.blocks).toEqual([
       { kind: 'heading', level: 1, text: 'Architecture' },
       { kind: 'paragraph', text: 'Hello & welcome.' },
@@ -131,23 +131,81 @@ describe('M5: offline Office (.xlsx/.csv/.tsv/.docx) and HTML preview', () => {
     if (xlsxRes.kind === 'table') expect(xlsxRes.sheets).toHaveLength(2);
   });
 
-  it('stops a zip bomb by the bytes it inflates, not the sizes its entries declare', () => {
+  it('stops a zip bomb by the bytes it inflates, not the sizes its entries declare', async () => {
     const MiB = 1024 * 1024;
     // Five entries that each say they hold 1 byte but inflate to 15 MiB: 75 MiB in all, over the 64 MiB budget.
     const big = Buffer.alloc(15 * MiB);
     const bomb = buildZip(Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`xl/worksheets/sheet${i + 1}.xml`, big])), 1);
     expect(bomb.length).toBeLessThan(MiB);
-    expect(() => readZipEntries(bomb)).toThrow(/safety limit/);
-    expect(() => parseXlsx(bomb)).toThrow(/safety limit/);
-    expect(() => parseDocx(buildZip({ 'word/document.xml': big, 'word/a.bin': big, 'word/b.bin': big, 'word/c.bin': big, 'word/d.bin': big }, 1))).toThrow(/safety limit/);
+    await expect(parseXlsx(bomb)).rejects.toThrow(/Archive exceeds preview safety limit/);
+    const one = openZip(bomb);
+    await expect((async () => {
+      for (const name of one.names) await one.read(name);
+    })()).rejects.toThrow(/Archive exceeds preview safety limit/);
+    // Reads made at the same time cannot pass the budget together either.
+    const all = openZip(bomb);
+    await expect(Promise.all(all.names.map((name) => all.read(name)))).rejects.toThrow(/Archive exceeds preview safety limit/);
 
     // One entry that says 1 byte but inflates past the 16 MiB a single entry may have.
-    expect(() => readZipEntries(buildZip({ 'word/document.xml': Buffer.alloc(17 * MiB) }, 1))).toThrow(/safety limit/);
+    await expect(parseDocx(buildZip({ 'word/document.xml': Buffer.alloc(17 * MiB) }, 1))).rejects.toThrow(/Archive entry exceeds preview safety limit/);
 
     // Honest archives under the budget still open, whatever sizes they declare.
-    const ok = readZipEntries(buildZip({ 'a.xml': Buffer.alloc(15 * MiB), 'b.xml': '<b/>' }, 0));
-    expect(ok.get('a.xml')?.length).toBe(15 * MiB);
-    expect(ok.get('b.xml')?.toString('utf8')).toBe('<b/>');
+    const ok = openZip(buildZip({ 'a.xml': Buffer.alloc(15 * MiB), 'b.xml': '<b/>' }, 0));
+    expect(ok.names).toEqual(['a.xml', 'b.xml']);
+    expect((await ok.read('a.xml'))?.length).toBe(15 * MiB);
+    expect((await ok.read('b.xml'))?.toString('utf8')).toBe('<b/>');
+    expect(await ok.read('c.xml')).toBeUndefined();
+  });
+
+  it('inflates only the entries a preview reads, and a worksheet several sheets share only once', async () => {
+    const MiB = 1024 * 1024;
+    // 75 MiB of pictures next to a small document: only the document is inflated, so the 64 MiB budget is never near.
+    const image = Buffer.alloc(15 * MiB);
+    const docx = buildZip({
+      'word/document.xml': '<w:document><w:body><w:p><w:r><w:t>Report</w:t></w:r></w:p></w:body></w:document>',
+      ...Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`word/media/image${i + 1}.png`, image])),
+    });
+    expect((await parseDocx(docx)).blocks).toEqual([{ kind: 'paragraph', text: 'Report' }]);
+
+    // Ten sheets that all point at one 15 MiB worksheet: read once, not 150 MiB.
+    const sheet = `<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Head</t></is></c></row>${' '.repeat(15 * MiB)}</sheetData></worksheet>`;
+    const xlsx = buildZip({
+      'xl/workbook.xml': `<workbook><sheets>${Array.from({ length: 10 }, (_, i) => `<sheet name="S${i}" r:id="rId1"/>`).join('')}</sheets></workbook>`,
+      'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+      'xl/worksheets/sheet1.xml': sheet,
+    });
+    const sheets = await parseXlsx(xlsx);
+    expect(sheets.map((s) => s.name)).toEqual(Array.from({ length: 10 }, (_, i) => `S${i}`));
+    expect(sheets.every((s) => s.headers[0] === 'Head' && s.totalRows === 0)).toBe(true);
+  });
+
+  it('inflates in the background: the service answers other requests meanwhile', async () => {
+    const big = buildZip({ 'word/document.xml': `<w:document><w:body><w:p><w:r><w:t>Big</w:t></w:r></w:p>${' '.repeat(15 * 1024 * 1024)}</w:body></w:document>` });
+    const parsed = parseDocx(big).then(() => 'parsed');
+    // Inflated on the main thread, the preview would be done before the event loop got a turn.
+    const turn = new Promise((r) => setImmediate(() => r('turn')));
+    expect(await Promise.race([parsed, turn])).toBe('turn');
+    await parsed;
+  });
+
+  it('keeps the rows shown and only counts the rest', async () => {
+    const csv = parseDelimited(['h1,h2', ...Array.from({ length: 1200 }, (_, i) => `${i},x`)].join('\n'), ',');
+    expect(csv).toMatchObject({ headers: ['h1', 'h2'], totalRows: 1200, truncated: true });
+    expect(csv.rows).toHaveLength(500);
+    expect(csv.rows.at(-1)).toEqual(['499', 'x']);
+    const exact = parseDelimited(['h', ...Array.from({ length: 500 }, (_, i) => `${i}`), ''].join('\r\n'), ',');
+    expect(exact).toMatchObject({ totalRows: 500, truncated: false });
+    expect(exact.rows).toHaveLength(500);
+    expect(parseDelimited('', ',')).toMatchObject({ headers: [], rows: [], totalRows: 0, truncated: false });
+
+    // A row past the cut still widens the table, as when every row was kept.
+    const row = (n: number, extra = '') => `<row r="${n}"><c r="A${n}"><v>${n - 2}</v></c>${extra}</row>`;
+    const rows = Array.from({ length: 700 }, (_, i) => row(i + 2, i === 650 ? `<c r="C${i + 2}" t="inlineStr"><is><t>wide</t></is></c>` : '')).join('');
+    const xlsx = buildZip({ 'xl/worksheets/sheet1.xml': `<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>n</t></is></c></row>${rows}</sheetData></worksheet>` });
+    const [sheet] = await parseXlsx(xlsx);
+    expect(sheet).toMatchObject({ name: 'sheet1', headers: ['n', '', ''], totalRows: 700, truncated: true });
+    expect(sheet!.rows).toHaveLength(500);
+    expect(sheet!.rows[499]).toEqual(['499', '', '']);
   });
 });
 

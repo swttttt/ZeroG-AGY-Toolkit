@@ -160,6 +160,84 @@ describe('a reply streaming into the conversation', () => {
   });
 });
 
+describe('changes outside the regions the parts follow', () => {
+  const idle = { ...FEED, rows: {}, conversation: { ...FEED.conversation!, state: 'idle' } } as NativeFeed;
+  /** Something that keeps changing: a line at a time, the way a terminal or an editor redraws. */
+  async function churn(box: Element, times = 6): Promise<void> {
+    for (let i = 0; i < times; i++) {
+      box.appendChild(document.createElement('div')).textContent = `line ${i}`;
+      if (box.children.length > 3) box.firstElementChild!.remove();
+      await wait(60);
+    }
+    await wait(300);
+  }
+
+  it('a terminal or an editor redrawing itself asks for no pass, in the conversation or beside it', async () => {
+    document.querySelector('main')!.insertAdjacentHTML(
+      'beforeend',
+      '<div data-testid="standalone-terminal-view"><div class="xterm"><div class="xterm-rows" id="term"></div></div></div><div class="monaco-editor"><div class="view-lines" id="lines"></div></div>',
+    );
+    document.getElementById('reply')!.insertAdjacentHTML('afterend', '<div data-testid="terminal-tab-surface"><div class="xterm-rows" id="step-term"></div></div>');
+    inject();
+    // Nothing running: no clocks ticking on their own, so every pass here comes from a change.
+    api().feed(idle);
+    await wait(300);
+    const before = api().stats().renders;
+    for (const id of ['term', 'lines', 'step-term']) await churn(document.getElementById(id)!);
+    expect(api().stats().renders).toBe(before);
+    // The conversation itself still does.
+    document.getElementById('reply')!.append(' more');
+    document.getElementById('reply')!.appendChild(document.createElement('span'));
+    await wait(300);
+    expect(api().stats().renders).toBeGreaterThan(before);
+  });
+
+  it('a tooltip or a hover card over the window has only menus and dialogs look', async () => {
+    inject();
+    api().feed(idle);
+    await wait(300);
+    const asked = watchQueries();
+    const before = api().stats().renders;
+    const tip = document.body.appendChild(document.createElement('div'));
+    tip.innerHTML = '<div role="tooltip">Copy</div>';
+    await wait(300);
+    await churn(tip.firstElementChild!);
+    tip.remove();
+    await wait(300);
+    expect(api().stats().renders).toBeGreaterThan(before);
+    expect(asked.some((s) => s.includes('model-selector-panel'))).toBe(true);
+    for (const region of ['conversation-row-sidebar', 'pane-titlebar-toolbar', '[data-zg="input"]', 'user-message']) expect(asked.filter((s) => s.includes(region))).toEqual([]);
+  });
+
+  it('a menu opening over the window, or the overview pane, wakes the parts that follow them', async () => {
+    inject();
+    api().feed(idle);
+    await wait(300);
+    const asked = watchQueries();
+    const menu = document.body.appendChild(document.createElement('div'));
+    menu.innerHTML = '<div data-testid="model-selector-panel"></div>';
+    await wait(300);
+    expect(asked.some((s) => s.includes('model-selector-panel'))).toBe(true);
+    expect(asked.filter((s) => s.includes('conversation-row-sidebar'))).toEqual([]);
+    asked.length = 0;
+    document.querySelector('main')!.insertAdjacentHTML('afterbegin', '<div data-testid="overview-panel"></div>');
+    await wait(300);
+    expect(asked.some((s) => s.includes('overview-panel'))).toBe(true);
+    expect(asked.filter((s) => s.includes('conversation-row-sidebar'))).toEqual([]);
+  });
+
+  it('anything else in the window still has every part look', async () => {
+    inject();
+    api().feed(idle);
+    await wait(300);
+    const asked = watchQueries();
+    document.querySelector('main')!.appendChild(document.createElement('div')).textContent = 'banner';
+    await wait(300);
+    expect(asked.some((s) => s.includes('conversation-row-sidebar'))).toBe(true);
+    expect(asked.some((s) => s.includes('pane-titlebar-toolbar'))).toBe(true);
+  });
+});
+
 describe('a hidden window', () => {
   afterEach(() => {
     delete (document as unknown as Record<string, unknown>).hidden;

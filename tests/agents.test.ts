@@ -6,6 +6,7 @@ import { compactStep, isOpenStep, stepState, toolKind } from '../src/agents/step
 import { activitySpans, agentState, AgentTracker, errorRecords, IDLE_GAP_MS, runRecords, summarize } from '../src/agents/tracker';
 import type { HostAdapter } from '../src/host/adapter';
 import type { RawStep } from '../src/host/schemas';
+import type { AgentsResponse, AgentStatesResponse } from '../src/shared/api';
 import { HttpError } from '../src/server/http';
 import { createLogger } from '../src/server/logger';
 import { createRoutes, type RouteDeps } from '../src/server/routes';
@@ -217,6 +218,48 @@ describe('stop route', () => {
     adapter.cancel.mockRejectedValueOnce(new Error('host said no'));
     expect(await code(stop({ sessionId: SESSION_ID, confirm: true }))).not.toBe('ok');
     expect((await actions.list())[0]).toMatchObject({ action: 'stop', ok: false, detail: 'host said no' });
+  });
+});
+
+describe('agent states route', () => {
+  const quiet = createLogger('error', 50, { ...console, log: () => {}, error: () => {}, warn: () => {}, info: () => {}, debug: () => {} });
+  const WAITS = SESSION_ID;
+  const FAILED = '22222222-3333-4444-8555-666666666666';
+  const OLD = '33333333-4444-4555-8666-777777777777';
+
+  it('gives each conversation of the window its state and the open background tasks, and reads no tokens or MCP servers', async () => {
+    const recent = new Date(Date.now() - 60_000).toISOString();
+    const history: Record<string, RawStep[]> = {
+      // A command moved to the background (still running), then one held for approval.
+      [WAITS]: [raw({ tool: 'run_command', status: 'RUNNING', start: 0, extra: { taskDetails: { id: `${WAITS}/1`, title: 'dev server', movedToBackgroundAt: iso(500) } } }), raw({ tool: 'run_command', status: 'WAITING', start: 2000 })],
+      [FAILED]: [raw({ tool: 'read_file', start: 0, end: 1000 }), raw({ tool: 'run_command', status: 'ERROR', start: 1000, end: 2000 }), raw({ type: 'PLANNER_RESPONSE', start: 2000, end: 3000 })],
+    };
+    const adapter = {
+      sessions: vi.fn(async () => [
+        session({ id: WAITS, title: 'Waits', running: true, status: 'RUNNING', stepCount: 2, modifiedAt: recent }),
+        session({ id: FAILED, title: 'Failed', stepCount: 3, modifiedAt: recent }),
+        session({ id: OLD, title: 'Old', modifiedAt: '2020-01-01T00:00:00.000Z' }),
+      ]),
+      steps: vi.fn(async (id: string) => history[id] ?? []),
+      backgroundTasks: vi.fn(async () => []),
+      mcpServers: vi.fn(async () => []),
+    };
+    const telemetry = { records: vi.fn(async () => ({ records: [], scanned: 0, failed: 0 })) };
+    const dir = mkdtempSync(join(tmpdir(), 'zerog-actions-'));
+    const routes = createRoutes({ adapter, actions: new ActionLog(dir), log: quiet, telemetry, settings: {}, paths: {}, version: 't', startedAt: iso(0) } as unknown as RouteDeps);
+    const res = (await routes.get('GET /api/agents/states')!({ url: new URL('http://x/api/agents/states'), method: 'GET', body: async () => undefined })) as { data: AgentStatesResponse };
+    expect(res.data.agents).toEqual([
+      { id: WAITS, title: 'Waits', state: 'waiting', current: { state: 'waiting' } },
+      { id: FAILED, title: 'Failed', state: 'idle', current: { state: 'error' } },
+    ]);
+    expect(res.data.background).toEqual([expect.objectContaining({ id: `${WAITS}/1`, sessionId: WAITS, title: 'dev server', state: 'running' })]);
+    expect(adapter.steps.mock.calls.map(([id]) => id).sort(), 'only the conversations of the window').toEqual([WAITS, FAILED].sort());
+    expect(telemetry.records).not.toHaveBeenCalled();
+    expect(adapter.mcpServers).not.toHaveBeenCalled();
+    // The Task Center's own data agrees on every state and background task.
+    const full = (await routes.get('GET /api/agents')!({ url: new URL('http://x/api/agents'), method: 'GET', body: async () => undefined })) as { data: AgentsResponse };
+    expect(full.data.agents.map((a) => ({ id: a.id, title: a.title, state: a.state, current: { state: a.current?.state } }))).toEqual(res.data.agents);
+    expect(full.data.background).toEqual(res.data.background);
   });
 });
 

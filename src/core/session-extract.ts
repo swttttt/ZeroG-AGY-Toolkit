@@ -181,14 +181,67 @@ export function extractTurns(steps: readonly RawStep[], base = 0, first = 0): Se
   return turns;
 }
 
-/** Case-insensitive AND of whitespace-separated terms; returns match ranges in `text`. */
-export function matchTerms(text: string, terms: readonly string[]): [number, number][] | null {
+/** A text lowercased for search, made once and kept with the index rather than on every query. */
+export interface Folded {
+  lower: string;
+  /**
+   * Only when lowercasing changed the length (`İ` becomes `i` plus a combining dot): for each
+   * position in `lower`, and one past its end, where its character starts in the original text.
+   */
+  from?: Uint32Array;
+}
+
+export function fold(text: string): Folded {
   const lower = text.toLowerCase();
+  // Most text is lowercase already (paths, commands, code): keep one string, not two.
+  if (lower === text) return { lower: text };
+  if (lower.length === text.length) return { lower };
+  // No character gets shorter when lowercased, so only those that grow need mapping back. So far
+  // that is İ alone, one code unit longer each time: when that accounts for all the growth, the
+  // map is made without lowercasing again, character by character.
+  const from = new Uint32Array(lower.length + 1);
+  let dotted = 0;
+  for (let i = text.indexOf('\u0130'); i >= 0; i = text.indexOf('\u0130', i + 1)) dotted++;
+  if (lower.length - text.length === dotted) {
+    let to = 0;
+    for (let at = 0; at < text.length; at++) {
+      from[to++] = at;
+      if (text.charCodeAt(at) === 0x130) from[to++] = at;
+    }
+  } else {
+    let at = 0;
+    let to = 0;
+    for (const ch of text) {
+      const end = to + ch.toLowerCase().length;
+      from.fill(at, to, Math.min(end, lower.length));
+      at += ch.length;
+      to = end;
+    }
+  }
+  from[lower.length] = text.length;
+  return { lower, from };
+}
+
+/** A range in `folded.lower` as the same range of the original text, whole characters only. */
+function unfold(folded: Folded, a: number, b: number): [number, number] {
+  const from = folded.from;
+  if (!from) return [a, b];
+  // A match that ends inside what one character became covers that whole character.
+  let end = b;
+  while (end < folded.lower.length && from[end] === from[b - 1]) end++;
+  return [from[a]!, from[end]!];
+}
+
+/**
+ * Case-insensitive AND of whitespace-separated, lowercased terms; returns match ranges in `text`.
+ * `folded` is `fold(text)`, passed in by callers that keep it.
+ */
+export function matchTerms(text: string, terms: readonly string[], folded: Folded = fold(text)): [number, number][] | null {
   const ranges: [number, number][] = [];
   for (const term of terms) {
-    const at = lower.indexOf(term);
+    const at = folded.lower.indexOf(term);
     if (at < 0) return null;
-    ranges.push([at, at + term.length]);
+    ranges.push(unfold(folded, at, at + term.length));
   }
   return ranges.sort((a, b) => a[0] - b[0]);
 }

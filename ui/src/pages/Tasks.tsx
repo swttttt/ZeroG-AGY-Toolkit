@@ -31,7 +31,7 @@ import {
   XCircle,
   type LucideIcon,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import type {
   AgentActionsResponse,
   AgentDetail,
@@ -88,6 +88,8 @@ const STEP_KEY: Record<StepState, MessageKey> = {
 };
 const STATE_KEY: Record<AgentState, MessageKey> = { running: 'tasks.stateRunning', waiting: 'tasks.stateWaiting', idle: 'tasks.stateIdle' };
 const PAGE = 80;
+/** Conversations drawn at first and per "show more", in the timeline and in the list (a week can hold hundreds). */
+const TASK_PAGE = 100;
 
 function workspaceName(path?: string): string | undefined {
   return path?.split(/[\\/]/).filter(Boolean).pop();
@@ -130,14 +132,25 @@ function TimelineAxis({ ticks, from, span, days }: { ticks: number[]; from: numb
   );
 }
 
-function Timeline({ data, selected, onSelect }: { data: AgentsResponse; selected?: string; onSelect: (id: string) => void }) {
+interface TimelineProps {
+  data: AgentsResponse;
+  /** How many lanes are drawn (the rest wait for "show more"). */
+  limit: number;
+  selected?: string;
+  onSelect: (id: string) => void;
+  onMore: () => void;
+}
+
+/** Memoised: the page's clock and a poll that brought back the same reply leave it alone. */
+const Timeline = memo(function Timeline({ data, limit, selected, onSelect, onMore }: TimelineProps) {
   const { t } = useI18n();
   const fmt = useFmt();
   const [tip, setTip] = useState<TipState | null>(null);
   const from = Date.parse(data.window.from);
   const to = Date.parse(data.window.to);
   const span = Math.max(1, to - from);
-  const lanes = data.agents.filter((a) => a.spans.length > 0);
+  const active = useMemo(() => data.agents.filter((a) => a.spans.length > 0), [data.agents]);
+  const lanes = active.length > limit ? active.slice(0, limit) : active;
 
   const ticks = useMemo(() => {
     const out: number[] = [];
@@ -210,20 +223,28 @@ function Timeline({ data, selected, onSelect }: { data: AgentsResponse; selected
           </li>
         ))}
       </ul>
+      {active.length > limit && (
+        <div className="pad center">
+          <Button size="sm" variant="ghost" onClick={onMore}>
+            {t('common.showMore', { n: active.length - limit })}
+          </Button>
+        </div>
+      )}
       <ChartTip tip={tip} />
     </div>
   );
-}
+});
 
 // ── Task list ──────────────────────────────────────────────────────────
 
-function TaskRow({ a, selected, onSelect, now }: { a: AgentSummary; selected: boolean; onSelect: () => void; now: number }) {
+/** One conversation in the list. Memoised: picking another row or a poll that changed nothing leaves the others alone. */
+const TaskRow = memo(function TaskRow({ a, selected, onSelect, now }: { a: AgentSummary; selected: boolean; onSelect: (id: string) => void; now: number }) {
   const { t } = useI18n();
   const fmt = useFmt();
   const KindIcon = a.current?.kind ? KIND_ICON[a.current.kind] : Wrench;
   return (
     <li>
-      <button type="button" className={`task-row ${selected ? 'is-selected' : ''}`} onClick={onSelect} aria-pressed={selected}>
+      <button type="button" className={`task-row ${selected ? 'is-selected' : ''}`} onClick={() => onSelect(a.id)} aria-pressed={selected}>
         <span className="task-row__head">
           <StateDot state={a.state} />
           <span className="task-row__title truncate">{a.title || a.id.slice(0, 8)}</span>
@@ -255,7 +276,7 @@ function TaskRow({ a, selected, onSelect, now }: { a: AgentSummary; selected: bo
       </button>
     </li>
   );
-}
+});
 
 // ── Detail ─────────────────────────────────────────────────────────────
 
@@ -722,14 +743,19 @@ export function TasksPage() {
   const now = useNow(15_000);
   const route = useRoute();
   const [hours, setHours] = useState<Hours>('24');
-  // Every 5 s while something runs, every 20 s otherwise (shared with the task notices' poll at 24 h).
+  // Every 5 s while something runs, every 20 s otherwise.
   const data = useResource<AgentsResponse>(`/api/agents?hours=${hours}`, { pollMs: (d) => ((d?.totals.running ?? 0) > 0 ? 5000 : 20_000), maxAgeMs: 4000 });
   const actions = useResource<AgentActionsResponse>('/api/agents/actions');
 
   const agents = data.data?.agents ?? [];
   const requested = route.params.get('id') ?? undefined;
   const selected = requested ?? agents[0]?.id;
-  const select = (id: string) => navigate('tasks', { id }, true);
+  const select = useCallback((id: string) => navigate('tasks', { id }, true), []);
+  // How many conversations are drawn: back to one batch when another window is picked.
+  const [more, setMore] = useState({ key: hours, limit: TASK_PAGE });
+  const limit = more.key === hours ? more.limit : TASK_PAGE;
+  const showMore = useCallback(() => setMore({ key: hours, limit: limit + TASK_PAGE }), [hours, limit]);
+  const shownAgents = agents.length > limit ? agents.slice(0, limit) : agents;
   const hostDown = isHostDown(data.error) && !data.data;
   const d = data.data;
 
@@ -786,7 +812,7 @@ export function TasksPage() {
           )}
 
           <Card title={t('tasks.timeline')} icon={Activity} className="mt" footer={<span>{t('tasks.timelineHint')}</span>}>
-            {!d ? <SkeletonBlock height={140} /> : <Timeline data={d} selected={selected} onSelect={select} />}
+            {!d ? <SkeletonBlock height={140} /> : <Timeline data={d} limit={limit} selected={selected} onSelect={select} onMore={showMore} />}
           </Card>
 
           <div className={`split split--tasks mt ${selected ? 'has-detail' : ''}`}>
@@ -798,11 +824,20 @@ export function TasksPage() {
               ) : !agents.length ? (
                 <EmptyState icon={Bot} title={t('tasks.noTasks')} desc={t('tasks.noTasksDesc')} />
               ) : (
-                <ul className="task-list">
-                  {agents.map((a) => (
-                    <TaskRow key={a.id} a={a} selected={a.id === selected} onSelect={() => select(a.id)} now={now} />
-                  ))}
-                </ul>
+                <>
+                  <ul className="task-list">
+                    {shownAgents.map((a) => (
+                      <TaskRow key={a.id} a={a} selected={a.id === selected} onSelect={select} now={now} />
+                    ))}
+                  </ul>
+                  {agents.length > limit && (
+                    <div className="pad center">
+                      <Button size="sm" variant="ghost" onClick={showMore}>
+                        {t('common.showMore', { n: agents.length - limit })}
+                      </Button>
+                    </div>
+                  )}
+                </>
               )}
             </Card>
             {selected ? (

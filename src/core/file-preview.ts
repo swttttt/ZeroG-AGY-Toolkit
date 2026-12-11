@@ -1,16 +1,20 @@
 import { readFile, stat } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
-import { inflateRawSync } from 'node:zlib';
+import { promisify } from 'node:util';
+import { inflateRaw } from 'node:zlib';
 import { isLocalAbsolutePath, isNetworkOrDevicePath } from '../platform/local-path.js';
 
 /**
  * 100% offline, zero-dependency previewer for Office documents (.xlsx, .csv, .tsv, .docx)
  * and local HTML (.html, .htm).
  *
- * Uses only Node's built-in `zlib.inflateRawSync` with a strict ZIP Central Directory reader
- * (capped per entry and in total by the bytes it actually inflates, so a zip bomb that declares
- * small sizes is stopped too). Never executes embedded macros or JS.
+ * Uses only Node's built-in `zlib.inflateRaw` with a strict ZIP Central Directory reader that
+ * inflates only the entries a preview reads, off the service's main thread (capped per entry and
+ * in total by the bytes it actually inflates, so a zip bomb that declares small sizes is stopped
+ * too). Never executes embedded macros or JS.
  */
+
+const inflateRawAsync = promisify(inflateRaw);
 
 export const PREVIEWABLE_EXTS = new Set(['.csv', '.tsv', '.xlsx', '.docx', '.html', '.htm']);
 const MAX_FILE_BYTES = 16 * 1024 * 1024;
@@ -56,19 +60,36 @@ export function decodeXmlEntities(text: string): string {
     .replace(/&amp;/g, '&');
 }
 
-/** Inflates one entry, never past `limit` bytes whatever the entry declares. */
-function inflateEntry(data: Buffer, limit: number, overLimit: string): Buffer {
+/** Inflates one entry in zlib's thread pool, never past `limit` bytes whatever the entry declares. */
+async function inflateEntry(data: Buffer, limit: number, overLimit: string): Promise<Buffer> {
   try {
-    return inflateRawSync(data, { maxOutputLength: limit });
+    return await inflateRawAsync(data, { maxOutputLength: limit });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') throw new Error(overLimit);
     throw error;
   }
 }
 
+interface ZipEntry {
+  method: number;
+  dataStart: number;
+  compSize: number;
+}
+
+/** A ZIP archive whose entries are inflated one by one, only when a preview reads them. */
+export interface ZipArchive {
+  /** The entries that can be read, in central directory order (folders and oversized entries left out). */
+  readonly names: readonly string[];
+  /**
+   * One entry's bytes, or undefined when the archive has no readable entry of that name. Every read
+   * counts against the archive's budget, a second read of the same entry too.
+   */
+  read(name: string): Promise<Buffer | undefined>;
+}
+
 /** Minimal, safe ZIP reader reading entries via the End of Central Directory record. */
-export function readZipEntries(buf: Buffer): Map<string, Buffer> {
-  const entries = new Map<string, Buffer>();
+export function openZip(buf: Buffer): ZipArchive {
+  const entries = new Map<string, ZipEntry>();
   // Locate EOCD signature 0x06054b50 scanning backwards from end (within last 64 KiB + 22 bytes)
   let eocd = -1;
   const minPos = Math.max(0, buf.length - 65_557);
@@ -83,7 +104,6 @@ export function readZipEntries(buf: Buffer): Map<string, Buffer> {
   const cdCount = buf.readUInt16LE(eocd + 10);
   const cdOffset = buf.readUInt32LE(eocd + 16);
   let pos = cdOffset;
-  let total = 0;
 
   for (let i = 0; i < cdCount && pos + 46 <= buf.length; i++) {
     if (buf.readUInt32LE(pos) !== 0x02014b50) break;
@@ -99,39 +119,68 @@ export function readZipEntries(buf: Buffer): Map<string, Buffer> {
 
     // A declared size that is too big is believed (the entry is skipped); one that is small is not trusted.
     if (name.endsWith('/') || uncompSize > MAX_ZIP_ENTRY_BYTES) continue;
+    if (method !== 0 && method !== 8) continue;
 
     if (localOffset + 30 > buf.length || buf.readUInt32LE(localOffset) !== 0x04034b50) continue;
     const localNameLen = buf.readUInt16LE(localOffset + 26);
     const localExtraLen = buf.readUInt16LE(localOffset + 28);
-    const dataStart = localOffset + 30 + localNameLen + localExtraLen;
-    const slice = buf.subarray(dataStart, dataStart + compSize);
-
-    const room = MAX_ZIP_TOTAL_BYTES - total;
-    const limit = Math.min(MAX_ZIP_ENTRY_BYTES, room);
-    const overLimit = limit < MAX_ZIP_ENTRY_BYTES ? 'Archive exceeds preview safety limit' : 'Archive entry exceeds preview safety limit';
-    let data: Buffer;
-    if (method === 0) {
-      if (slice.length > limit) throw new Error(overLimit);
-      data = Buffer.from(slice);
-    } else if (method === 8) {
-      if (limit < 1) throw new Error(overLimit);
-      data = inflateEntry(slice, limit, overLimit);
-    } else {
-      continue;
-    }
-    total += data.length;
-    entries.set(name, data);
+    // A name listed twice: the last entry is the one read.
+    entries.set(name, { method, dataStart: localOffset + 30 + localNameLen + localExtraLen, compSize });
   }
-  return entries;
+
+  // Bytes inflated so far, plus the most a read still running may add: reads made at the same
+  // time cannot pass the budget together either.
+  let used = 0;
+  return {
+    names: [...entries.keys()],
+    async read(name) {
+      const entry = entries.get(name);
+      if (!entry) return undefined;
+      const slice = buf.subarray(entry.dataStart, entry.dataStart + entry.compSize);
+      const limit = Math.min(MAX_ZIP_ENTRY_BYTES, MAX_ZIP_TOTAL_BYTES - used);
+      const overLimit = limit < MAX_ZIP_ENTRY_BYTES ? 'Archive exceeds preview safety limit' : 'Archive entry exceeds preview safety limit';
+      if (entry.method === 0) {
+        if (slice.length > limit) throw new Error(overLimit);
+        used += slice.length;
+        return Buffer.from(slice);
+      }
+      if (limit < 1) throw new Error(overLimit);
+      used += limit;
+      let data: Buffer;
+      try {
+        data = await inflateEntry(slice, limit, overLimit);
+      } finally {
+        used -= limit;
+      }
+      used += data.length;
+      return data;
+    },
+  };
+}
+
+/** One entry as text, or undefined when the archive does not have it. */
+async function readText(zip: ZipArchive, name: string): Promise<string | undefined> {
+  return (await zip.read(name))?.toString('utf8');
 }
 
 /** RFC-4180 compliant CSV / TSV parser. */
 export function parseDelimited(text: string, delimiter: ',' | '\t'): PreviewSheet {
   const clean = text.replace(/^\ufeff/, '');
-  const allRows: string[][] = [];
+  // The header and the rows shown are kept; the rest are only counted.
+  const kept: string[][] = [];
+  let count = 0;
   let row: string[] = [];
   let cell = '';
   let inQuotes = false;
+  const endRow = () => {
+    if (row.length < MAX_COLS) row.push(cell);
+    cell = '';
+    if (row.some((c) => c.length > 0)) {
+      count++;
+      if (kept.length <= MAX_ROWS) kept.push(row);
+    }
+    row = [];
+  };
 
   for (let i = 0; i < clean.length; i++) {
     const ch = clean[i]!;
@@ -153,27 +202,20 @@ export function parseDelimited(text: string, delimiter: ',' | '\t'): PreviewShee
       cell = '';
     } else if (ch === '\r' || ch === '\n') {
       if (ch === '\r' && clean[i + 1] === '\n') i++;
-      if (row.length < MAX_COLS) row.push(cell);
-      cell = '';
-      if (row.some((c) => c.length > 0)) allRows.push(row);
-      row = [];
+      endRow();
     } else {
       cell += ch;
     }
   }
-  if (cell.length > 0 || row.length > 0) {
-    if (row.length < MAX_COLS) row.push(cell);
-    if (row.some((c) => c.length > 0)) allRows.push(row);
-  }
+  if (cell.length > 0 || row.length > 0) endRow();
 
-  const headers = allRows[0] ?? [];
-  const dataRows = allRows.slice(1);
+  const totalRows = Math.max(0, count - 1);
   return {
     name: delimiter === '\t' ? 'TSV' : 'CSV',
-    headers,
-    rows: dataRows.slice(0, MAX_ROWS),
-    totalRows: dataRows.length,
-    truncated: dataRows.length > MAX_ROWS,
+    headers: kept[0] ?? [],
+    rows: kept.slice(1),
+    totalRows,
+    truncated: totalRows > MAX_ROWS,
   };
 }
 
@@ -184,15 +226,64 @@ function colLettersToIndex(letters: string): number {
   return n - 1;
 }
 
+/** One worksheet's rows: the header and the rows shown are kept, the rest only counted. */
+function parseSheet(xml: string, sharedStrings: readonly string[]): Omit<PreviewSheet, 'name'> {
+  const kept: string[][] = [];
+  let count = 0;
+  let width = 0;
+
+  for (const rowMatch of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+    const rowXml = rowMatch[1]!;
+    const cells: string[] = [];
+    let fallbackCol = 0;
+    for (const cellMatch of rowXml.matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/g)) {
+      const attrs = cellMatch[1]!;
+      const body = cellMatch[2]!;
+      const ref = /\br="([A-Za-z]+)\d+"/.exec(attrs)?.[1];
+      const col = ref ? colLettersToIndex(ref) : fallbackCol;
+      fallbackCol = col + 1;
+      if (col < 0 || col >= MAX_COLS) continue;
+
+      const type = /\bt="([^"]+)"/.exec(attrs)?.[1] ?? '';
+      let val = '';
+      if (type === 's') {
+        const idx = Number(/<v>([\s\S]*?)<\/v>/.exec(body)?.[1] ?? -1);
+        val = Number.isInteger(idx) && idx >= 0 && idx < sharedStrings.length ? sharedStrings[idx]! : '';
+      } else if (type === 'inlineStr') {
+        val = [...body.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => decodeXmlEntities(m[1]!)).join('');
+      } else if (type === 'b') {
+        val = /<v>1<\/v>/.test(body) ? 'TRUE' : 'FALSE';
+      } else {
+        val = decodeXmlEntities(/<v>([\s\S]*?)<\/v>/.exec(body)?.[1] ?? '');
+      }
+      while (cells.length <= col) cells.push('');
+      cells[col] = val;
+    }
+    if (!cells.some((c) => c.length > 0)) continue;
+    count++;
+    // Every row counts for the width, so the columns shown do not depend on where the cut falls.
+    width = Math.max(width, cells.length);
+    if (kept.length <= MAX_ROWS) kept.push(cells);
+  }
+
+  const padRow = (r: string[]) => Array.from({ length: width }, (_, i) => r[i] ?? '');
+  const totalRows = Math.max(0, count - 1);
+  return {
+    headers: kept[0] ? padRow(kept[0]) : [],
+    rows: kept.slice(1).map(padRow),
+    totalRows,
+    truncated: totalRows > MAX_ROWS,
+  };
+}
+
 /** Parses an .xlsx workbook buffer into structured sheets without external dependencies. */
-export function parseXlsx(buf: Buffer): PreviewSheet[] {
-  const zip = readZipEntries(buf);
+export async function parseXlsx(buf: Buffer): Promise<PreviewSheet[]> {
+  const zip = openZip(buf);
 
   // 1. Shared strings table (optional)
   const sharedStrings: string[] = [];
-  const sstBuf = zip.get('xl/sharedStrings.xml');
-  if (sstBuf) {
-    const sstXml = sstBuf.toString('utf8');
+  const sstXml = await readText(zip, 'xl/sharedStrings.xml');
+  if (sstXml !== undefined) {
     for (const si of sstXml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) {
       const parts = [...si[1]!.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => decodeXmlEntities(m[1]!));
       sharedStrings.push(parts.join(''));
@@ -201,9 +292,9 @@ export function parseXlsx(buf: Buffer): PreviewSheet[] {
 
   // 2. Map rId -> target path from xl/_rels/workbook.xml.rels
   const rels = new Map<string, string>();
-  const relsBuf = zip.get('xl/_rels/workbook.xml.rels');
-  if (relsBuf) {
-    for (const m of relsBuf.toString('utf8').matchAll(/<Relationship\b([^>]+)\/?>/g)) {
+  const relsXml = await readText(zip, 'xl/_rels/workbook.xml.rels');
+  if (relsXml !== undefined) {
+    for (const m of relsXml.matchAll(/<Relationship\b([^>]+)\/?>/g)) {
       const attrs = m[1]!;
       const id = /\bId="([^"]+)"/.exec(attrs)?.[1];
       const target = /\bTarget="([^"]+)"/.exec(attrs)?.[1];
@@ -213,9 +304,9 @@ export function parseXlsx(buf: Buffer): PreviewSheet[] {
 
   // 3. Discover sheet names & targets from xl/workbook.xml
   const sheetDefs: Array<{ name: string; path: string }> = [];
-  const wbBuf = zip.get('xl/workbook.xml');
-  if (wbBuf) {
-    for (const m of wbBuf.toString('utf8').matchAll(/<sheet\b([^>]+)\/?>/g)) {
+  const wbXml = await readText(zip, 'xl/workbook.xml');
+  if (wbXml !== undefined) {
+    for (const m of wbXml.matchAll(/<sheet\b([^>]+)\/?>/g)) {
       const attrs = m[1]!;
       const name = decodeXmlEntities(/\bname="([^"]+)"/.exec(attrs)?.[1] ?? `Sheet ${sheetDefs.length + 1}`);
       const rId = /\br:id="([^"]+)"/.exec(attrs)?.[1];
@@ -224,59 +315,22 @@ export function parseXlsx(buf: Buffer): PreviewSheet[] {
     }
   }
   if (!sheetDefs.length) {
-    for (const k of [...zip.keys()].filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(k)).sort()) {
+    for (const k of zip.names.filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(k)).sort()) {
       sheetDefs.push({ name: basename(k, '.xml'), path: k });
     }
   }
 
+  // Read one at a time, each released once parsed; a worksheet several sheets point at is read once.
+  const parsed = new Map<string, Omit<PreviewSheet, 'name'> | null>();
   const sheets: PreviewSheet[] = [];
   for (const def of sheetDefs.slice(0, MAX_SHEETS)) {
-    const sBuf = zip.get(def.path);
-    if (!sBuf) continue;
-    const xml = sBuf.toString('utf8');
-    const rawRows: string[][] = [];
-
-    for (const rowMatch of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
-      const rowXml = rowMatch[1]!;
-      const cells: string[] = [];
-      let fallbackCol = 0;
-      for (const cellMatch of rowXml.matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/g)) {
-        const attrs = cellMatch[1]!;
-        const body = cellMatch[2]!;
-        const ref = /\br="([A-Za-z]+)\d+"/.exec(attrs)?.[1];
-        const col = ref ? colLettersToIndex(ref) : fallbackCol;
-        fallbackCol = col + 1;
-        if (col < 0 || col >= MAX_COLS) continue;
-
-        const type = /\bt="([^"]+)"/.exec(attrs)?.[1] ?? '';
-        let val = '';
-        if (type === 's') {
-          const idx = Number(/<v>([\s\S]*?)<\/v>/.exec(body)?.[1] ?? -1);
-          val = Number.isInteger(idx) && idx >= 0 && idx < sharedStrings.length ? sharedStrings[idx]! : '';
-        } else if (type === 'inlineStr') {
-          val = [...body.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => decodeXmlEntities(m[1]!)).join('');
-        } else if (type === 'b') {
-          val = /<v>1<\/v>/.test(body) ? 'TRUE' : 'FALSE';
-        } else {
-          val = decodeXmlEntities(/<v>([\s\S]*?)<\/v>/.exec(body)?.[1] ?? '');
-        }
-        while (cells.length <= col) cells.push('');
-        cells[col] = val;
-      }
-      if (cells.some((c) => c.length > 0)) rawRows.push(cells);
+    let sheet = parsed.get(def.path);
+    if (sheet === undefined) {
+      const xml = await readText(zip, def.path);
+      sheet = xml === undefined ? null : parseSheet(xml, sharedStrings);
+      parsed.set(def.path, sheet);
     }
-
-    const width = rawRows.reduce((m, r) => Math.max(m, r.length), 0);
-    const padRow = (r: string[]) => Array.from({ length: width }, (_, i) => r[i] ?? '');
-    const headers = rawRows[0] ? padRow(rawRows[0]) : [];
-    const dataRows = rawRows.slice(1).map(padRow);
-    sheets.push({
-      name: def.name,
-      headers,
-      rows: dataRows.slice(0, MAX_ROWS),
-      totalRows: dataRows.length,
-      truncated: dataRows.length > MAX_ROWS,
-    });
+    if (sheet) sheets.push({ name: def.name, ...sheet });
   }
   return sheets;
 }
@@ -295,11 +349,10 @@ function extractWordParagraph(pXml: string): string {
 }
 
 /** Parses a .docx buffer into headings, paragraphs, and tables without external dependencies. */
-export function parseDocx(buf: Buffer): { blocks: DocxBlock[]; truncated: boolean } {
-  const zip = readZipEntries(buf);
-  const docBuf = zip.get('word/document.xml');
-  if (!docBuf) throw new Error('DOCX is missing word/document.xml');
-  const xml = docBuf.toString('utf8');
+export async function parseDocx(buf: Buffer): Promise<{ blocks: DocxBlock[]; truncated: boolean }> {
+  // Only the document's text: images and everything else in the archive are never inflated.
+  const xml = await readText(openZip(buf), 'word/document.xml');
+  if (xml === undefined) throw new Error('DOCX is missing word/document.xml');
   const bodyMatch = /<w:body\b[^>]*>([\s\S]*?)<\/w:body>/.exec(xml);
   const body = bodyMatch ? bodyMatch[1]! : xml;
 
@@ -358,11 +411,11 @@ export async function previewLocalFile(path: string): Promise<FilePreviewResult>
   }
   if (ext === '.xlsx') {
     const buf = await readFile(path);
-    return { kind: 'table', format: 'xlsx', name, path, size: st.size, sheets: parseXlsx(buf) };
+    return { kind: 'table', format: 'xlsx', name, path, size: st.size, sheets: await parseXlsx(buf) };
   }
   if (ext === '.docx') {
     const buf = await readFile(path);
-    const { blocks, truncated } = parseDocx(buf);
+    const { blocks, truncated } = await parseDocx(buf);
     return { kind: 'docx', format: 'docx', name, path, size: st.size, blocks, truncated };
   }
   // .html / .htm

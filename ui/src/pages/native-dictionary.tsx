@@ -75,6 +75,8 @@ export function DictionaryCard({ s }: { s: NativeStatus }) {
     if (next) primeResource(DICT_KEY, next);
     else invalidate(DICT_KEY);
     invalidate('/api/native');
+    // The banner's status says whether the language has a translation, which the dictionary can change.
+    invalidate('/api/native/brief');
     invalidate(MISSES_KEY);
   };
 

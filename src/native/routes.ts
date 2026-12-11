@@ -1,4 +1,4 @@
-import { LOCALES, type Locale, type NativeAction, type NativeLaunchInfo, type NativeMissesResponse, type NativeShortcutsResponse, type NativeStatus, type SessionSummary, type SystemNotifyTestResponse } from '../shared/api.js';
+import { LOCALES, type Locale, type NativeAction, type NativeBrief, type NativeLaunchInfo, type NativeMissesResponse, type NativeShortcutsResponse, type NativeStatus, type SessionSummary, type SystemNotifyTestResponse } from '../shared/api.js';
 import { HttpError, type Handler, type Reply } from '../server/http.js';
 import type { Logger } from '../server/logger.js';
 import { revealInFolder } from '../server/reveal.js';
@@ -38,6 +38,8 @@ function manualCommand(exe: string | null, opts?: RelaunchOptions): string {
 export function registerNativeRoutes(routes: Map<string, Handler>, deps: NativeRouteDeps): void {
   const { bridge, shortcuts, stateDir, actions, log } = deps;
 
+  const launchSupported = () => process.platform === 'win32' || process.platform === 'darwin' || process.platform === 'linux';
+
   async function launchInfo(): Promise<NativeLaunchInfo> {
     const exe = await findAntigravityExe(deps.env);
     let list: NativeLaunchInfo['shortcuts'] = [];
@@ -51,7 +53,7 @@ export function registerNativeRoutes(routes: Map<string, Handler>, deps: NativeR
       }
     }
     return {
-      supported: process.platform === 'win32' || process.platform === 'darwin' || process.platform === 'linux',
+      supported: launchSupported(),
       exe,
       shortcuts: list,
       shortcutsError,
@@ -66,6 +68,15 @@ export function registerNativeRoutes(routes: Map<string, Handler>, deps: NativeR
   }
 
   routes.set('GET /api/native', async () => json(await status()));
+
+  // What the restart banner and a conversation's page poll: no shortcut scan, no relaunch log. Inside
+  // Antigravity its executable is this very process; a server started on its own (development) asks
+  // the process list for it, at most once a minute.
+  routes.set('GET /api/native/brief', async () => {
+    const [base, exe] = await Promise.all([bridge.status(), findAntigravityExe(deps.env)]);
+    const data: NativeBrief = { ...base, launch: { supported: launchSupported(), exe } };
+    return json(data);
+  });
 
   // ── Custom dictionary (custom-i18n.json) ──
   const dictionary = (): CustomDictionary => {
