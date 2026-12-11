@@ -231,6 +231,45 @@ describe('ProxyRelay, detectLocalProxies and testProxy', () => {
     expect(badSocks.error).toMatch(/SOCKS5/);
   });
 
+  it('forwards absolute-form requests but refuses a path-only request line, as a web page sends it', async () => {
+    const target = createHttpServer((_req, res) => {
+      res.writeHead(200);
+      res.end('ok');
+    });
+    servers.push(target);
+    const targetPort = await listenHttp(target);
+    const upstream = await startAuthHttpProxy(`Basic ${Buffer.from('demo:pw123').toString('base64')}`);
+    servers.push(upstream.server);
+    const relay = new ProxyRelay();
+    relays.push(relay);
+    const localUrl = await relay.start(parseProxyUrl(`http://demo:pw123@127.0.0.1:${upstream.port}`)!);
+    const relayPort = Number(new URL(localUrl).port);
+
+    /** Sends one raw request line to the relay and returns the status code it answers with. */
+    const send = (requestLine: string) =>
+      new Promise<number>((resolve, reject) => {
+        const sock = netConnect({ host: '127.0.0.1', port: relayPort }, () => {
+          sock.write(`${requestLine}\r\nHost: 127.0.0.1:${targetPort}\r\nConnection: close\r\n\r\n`);
+        });
+        let buf = '';
+        sock.on('data', (chunk) => {
+          buf += chunk.toString('latin1');
+          const m = /^HTTP\/1\.1 (\d{3})/.exec(buf);
+          if (m) {
+            sock.destroy();
+            resolve(Number(m[1]));
+          }
+        });
+        sock.once('error', reject);
+      });
+
+    expect(await send(`GET http://127.0.0.1:${targetPort}/ HTTP/1.1`)).toBe(200);
+    const seen = upstream.seenAuth.length;
+    // What a browser tab sends when it fetches http://127.0.0.1:<relay port>/ (also after DNS rebinding).
+    expect(await send('GET / HTTP/1.1')).toBe(400);
+    expect(upstream.seenAuth.length).toBe(seen);
+  });
+
   it('deduplicates env, system and listening port candidates in detectLocalProxies', async () => {
     const list = await detectLocalProxies({
       env: { HTTPS_PROXY: 'http://127.0.0.1:7890' },

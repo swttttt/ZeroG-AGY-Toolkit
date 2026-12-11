@@ -285,7 +285,7 @@ AI 助手把 Antigravity 窗口里的文字发给用户自己配置的模型服�
 | 地址 | `http://`、`https://`、`socks5://`、`socks5h://`，必须有主机，不含空白、引号、NUL、换行，≤ 500 字符；属于本机设置（第 5 节） | `store/settings.ts` |
 | 无密码的代理 | 以 `--proxy-server=<地址>` 交给 Antigravity：从 ZeroG 重启进入增强模式、Windows 快捷方式、macOS / Linux 启动器，以及界面显示的手动启动命令 | `buildLaunchFlags` |
 | 有用户名密码的代理 | 凭据不进启动参数：ZeroG 服务在 `127.0.0.1` 的固定端口（第一次启动时从 20000–32767 里选定，记在数据文件夹的 `proxy-relay.json` 里）上开一个转发代理（HTTP 和 CONNECT），Antigravity 的 `--proxy-server` 指向它，由它带着凭据连上游（HTTP 代理用 `Proxy-Authorization: Basic`，SOCKS5 用 RFC 1929 用户名密码；`https://` 上游用 TLS 并校验证书）；客户端发来的 `Proxy-Authorization` 会被去掉。中继启动失败时不加代理参数，Antigravity 直接联网 | `src/server/proxy-relay.ts` |
-| 中继的限制 | 不要求认证（`--proxy-server` 带不了凭据，见第 7 节）；端口被别的程序占用时改用新端口，ZeroG 改过的快捷方式和启动器随之改写，代理设置里提示重启 Antigravity | `ProxyRelay` |
+| 中继的限制 | 不要求认证（`--proxy-server` 带不了凭据，见第 7 节）；只接受代理客户端发的请求：请求行里是完整网址（`GET http://…`）或 `CONNECT`，只有路径、靠 `Host` 头指定目标的请求（网页直接访问 `http://127.0.0.1:<端口>/` 时发的就是这种，DNS 重绑定后还能读到回复）一律返回 400，网页借不到用户的上游代理；端口被别的程序占用时改用新端口，ZeroG 改过的快捷方式和启动器随之改写，代理设置里提示重启 Antigravity | `ProxyRelay` |
 | 打码 | 日志、`GET /api/proxy`、`GET /api/settings` 等所有带设置的回复和界面里写成 `user:•••@host:port`；密码本身只在 `settings.json` 里，用凭据库里的钥匙加密（没有凭据库时是明文，第 5 节）。发回的打码地址必须与保存的一致才沿用保存的密码，否则拒绝（400 `secret_masked`） | `maskProxyUrl`、`secrets.ts` |
 | 强制 HTTP/1.1 | 加 `--disable-http2`；ZeroG 自己启动 Antigravity 时（重启、macOS / Linux 启动器）另设 `GODEBUG=http2client=0`。Windows 快捷方式带不了环境变量，只有前者 | `FORCE_HTTP1_FLAG`、`launchEnv` |
 | 作用范围 | ZeroG 只加上面的启动参数和 `GODEBUG`，不设 `HTTPS_PROXY` 等环境变量；Antigravity 的语言服务器等子进程是否经这个代理，由 Antigravity 决定。ZeroG 服务自己的请求（更新、汇率、AI 服务）不经这个代理，直接连接（sidecar 的环境里 `NODE_USE_ENV_PROXY=0`） | `proxy.ts`、`plugin/sidecars/hub/sidecar.json` |

@@ -357,14 +357,20 @@ export class ProxyRelay {
 
   private async handleHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const upstream = this.upstream;
-    if (!upstream || !req.url) {
+    // A client that uses this as its proxy names the target in the request line ("GET http://host/
+    // path"; https goes through CONNECT). A request line with only a path ("GET /path") comes from
+    // something that talks to 127.0.0.1:<port> as if it were a web server, which is what a web
+    // page does (with DNS rebinding, it can even read the reply). Taking the target from its Host
+    // header would let any page send requests through the user's signed-in upstream proxy, so it
+    // is refused.
+    if (!upstream || !req.url || !/^https?:\/\//i.test(req.url)) {
       res.writeHead(400);
       res.end('Bad Request');
       return;
     }
     let targetUrl: URL;
     try {
-      targetUrl = new URL(req.url.startsWith('http://') || req.url.startsWith('https://') ? req.url : `http://${req.headers.host ?? ''}${req.url}`);
+      targetUrl = new URL(req.url);
     } catch {
       res.writeHead(400);
       res.end('Bad URL');
