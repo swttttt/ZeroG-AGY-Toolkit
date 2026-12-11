@@ -111,6 +111,38 @@ describe('settings changes', () => {
   });
 });
 
+describe('installs into one window', () => {
+  it('run one at a time, so settings changes in a row leave exactly one registered script per runtime', async () => {
+    const registered = new Map<string, string>();
+    let next = 0;
+    const { page, calls } = fakePage('p1', ({ method, params }) => {
+      if (method === 'Page.addScriptToEvaluateOnNewDocument') {
+        const id = `r${++next}`;
+        registered.set(id, String(params.source).includes('__zgEnhance') ? 'enhance' : 'translate');
+        // Chromium takes a moment: without one install at a time, the next one starts meanwhile.
+        return new Promise((resolve) => setTimeout(() => resolve({ identifier: id }), 5));
+      }
+      if (method === 'Page.removeScriptToEvaluateOnNewDocument') {
+        registered.delete(String(params.identifier));
+        return {};
+      }
+      return undefined;
+    });
+    page.enhanceScriptId = null;
+    (bridge as unknown as Bridge).pages.set('p1', page);
+    bridge.apply();
+    // A slider dragged: several component settings in a row, each before the last install finished.
+    for (let i = 0; i < 4; i++) {
+      settings = { ...settings, nativeUi: { ...settings.nativeUi, runGlow: !settings.nativeUi.runGlow } };
+      bridge.apply();
+    }
+    await vi.waitFor(() => expect(calls.filter((c) => c.method === 'Page.addScriptToEvaluateOnNewDocument').length).toBe(6), { timeout: 2000 });
+    await wait(50);
+    expect([...registered.values()].sort()).toEqual(['enhance', 'translate']);
+    expect(page.enhanceScriptId && registered.get(page.enhanceScriptId)).toBe('enhance');
+  });
+});
+
 describe('the window world', () => {
   it('is asked for once, and again only when the document it belonged to is gone', async () => {
     let stale = false;

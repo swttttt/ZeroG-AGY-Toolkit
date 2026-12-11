@@ -77,6 +77,31 @@ describe('a translated sidebar title', () => {
     expect(span.hasAttribute('title')).toBe(false);
   });
 
+  it('does not ask again on every pass when the translation fails or comes back empty', async () => {
+    const answers: Array<[boolean, unknown]> = [
+      [false, 'no_provider'],
+      [true, { translated: '' }],
+    ];
+    for (const [ok, result] of answers) {
+      asked.length = 0;
+      g[ENHANCE_BINDING] = (raw: string) => {
+        const msg = JSON.parse(raw) as { id?: number; op: string; args?: { text?: string } };
+        if (msg.op !== 'aiTranslate' || !msg.id) return;
+        asked.push(msg.args?.text ?? '');
+        api().reply(msg.id, ok, result);
+      };
+      (0, eval)(enhanceSource(config));
+      // The sidebar pass runs on every feed (every 2 s while something runs).
+      for (let i = 0; i < 4; i++) {
+        api().feed({ at: `2026-12-06T02:00:0${i}.000Z`, quota: null, rows: {}, groups: {}, conversation: null } as unknown as NativeFeed);
+        await wait();
+      }
+      expect(asked).toEqual(['Fix Network Timeout Bug']);
+      expect(document.getElementById('t')!.textContent).toBe('Fix Network Timeout Bug');
+      api().dispose();
+    }
+  });
+
   it('keeps a hover title Antigravity set itself, and leaves a title with more than text in it alone', async () => {
     const span = document.getElementById('t')!;
     span.title = 'Antigravity tip';

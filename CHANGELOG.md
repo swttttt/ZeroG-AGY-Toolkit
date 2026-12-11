@@ -4,6 +4,18 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Typing in Antigravity's input box no longer redraws every ZeroG component.** Each keystroke ran a full pass over all of them (sidebar rows, the message rail, replies, the overview); now only the parts that follow the input box update.
+- **The "Running" group at the top of the sidebar keeps its buttons while the clocks tick.** It was built again every second while a conversation ran, so its hover tooltips flickered, keyboard focus was lost and a click could land between two versions; now only the times change, and the list is rebuilt when a conversation joins, leaves or changes state.
+- For maintainers: **the release's signing step installs no dependencies.** `release.mjs --sums` checks the checksum list and its signature with Node's own crypto, so the `publish` job, the only one with `ZEROG_SIGNING_KEY`, no longer runs `pnpm install`: no package or install script runs next to the key that every installed copy trusts.
+
+### Fixed
+
+- **Web pages can no longer send requests through your signed-in proxy.** The local relay that carries a proxy's user name and password also answered requests that name only a path and take the target from the `Host` header, which is what a web page sends to `http://127.0.0.1:<port>/`; any page could have used your upstream proxy that way. The relay now accepts only what a proxy client sends: a full URL, or `CONNECT` for HTTPS.
+- **Changing settings quickly no longer leaves an extra copy of ZeroG in Antigravity's window.** Settings changes in a row (an effect-speed slider) could install the window components twice at once, and one of the two registrations stayed for good: it came back on every reload of the window, even after enhanced mode was switched off. Installs into a window now run one at a time, with the newest settings.
+- **AI-translated sidebar titles no longer ask the model again and again when it fails.** A wrong key, a provider that is down or a title the model returns nothing for was requested again on every sidebar pass, every couple of seconds while something ran. A failed title now waits 1 minute before it is tried again, then 2, 4 and so on up to an hour; after a failed request every title waits 30 seconds, then longer, up to 10 minutes. Changing a setting tries them again at once.
+
 ## [0.6.8] — 2026-12-10 · Account switching on Windows is no longer blocked by security software
 
 ### Changed

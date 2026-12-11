@@ -118,6 +118,8 @@ interface Page {
   feeding: boolean;
   /** When the components were last put back after something removed them. */
   healedAt: number;
+  /** The last install into this window; the next one waits for it (see inject). */
+  injecting?: Promise<void>;
 }
 
 export interface BridgeOptions {
@@ -609,8 +611,27 @@ export class NativeBridge {
     return this.evaluate(page, source, 10_000);
   }
 
-  /** Puts the runtimes in; `which` limits it to the ones whose config changed. */
-  private async inject(page: Page, config: BridgeConfig, which = { translate: true, enhance: true }): Promise<void> {
+  /**
+   * Puts the runtimes in; `which` limits it to the ones whose config changed. One install at a time
+   * per window: settings changes (a slider sends many in a row), heal, tend and a reload can all ask
+   * at once, and two installs that overlap both remove the same old script and each add one, so one
+   * registration would stay in the window for good and come back on every reload, even after the
+   * components are switched off. Each install waits for the one before it and uses the settings as
+   * they are when its turn comes, so the newest settings win.
+   */
+  private inject(page: Page, _asked: BridgeConfig, which = { translate: true, enhance: true }): Promise<void> {
+    const run = (page.injecting ?? Promise.resolve()).then(() => {
+      if (!page.session.isOpen) return;
+      const config = this.config();
+      // Switched off meanwhile: apply() has already taken the components out.
+      if (!config) return;
+      return this.injectNow(page, config, which);
+    });
+    page.injecting = run.catch(() => {});
+    return run;
+  }
+
+  private async injectNow(page: Page, config: BridgeConfig, which: { translate: boolean; enhance: boolean }): Promise<void> {
     try {
       if (which.translate) page.stats = (await this.install(page, 'scriptId', config.translate ? runtimeSource(config.translate) : null, 'globalThis.__zerogNative?.dispose()')) as RuntimeStats | null;
       if (which.enhance) page.enhanceStats = (await this.install(page, 'enhanceScriptId', config.enhance ? enhanceSource(config.enhance) : null, 'globalThis.__zerogEnhance?.dispose()')) as NativeEnhanceStats | null;

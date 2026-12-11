@@ -122,6 +122,15 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
   const translatedThink = new WeakSet<Element>();
   const titleTrCache = new Map<string, string>();
   const titleTrPending = new Set<string>();
+  /**
+   * Titles whose translation failed or came back empty, and when to ask again: the sidebar pass runs
+   * every couple of seconds while something runs, and without this a wrong key, an outage or a
+   * title the model returns nothing for would be sent again on every pass, for good.
+   */
+  const titleTrRetry = new Map<string, { at: number; tries: number }>();
+  /** After a failed request no title is sent until then (doubles per failure in a row, reset by a success). */
+  let titleTrPauseUntil = 0;
+  let titleTrFailures = 0;
   let cssMemo: { key: string; text: string } | null = null;
   /** When the stylesheet last moved itself to the end of <head>. */
   let styleMoves: number[] = [];
@@ -2062,15 +2071,32 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
         continue;
       }
       if (titleTrPending.has(key) || titleTrPending.size >= 4) continue;
+      const now = Date.now();
+      if (now < titleTrPauseUntil || now < (titleTrRetry.get(key)?.at ?? 0)) continue;
       titleTrPending.add(key);
+      /** This title waits before it is asked for again: 1 min, then 2, 4, … up to an hour. */
+      const later = () => {
+        const tries = (titleTrRetry.get(key)?.tries ?? 0) + 1;
+        titleTrRetry.set(key, { at: Date.now() + Math.min(60_000 * 2 ** (tries - 1), 3_600_000), tries });
+      };
       void rpc<{ translated?: string }>('aiTranslate', { text: orig, targetLang: cfg.lang, kind: 'title' }, 15_000)
         .then((res) => {
-          if (!res?.translated) return;
+          titleTrFailures = 0;
+          if (!res?.translated) {
+            later();
+            return;
+          }
+          titleTrRetry.delete(key);
           titleTrCache.set(key, res.translated);
           // Only while the row still shows that title: a rename in the meantime wins.
           if (active && node.isConnected && node.parentElement === elSpan && titleOrig(node) === orig) showTitle(elSpan, node, orig, res.translated);
         })
-        .catch(() => {})
+        .catch(() => {
+          // A request that fails (no provider, a wrong key, an outage) holds back every title: 30 s, then 1 min, 2, … up to 10.
+          later();
+          titleTrFailures++;
+          titleTrPauseUntil = Date.now() + Math.min(30_000 * 2 ** (titleTrFailures - 1), 600_000);
+        })
         .finally(() => {
           titleTrPending.delete(key);
         });
@@ -2615,7 +2641,10 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
         const title = feedData?.titles?.[id] || rowsById.get(id)?.querySelector('span.truncate')?.textContent?.trim() || id.slice(0, 8);
         return { id, st, lbl, title };
       });
-      const sig = `${activeEntries.length}|${items.map((x) => `${x.id}:${x.st.state}:${x.title}:${x.lbl.text}:${x.lbl.title}`).join('\n')}`;
+      // The clocks change every second, so they are not part of the signature: the buttons are
+      // built again only when the list itself changes, and keep their hover tooltip, focus and a
+      // click in progress while the time ticks (updated in place below).
+      const sig = `${activeEntries.length}|${items.map((x) => `${x.id}:${x.st.state}:${x.title}`).join('\n')}`;
       if (activeBox.getAttribute('data-zg-sig') !== sig) {
         activeBox.setAttribute('data-zg-sig', sig);
         const headEl = el('div', { class: 'zg-ag__head' }, t('activeGroup', { n: num(activeEntries.length) }));
@@ -2631,6 +2660,14 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
         }
         activeBox.replaceChildren(headEl, listEl);
       }
+      const buttons = activeBox.querySelectorAll('.zg-ag__item');
+      items.forEach(({ lbl }, i) => {
+        const btn = buttons[i];
+        if (!btn) return;
+        if (btn.getAttribute('title') !== lbl.title) btn.setAttribute('title', lbl.title);
+        const meta = btn.querySelector('.zg-ag__meta');
+        if (meta) setText(meta, lbl.text);
+      });
     }
 
     // Per-project default visible count limit
@@ -5251,7 +5288,8 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     if (text === draft) return;
     draft = text;
     scheduleTabComplete(text);
-    schedule();
+    // Only what follows the input box: typing must not run every part of the window each keystroke.
+    schedule('input');
   }
   function onDocClick(ev: Event): void {
     if (!pop) return;
@@ -5384,6 +5422,10 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
       partOff.clear();
       stats.tripped = null;
       inputSig = '';
+      // A fixed key or another provider: titles that failed are asked for again.
+      titleTrRetry.clear();
+      titleTrPauseUntil = 0;
+      titleTrFailures = 0;
       if (!active) start();
       else {
         // A restarted ZeroG does not know where this window is yet.
