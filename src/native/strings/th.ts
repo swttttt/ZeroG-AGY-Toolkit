@@ -176,6 +176,7 @@ export const th: Strings = {
   aiEnhanceLoading: 'กำลังปรับปรุงพรอมต์…',
   fileInsert: 'แทรกลงในข้อความ',
   fileMissing: 'ไม่พบไฟล์นี้แล้ว อาจถูกย้ายหรือลบไปแล้ว',
+  fileShownInstead: 'การเปิดไฟล์นี้จะเป็นการเรียกใช้ จึงแสดงไฟล์ในโฟลเดอร์แทน',
   pasteRef: '[วางข้อความ {lines} บรรทัด บันทึกเป็น {path}]',
   pasteSaved: 'บันทึกข้อความที่วางยาวเป็น {name} แล้ว',
   pasteUndo: 'เลิกทำ',

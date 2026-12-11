@@ -52,10 +52,18 @@ if (-not $runtime) {
 }
 
 if (-not $built -and -not $SkipBuild -and -not $Restore -and -not $Rollback -and -not $Doctor) {
-  Write-Host 'No ready-built package here: building from source first.'
+  # Only with the exact dependency versions in pnpm-lock.yaml: npm would ignore that file and fetch
+  # whatever versions it resolves today. Without pnpm on PATH, corepack runs the pnpm version that
+  # package.json names.
   $pnpm = Get-Command pnpm -ErrorAction SilentlyContinue
-  if ($pnpm) { & pnpm install --frozen-lockfile; if ($LASTEXITCODE) { exit $LASTEXITCODE }; & pnpm build }
-  else { & npm install; if ($LASTEXITCODE) { exit $LASTEXITCODE }; & npm run build }
+  if (-not $pnpm -and -not (Get-Command corepack -ErrorAction SilentlyContinue)) {
+    Write-Error 'Building from source needs pnpm: https://pnpm.io/installation (or corepack, which runs the version package.json names). The release package needs no build: https://github.com/swttttt/ZeroG-AGY-Toolkit/releases/latest'
+    exit 1
+  }
+  Write-Host 'No ready-built package here: building from source first.'
+  if ($pnpm) { & pnpm install --frozen-lockfile } else { & corepack pnpm install --frozen-lockfile }
+  if ($LASTEXITCODE) { exit $LASTEXITCODE }
+  if ($pnpm) { & pnpm build } else { & corepack pnpm build }
   if ($LASTEXITCODE) { exit $LASTEXITCODE }
 }
 if (-not (Test-Path -LiteralPath $installer)) { Write-Error "Installer not found: $installer"; exit 1 }

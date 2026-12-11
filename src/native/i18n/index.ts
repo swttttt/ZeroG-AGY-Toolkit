@@ -23,11 +23,20 @@ function convert(dict: Dictionary, fn: (s: string) => string): Dictionary {
 let source: NativeSource | null = null;
 
 /**
- * What ZeroG translates: the Simplified Chinese tables. Hand-checked additions win over
- * the sweep, which wins over the base table. Every other language follows this list.
+ * The Simplified Chinese tables, by file. No English text is in two of them
+ * (tests/native-i18n.test.ts): a later table would silently replace the earlier
+ * one's entry, so a correction is made where the text already is.
  */
+export const ZH_CN_TABLES: ReadonlyArray<readonly [file: string, dict: Dictionary]> = [
+  ['zh-cn-dict.ts', ZH_CN_BASE],
+  ['zh-cn-sweep.ts', ZH_CN_SWEEP],
+  ['zh-cn-sweep2.ts', ZH_CN_SWEEP2],
+  ['zh-cn-extra.ts', ZH_CN_EXTRA],
+];
+
+/** What ZeroG translates: the Simplified Chinese tables. Every other language follows this list. */
 export function nativeSource(): NativeSource {
-  source ??= { dict: { ...ZH_CN_BASE, ...ZH_CN_SWEEP, ...ZH_CN_SWEEP2, ...ZH_CN_EXTRA }, templates: ZH_CN_TEMPLATES };
+  source ??= { dict: Object.assign({}, ...ZH_CN_TABLES.map(([, dict]) => dict)) as Dictionary, templates: ZH_CN_TEMPLATES };
   return source;
 }
 

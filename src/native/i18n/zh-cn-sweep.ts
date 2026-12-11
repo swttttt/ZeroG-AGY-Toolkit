@@ -93,7 +93,6 @@ export const ZH_CN_SWEEP: Dictionary = {
   'Only stored on your machine.': '只保存在你的电脑上。',
 
   // ── Updates and app ─────────────────────────────────────────────────
-  'Update Available': '有可用更新',
   'Downloading Update': '正在下载更新',
   'Install Update': '安装更新',
   'Installing Update': '正在安装更新',

@@ -28,14 +28,14 @@ import type {
 } from '../shared/update.js';
 import { ApplyError, applyPackage, rollbackSlot, verifySlot } from './apply.js';
 import { DownloadError, download } from './download.js';
-import { fetchReleases, FeedError, type FeedCache, type ReleaseInfo } from './github.js';
+import { fetchReleases, FeedError, type FeedCache, type ReleaseAsset, type ReleaseInfo } from './github.js';
 import type { UpdateHistory } from './history.js';
-import { openPluginPackage } from './package.js';
-import { selectUpdate, type Candidate } from './select.js';
+import { readPluginPackage } from './package.js';
+import { CHECKSUMS_FILE, SIGNATURE_FILE, selectUpdate, type Candidate } from './select.js';
 import { isNewer } from './semver.js';
 import { noteHighlights } from './notes.js';
-import { LEGACY, markHealthy, readPointer, retirePrevious } from './slots.js';
-import { parseChecksums, sha256File, verifySignature } from './verify.js';
+import { hasSlot, LEGACY, markHealthy, readPointer, retireOlder } from './slots.js';
+import { parseChecksums, sha256, verifySignature } from './verify.js';
 import { ZipError } from './zip.js';
 
 const STEPS: UpdateStepId[] = ['prepare', 'download', 'verify', 'backup', 'apply', 'validate'];
@@ -78,8 +78,12 @@ interface State {
   failed: string[];
   /** A downloaded package that passed every check, ready to install. */
   downloaded?: { version: string; path: string; sha256: string; bytes: number; signature: 'ok' | 'unsigned' };
-  /** Per version, the notes' entry leads in other languages, from its release.json. */
-  highlights?: Record<string, Highlights>;
+  /**
+   * Per version, the notes' entry leads in other languages, from its release.json, kept only when
+   * that file matched the release's checksum list. (Earlier builds kept them unchecked under
+   * "highlights"; those are dropped.)
+   */
+  checkedHighlights?: Record<string, Highlights>;
 }
 
 export interface UpdateManagerOptions {
@@ -172,12 +176,14 @@ export class UpdateManager {
         handled: Array.isArray(raw.handled) ? raw.handled.slice(-50) : [],
         failed: Array.isArray(raw.failed) ? raw.failed.filter((v) => typeof v === 'string').slice(-20) : [],
       };
-      const kept = Object.entries(raw.highlights && typeof raw.highlights === 'object' ? raw.highlights : {}).flatMap(([version, h]) => {
+      delete (this.state as { highlights?: unknown }).highlights;
+      const stored = raw.checkedHighlights;
+      const kept = Object.entries(stored && typeof stored === 'object' ? stored : {}).flatMap(([version, h]) => {
         const clean = cleanHighlights(h);
         return clean ? [[version, clean] as const] : [];
       });
-      if (kept.length) this.state.highlights = Object.fromEntries(kept.slice(-HIGHLIGHT_VERSIONS));
-      else delete this.state.highlights;
+      if (kept.length) this.state.checkedHighlights = Object.fromEntries(kept.slice(-HIGHLIGHT_VERSIONS));
+      else delete this.state.checkedHighlights;
     }
     await this.opts.history.load();
     if (this.state.downloaded && !existsSync(this.state.downloaded.path)) delete this.state.downloaded;
@@ -274,7 +280,9 @@ export class UpdateManager {
       notice: this.state.notice ?? null,
       signing: !!this.opts.publicKey,
       platform: this.opts.adapter.info,
-      rollbackTo: pointer?.state === 'ok' && pointer.previous && pointer.previous !== LEGACY && pointer.version === this.opts.version ? pointer.previous : null,
+      // The version before the last update, kept on disk until the next update has proven itself.
+      rollbackTo:
+        pointer?.state === 'ok' && pointer.version === this.opts.version && pointer.previous && pointer.previous !== LEGACY && hasSlot(this.opts.hubDir!, pointer.previous) ? pointer.previous : null,
     };
   }
 
@@ -372,12 +380,12 @@ export class UpdateManager {
   /**
    * Release notes read once per version and language: the window asks every two seconds.
    * In another language than English, the entries' leads in it come from the release's
-   * release.json (read in the background); until then, or when the release has none, the
-   * notes stay as written.
+   * release.json (read and checked in the background); until then, or when the release has
+   * none that checks out, the notes stay as written.
    */
   private highlights(r: ReleaseInfo): ReturnType<typeof noteHighlights> {
     const lang = this.opts.language?.() ?? 'en';
-    const translated = lang === 'en' ? undefined : this.state.highlights?.[r.version];
+    const translated = lang === 'en' ? undefined : this.state.checkedHighlights?.[r.version];
     if (lang !== 'en' && !translated) this.loadHighlights(r);
     const leads = translated?.[lang];
     const key = `${r.version}|${leads ? lang : 'en'}`;
@@ -387,27 +395,36 @@ export class UpdateManager {
     return notes;
   }
 
-  /** Reads a release's release.json once per run and keeps the leads it brings in other languages. */
+  /**
+   * Reads a release's release.json once per run and keeps the leads it brings in other languages,
+   * but only when the file is the one the release's checksum list names, and that list passes
+   * the same signature rule as installing (signed with the built-in key, when there is one).
+   */
   private loadHighlights(r: ReleaseInfo): void {
     if (this.highlightsAsked.has(r.version)) return;
     this.highlightsAsked.add(r.version);
-    const asset = r.assets.find((a) => a.name === RELEASE_META);
-    if (!asset || asset.size > SMALL_FILE) return;
+    const find = (name: string) => r.assets.find((a) => a.name === name) ?? null;
+    const asset = find(RELEASE_META);
+    const sums = find(CHECKSUMS_FILE);
+    const sig = find(SIGNATURE_FILE);
+    if (!asset || asset.size > SMALL_FILE || !sums || (this.opts.publicKey && !sig)) return;
     void (async () => {
       const dir = await mkdtemp(join(tmpdir(), 'zerog-release-'));
       try {
-        const dest = join(dir, RELEASE_META);
-        await download({ url: asset.url, dest, maxBytes: SMALL_FILE, ...(this.opts.fetchImpl ? { fetchImpl: this.opts.fetchImpl } : {}), allowLoopback: !!this.opts.allowLoopback });
-        const meta = ReleaseMeta.safeParse(JSON.parse(await readFile(dest, 'utf8')));
+        const listed = (await this.checkedSums(sums, sig, dir)).get(RELEASE_META);
+        if (!listed) throw new Error(`${CHECKSUMS_FILE} does not list it`);
+        const data = await this.fetchSmall(asset.url, dir, RELEASE_META);
+        if (sha256(data) !== listed) throw new Error(`it does not match ${CHECKSUMS_FILE}`);
+        const meta = ReleaseMeta.safeParse(JSON.parse(data.toString('utf8')));
         const leads = meta.success && meta.data.version === r.version ? cleanHighlights(meta.data.highlights) : null;
         if (!leads) return;
-        const others = Object.entries(this.state.highlights ?? {}).filter(([v]) => v !== r.version);
-        this.state.highlights = Object.fromEntries([...others.slice(-(HIGHLIGHT_VERSIONS - 1)), [r.version, leads]]);
+        const others = Object.entries(this.state.checkedHighlights ?? {}).filter(([v]) => v !== r.version);
+        this.state.checkedHighlights = Object.fromEntries([...others.slice(-(HIGHLIGHT_VERSIONS - 1)), [r.version, leads]]);
         await this.save();
       } finally {
         await rm(dir, { recursive: true, force: true }).catch(() => {});
       }
-    })().catch((error) => this.opts.log.debug('update', `${RELEASE_META} of ${r.version} not read: ${(error as Error).message}`));
+    })().catch((error) => this.opts.log.debug('update', `${RELEASE_META} of ${r.version} not used: ${(error as Error).message}`));
   }
 
   history(limit?: number): UpdateHistoryEntry[] {
@@ -585,10 +602,25 @@ export class UpdateManager {
     if (step) step.state = state;
   }
 
-  private async fetchSmall(url: string, dir: string, name: string): Promise<string> {
+  /** A small release file (checksum list, signature, release.json): the bytes as published. */
+  private async fetchSmall(url: string, dir: string, name: string, signal?: AbortSignal): Promise<Buffer> {
     const dest = join(dir, name);
-    await download({ url, dest, maxBytes: SMALL_FILE, ...(this.opts.fetchImpl ? { fetchImpl: this.opts.fetchImpl } : {}), ...(this.abort ? { signal: this.abort.signal } : {}), allowLoopback: !!this.opts.allowLoopback });
-    return readFile(dest, 'utf8');
+    await download({ url, dest, maxBytes: SMALL_FILE, ...(this.opts.fetchImpl ? { fetchImpl: this.opts.fetchImpl } : {}), ...(signal ? { signal } : {}), allowLoopback: !!this.opts.allowLoopback });
+    return readFile(dest);
+  }
+
+  /**
+   * A release's checksum list, once it can be trusted: a build that carries a signing key needs
+   * the list's Ed25519 signature to verify with that key; a build without one takes the list as
+   * it is (SHA-256 only, as the panel says). Throws StepError('signature') otherwise.
+   */
+  private async checkedSums(sums: ReleaseAsset, sig: ReleaseAsset | null, dir: string, signal?: AbortSignal): Promise<Map<string, string>> {
+    const list = await this.fetchSmall(sums.url, dir, sums.name, signal);
+    if (this.opts.publicKey) {
+      const signature = sig ? (await this.fetchSmall(sig.url, dir, sig.name, signal)).toString('utf8') : null;
+      if (!signature || !verifySignature(list, signature, this.opts.publicKey)) throw new StepError('signature', 'the release signature does not match the ZeroG signing key');
+    }
+    return parseChecksums(list.toString('utf8'));
   }
 
   private async pipeline(c: Candidate, mode: 'full' | 'download'): Promise<void> {
@@ -618,11 +650,13 @@ export class UpdateManager {
       await this.cleanDownloads(version);
       this.setStep('prepare', 'done');
 
-      // 2. Download the checksums, the signature and the package.
+      // 2. The checksum list and its signature first: a release whose signature does not hold, or
+      //    whose list does not name this package, is refused before the package is downloaded.
       current = 'download';
       this.setStep('download', 'active');
-      const sumsText = await this.fetchSmall(c.checksums.url, dir, c.checksums.name);
-      const sigText = c.signature ? await this.fetchSmall(c.signature.url, dir, c.signature.name) : null;
+      const expected = (await this.checkedSums(c.checksums, c.signature, dir, this.abort.signal)).get(c.asset.name);
+      if (this.opts.publicKey) entry.signature = 'ok';
+      if (!expected) throw new StepError('checksum', `${c.checksums.name} lists no checksum for ${c.asset.name}`);
       const dest = join(dir, c.asset.name);
       if (reuse && existsSync(reuse.path)) {
         this.progress = { bytes: reuse.bytes, total: reuse.bytes, speed: 0, eta: 0 };
@@ -643,27 +677,21 @@ export class UpdateManager {
       entry.bytes = c.asset.size;
       this.setStep('download', 'done');
 
-      // 3. Verify: signature of the checksum list, SHA-256 of the package, every file inside it.
+      // 3. Verify, from one read of the package: its SHA-256 against the signed list, then every
+      //    file in it against the build manifest. Both checks see the same bytes, so the file
+      //    cannot be swapped between the check and its use.
       current = 'verify';
       this.phase = 'verifying';
       this.setStep('verify', 'active');
-      if (this.opts.publicKey) {
-        if (!sigText || !verifySignature(sumsText, sigText, this.opts.publicKey)) {
-          entry.signature = 'failed';
-          throw new StepError('signature', 'the release signature does not match the ZeroG signing key');
-        }
-        entry.signature = 'ok';
-      }
-      const expected = parseChecksums(sumsText).get(c.asset.name);
-      if (!expected) throw new StepError('checksum', `${c.checksums.name} lists no checksum for ${c.asset.name}`);
-      const actual = await sha256File(dest);
+      const zip = await readFile(dest);
+      const actual = sha256(zip);
       if (actual !== expected) {
         entry.checksum = 'failed';
         await rm(dest, { force: true });
         throw new StepError('checksum', `SHA-256 mismatch for ${c.asset.name}: the download is damaged or was altered, and was deleted`);
       }
       entry.checksum = 'ok';
-      const pkg = await openPluginPackage(dest);
+      const pkg = readPluginPackage(zip);
       if (pkg.version !== version) throw new StepError('bad_package', `the package contains version ${pkg.version}, the release says ${version}`);
       this.state.downloaded = { version, path: dest, sha256: actual, bytes: c.asset.size, signature: this.opts.publicKey ? 'ok' : 'unsigned' };
       this.setStep('verify', 'done');
@@ -800,13 +828,25 @@ export class UpdateManager {
     return this.status();
   }
 
+  /**
+   * A version the user went back from by hand is skipped: not offered in the title bar again, and
+   * never installed by itself in the background (which would undo the rollback at the next start),
+   * until a newer one appears. A check by hand still lists it.
+   */
+  private skipLeft(version: string): void {
+    if (!this.state.skipped.includes(version)) this.state.skipped = [...this.state.skipped, version].slice(-20);
+  }
+
   /** Goes back to the version that ran before the last update, then restarts the ZeroG service. */
   async rollback(): Promise<UpdateStatus> {
     const target = this.status().rollbackTo;
     if (!target || !this.pluginDir || BUSY.includes(this.phase)) return this.status();
     this.phase = 'rolling-back';
     const id = `${this.now().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}-${randomBytes(3).toString('hex')}`;
-    const pointer = rollbackSlot(this.pluginDir, 'manual', this.opts.adapter.getDataPath(), this.now());
+    // A rollback by hand may come days after the update: the data stays as it is now (settings,
+    // prompts and the like changed since), since the stores read what they know field by field.
+    // Only an update that failed is undone with its data copy.
+    const pointer = rollbackSlot(this.pluginDir, 'manual', undefined, this.now());
     if (!pointer) {
       this.phase = 'idle';
       this.fail('internal', 'there is no previous version to go back to');
@@ -815,6 +855,7 @@ export class UpdateManager {
     await this.opts.history.add({ id, at: this.now().toISOString(), from: this.opts.version, to: pointer.version, channel: this.opts.settings().channel, source: 'rollback', result: 'pending', checksum: 'skipped', signature: 'unsigned', rolledBack: true });
     this.state.handled = [...this.state.handled, ...(pointer.rolledBack?.updateId ? [pointer.rolledBack.updateId] : [])];
     this.state.notice = null;
+    this.skipLeft(this.opts.version);
     await this.save();
     this.opts.log.info('update', `rolling back to ${pointer.version} on request`);
     await this.opts.adapter.restartService();
@@ -853,7 +894,9 @@ export class UpdateManager {
       } else if (rb.reason !== 'manual') {
         await this.opts.history.add({ id: rbKey.replace(/[^\w.-]/g, '_'), at: rb.at, from: rb.from, to: rb.to, channel: this.opts.settings().channel, source: 'installer', result: 'rolled-back', checksum: 'skipped', signature: 'unsigned', rolledBack: true, error: reason });
       }
-      if (rb.reason !== 'manual') {
+      // Back by hand: the installer's `--rollback` (the panel's own rollback skipped it already).
+      if (rb.reason === 'manual') this.skipLeft(rb.from);
+      else {
         if (!this.state.failed.includes(rb.from)) this.state.failed = [...this.state.failed, rb.from].slice(-20);
         this.state.notice = { id: `rb-${rbKey}`, kind: 'rolled-back', from: rb.from, to: rb.to, at: rb.at, reason };
         this.fail('start_failed', `ZeroG ${rb.from} did not start correctly (${reason}); ${rb.to} was restored`, undefined, true);
@@ -893,11 +936,11 @@ export class UpdateManager {
       this.opts.log.info('update', `now running ZeroG ${this.opts.version}${pointer.previous ? ` (was ${pointer.previous})` : ''}`);
       await this.save();
     }
-    // The running version has proven itself: the old one and what was kept to go back to it are
-    // removed (one full backup of the plugin folder stays in the backup folder).
+    // The running version has proven itself: the version before it stays as the way back (until
+    // the next update proves itself); older versions and leftovers are removed.
     const fresh = readPointer(hub);
     if (fresh?.state === 'ok' && fresh.version === this.opts.version) {
-      const removed = retirePrevious(hub, this.opts.version, now);
+      const removed = retireOlder(hub, this.opts.version);
       if (removed.length) this.opts.log.info('update', `removed older versions and leftovers: ${removed.join(', ')}`);
     }
   }

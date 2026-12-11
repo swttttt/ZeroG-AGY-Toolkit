@@ -4,8 +4,11 @@
 import type { NativeFeed } from '../../shared/api.js';
 import type { EnhanceConfig } from './types.js';
 
-/** Parts of Antigravity's window a change can be in, and what else asks for a pass ('page': anything). */
-export type Region = 'conversation' | 'input' | 'sidebar' | 'overview' | 'titlebar' | 'menus' | 'feed' | 'route' | 'page';
+/**
+ * Parts of Antigravity's window a change can be in, and what else asks for a pass ('think': a
+ * thinking translation came back or a thinking block stood still long enough; 'page': anything).
+ */
+export type Region = 'conversation' | 'input' | 'sidebar' | 'overview' | 'titlebar' | 'menus' | 'feed' | 'route' | 'think' | 'page';
 
 /** One step of a pass. */
 export interface Part {

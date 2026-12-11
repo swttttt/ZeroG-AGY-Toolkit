@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { LOCALES, type Locale } from '../src/shared/api';
 import { LOCALE_NAMES, type Messages } from '../ui/src/i18n';
 import { zhCN } from '../ui/src/i18n/locales/zh-CN';
+import { messages as en } from '../ui/src/i18n/locales/en';
 import * as fx from './ui-fixtures';
 import { SESSION_ID } from './helpers';
 
@@ -417,6 +418,15 @@ describe('panel pages, Antigravity running', () => {
   it('counts one Git conflict in the singular', async () => {
     await show(App, 'en', '');
     expect(shownText(host!)).toMatch(/has 1 unresolved Git conflict\b/);
+  });
+
+  // An instance saved with an argument this version no longer takes says so, and that it is left out.
+  it('shows the arguments an instance keeps but no longer passes', async () => {
+    await show(App, 'en', 'instances');
+    const refused = host!.querySelector('.inst__refused');
+    expect(refused?.textContent).toContain('--no-sandbox');
+    expect(refused?.textContent).toContain(en.instances.refusedArgsHint);
+    expect(shownText(host!)).toContain(en.instances.refusedArgs);
   });
 });
 

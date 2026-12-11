@@ -12,12 +12,12 @@
 | 认证 | 插件模式下每个 `/api/*` 请求都要 Antigravity 下发的 Sidecar 令牌（只认 `X-Sidecar-Token` 请求头；v0.6.7 起不再接受网址里的 `?token=`，网址会留在日志和历史记录里）或本机令牌（下一行），常量时间比较 | `http.ts` `tokensMatch` |
 | 本机令牌 | 给命令行、MCP 服务和托盘图标用：只有 Antigravity 启动的 sidecar 生成（32 字节随机数，每次启动重新生成），写在 `~/.zerog/endpoint.json`；只接受来自回环地址的 `Authorization: Bearer`。权限与 Sidecar 令牌相同，见第 13 节 | `src/server/endpoint-file.ts`、`http.ts` |
 | DNS 重绑定 | 独立模式（无令牌）拒绝非本机 `Host` | `isLoopbackHost` |
-| 跨站请求 | 独立模式（无令牌）：浏览器标明来自其他网站的请求（`Sec-Fetch-Site: cross-site`，或 `Origin` 不是 `127.0.0.1`、`localhost`、`[::1]`，`null` 也算）一律拒绝，回 403 `cross_site`，GET 也不例外（普通 GET 不经预检，有些会读文件或访问语言服务器）。面板本身、`pnpm dev`（47811 上的页面转发到 47810）和不带 `Origin` 的程序（命令行、MCP）不受影响。任何模式下非 GET 请求都只接受 `application/json`，跨站表单会被 CORS 预检挡住 | `http.ts` `isCrossSiteRequest` |
+| 跨站请求 | 独立模式（无令牌）：浏览器标明来自其他网站的请求（`Sec-Fetch-Site: cross-site`；或 `same-site` 却不带 `Origin`，别的本机服务页面上的图片、脚本、链接就是这样；或 `Origin` 不是 `127.0.0.1`、`localhost`、`[::1]` 上本服务自己的端口或 `ZEROG_UI_PORT` 给出的 `pnpm dev` 端口（默认 47811）的 `http://`，`null`、其他本机端口和 `https://` 也算）一律拒绝，回 403 `cross_site`，GET 也不例外（普通 GET 不经预检，有些会读文件或访问语言服务器）。面板本身、`pnpm dev`（47811 上的页面转发到 47810）和不带 `Origin` 的程序（命令行、MCP）不受影响。v0.6.9 起 GET 不启动程序、不触发后台任务：实时查询 CLI 的模型（`codex app-server`）改为 `POST /api/ai/cli-models`，会话索引由 `POST /api/explorer/index`（面板最多每 15 秒请求一次）或服务自己每 10 分钟的刷新来更新。任何模式下非 GET 请求都只接受 `application/json`，跨站表单会被 CORS 预检挡住 | `http.ts` `isCrossSiteRequest` |
 | 请求体 | 最大 256 KiB | `BODY_LIMIT` |
 | 界面 | CSP：`script-src 'self'`、`object-src 'none'`、`form-action 'none'` 等 | `CSP` |
 | 静态文件 | 解析后的路径必须在 UI 目录内；每个文件带 `ETag`（内容哈希），`If-None-Match` 对上时回 `304`，仍是 `no-cache` | `serveStatic` |
 | 输入错误 | 接口拒收的值（zod 校验、`BadRequestError`）回 400 和固定的 `code`（`invalid_input` 或接口自己的），不是 500；只有意外错误才完整写进日志 | `http.ts` |
-| 日志 | 写入前屏蔽令牌（`token=`）、CSRF 令牌、`sk-` 和 `AIza` 开头的密钥、`Authorization` / `x-api-key` / `x-goog-api-key` 的值、邮箱；代理地址只以打码形式写入（第 18 节） | `src/server/logger.ts` |
+| 日志 | 写入前屏蔽令牌（`token=`）、CSRF 令牌、`sk-` 和 `AIza` 开头的密钥、Google OAuth 访问令牌（`ya29.`）、刷新令牌（`1//`）和客户端密钥（`GOCSPX-`）、JSON（包括字符串里的 JSON）和表单里 `access_token` / `refresh_token` / `id_token` / `client_secret` 的值、`Authorization` / `x-api-key` / `x-goog-api-key` 的值、不带标签的 `Bearer <令牌>`、任何 `scheme://用户:密码@主机` 地址里的用户名和密码（密码含 `@ / ? # : ;` 也一样）、邮箱；代理地址只以打码形式写入（第 18 节） | `src/server/logger.ts` |
 
 ## 2. 增强模式的调试端口
 
@@ -48,12 +48,12 @@
 | macOS 重启（`/bin/sh` 分离运行） | 脚本内容是固定文本（`MAC_RELAUNCH_SCRIPT`），写到 ZeroG 状态目录；App 路径、Bundle ID、名称、参数都作为位置参数传入并始终加引号；App 路径拒绝换行；退出用 `osascript` 的 `on run argv` 接收 Bundle ID，不拼进 AppleScript 文字；不使用 `kill` |
 | macOS 启动器（`osacompile`） | `execFile` + 参数数组；App 路径写成转义过引号和反斜杠的 AppleScript 字符串，运行时再经 `quoted form of` 交给 `open -a`；图标文件名含路径分隔符时不使用 |
 | `plutil` / `PlistBuddy` | 只读取 Antigravity 的 `Info.plist`（Bundle ID、图标名、可执行文件名） |
-| `/usr/bin/security`（macOS 钥匙串，切换账号） | `spawn` + 参数数组；服务名、账号名和值先按格式校验；写入用 `security -i`，命令从标准输入读入，值不出现在进程列表里；不支持交互模式的旧版 macOS 回退为把值放在命令行上（见第 7 节） |
-| `secret-tool`（Linux Secret Service，切换账号） | `spawn` + 参数数组；`store` 的值经标准输入传入 |
+| `/usr/bin/security`（macOS 钥匙串，切换账号） | `spawn` + 参数数组，20 秒后连同它启动的进程一起结束；服务名、账号名和值先按格式校验；写入用 `security -i`，命令从标准输入读入，值不出现在进程列表里；不支持交互模式的旧版 macOS 回退为把值放在命令行上（见第 7 节） |
+| `secret-tool`（Linux Secret Service，切换账号） | `spawn` + 参数数组，20 秒后连同它启动的进程一起结束；`store` 的值经标准输入传入 |
 | macOS / Linux 切换脚本（`/bin/sh` 分离运行） | 脚本内容是固定文本（`POSIX_SWITCH_SCRIPT`），所有值作为位置参数传入并始终加引号；macOS 用 `osascript` 的 `on run argv` 请 Antigravity 退出，Linux 向 Antigravity 的主进程发 SIGTERM；读写登录由 ZeroG 自己的运行时完成（`--zerog-account-swap`），任务文件里只有账号 id 和存放位置，没有登录 |
 | `agy`（读取其他账号的额度） | `spawn` + 参数数组（`--version`、`usage --json`），不经 shell；环境和临时目录见第 11 节；超时 30 秒 |
 | `ssh`（登录同步） | `spawn` + 参数数组，`--` 结束选项后才是主机；主机名先按白名单校验；远端运行的脚本是固定文本，经标准输入送入（第 14 节） |
-| 实例（Antigravity 可执行文件；Windows 上用 PowerShell 列出和关闭进程；macOS 用 `open -n -a`；其他系统用 `ps`） | 参数数组；额外参数只接受 `--flag` / `--flag=value`，有屏蔽清单（第 15 节）；PowerShell 的输入走 `ZEROG_PS_INPUT` |
+| 实例（Antigravity 可执行文件；Windows 上用 PowerShell 列出和关闭进程；macOS 用 `open -n -a`；其他系统用 `ps`） | 参数数组；额外参数只接受白名单里的（第 15 节）；PowerShell 的输入走 `ZEROG_PS_INPUT` |
 | 托盘助手（Windows PowerShell、macOS `osascript -l JavaScript`、Linux `yad`） | 脚本内容固定在代码里，不拼进用户数据，显示的文字都从 `tray-state.json` 读；macOS 的 `curl` 经 NSTask 以参数数组启动（不经 shell），macOS 和 Linux 的令牌都经标准输入交给 `curl`（`-K -`），不出现在命令行上（第 16 节） |
 | Linux 重启（`/bin/sh` 分离运行） | 脚本内容是固定文本（`LINUX_RELAUNCH_SCRIPT`），写到 ZeroG 状态目录；可执行文件路径和参数作为位置参数传入并始终加引号；向命令行里含该路径的进程发 SIGTERM，60 秒内没退出就放弃，不重启 |
 | `codex` / `claude`（外部子代理） | `spawn` + 参数数组，不经 shell（Windows 上读不懂的 `.cmd` 包装脚本例外，见第 17 节）；参数固定，任务经标准输入传入，不出现在命令行和进程列表里；环境去掉 `ELECTRON_*`、`ANTIGRAVITY_*`、`ZEROG_*`、`VSCODE_*`；超时 10 分钟（第 17 节） |
@@ -77,7 +77,7 @@
 | 导出文件名（窗口内「导出」写到下载目录） | 去掉路径分隔符和 Windows 禁用字符、开头的点和空格；`CON`/`NUL`/`COM1` 等设备名前加 `_`；限长 180（本次审计新增，`cleanName` 有测试） |
 | 静态文件 | 规范化后必须在 UI 根目录内 |
 | 窗口里的文件操作（在文件夹中显示、用默认程序打开、预览） | 接受任意已存在的绝对路径（来自用户在 Antigravity 窗口里点的文件链接或菜单），**不限于工作区**；路径格式的约束见第 3 节；预览只认 6 种扩展名（第 21 节） |
-| 粘贴为文件（v0.6.0） | 只写到该对话第一个工作区下的 `.zerog/pasted/`，并在 `.zerog/` 放一个忽略全部内容的 `.gitignore`；文件名经 `cleanName` 清洗；重名时加序号，从不覆盖；「撤销」只删这次服务运行期间自己写的文件 |
+| 粘贴为文件（v0.6.0） | 只写到该对话第一个工作区下的 `.zerog/pasted/`，并在 `.zerog/` 放一个忽略全部内容的 `.gitignore`；文件名经 `cleanName` 清洗。v0.6.9 起工作区、`.zerog`、`.zerog/pasted` 都先用 `realpath` 解析，必须是工作区里真实的文件夹：克隆来的仓库带的、指向别处的符号链接或目录联接会被拒绝，什么都不写。每个文件（包括 `.gitignore`）都独占创建（先 `lstat`，再 `open(…, 'wx')`），已有的文件或链接（哪怕指向不存在的地方）从不被写穿；重名时加序号。「撤销」只删这次服务运行期间自己写的文件，删的是实际写入的位置 |
 | 外部子代理的工作目录 | 任意已存在的路径；不存在时这次运行报错，没填时用主目录；不限于工作区（第 17 节） |
 | SSH 主机 / WSL 发行版 | 主机同第 14 节的白名单校验；发行版名见第 3 节 |
 | SSH 远程读取的缓存 | `<数据目录>/ssh-remote/<主机名 SHA-256 的前 12 位>.json`，主机名本身不进文件名 |
@@ -113,13 +113,13 @@
 - 发行包和安装包（`.exe`、`.dmg`、`.deb`、zip 里的 `Install ZeroG.cmd` / `Install ZeroG.command`）都没有平台代码签名（Authenticode / Apple 公证）：第一次打开时 Windows SmartScreen 或 macOS Gatekeeper 会警告，需要用户手动确认（见 [INSTALL.md](INSTALL.md#packages)）。ZeroG 自己的完整性靠 SHA-256 清单和必有的 Ed25519 签名（第 8、9 节）。macOS 的启动器由 `osacompile` 在本机生成，同样没有签名（本机生成的 app 不带隔离属性，Gatekeeper 不会拦）。
 - macOS 部分（重启、启动器、安装脚本的运行时回退）按系统标准工具实现并有单元测试，但还没有在 Mac 真机上验证。
 - 应用内更新信任的是 GitHub 仓库、它的发布流程和签名私钥。每个构建都带公钥，没有有效签名的发布一律不装：只拿到仓库或发布页写权限、拿不到私钥的人，无法让已安装的副本装上自己的包（只靠 SHA-256 做不到这一点，清单和包来自同一处）。私钥在 GitHub Actions 的加密 Secret 里，所以能推送 `v*` 标签又能改工作流的账号仍能让发布流程替它签名：维护者账号要开两步验证，`main` 和 `v*` 标签要设保护规则。私钥泄露时没有吊销名单，只能按第 9 节轮换。
-- Homebrew cask 是 `version :latest` + `sha256 :no_check`（下载的是固定文件名，无法预先写死校验值）：用 Homebrew 首次安装时只有安装器对包内清单的逐文件 SHA-256 校验，下载和清单来自同一处。要更严格，就按 INSTALL.md 自己核对签名后再装。之后的更新走应用内更新，必须有签名。
+- Homebrew cask 固定一个稳定版本（v0.6.9 起）：`version` 和 `ZeroG-AGY-Toolkit-v<版本>-universal.zip` 的 SHA-256 都写死，取自该发布的 `SHA256SUMS.txt`，由 `scripts/cask.mjs` 在用 `keys/` 里的公钥验过 Ed25519 签名之后才写入。字节不符 Homebrew 就拒绝安装。cask 可能落后一个版本，之后 ZeroG 会自己更新，更新必须有签名。
 - 本机令牌（第 13 节）：以同一用户身份运行、能读 `~/.zerog/endpoint.json` 的程序，可以调用 ZeroG 的每个接口，包括切换账号（会关闭并重启 Antigravity）、SSH 同步和实例启停；v0.6 起还包括运行外部子代理（任意任务文字和工作目录，第 17 节）、向 WSL 写登录、推送和拉取设置（第 19 节）。这些接口要求的 `confirm: true` 只是请求里的一个字段（拉取的应用还要带回预览给出的摘要 `expect`，同样只是请求里的一个字段），挡不住拿到令牌的程序。AI 服务的 API 密钥和代理密码不经任何接口返回（所有带设置的回复都打码），保存的密钥也只发往保存时的协议和地址；但拿到令牌的程序仍能借已启用的服务发请求，也能带 `confirm: true` 运行外部子代理。只有 MCP 服务 `zerog-mcp` 是只读的；左侧栏入口 `zerog_panel` 不是（第 20 节）。和调试端口（第 2 节）一样，这防不住本机以同一用户身份运行的恶意程序。
 - 左侧栏入口的 `zerog_api` 工具能调用 ZeroG 的全部接口，它只给页面用、不给智能体用，靠的是 Antigravity 遵守 MCP Apps 的 `visibility: ["app"]` 标记（第 20 节）。宿主不遵守时，智能体也能调用它。
 - 带密码的代理经本机中继转发（第 18 节）：中继在 `127.0.0.1` 上不要求认证，本机任何程序（包括其他登录用户的程序）都能借它用这个代理，代理那头看到的是这个用户的账号。中继也没法要求认证：Chromium 的 `--proxy-server` 不带凭据（代理要求认证时 Antigravity 会弹出自己的代理登录框），而放进启动参数的密钥，本机其他程序能从进程列表里读到。中继的端口第一次启动时从 20000–32767 里选定（不在各系统分配给出站连接的端口范围内），记在 ZeroG 的数据文件夹里，以后每次都用它。Antigravity 关着时，本机别的程序可以占用这个端口：之后 Antigravity 启动时经代理的请求就交给了它（HTTPS 的内容仍受 TLS 保护），直到重启 Antigravity；中继改用新端口，把 ZeroG 改过的快捷方式和启动器改到新端口，并在代理设置里提示重启 Antigravity。
 - 自定义 CSS 原样注入 Antigravity 窗口（只转义 `</style`）。它不属于本机设置，所以会随导入的设置文件、共享文件夹里的 `settings-sync.json`、SSH 主机上的 `synced-settings.json` 进来（应用前自动备份当前设置）。能写这些位置的人可以借 CSS 改变窗口外观，或用 `url()` 让窗口连到外部地址。只从自己信任的文件夹和主机拉取设置。
 - 登录在磁盘上的副本：Linux 没有密钥环时，ZeroG 保存的登录是 `~/.zerog/vault` 里只有本人可读的文件（和 Antigravity 自己的备用文件同等保护）；agy 读取额度时，系统临时目录下的 `zerog-agy-*` 里有一份该账号的登录，读完即删，但 ZeroG 服务恰好在这时被强行结束的话会留下。
-- 「在文件夹中显示」和「用默认程序打开」（第 21 节）在 Windows 上仍接受网络共享路径（`\\host\share\…`），照顾放在共享上的工作区：它们先检查文件是否存在，这一步就会连接那台主机，随后由 Explorer 打开。只对来自可信主机的文件点它们；预览会拒绝这类路径。
+- 多开实例的数据目录和工作区（第 15 节）在 Windows 上仍接受网络共享路径。
 - 不支持 `security -i` 的旧版 macOS 上，写入钥匙串时登录会短暂出现在 `security` 的命令行上，同一台电脑上的其他进程这时能看到。
 - macOS 和 Linux 的切换账号、自动切换只用替身测试过（见第 5 节）。
 
@@ -131,13 +131,13 @@
 | 下载地址 | 只接受 HTTPS 且主机为 `github.com`、`api.github.com`、`objects.githubusercontent.com`、`release-assets.githubusercontent.com`；跳转后再查一次；回环地址只给端到端测试用（`ZEROG_UPDATE_TEST_FEED`，只认 `127.0.0.1` / `localhost`） | `DOWNLOAD_HOSTS`、`download.ts` |
 | 频率 | 启动约 90 秒后，再按间隔（默认 1 小时，可选更长）；ETag 缓存；失败指数退避（5 分钟起、最长 6 小时）；遵守 GitHub 限流的重置时间 | `manager.ts` |
 | 下载 | 默认先通知、用户点「立即更新」才下载（「下载前先通知」默认开）；关掉这一项后才在后台下载 | `manager.ts` |
-| 更新说明的翻译（v0.6.1） | 界面语言不是英语、更新卡片或面板要显示某个版本时，从该发布下载一次 `release.json`（≤ 1 MiB，同样的主机白名单，每个版本每次运行最多一次），只取其中各语言的说明文字；按结构校验、版本号必须相同，不合格就不用。这个文件不单独验签：它只是显示用的文字，安装仍以签名过的 `SHA256SUMS.txt` 为准 | `loadHighlights` |
+| 更新说明的翻译（v0.6.1） | 界面语言不是英语、更新卡片或面板要显示某个版本时，从该发布下载一次 `release.json`（≤ 1 MiB，同样的主机白名单，每个版本每次运行最多一次），只取其中各语言的说明文字；按结构校验、版本号必须相同，v0.6.9 起它的 SHA-256 还必须与该发布的 `SHA256SUMS.txt` 一致（构建带公钥时这份清单必须有签名），不合格就不用。旧版本未经这项检查保存的说明会被丢弃。发布正文和重要标记仍来自 GitHub 接口，没有签名 | `loadHighlights` |
 | 请求内容 | 只有 GitHub 公开接口需要的请求头（`User-Agent: ZeroG-AGY-Toolkit-Updater`、`Accept`、`If-None-Match`）；不带账号、设备、用量 | `github.ts` |
 | 版本 | SemVer 2.0 比较；只装更新的版本（防降级）；稳定版渠道不收预发布版；包内清单的版本必须等于发布版本 | `semver.ts`、`select.ts`、`package.ts` |
-| 完整性 | `SHA256SUMS.txt` 校验压缩包；`SHA256SUMS.txt.sig`（Ed25519）必须用构建里的公钥验证通过，缺失或不符都拒绝（`keys/update-signing.pub` 进入仓库后，每个构建都带公钥，见第 9 节）；包内每个文件再对照 `zerog-manifest.json` 的 SHA-256 | `verify.ts`、`package.ts` |
-| 解压 | 自己的严格 ZIP 读取器：拒绝绝对路径、`..`、反斜杠、盘符、符号链接、重复文件名、加密条目、超大或压缩比异常的条目（压缩炸弹），总量有上限 | `zip.ts`（有测试） |
-| 写入 | 新版本写到独立目录 `sidecars/hub/app/<版本>/`，不覆盖正在运行的版本；版本指针 `active.json` 原子写入；更新前完整备份插件目录和数据目录到 `~/.zerog/backups` | `apply.ts`、`slots.ts` |
-| 失败恢复 | 写入后逐文件复核；新版本加载失败当场退回；启动后崩溃给两次机会再退回；自检（面板和接口）失败自动回滚并恢复数据备份；回滚过的版本不再自动安装 | `main.mjs` 引导、`manager.ts` |
+| 完整性 | `SHA256SUMS.txt` 校验压缩包；`SHA256SUMS.txt.sig`（Ed25519）必须用构建里的公钥验证通过，缺失或不符都拒绝（`keys/update-signing.pub` 进入仓库后，每个构建都带公钥，见第 9 节）；v0.6.9 起先核对清单和签名，再下载安装包（签名伪造或清单里没有这个包，就不下载），安装包只读一次，哈希和清单校验用的是同一份字节；包内每个文件再对照 `zerog-manifest.json` 的 SHA-256 | `verify.ts`、`package.ts` |
+| 解压 | 自己的严格 ZIP 读取器：拒绝绝对路径、`..`、反斜杠、盘符、符号链接、Windows 设备名（`CON`、`NUL`、`COM1` 等，带扩展名也算）、重复文件名（只差大小写或 Unicode 组合方式也算重复）、加密条目、超大或压缩比异常的条目（压缩炸弹），总量有上限 | `zip.ts`（有测试） |
+| 写入 | 新版本写到独立目录 `sidecars/hub/app/<版本>/`，不覆盖正在运行的版本；版本指针 `active.json` 原子写入；更新前完整备份插件目录和数据目录到 `~/.zerog/backups`。v0.6.9 起上一个版本连同回滚要用的副本（它的版本目录、版本目录以外文件的副本、它的数据备份）一直留在磁盘上，直到下一次更新验证通过；更早的会删掉，所以最多保留一个旧版本（新版本试运行期间是两个） | `apply.ts`、`slots.ts` |
+| 失败恢复 | 写入后逐文件复核；替换版本文件夹以外的文件时（引导程序最先换），先写日志 `sidecars/hub/app/.journal.json`，更新中途停下的话，下次启动会用备份把旧文件放回（v0.6.9 起）；新版本加载失败当场退回；启动后崩溃给两次机会再退回；自检（面板和接口）失败自动回滚并恢复数据备份；回滚过的版本不再自动安装 | `main.mjs` 引导、`manager.ts` |
 | 执行 | 不执行包里的任何脚本；只请 Antigravity 重启 ZeroG 自己的 sidecar（`ManageSidecar` / `SIDECAR_ACTION_RESTART`，带宿主下发的 CSRF 令牌）；从不结束 Antigravity 或智能体 | `src/platform/adapter.ts` |
 | 临时文件 | 下载放在 `~/.zerog/updates/<版本>/`，校验失败、安装完成或取消时删除 | `manager.ts` |
 | 日志 | 更新日志同样经过脱敏；更新历史只在本机 | `logger.ts`、`history.ts` |
@@ -186,7 +186,7 @@ Antigravity 一次只登录一个账号。其他账号的额度可以交给 Anti
 |---|---|---|
 | 开关 | 账号 → 后台读取与自动切换，默认关闭；间隔 15 分钟到 6 小时；每个账号另有「读取额度」按钮；一次只读一个账号 | `src/server/agy-quota.ts` |
 | 找 agy | `ZEROG_AGY_BIN`、agy 安装器的目录、`PATH`；先运行 `agy --version` 检查版本 | `findAgy` |
-| 隔离 | 每次新建一个临时目录（系统临时目录下 `zerog-agy-*`）作为 agy 的主目录，里面只放该账号保存的登录（0600）；`HOME`、`USERPROFILE`、`TMP` / `TEMP` / `TMPDIR`、`GEMINI_HOME` 都指向它；`AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`（只用这个文件里的登录）、`AGY_CLI_NONINTERACTIVE_HEADLESS=1`、`AGY_CLI_DISABLE_AUTO_UPDATE=true`；去掉 `ELECTRON_*`、`ANTIGRAVITY_*`、`ZEROG_*`、`VSCODE_*`（其中有 Sidecar 令牌）以及 `GEMINI_API_KEY`、`GOOGLE_API_KEY`、`GOOGLE_APPLICATION_CREDENTIALS`、`AGY_ADC_AUTH`、`GOOGLE_GEMINI_BASE_URL`、`CLOUD_CODE_URL`；结束后（成功或失败）删除整个目录 | `agyEnv` |
+| 隔离 | 每次新建一个临时目录（系统临时目录下 `zerog-agy-*`）作为 agy 的主目录，里面只放该账号保存的登录（0600）；`HOME`、`USERPROFILE`、`TMP` / `TEMP` / `TMPDIR`、`GEMINI_HOME` 都指向它；`AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`（只用这个文件里的登录）、`AGY_CLI_NONINTERACTIVE_HEADLESS=1`、`AGY_CLI_DISABLE_AUTO_UPDATE=true`；去掉 `ELECTRON_*`、`ANTIGRAVITY_*`、`ZEROG_*`、`VSCODE_*`（其中有 Sidecar 令牌）以及 `GEMINI_API_KEY`、`GOOGLE_API_KEY`、`GOOGLE_APPLICATION_CREDENTIALS`、`AGY_ADC_AUTH`、`GOOGLE_GEMINI_BASE_URL`、`CLOUD_CODE_URL`；结束后（成功、失败或超时）先删登录文件，再删整个目录，失败会重试，15 秒后再试一次。v0.6.9 起 agy 30 秒内没结束，就连同它启动的进程一起结束（它自己的进程组，Windows 上是进程树），这次读取立即算失败，不再等它 | `agyEnv` |
 | 身份核对 | 只有 agy 的日志表明它用的是文件里的登录、且登录的邮箱就是该账号时，读数才算数；否则记为 `identity-mismatch`，不写入 | `agy-quota.ts` |
 | 续期的令牌 | agy 续期后的登录写回 ZeroG 保存的副本，只在文件里仍是同一账号时写 | `importRenewed` |
 | 网络 | 由 agy 发起：以 Antigravity 自己的客户端身份连 Google 读取额度；该账号设了代理时经代理。ZeroG 不持有任何 OAuth 客户端密钥，自己不连 Google | `agyEnv` |
@@ -238,7 +238,7 @@ Antigravity 一次只登录一个账号。其他账号的额度可以交给 Anti
 |---|---|---|
 | 记录 | `~/.zerog/instances.json`：名称、数据目录、启动时打开的文件夹、代理、额外参数，不含任何登录；最多 20 个 | `src/server/instances.ts` |
 | 数据目录 | 默认 `~/.zerog/instances/<id>`，作为 `--user-data-dir` 传给 Antigravity；不能是或包含 Antigravity 自己的配置目录，不能和其他实例的目录重叠，不能在 `.trash-*` 里 | `instances.ts` |
-| 额外参数 | 只接受 `--flag` / `--flag=value`，最多 8 个，不能含换行和双引号；拒绝 `--user-data-dir`、`--type`、`--inspect*`、`--remote-debugging-address`、`--remote-allow-origins`、`--disable-web-security`（会把调试端口开到回环以外、允许任意网页来源调试、打开 Node 调试器或关闭同源策略） | `BLOCKED_FLAGS` |
+| 额外参数 | v0.6.9 起改为白名单：约 40 个参数，每个只接受规定的取值（显示和 GPU、无障碍、语言、扩展、Antigravity 自己的选项、代理），最多 8 个；`--extensions-dir` 必须是本机绝对路径的文件夹，`--proxy-server` 不能带凭据。其他参数，例如 `--renderer-cmd-prefix`、`--gpu-launcher`、`--no-sandbox`、`--ignore-certificate-errors`、`--load-extension`、`--inspect*`、`--remote-debugging-*`、`--enable-features`，都回 400 `arg_not_allowed`。旧版本已保存的被拒参数留在 `instances.json` 里并会标出来，但启动时从不传入（`skippedArgs`）；重新保存该实例就会去掉 | `src/server/instances.ts` |
 | 代理 | `HTTPS_PROXY`、`HTTP_PROXY`、`ALL_PROXY`、`NO_PROXY`；地址里有用户名或密码直接拒绝（否则会明文写进 `instances.json`），不能带路径、查询或片段 | `cleanProxyUrl` |
 | 启动 / 停止 | 参数数组、分离启动；停止只针对用该实例数据目录运行的 Antigravity 进程：Windows 请主窗口关闭，macOS / Linux 发 SIGTERM（未保存的修改照常提示）；Antigravity 本身（不带 `--user-data-dir` 的默认实例）从不在这里启动或停止 | `instances.ts` |
 | 删除 | 删除记录；用户要求时把数据目录改名为 `~/.zerog/instances/.trash-<时间>-<id>`，只移动 `~/.zerog/instances` 里面的目录，别处的从不移动；没有任何东西被直接删除 | `remove` |
@@ -265,11 +265,11 @@ AI 助手把 Antigravity 窗口里的文字发给用户自己配置的模型服�
 |---|---|---|
 | 服务 | 用户添加，最多 20 个；协议 OpenAI Chat Completions、OpenAI Responses、Anthropic Messages、Gemini `generateContent`；地址留空时用 `api.openai.com`、`api.anthropic.com`、`generativelanguage.googleapis.com`，填写时必须以 `http://` 或 `https://` 开头（`http://` 是给本机或局域网的模型服务用的，密钥会明文传输） | `src/server/ai-client.ts`、`store/settings.ts` |
 | 密钥 | 只放在请求头：`Authorization: Bearer`（两种 OpenAI 协议）、`x-api-key`（Anthropic）、`x-goog-api-key`（Gemini），从不放进网址；用系统凭据库里的钥匙加密后存在 `settings.json`（没有凭据库时才是明文，第 5 节），属于本机设置，不进导出、备份、同步和诊断包（第 5 节）；设置页和所有带设置的回复（`GET`/`POST /api/settings`、导入、重置、恢复、共享文件夹和 SSH 拉取）只拿到打码的密钥（前 4 位 + `•••` + 后 4 位，8 位及以下全部打码）；保存服务时收到空值或打码值（`POST /api/settings` 里只认打码值）表示沿用保存的密钥，但只有协议和地址都没变才沿用，否则要求重新输入（400 `key_required`）；`POST /api/settings` 收到的打码值对不上保存的密钥时被拒绝（400 `secret_masked`），打码值从不会当作密钥保存；日志屏蔽见第 1 节 | `maskApiKey`、`secrets.ts`、`ai-routes.ts` |
-| 发送的内容 | 思考过程翻译：窗口里每个展开的思考块（≥ 20 字符，每块一次，最多 12,000 字符）；标题翻译：侧栏里看起来是另一种文字的会话标题（≤ 300 字符，最多 4 个同时）；Tab 补全：停止输入 550 毫秒后，草稿的最后 1,200 字符和会话标题（草稿 ≥ 8 字符时）；提示词增强：用户点按钮时的整个草稿（≤ 8,000 字符）。前三项打开后**自动**发送，最后一项只在点击时 | `src/native/enhance-runtime.ts`、`AiHelperService` |
+| 发送的内容 | 思考过程翻译：窗口里每个展开的思考块，等文字定下来才发，也就是这一轮已结束或文字 1 秒没变（≥ 20 字符，最多 12,000 字符；翻译后文字又变长会再发；最多同时 3 个请求；译文按语言和文字的哈希留在窗口里，最多 200 条，同样的文字不会再发；失败的文字 1 分钟后才重试，逐次加倍到 1 小时，任何一次请求失败都会让思考翻译整体暂停 30 秒，逐次加倍到 10 分钟）；标题翻译：侧栏里看起来是另一种文字的会话标题（≤ 300 字符，最多 4 个同时）；Tab 补全：停止输入 550 毫秒后，草稿的最后 1,200 字符和会话标题（草稿 ≥ 8 字符时）；提示词增强：用户点按钮时的整个草稿（≤ 8,000 字符）。前三项打开后**自动**发送，最后一项只在点击时 | `src/native/enhance-runtime.ts`、`AiHelperService` |
 | 请求与回复 | 每次一个 POST，超时 8–30 秒；回复只当文字放进窗口（`textContent`），不当 HTML；翻译结果只缓存在内存里（最多 400 条）；错误信息最多带回 200 字符 | `callProvider` |
 | 开关在哪里检查 | 窗口和服务端都检查：`/api/ai/translate`（按 `kind` 看思考过程或标题翻译的开关）、`/api/ai/complete`、`/api/ai/enhance-prompt` 在对应开关关闭时返回 409 `feature_off`，不发请求 | `ai-routes.ts` |
 | 测试连接 | 设置页对已保存的服务发一句 `Reply with OK only.`，12 秒超时。接口也接受未保存的配置（协议必须是四种之一，地址必须以 `http://` 或 `https://` 开头）：密钥为空或打码时，只有 id 对上已保存的服务、且协议和地址与保存的一致才用保存的密钥；协议或地址变了返回 400 `key_required`，不发请求；id 对不上已保存的服务时不带密钥发送 | `POST /api/ai/test` |
-| 外部子代理：触发 | 只在用户在设置 → AI 里点「委派执行」时；Codex 和 Claude Code 先弹出确认对话框（写明运行的程序、程序路径、工作目录和任务），确认后才运行；接口对 Codex 和 Claude Code 要求 `confirm: true`（400 `confirm_required`）。窗口里的调用入口不带这个字段，所以从窗口只能经自定义服务运行 | `ui/src/pages/settings-ai.tsx`、`ai-routes.ts` |
+| 外部子代理：触发 | 只在用户在设置 → AI 里点「委派执行」时；Codex 和 Claude Code 先弹出确认对话框（写明运行的程序、程序路径、工作目录和任务），确认后才运行；接口对 Codex 和 Claude Code 要求 `confirm: true`（400 `confirm_required`）。窗口不能启动外部子代理（窗口的这个请求在 v0.6.9 删掉了） | `ui/src/pages/settings-ai.tsx`、`ai-routes.ts` |
 | 外部子代理：找程序 | `ZEROG_CODEX_BIN` / `ZEROG_CLAUDE_BIN`，然后 `PATH`，然后常见安装目录（Windows `%APPDATA%\npm`、`%LOCALAPPDATA%\Programs\<名称>`；其他系统 `~/.local/bin`、`~/.npm-global/bin`、`/opt/homebrew/bin`、`/usr/local/bin`）；Windows 上同一目录里先找 `.cmd`、再找 `.exe` | `findBinary` |
 | 外部子代理：运行 | `codex exec --skip-git-repo-check -` 或 `claude -p --output-format text`：参数固定，任务经标准输入传入，不出现在命令行上（第 3 节）；工作目录是用户填写的路径（不存在时这次运行报错，不改用别处），没填时是主目录；输出最多 512 KiB，超时 10 分钟，可取消。取消或超时会连同它启动的所有进程一起结束（v0.6.7 起）：Windows 上用 `taskkill /T /F /PID <pid>`（完整路径，参数数组），其他系统上程序在自己的进程组里运行，整组先收到 SIGTERM，5 秒后 SIGKILL。ZeroG 不加、也不去掉这两个程序的任何权限参数：它们能读写哪些文件、能否联网，由它们自己的默认值和用户的配置决定 | `external-agent.ts` |
 | 外部子代理：Windows | Node.js 不经 shell 不能启动 `.cmd`（`EINVAL`），所以 ZeroG 读 npm / pnpm / Yarn 生成的 `.cmd` 包装脚本，直接启动它指向的 `node <脚本>`（`node.exe` 先找 `.cmd` 旁边的，再找 `PATH`）或 `.exe`，不经 shell。读不懂的 `.cmd`（或找不到 `node.exe`）才经 `cmd.exe /d /s /v:off /c` 启动：路径加引号，后面只有固定参数，路径含 `%` 或 `"` 时拒绝运行 | `planCliSpawn` |
@@ -329,17 +329,17 @@ AI 助手把 Antigravity 窗口里的文字发给用户自己配置的模型服�
 
 ## 21. 窗口里的文件操作、离线预览和其他窗口功能（v0.6.0，需要增强模式）
 
-这些功能在 Antigravity 窗口里运行（第 2 节），请求经只绑定在 ZeroG 隔离环境里的通道交给 ZeroG 服务处理，Antigravity 页面自己的脚本调用不到。
+这些功能在 Antigravity 窗口里运行（第 2 节），请求经只绑定在 ZeroG 隔离环境里的通道交给 ZeroG 服务处理，Antigravity 页面自己的脚本调用不到。v0.6.9 起桥接只答复组件自己会发的请求（`src/native/enhance/wire.ts` 里的 `WINDOW_REQUESTS`），其他请求在到达服务之前就以「unknown request」拒绝；粘贴和拖放只处理用户自己的操作（`isTrusted`），页面脚本造出来的交给 Antigravity。
 
 | 项目 | 做法 | 位置 |
 |---|---|---|
-| 在文件夹中显示 | Windows `explorer.exe /select,"<路径>"`、macOS `open -R`，Linux 用 `xdg-open` 打开所在文件夹；只显示，不运行文件 | `src/server/reveal.ts` |
-| 用默认程序打开 | Windows `explorer.exe <路径>`、macOS `open`、Linux `xdg-open`：与在文件管理器里双击相同，**对可执行文件、脚本和快捷方式就是运行它**；不按扩展名过滤 | `openInDefaultApp` |
+| 在文件夹中显示 | Windows `explorer.exe /select,"<路径>"`、macOS `open -R`，Linux 用 `xdg-open` 打开所在文件夹；只显示，不运行文件。网络共享和设备路径会被拒绝（见「网络和设备路径」） | `src/server/reveal.ts` |
+| 用默认程序打开 | Windows `explorer.exe <路径>`、macOS `open`、Linux `xdg-open`，与在文件管理器里双击相同，但打开就会运行的文件除外：v0.6.9 起程序、脚本、安装包和快捷方式改为在文件夹中显示，窗口会提示。检查文件自己的名字，以及经链接指向的目标：Windows 上是程序、脚本、安装包、快捷方式类型和 `PATHEXT` 里的类型（忽略结尾的点和空格）；macOS 上是 `.app` 等包、`.command` / `.tool`、`.pkg`、位置文件和 Unix 可执行文件；Linux 上是 `.desktop`、AppImage、软件包、脚本和任何带可执行位的文件 | `openOrReveal` |
 | 路径 | 上面两项都只接受已存在的绝对路径（第 3、4 节），不限于工作区 | `revealablePath` |
 | 复制 | 先用窗口自己的剪贴板接口，不行才交给系统工具（第 3 节） | `copyToClipboard` |
 | 离线预览 | `.csv`、`.tsv`、`.xlsx`、`.docx`、`.html`、`.htm`，文件 ≤ 16 MiB；在 ZeroG 服务里解析，不联网、不调用其他程序。表格最多 10 个工作表、每表 500 行 × 60 列，`.docx` 最多 400 段，都以纯文字（`textContent`）显示。`.xlsx` / `.docx` 用 ZeroG 自己的 ZIP 读取器，按实际解压出的字节计量，不信任条目自称的大小：每个条目最多 16 MiB，整个文件最多 64 MiB，超出就报错。HTML 最多 2 MiB，放进 `sandbox=""` 的 iframe（`srcdoc`）：不运行脚本、不提交表单、不开新窗口、拿不到 Antigravity 的页面。`srcdoc` 开头（doctype 之后）加了 ZeroG 的 CSP：`default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; base-uri 'none'; form-action 'none'`，并关闭 DNS 预取，所以远程和本地资源都不加载 | `src/core/file-preview.ts`、`enhance-runtime.ts` |
 | 预览接口 | 也可以经 `GET /api/preview?path=` 调用（需要令牌），同样只认这 6 种扩展名 | `routes.ts` |
-| 网络和设备路径 | 预览只打开本机磁盘上的绝对路径：网络共享（`\\host\share\x.csv`、`//host/share/x.csv`、`\\?\UNC\…`）和 Windows 设备路径（`\\.\…`、`\\?\…`）在读取之前就被拒绝，因为在 Windows 上只要打开一次，系统就会连接那台主机并递上用户的登录凭据（NTLM 哈希）。「在文件夹中显示」和「用默认程序打开」仍接受网络共享（第 7 节） | `src/platform/local-path.ts`、`previewLocalFile` |
+| 网络和设备路径 | 预览只打开本机磁盘上的绝对路径：网络共享（`\\host\share\x.csv`、`//host/share/x.csv`、`\\?\UNC\…`）和 Windows 设备路径（`\\.\…`、`\\?\…`）在读取之前就被拒绝，因为在 Windows 上只要打开一次，系统就会连接那台主机并递上用户的登录凭据（NTLM 哈希）。v0.6.9 起「在文件夹中显示」和「用默认程序打开」也拒绝这类路径，Windows 上只接受不带备用数据流的盘符路径（盘符之后不能再有 `:`） | `src/platform/local-path.ts`、`previewLocalFile`、`reveal.ts` |
 | 粘贴为文件（默认关闭） | 写入位置见第 4 节；文字最多 500 万字符，文件约 5 MB（base64 最多 700 万字符） | `native-services.ts` |
 | 切换 git 分支 | 只在该对话的工作区里，只列本地分支；调用方式见第 3 节 | `switchGitBranch` |
 | 打开拖进来的文件夹 | 只在用户把文件夹拖进窗口时；启动方式见第 3 节 | `openProject` |

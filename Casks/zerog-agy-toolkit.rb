@@ -3,18 +3,19 @@
 #   brew tap swttttt/zerog https://github.com/swttttt/ZeroG-AGY-Toolkit
 #   brew install --cask zerog-agy-toolkit
 #
-# Release assets carry the version in their name, which releases/latest/download/ cannot follow.
-# So every release also publishes ZeroG-AGY-Toolkit-universal.zip: a byte-identical copy of
-# ZeroG-AGY-Toolkit-v<version>-universal.zip under a name that never changes, listed in that
-# release's signed SHA256SUMS.txt. Homebrew cannot pin a checksum for a moving file (version
-# :latest, sha256 :no_check); ZeroG's own installer still checks every file of the package against
-# its SHA-256 manifest. After this first install ZeroG updates itself (signed releases only), so
-# `brew upgrade` is not needed.
+# Pinned to one release: version and sha256 below are that release's
+# ZeroG-AGY-Toolkit-v<version>-universal.zip and its SHA-256 as listed in the release's signed
+# SHA256SUMS.txt. A maintainer sets both with `node scripts/cask.mjs <version>` after a release is
+# published; the script takes the checksum only once the list's Ed25519 signature verifies with
+# the release key in keys/ (CONTRIBUTING.md, Releases). So Homebrew installs exactly the signed bytes,
+# and ZeroG's installer then checks every file against the package's own manifest. The cask may lag
+# behind the newest release: after this first install ZeroG updates itself (signed releases only),
+# so `brew upgrade` is not needed. Betas are not offered through Homebrew.
 cask "zerog-agy-toolkit" do
-  version :latest
-  sha256 :no_check
+  version "0.6.8"
+  sha256 "d04ac3e1f9e601c369d9455ebc75ef79b02949ee6deaa0e6b91a7868381315ab"
 
-  url "https://github.com/swttttt/ZeroG-AGY-Toolkit/releases/latest/download/ZeroG-AGY-Toolkit-universal.zip"
+  url "https://github.com/swttttt/ZeroG-AGY-Toolkit/releases/download/v#{version}/ZeroG-AGY-Toolkit-v#{version}-universal.zip"
   name "ZeroG-AGY-Toolkit"
   desc "Local-first toolkit plugin for Google Antigravity"
   homepage "https://github.com/swttttt/ZeroG-AGY-Toolkit"

@@ -10,7 +10,7 @@ import { SshSync } from './ssh-sync.js';
 import { SshRemoteService } from './ssh-remote.js';
 import { CliUsageCollector } from '../telemetry/cli-usage.js';
 import { InstanceManager } from './instances.js';
-import { TrayManager } from '../tray/manager.js';
+import { TRAY_DIR, TrayManager } from '../tray/manager.js';
 import { buildTrayState } from '../tray/state.js';
 import { trayLabels, trayWindowNames } from '../tray/labels.js';
 import { homedir } from 'node:os';
@@ -35,6 +35,8 @@ import { QuotaHistory } from './store/quota-history.js';
 import { SessionIndex } from './store/session-index.js';
 import { SessionMeta } from './store/session-meta.js';
 import { PromptStore } from './store/prompts.js';
+import { sweepTempFiles } from './store/atomic.js';
+import { shutDown } from './shutdown.js';
 import { listAll } from './explorer-routes.js';
 import { SettingsStore } from './store/settings.js';
 import { systemLocale } from '../platform/system-locale.js';
@@ -285,16 +287,33 @@ async function main(): Promise<void> {
   // The `zerog` command line and MCP server reach this service through ~/.zerog/endpoint.json.
   // Only the sidecar Antigravity started publishes it; dev, smoke and standalone servers never do.
   const localToken = adapter.mode === 'sidecar' ? createLocalToken() : undefined;
+  // `pnpm dev` (scripts/dev.mjs) names the port of its Vite page, which calls the API through Vite's proxy.
+  const devUiPort = Number(env.ZEROG_UI_PORT);
   const server = await startServer({
     port,
     token: env.ANTIGRAVITY_SIDECAR_UI_TOKEN,
     localToken,
     uiDir,
+    ...(Number.isInteger(devUiPort) && devUiPort > 0 && devUiPort < 65536 ? { devUiPort } : {}),
     preloadPath: findHostPreload(homedir(), paths.appDataDir),
     routes,
     log,
   });
   log.info('server', `ZeroG-AGY-Toolkit ${VERSION} (${adapter.mode}) listening on 127.0.0.1:${port}`);
+  // Temporary files of writes a crash or a power cut interrupted, in the folders ZeroG writes to
+  // (only its own naming, and only old ones: another ZeroG process may be writing right now).
+  void sweepTempFiles([
+    paths.dataDir,
+    join(paths.dataDir, 'cache'),
+    join(paths.dataDir, 'cache', 'session-index'),
+    join(paths.dataDir, 'settings-backups'),
+    join(paths.dataDir, 'ssh-remote'),
+    nativeStateDir,
+    join(homedir(), '.zerog'),
+    join(homedir(), '.zerog', TRAY_DIR),
+  ]).then((removed) => {
+    if (removed.length) log.info('server', `removed ${removed.length} temporary file(s) left by interrupted writes`);
+  });
   if (localToken) {
     await writeEndpoint({ port, token: localToken, version: VERSION }).catch((error) => log.warn('cli', `endpoint file not written: ${(error as Error).message}`));
     process.on('exit', () => removeEndpoint());
@@ -413,27 +432,25 @@ async function main(): Promise<void> {
 
   const shutdown = (signal: string) => {
     log.info('server', `${signal}: shutting down`);
-    setTimeout(() => process.exit(0), 2000).unref();
-    auto?.stop();
-    macAutoRelaunch?.stop();
-    void proxy.stop().catch(() => {});
-    updates.stop();
-    customDict.stop();
-    clearInterval(quotaTimer);
-    clearInterval(savedTimer);
-    clearInterval(indexTimer);
-    meter.stop();
-    hostWatch.stop();
-    void compat.flush().catch(() => {});
-    void quotaHistory.flush().catch(() => {});
-    void accounts.flush().catch(() => {});
-    void sessionIndex.close().catch(() => {});
-    void telemetry.flush().catch(() => {});
-    // Put Antigravity's window back to English before leaving (best effort).
-    void bridge
-      .shutdown()
-      .catch(() => {})
-      .finally(() => server.close(() => process.exit(0)));
+    void shutDown({
+      stop: () => {
+        auto?.stop();
+        macAutoRelaunch?.stop();
+        void proxy.stop().catch(() => {});
+        updates.stop();
+        customDict.stop();
+        clearInterval(quotaTimer);
+        clearInterval(savedTimer);
+        clearInterval(indexTimer);
+        meter.stop();
+        hostWatch.stop();
+      },
+      // Writes still waiting for their debounce, and Antigravity's window put back to English
+      // (best effort): awaited, at most two seconds in all, before the process ends.
+      settle: () => [compat.flush(), quotaHistory.flush(), accounts.flush(), sessionIndex.close(), telemetry.flush(), bridge.shutdown()],
+      close: (done) => server.close(() => done()),
+      exit: (code) => process.exit(code),
+    });
   };
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));

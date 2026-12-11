@@ -25,6 +25,7 @@ function useFollowUpdate(s: UpdateStatus | undefined): void {
   useEffect(() => {
     if (!target) return;
     let live = true;
+    // The same wait as the restart button's (one loop for all, slow while hidden: lib/update.ts).
     void waitForRestart(target, 15 * 60_000, () => !live);
     return () => {
       live = false;

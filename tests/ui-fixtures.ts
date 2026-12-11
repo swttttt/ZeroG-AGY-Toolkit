@@ -452,9 +452,11 @@ export const instances: InstancesResponse = {
   processes: 'ok',
   root: 'C:/Users/dev/.zerog/instances',
   max: 8,
+  allowedArgs: ['--disable-gpu', '--lang=…', '--extensions-dir=…', '--proxy-server=…'],
   instances: [
     { id: '0a1b2c3d', name: 'Client work', dataDir: 'C:/Users/dev/.zerog/instances/0a1b2c3d', ownData: true, args: ['--disable-gpu'], workspace: 'D:/work/client', env: { HTTPS_PROXY: 'http://127.0.0.1:7890' }, createdAt: ago(10 * DAY), lastLaunchedAt: ago(HOUR), running: true, pids: [4242] },
-    { id: '4e5f6a7b', name: 'Sandbox', dataDir: 'D:/profiles/sandbox', ownData: false, args: [], env: {}, createdAt: ago(3 * DAY), running: false, pids: [] },
+    // Saved by an earlier version with an argument no longer taken.
+    { id: '4e5f6a7b', name: 'Sandbox', dataDir: 'D:/profiles/sandbox', ownData: false, args: [], refusedArgs: ['--no-sandbox'], env: {}, createdAt: ago(3 * DAY), running: false, pids: [] },
   ],
 };
 

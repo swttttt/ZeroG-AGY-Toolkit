@@ -4,7 +4,9 @@
 //                                                installer and its scripts, and the double-click
 //                                                installers "Install ZeroG.cmd" / "Install ZeroG.command"
 //   ZeroG-AGY-Toolkit-universal.zip              the same bytes under a name that never changes, so
-//                                                releases/latest/download/ finds it (Homebrew cask)
+//                                                releases/latest/download/ finds it (one link that
+//                                                always gets the newest; the Homebrew cask pins the
+//                                                versioned zip and its checksum: scripts/cask.mjs)
 //   ZeroG-AGY-Toolkit-v<version>-windows-setup.exe, -macos.dmg, -linux.deb
 //                                                native packages around that zip, made on their own
 //                                                systems by scripts/package/*.mjs (optional here)

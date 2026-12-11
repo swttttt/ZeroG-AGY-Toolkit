@@ -2000,10 +2000,13 @@ describe('files in replies and long pastes', () => {
     Object.defineProperty(ed, 'innerText', { configurable: true, get: () => ed.textContent ?? '' });
     return ed;
   }
-  const userPaste = (ed: HTMLElement, text: string) => {
+  /** A paste as the user makes it; `trusted: false`, one a script in the page made up. */
+  const userPaste = (ed: HTMLElement, text: string, trusted = true) => {
     const data = new DataTransfer();
     data.setData('text/plain', text);
     const ev = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true });
+    // happy-dom has no isTrusted of its own.
+    Object.defineProperty(ev, 'isTrusted', { value: trusted });
     ed.dispatchEvent(ev);
     return ev;
   };
@@ -2175,5 +2178,27 @@ describe('files in replies and long pastes', () => {
     ed.textContent = '';
     expect(userPaste(ed, LOG).defaultPrevented).toBe(false);
     expect(ed.textContent).toBe(LOG);
+  });
+
+  it('leaves a paste or a file drop a script in the page made up to Antigravity', async () => {
+    inject(config({ features: { ...config().features, pasteToFile: true } }));
+    api().feed(withWorkspace);
+    await wait();
+    const ed = editor();
+    expect(userPaste(ed, LOG, false).defaultPrevented).toBe(false);
+    expect(ed.textContent).toBe(LOG);
+    // A drop of a log file onto the input box: a made-up one is not read or sent, the user's own is.
+    const drop = (trusted: boolean) => {
+      const ev = new Event('drop', { bubbles: true, cancelable: true }) as Event & { dataTransfer?: unknown };
+      ev.dataTransfer = { files: [new File(['ERROR boom\n'], 'server.log', { type: 'text/plain' })], types: ['Files'], getData: () => '' };
+      Object.defineProperty(ev, 'isTrusted', { value: trusted });
+      ed.dispatchEvent(ev);
+      return ev;
+    };
+    expect(drop(false).defaultPrevented).toBe(false);
+    await wait(50);
+    expect(sent.filter((m) => m.op === 'paste' || m.op === 'pasteFile')).toEqual([]);
+    expect(drop(true).defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(sent.filter((m) => m.op === 'pasteFile')).toHaveLength(1));
   });
 });

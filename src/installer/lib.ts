@@ -162,8 +162,11 @@ function inUseError(loc: Locations, error: unknown): unknown {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** How long a rename is retried while Windows reports the folder in use. */
+const RENAME_WAIT_MS = 1500;
+
 /** Renames, retrying briefly while Windows still reports the folder in use (antivirus, a process just exiting). */
-async function renameWhenFree(from: string, to: string, waitMs: number): Promise<void> {
+async function renameWhenFree(from: string, to: string, waitMs = RENAME_WAIT_MS): Promise<void> {
   const until = Date.now() + waitMs;
   for (;;) {
     try {
@@ -176,7 +179,7 @@ async function renameWhenFree(from: string, to: string, waitMs: number): Promise
 }
 
 /** Moves the installed plugin into the backup folder. Returns the backup path. */
-async function backupInstalled(loc: Locations, reason: string, waitMs = 1500): Promise<string> {
+async function backupInstalled(loc: Locations, reason: string, waitMs = RENAME_WAIT_MS): Promise<string> {
   const manifest = await readJson<{ version?: string }>(join(loc.target, 'plugin.json'));
   await mkdir(loc.backups, { recursive: true });
   const dest = join(loc.backups, `${PLUGIN_NAME}-${stamp()}-${manifest?.version ?? 'unknown'}-${reason}`);
@@ -327,9 +330,10 @@ export async function install(opts: InstallOptions): Promise<InstallResult> {
     throw error;
   }
   try {
-    await rename(loc.staging, loc.target);
+    // The copy was just written and checked: a virus scanner or the indexer may still hold a file in it.
+    await renameWhenFree(loc.staging, loc.target);
   } catch (error) {
-    if (backup) await rename(backup, loc.target).catch(() => {});
+    if (backup) await renameWhenFree(backup, loc.target).catch(() => {});
     await rm(loc.staging, { recursive: true, force: true });
     throw error;
   }
@@ -339,7 +343,7 @@ export async function install(opts: InstallOptions): Promise<InstallResult> {
     } catch (error) {
       // Only ZeroG's own freshly copied files are removed; the previous version comes back as it was.
       await rm(loc.target, { recursive: true, force: true, maxRetries: 3 });
-      if (backup) await rename(backup, loc.target);
+      if (backup) await renameWhenFree(backup, loc.target);
       throw new InstallError('VERIFY_FAILED', `${PRODUCT} ${manifest.version} did not start after installing (${(error as Error).message}). ${backup ? 'The previous version was put back.' : 'Nothing is installed.'}`);
     }
   }
@@ -412,7 +416,8 @@ export async function rollback(opts: { loc?: Locations; log?: Log; restart?: (lo
   const loc = opts.loc ?? locations();
   const log = opts.log ?? console.log;
   if (!(await isZerogPlugin(loc.target))) throw new InstallError('NOT_FOUND', `${PRODUCT} is not installed at ${loc.target}`);
-  const pointer = rollbackSlot(loc.target, 'manual', loc.sidecarData);
+  // The data stays as it is now (as for the panel's rollback); `--restore` brings back a full copy.
+  const pointer = rollbackSlot(loc.target, 'manual');
   if (!pointer) return null;
   log(`Switched back to ${pointer.version}.`);
   const restarted = await (opts.restart ?? restartService)(loc);

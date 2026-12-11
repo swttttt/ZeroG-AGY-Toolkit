@@ -138,14 +138,6 @@ export function registerExplorerRoutes(routes: Map<string, Handler>, deps: Explo
     return hostError(error);
   };
 
-  /** Keeps the index current in the background whenever the explorer is used. */
-  const kick = (all: readonly SessionSummary[]) => {
-    if (!settings.get().sessionIndex) return;
-    const st = index.status(all, true);
-    if (st.building || (st.indexed === st.sessions && st.stale === 0)) return;
-    void index.refresh(all).catch((error) => log.warn('explorer', `index refresh: ${(error as Error).message}`));
-  };
-
   routes.set('GET /api/explorer', async () => {
     const { all, archived } = await everything();
     const [notes, models] = await Promise.all([readAnnotations(paths.appDataDir, all.map((s) => s.id)), modelsBySession().catch(() => new Map<string, string[]>())]);
@@ -164,7 +156,8 @@ export function registerExplorerRoutes(routes: Map<string, Handler>, deps: Explo
         indexed: Boolean(index.get(s.id)),
       };
     });
-    kick(all);
+    // A GET only reads: the panel asks for the index to catch up (POST /api/explorer/index) when
+    // this status shows it behind, and the service refreshes it every 10 minutes on its own.
     const data: ExplorerResponse = {
       sessions,
       groups: meta.groups(),
@@ -186,7 +179,6 @@ export function registerExplorerRoutes(routes: Map<string, Handler>, deps: Explo
     if (one && !isSessionId(one)) throw new HttpError(400, 'session must be a conversation id', 'bad_param');
     const limit = intParam(url, 'limit', 200, 1, 500);
     const { all } = await everything();
-    kick(all);
     const titles = new Map(all.map((s) => [s.id, s.title]));
     const { hits, total } = index.find(q, titles, { kinds, ids: one ? new Set([one]) : undefined, limit });
     const data: FindResponse = { query: q, hits, total, truncated: total > hits.length, index: index.status(all, true) };
@@ -396,6 +388,7 @@ export function registerExplorerRoutes(routes: Map<string, Handler>, deps: Explo
       await index.clear();
       log.info('explorer', 'search index cleared');
     } else if (input.op === 'refresh') {
+      // Also what the panel sends when a reply shows the index behind; one pass runs at a time.
       if (!settings.get().sessionIndex) throw new HttpError(409, 'the local search index is turned off', 'index_disabled');
       void index.refresh(all).catch((error) => log.warn('explorer', `index refresh: ${(error as Error).message}`));
     } else throw new HttpError(400, 'op must be refresh or clear', 'bad_param');

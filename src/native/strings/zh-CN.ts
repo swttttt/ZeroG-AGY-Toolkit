@@ -174,6 +174,7 @@ export const zhCN = {
   aiEnhanceLoading: '正在优化提示词…',
   fileInsert: '插入到输入框',
   fileMissing: '找不到这个文件，可能已被移动或删除',
+  fileShownInstead: '打开这个文件会运行它，所以改为在文件夹中显示',
   pasteRef: '[粘贴的 {lines} 行文本已存为文件：{path}]',
   pasteSaved: '长文本已存为 {name}',
   pasteUndo: '撤销',

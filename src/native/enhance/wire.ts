@@ -22,6 +22,46 @@ export const MAX_HELD_CHARS = MAX_PARTED_CHARS + PART_CHARS;
 /** An unfinished message is given up after this long (the longest request waits 60 s). */
 export const PART_TTL_MS = 60_000;
 
+/**
+ * Every request the components make (rpc in enhance-runtime.ts, which takes only these), and the
+ * only ones the bridge answers: anything else a window asks for is turned away before it reaches
+ * ZeroG. tests/native-bridge.test.ts checks this list against the requests the runtime sends.
+ */
+export const WINDOW_REQUESTS = [
+  'accountCheck',
+  'aiComplete',
+  'aiEnhancePrompt',
+  'aiTranslate',
+  'calls',
+  'clipboard',
+  'contextTarget',
+  'createProject',
+  'density',
+  'export',
+  'fork',
+  'forkAtStep',
+  'gitBranches',
+  'gitSwitch',
+  'mark',
+  'openFile',
+  'openZeroG',
+  'palette',
+  'paste',
+  'pasteFile',
+  'pasteUndo',
+  'previewFile',
+  'promptUsed',
+  'prompts',
+  'reveal',
+  'subagents',
+  'switchAccount',
+  'today',
+  'updateLater',
+  'updateNow',
+  'updateSkip',
+] as const;
+export type WindowRequest = (typeof WINDOW_REQUESTS)[number];
+
 /** "#zgpart:<message>:<index>:<count>:<request id or 0>\n" then that part's text. */
 export const PART_PREFIX = '#zgpart:';
 const PART_HEAD = /^#zgpart:(\d{1,9}):(\d{1,6}):(\d{1,6}):(\d{1,12})\n/;

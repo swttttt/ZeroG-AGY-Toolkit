@@ -176,6 +176,7 @@ export const tr: Strings = {
   aiEnhanceLoading: 'İstem geliştiriliyor…',
   fileInsert: 'Mesaja ekle',
   fileMissing: 'Bu dosya artık yok. Taşınmış veya silinmiş olabilir',
+  fileShownInstead: 'Bu dosyayı açmak onu çalıştırırdı, bu yüzden klasöründe gösteriliyor',
   pasteRef: '[Yapıştırılan metin, {lines} satır, {path} olarak kaydedildi]',
   pasteSaved: 'Uzun yapıştırma {name} olarak kaydedildi',
   pasteUndo: 'Geri al',

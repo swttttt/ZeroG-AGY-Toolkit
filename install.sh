@@ -127,12 +127,21 @@ if [ "$BUILT" = "0" ]; then
     echo "The installer is missing (dist/installer). Run this from the release package, or build first." >&2
     exit 1
   fi
-  echo "No ready-built package here: building from source first."
+  # Only with the exact dependency versions in pnpm-lock.yaml: npm would ignore that file and fetch
+  # whatever versions it resolves today. Without pnpm on PATH, corepack runs the pnpm version that
+  # package.json names.
   if command -v pnpm >/dev/null 2>&1; then
-    pnpm install --frozen-lockfile && pnpm build
+    pnpm_run() { pnpm "$@"; }
+  elif command -v corepack >/dev/null 2>&1; then
+    pnpm_run() { corepack pnpm "$@"; }
   else
-    npm install && npm run build
+    echo "Building from source needs pnpm: https://pnpm.io/installation (or corepack, which runs the version package.json names)." >&2
+    echo "The release package needs no build: https://github.com/swttttt/ZeroG-AGY-Toolkit/releases/latest" >&2
+    exit 1
   fi
+  echo "No ready-built package here: building from source first."
+  pnpm_run install --frozen-lockfile
+  pnpm_run build
 fi
 
 case "$ACTION" in

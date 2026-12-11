@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { builtInTranslation, nativeSource } from '../src/native/i18n';
+import { builtInTranslation, nativeSource, ZH_CN_TABLES } from '../src/native/i18n';
 import { buildTodo, mergeTodo, renderIndex, renderTable, tableLocales, TODO_FORMAT } from '../src/native/i18n/sync-cli';
 import { buildDictionary, complete, placeholders, tableGaps, type NativeSource, type NativeTable } from '../src/native/i18n/table';
 import { NATIVE_TABLES } from '../src/native/i18n/tables';
@@ -22,6 +22,23 @@ describe('built-in translations of the Antigravity interface', () => {
     expect(gaps.missingUnits, `${lang} lacks units: ${HOW}`).toEqual([]);
     expect(gaps.extra.concat(gaps.extraTemplates), `${lang} has entries the Chinese tables no longer have: run \`pnpm i18n:native merge\` on any work file to drop them`).toEqual([]);
     expect(gaps.invalid).toEqual([]);
+  });
+
+  // Chinese is the one language built from several tables (Traditional Chinese is converted from
+  // them, every other language has one table). A text in two of them would keep only the later
+  // table's translation, without a word: each text is in exactly one.
+  it('has no English text in two of the Chinese tables', () => {
+    const where = new Map<string, string>();
+    const twice: string[] = [];
+    for (const [file, dict] of ZH_CN_TABLES) {
+      for (const en of Object.keys(dict)) {
+        const first = where.get(en);
+        if (first) twice.push(`${JSON.stringify(en)} is in ${first} and ${file}`);
+        else where.set(en, file);
+      }
+    }
+    expect(twice).toEqual([]);
+    expect(Object.keys(nativeSource().dict).length).toBe(where.size);
   });
 
   it.each(tableLocales())('%s builds a runtime table with the Chinese scopes and template order', (lang) => {

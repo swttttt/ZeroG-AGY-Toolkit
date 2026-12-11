@@ -196,7 +196,7 @@ export interface CliFormState {
   modelChoice: Partial<Record<BuiltinCliTarget, string>>;
   /** The model typed per CLI when "Custom model…" is picked. */
   customModel: Partial<Record<BuiltinCliTarget, string>>;
-  /** Catalogs refreshed by hand (refresh=1), shown instead of the cached /api/ai/cli-models. */
+  /** Catalogs refreshed by hand (POST /api/ai/cli-models), shown instead of what GET /api/ai/cli-models had. */
   catalogs: Partial<Record<BuiltinCliTarget, CliModelsResult>>;
 }
 

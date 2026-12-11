@@ -1,8 +1,8 @@
-import { mkdtempSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AgyError, AgyQuota, agyEnv, agyIdentity, classifyAgy, findAgy, parseAgyUsage, parseAgyVersion, versionOk, type AgyRunner } from '../src/server/agy-quota';
+import { AgyError, AgyQuota, agyEnv, agyIdentity, classifyAgy, findAgy, parseAgyUsage, parseAgyVersion, runAgy, versionOk, type AgyRunner } from '../src/server/agy-quota';
 import type { AccountVault } from '../src/server/account-vault';
 import { createLogger } from '../src/server/logger';
 import { AccountBook } from '../src/server/store/accounts';
@@ -100,7 +100,7 @@ describe('agy output', () => {
 });
 
 describe('reading a saved account through agy', () => {
-  async function setup(opts: { email?: string; file?: boolean; exit?: number; stdout?: string; stderr?: string; saved?: boolean; version?: string } = {}) {
+  async function setup(opts: { email?: string; file?: boolean; exit?: number; stdout?: string; stderr?: string; saved?: boolean; version?: string; hangHoldingLogMs?: number } = {}) {
     const dir = mkdtempSync(join(tmpdir(), 'zerog-agy-'));
     const accounts = new AccountBook(dir);
     await accounts.load();
@@ -134,6 +134,12 @@ describe('reading a saved account through agy', () => {
       const profile = join(o.env.GEMINI_HOME!, 'antigravity-cli');
       mkdirSync(profile, { recursive: true });
       writeFileSync(join(profile, 'cli.log'), logFor(opts.email ?? ALICE.email!, opts.file ?? true));
+      if (opts.hangHoldingLogMs !== undefined) {
+        // An agy that did not finish in time and is still ending: its log stays open a moment longer.
+        const fd = openSync(join(profile, 'cli.log'), 'r');
+        setTimeout(() => closeSync(fd), opts.hangHoldingLogMs);
+        return { code: null, stdout: '', stderr: '', timedOut: true };
+      }
       return { code: opts.exit ?? 0, stdout: opts.stdout ?? usage(0.42), stderr: opts.stderr ?? '', timedOut: false };
     };
     const agy = new AgyQuota({ vault, accounts, log: quiet, run, find: () => '/fake/agy', tmpRoot: dir });
@@ -181,12 +187,52 @@ describe('reading a saved account through agy', () => {
     expect(await unsaved.agy.refresh(A)).toEqual({ ok: false, code: 'not-saved' });
   });
 
+  it('gives up on an agy that does not finish: the refresh is free again, and the sign-in and home are gone', async () => {
+    const { agy, accounts, calls } = await setup({ hangHoldingLogMs: 300 });
+    expect(await agy.refresh(A)).toEqual({ ok: false, code: 'timeout' });
+    expect(accounts.list().find((a) => a.id === A)!.refreshError?.code).toBe('timeout');
+    expect((await agy.status()).running).toBeNull();
+    const home = calls.find((c) => c.args[0] === 'usage')!.home;
+    expect(existsSync(join(home, '.gemini', 'antigravity-cli', 'antigravity-oauth-token'))).toBe(false);
+    expect(existsSync(home)).toBe(false);
+  });
+
   it('reads every saved account but the signed-in one', async () => {
     const { agy, exported } = await setup();
     // Bob is signed in (observed last): only Alice is read.
     expect(await agy.refreshAll(B)).toBe(1);
     expect(exported).toEqual([A]);
     expect(agy.lastRunAt).not.toBeNull();
+  });
+});
+
+describe('running agy', () => {
+  const alive = (pid: number) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  it('settles once the time is up and ends agy, also one that ignores SIGTERM', async () => {
+    const script = "process.on('SIGTERM', () => {}); process.stdout.write(process.pid + '\\n'); setInterval(() => {}, 1000);";
+    const started = Date.now();
+    const r = await runAgy(process.execPath, ['-e', script], { cwd: tmpdir(), env: process.env, timeoutMs: 1500 });
+    // Settled at the limit, not when (or if) the program ends.
+    expect(Date.now() - started).toBeLessThan(2500);
+    expect(r).toMatchObject({ code: null, timedOut: true });
+    const pid = Number(r.stdout.trim());
+    expect(pid).toBeGreaterThan(0);
+    const deadline = Date.now() + 8000;
+    while (alive(pid) && Date.now() < deadline) await new Promise((res) => setTimeout(res, 50));
+    expect(alive(pid)).toBe(false);
+  }, 15_000);
+
+  it('reports what a program that finishes said', async () => {
+    const r = await runAgy(process.execPath, ['-e', "process.stdout.write('agy 1.5.30'); process.exit(3)"], { cwd: tmpdir(), env: process.env, timeoutMs: 10_000 });
+    expect(r).toEqual({ code: 3, stdout: 'agy 1.5.30', stderr: '', timedOut: false });
   });
 });
 

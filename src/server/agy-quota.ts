@@ -1,8 +1,9 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { killProcessTree, treeSpawnOptions } from '../platform/process-tree.js';
 import type { QuotaGroup } from '../shared/api.js';
 import type { AccountVault } from './account-vault.js';
 import type { Logger } from './logger.js';
@@ -140,34 +141,54 @@ export interface RunResult {
 }
 export type AgyRunner = (bin: string, args: string[], opts: { cwd: string; env: NodeJS.ProcessEnv; timeoutMs: number }) => Promise<RunResult>;
 
-const runAgy: AgyRunner = (bin, args, opts) =>
+/** How long agy and what it started get between SIGTERM and SIGKILL after a timeout. */
+const KILL_GRACE_MS = 2000;
+
+export const runAgy: AgyRunner = (bin, args, opts) =>
   new Promise((resolve) => {
-    let child;
+    let child: ChildProcess;
     try {
-      child = spawn(bin, args, { cwd: opts.cwd, env: opts.env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+      // A process group of its own (macOS, Linux), so a timeout reaches whatever agy started too.
+      child = spawn(bin, args, { cwd: opts.cwd, env: opts.env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, ...treeSpawnOptions() });
     } catch {
       resolve({ code: null, stdout: '', stderr: '', timedOut: false });
       return;
     }
     let stdout = '';
     let stderr = '';
-    let timedOut = false;
-    const take = (cur: string, d: Buffer) => (cur.length < OUTPUT_LIMIT ? cur + d.toString('utf8') : cur);
-    child.stdout.on('data', (d: Buffer) => (stdout = take(stdout, d)));
-    child.stderr.on('data', (d: Buffer) => (stderr = take(stderr, d)));
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill();
-    }, opts.timeoutMs);
-    child.on('error', () => {
-      clearTimeout(timer);
-      resolve({ code: null, stdout, stderr, timedOut });
-    });
-    child.on('close', (code) => {
+    let settled = false;
+    let timer: NodeJS.Timeout | undefined;
+    const done = (code: number | null, timedOut: boolean) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
       resolve({ code, stdout, stderr, timedOut });
-    });
+    };
+    const take = (cur: string, d: Buffer) => (cur.length < OUTPUT_LIMIT ? cur + d.toString('utf8') : cur);
+    child.stdout!.on('data', (d: Buffer) => (stdout = take(stdout, d)));
+    child.stderr!.on('data', (d: Buffer) => (stderr = take(stderr, d)));
+    timer = setTimeout(() => {
+      // Settled now, not once agy has gone: an agy that hangs, or ignores SIGTERM, or whose
+      // children keep its output open, must not keep the account refresh busy until a restart.
+      killProcessTree(child, { graceMs: KILL_GRACE_MS });
+      done(null, true);
+    }, opts.timeoutMs);
+    child.on('error', () => done(null, false));
+    child.on('close', (code) => done(code, false));
   });
+
+/**
+ * Removes agy's private home. A timed-out agy may still be ending and hold files in it (Windows
+ * then refuses to delete the folder), so a failed attempt is made again a little later.
+ */
+async function removeHome(home: string, log: Logger): Promise<void> {
+  const attempt = () => rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  try {
+    await attempt();
+  } catch {
+    setTimeout(() => void attempt().catch((error) => log.warn('accounts', `agy's temporary folder not removed: ${home} (${(error as Error).message})`)), 15_000).unref();
+  }
+}
 
 /** agy's environment: a private home, no API keys or endpoints of the user's own, no updates, no prompts. */
 export function agyEnv(base: NodeJS.ProcessEnv, home: string, proxy?: string): NodeJS.ProcessEnv {
@@ -237,7 +258,7 @@ export class AgyQuota {
       this.versionCache = { bin, version };
       return version;
     } finally {
-      await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
+      await removeHome(dir, this.deps.log);
     }
   }
 
@@ -266,9 +287,9 @@ export class AgyQuota {
     const v = await this.version(bin);
     if (!v || !versionOk(v)) throw new AgyError('cli-outdated');
     const home = await mkdtemp(join(this.deps.tmpRoot ?? tmpdir(), 'zerog-agy-'));
+    const profile = join(home, '.gemini', 'antigravity-cli');
+    const tokenFile = join(profile, 'antigravity-oauth-token');
     try {
-      const profile = join(home, '.gemini', 'antigravity-cli');
-      const tokenFile = join(profile, 'antigravity-oauth-token');
       if (!(await this.deps.vault.exportTo(id, tokenFile))) throw new AgyError('not-saved');
       const proxy = this.deps.accounts.list().find((a) => a.id === id)?.proxy;
       const r = await (this.deps.run ?? runAgy)(bin, ['usage', '--json'], { cwd: home, env: agyEnv(this.deps.env ?? process.env, home, proxy), timeoutMs: 30_000 });
@@ -281,7 +302,10 @@ export class AgyQuota {
       await this.deps.vault.importRenewed(id, tokenFile).catch(() => false);
       return groups;
     } finally {
-      await rm(home, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
+      // The exported sign-in first, on its own: it goes even while agy (after a timeout) still
+      // holds another file in its home.
+      await rm(tokenFile, { force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
+      await removeHome(home, this.deps.log);
     }
   }
 

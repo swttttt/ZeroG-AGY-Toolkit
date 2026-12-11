@@ -2,7 +2,7 @@
 import { act, createElement, Fragment, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AgentsResponse } from '../src/shared/api';
+import type { AgentsResponse, IndexStatus } from '../src/shared/api';
 import type { Resource } from '../ui/src/lib/resource';
 
 /*
@@ -18,6 +18,8 @@ type Mod = typeof import('../ui/src/lib/resource');
 interface Call {
   url: string;
   reply: (body: unknown, status?: number) => void;
+  /** Answers with this text as it is, not as JSON. */
+  replyText: (text: string, status?: number) => void;
 }
 
 /** Requests the fake sidecar received; each waits until the test (or `auto`) answers it. */
@@ -25,14 +27,13 @@ let calls: Call[] = [];
 /** Answers every request at once with this, when set. */
 let auto: ((url: string) => { body: unknown; status?: number }) | null = null;
 
-function fakeResponse(body: unknown, status = 200): Response {
-  const text = JSON.stringify(body);
+function fakeResponse(body: unknown, status = 200, text = JSON.stringify(body)): Response {
   return { ok: status < 400, status, text: () => Promise.resolve(text), headers: new Headers() } as unknown as Response;
 }
 
 function sidecarFetch(url: string): Promise<Response> {
   return new Promise((resolve) => {
-    const call: Call = { url, reply: (body, status) => resolve(fakeResponse(body, status)) };
+    const call: Call = { url, reply: (body, status) => resolve(fakeResponse(body, status)), replyText: (text, status) => resolve(fakeResponse(undefined, status, text)) };
     calls.push(call);
     if (auto) {
       const r = auto(url);
@@ -294,6 +295,24 @@ describe('failed refresh', () => {
     expect(a.res!.stale).toBe(false);
     expect(a.res!.loading).toBe(false);
   });
+
+  // Something in between (a proxy, a login page) answering 200 with a page of its own: the page
+  // waiting for the data shows the failure and a retry instead of its placeholder for good.
+  it('a 200 reply that is not JSON is an error, not a load that never ends', async () => {
+    const a: Seen = { renders: 0 };
+    await mount(probe('/api/x?q=secret', {}, a, ['data', 'error', 'loading']));
+    calls[0]!.replyText('<!doctype html><title>Sign in</title>');
+    await flush();
+    expect(a.res!.loading).toBe(false);
+    expect(a.res!.data).toBeUndefined();
+    expect(a.res!.error).toMatchObject({ status: 200, code: 'bad_reply' });
+    expect(a.res!.error!.message).toBe('The reply to /api/x is not JSON (HTTP 200)');
+    // An empty success (nothing to say) is still no data rather than an error.
+    const { request } = await import('../ui/src/lib/api');
+    const empty = request('/api/empty');
+    calls.at(-1)!.replyText('');
+    await expect(empty).resolves.toBeUndefined();
+  });
 });
 
 describe('cache size', () => {
@@ -336,6 +355,24 @@ describe('cache size', () => {
     mod.invalidate('/api/y');
     expect(mod.cachedKeys()).not.toContain('/api/y');
     expect(calls.length).toBe(0);
+  });
+});
+
+describe('search index catch-up', () => {
+  // The explorer's GETs leave the index alone; the panel asks with a POST when a reply shows it behind.
+  it('asks when the index is behind, at most once in 15 seconds', async () => {
+    auto = () => ({ body: {} });
+    const { catchUpIndex, indexBehind } = await import('../ui/src/lib/search-index');
+    const behind: IndexStatus = { enabled: true, sessions: 3, indexed: 1, stale: 0, building: false, bytes: 0 };
+    expect(indexBehind(behind)).toBe(true);
+    expect(indexBehind({ ...behind, indexed: 3, stale: 1 })).toBe(true);
+    for (const current of [{ ...behind, indexed: 3 }, { ...behind, building: true }, { ...behind, enabled: false }, undefined]) expect(indexBehind(current)).toBe(false);
+    expect(catchUpIndex({ ...behind, indexed: 3 }, 1_000_000)).toBe(false);
+    expect(catchUpIndex(behind, 1_000_000)).toBe(true);
+    expect(catchUpIndex(behind, 1_005_000)).toBe(false);
+    expect(catchUpIndex(behind, 1_016_000)).toBe(true);
+    await flush();
+    expect(calls.map((c) => c.url)).toEqual(['/api/explorer/index', '/api/explorer/index']);
   });
 });
 

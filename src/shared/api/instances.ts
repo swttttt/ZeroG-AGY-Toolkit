@@ -16,8 +16,13 @@ export interface InstanceInfo {
   dataDir: string;
   /** The data folder is ZeroG's own (inside ~/.zerog/instances): only then can removing the instance move it to the trash. */
   ownData: boolean;
-  /** Extra Antigravity arguments, each `--flag` or `--flag=value`. */
+  /** Extra Antigravity arguments passed at launch, each `--flag` or `--flag=value` from `InstancesResponse.allowedArgs`. */
   args: string[];
+  /**
+   * Arguments saved by an earlier ZeroG that this version no longer takes: kept in instances.json but
+   * never passed at launch. Saving the instance's arguments again replaces them.
+   */
+  refusedArgs?: string[];
   /** A folder opened at launch. */
   workspace?: string;
   env: InstanceEnv;
@@ -38,6 +43,8 @@ export interface InstancesResponse {
   /** ~/.zerog/instances: where the data folders live by default. */
   root: string;
   max: number;
+  /** The only extra arguments an instance takes: `--flag`, or `--flag=…` for one that has a value. */
+  allowedArgs: string[];
   instances: InstanceInfo[];
 }
 
@@ -84,6 +91,8 @@ export interface InstanceLaunchResponse {
   ok: true;
   /** It was already running: Antigravity hands the request to that window (it comes forward, the workspace opens there). */
   alreadyRunning: boolean;
+  /** Saved arguments left out because this version no longer takes them (InstanceInfo.refusedArgs). */
+  skippedArgs?: string[];
 }
 
 export interface InstanceStopResponse {

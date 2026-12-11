@@ -97,6 +97,8 @@ describe('a long paste from the window', () => {
     const data = new DataTransfer();
     data.setData('text/plain', text);
     const ev = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true });
+    // The user's own paste: the components take no other (happy-dom has no isTrusted of its own).
+    Object.defineProperty(ev, 'isTrusted', { value: true });
     ed.dispatchEvent(ev);
     return ev;
   };

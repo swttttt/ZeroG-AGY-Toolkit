@@ -12,14 +12,14 @@ import { useToast } from '../lib/toast';
 import { PageHeader } from '../shell/PageHeader';
 
 const KEY = '/api/instances';
-const ERR_CODES = ['bad_param', 'name_taken', 'not_found', 'running', 'not_running', 'workspace_missing', 'no_antigravity', 'process_list_failed', 'data_busy', 'data_dir_taken', 'too_many', 'newer_file', 'launch_failed'] as const;
+const ERR_CODES = ['bad_param', 'arg_not_allowed', 'name_taken', 'not_found', 'running', 'not_running', 'workspace_missing', 'no_antigravity', 'process_list_failed', 'data_busy', 'data_dir_taken', 'too_many', 'newer_file', 'launch_failed'] as const;
 
 function errorText(e: unknown, t: I18n['t']): string {
   const code = e instanceof ApiError ? e.code : '';
   return (ERR_CODES as readonly string[]).includes(code) ? t(`instances.err_${code}` as Parameters<I18n['t']>[0]) : (e as Error).message;
 }
 
-/** Arguments as typed: split on spaces, each one --flag or --flag=value. */
+/** Arguments as typed: split on spaces, each one --flag or --flag=value from the accepted list. */
 const splitArgs = (text: string) => text.split(/\s+/).filter(Boolean);
 
 interface Draft {
@@ -30,7 +30,7 @@ interface Draft {
   dataDir: string;
 }
 
-function EditDialog({ open, editing, onClose }: { open: boolean; editing: InstanceInfo | null; onClose: () => void }) {
+function EditDialog({ open, editing, allowedArgs, onClose }: { open: boolean; editing: InstanceInfo | null; allowedArgs: readonly string[]; onClose: () => void }) {
   const { t } = useI18n();
   const toast = useToast();
   const blank: Draft = { name: '', workspace: '', proxy: '', args: '', dataDir: '' };
@@ -103,6 +103,9 @@ function EditDialog({ open, editing, onClose }: { open: boolean; editing: Instan
           <span>{t('instances.args')}</span>
           <input className="input" value={draft.args} onChange={set('args')} placeholder="--disable-gpu" spellCheck={false} autoCapitalize="off" />
           <small className="subtle">{t('instances.argsHint')}</small>
+          <small className="inst-form__allowed">
+            <code>{allowedArgs.join(' ')}</code>
+          </small>
         </label>
         <label>
           <span>{t('instances.dataDir')}</span>
@@ -127,6 +130,8 @@ function InstanceRow({ inst, onEdit, onRemove, canLaunch }: { inst: InstanceInfo
     try {
       const r = await postJson<InstanceLaunchResponse>(`${KEY}/launch`, { id: inst.id });
       toast(r.alreadyRunning ? t('instances.alreadyRunning', { name: inst.name }) : t('instances.launched', { name: inst.name }));
+      // Arguments saved by an earlier version that this one no longer takes were left out: say so.
+      if (r.skippedArgs?.length) toast(t('instances.launchedSkipped', { name: inst.name, args: r.skippedArgs.join(' ') }), 'warn');
       setTimeout(() => invalidate(KEY), 2500);
     } catch (e) {
       toast(errorText(e, t), 'bad');
@@ -180,6 +185,15 @@ function InstanceRow({ inst, onEdit, onRemove, canLaunch }: { inst: InstanceInfo
             <dt>{t('instances.args')}</dt>
             <dd>
               <code>{inst.args.join(' ')}</code>
+            </dd>
+          </>
+        )}
+        {!!inst.refusedArgs?.length && (
+          <>
+            <dt>{t('instances.refusedArgs')}</dt>
+            <dd className="inst__refused" title={t('instances.refusedArgsHint')}>
+              <TriangleAlert aria-hidden /> <code>{inst.refusedArgs.join(' ')}</code>
+              <small className="subtle">{t('instances.refusedArgsHint')}</small>
             </dd>
           </>
         )}
@@ -286,7 +300,7 @@ export function InstancesPage() {
           </Card>
         </>
       ) : null}
-      <EditDialog open={editing !== undefined} editing={editing ?? null} onClose={() => setEditing(undefined)} />
+      <EditDialog open={editing !== undefined} editing={editing ?? null} allowedArgs={data?.allowedArgs ?? []} onClose={() => setEditing(undefined)} />
       <ConfirmDialog open={!!removing} title={t('instances.remove')} confirmLabel={t('instances.remove')} cancelLabel={t('common.cancel')} danger busy={busy} onConfirm={() => void remove()} onClose={() => setRemoving(null)}>
         <p>{t('instances.removeBody', { name: removing?.name ?? '' })}</p>
         {removing?.ownData && (

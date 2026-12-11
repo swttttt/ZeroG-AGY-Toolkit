@@ -176,6 +176,7 @@ export const ru: Strings = {
   aiEnhanceLoading: 'Улучшение промпта…',
   fileInsert: 'Вставить в сообщение',
   fileMissing: 'Файл не найден. Возможно, его переместили или удалили',
+  fileShownInstead: 'Открытие запустило бы этот файл, поэтому он показан в папке',
   pasteRef: '[Вставленный текст, строк: {lines}, сохранён в {path}]',
   pasteSaved: 'Длинный текст сохранён как {name}',
   pasteUndo: 'Отменить',

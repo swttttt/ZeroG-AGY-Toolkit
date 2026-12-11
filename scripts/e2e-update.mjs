@@ -16,13 +16,14 @@
 // Scenarios, in order, on one installation:
 //   1. "update now": check → download → verify → back up → install → restarts by itself → confirmed
 //   2. ZeroG's settings and Antigravity's own files survive the update
-//   3. once confirmed, the old version is gone: nothing but one full backup is kept
+//   3. once confirmed, the old version stays as the only way back (and one full backup)
 //   4. a package whose SHA-256 does not match is refused and deleted
 //   9. a release without a signature is listed, but cannot be installed
 //  10. a release signed with another key is refused
 //   5. a new version that cannot even be loaded is undone by the boot loader at once
 //   6. a new version that keeps crashing after start is undone after its probation starts
 //   7. a version that had to be rolled back is never offered for automatic installation again
+//  11. after the failed updates the way back is still there: back by hand, and the newer slot goes
 //   8. no downgrade: an older release is never offered
 //
 //   pnpm e2e              builds the current and the next version first
@@ -359,15 +360,15 @@ try {
   await api('POST', '/api/update/ack', { id: st.notice.id });
   say(`${next} runs and confirmed itself; history: ${history[0].result}`);
 
-  // ── scenario 3: nothing kept to go back to
-  await until(`${current} to be removed`, async () => !existsSync(join(hub, 'app', current)));
-  assert(readdirSync(join(hub, 'app')).join() === next, `slots left: ${readdirSync(join(hub, 'app')).join()}`);
-  assert(!('previous' in pointer()) && !('rootBackup' in pointer()) && !('dataBackup' in pointer()), `pointer: ${JSON.stringify(pointer())}`);
-  assert((await api('GET', '/api/update')).rollbackTo === null, 'a rollback is still offered');
+  // ── scenario 3: one version kept to go back to
+  const slots = () => readdirSync(join(hub, 'app')).filter((n) => !n.startsWith('.')).sort().join();
+  assert(slots() === [current, next].sort().join(), `slots: ${slots()}`);
+  assert(pointer().previous === current && pointer().rootBackup && existsSync(pointer().rootBackup), `pointer: ${JSON.stringify(pointer())}`);
+  assert((await api('GET', '/api/update')).rollbackTo === current, 'no rollback offered');
   const backups = readdirSync(join(home, '.zerog', 'backups'));
   assert(backups.filter((n) => n.startsWith('zerog-')).length === 1, `plugin backups: ${backups.join()}`);
   assert(backups.filter((n) => n.startsWith('data-')).length <= 1, `data backups: ${backups.join()}`);
-  say(`${current} and what was kept to go back to it are gone; one full backup stays`);
+  say(`${current} stays as the way back, with what a rollback needs; one full backup stays`);
 
   // ── scenario 2: data survived
   assert((await api('GET', '/api/settings')).updates.intervalHours === marker, 'ZeroG settings were lost');
@@ -450,7 +451,24 @@ try {
     return s.notice?.kind === 'rolled-back' ? s : null;
   });
   assert(st.notice.from === crashing && st.notice.reason === 'start_failed', `notice: ${JSON.stringify(st.notice)}`);
+  await api('POST', '/api/update/ack', { id: st.notice.id });
   say(`${crashing} kept crashing; after ${starts - startsBefore2} starts the boot loader went back to ${next}`);
+
+  // ── scenario 11: the failed updates did not cost the way back; back by hand
+  await until(`the failed versions to be removed`, async () => slots() === [current, next].sort().join());
+  st = await api('GET', '/api/update');
+  assert(st.rollbackTo === current, `rollbackTo after the failed updates: ${st.rollbackTo}`);
+  const lsBefore3 = lsRestarts;
+  await api('POST', '/api/update/rollback');
+  await waitForVersion(current, 120_000);
+  assert(lsRestarts === lsBefore3 + 1, `restarts through the host: ${lsRestarts - lsBefore3}`);
+  assert(pointer().version === current && pointer().rolledBack?.reason === 'manual', `pointer: ${JSON.stringify(pointer())}`);
+  await until(`${next} to be removed`, async () => slots() === current);
+  st = await api('GET', '/api/update');
+  assert(st.rollbackTo === null && st.skipped.includes(next), `after the rollback: rollbackTo ${st.rollbackTo}, skipped ${st.skipped}`);
+  history = (await api('GET', '/api/update/history')).entries;
+  assert(history[0].source === 'rollback' && history[0].from === next && history[0].to === current && history[0].result === 'success', `history: ${JSON.stringify(history[0])}`);
+  say(`back to ${current} by hand; ${next} is removed and skipped`);
 
   assert((await api('GET', '/api/settings')).updates.intervalHours === marker, 'settings lost');
   assert(untouchable() === before, "Antigravity's files or another plugin were changed");

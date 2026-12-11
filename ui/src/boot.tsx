@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { FALLBACK_LOCALE } from '../../src/shared/locale';
 import { App } from './App';
 import { applyDocumentLocale, loadLocale } from './i18n';
 import { initialLanguage } from './lib/prefs';
@@ -21,7 +22,10 @@ export async function startPanel(el: HTMLElement, waitMs = LOCALE_WAIT_MS): Prom
   applyDocumentLocale(locale);
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
-    loadLocale(locale).catch(() => undefined),
+    // When it cannot load, English (the fallback language) rather than the built-in Chinese.
+    loadLocale(locale)
+      .catch(() => (locale === FALLBACK_LOCALE ? undefined : loadLocale(FALLBACK_LOCALE)))
+      .catch(() => undefined),
     new Promise<void>((resolve) => {
       timer = setTimeout(resolve, waitMs);
     }),

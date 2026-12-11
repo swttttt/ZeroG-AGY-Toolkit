@@ -176,6 +176,7 @@ export const ja: Strings = {
   aiEnhanceLoading: 'プロンプトを最適化中…',
   fileInsert: 'メッセージに挿入',
   fileMissing: 'このファイルが見つかりません。移動または削除された可能性があります',
+  fileShownInstead: 'このファイルを開くと実行されるため、代わりにフォルダーで表示しました',
   pasteRef: '[貼り付けた {lines} 行のテキストをファイルに保存：{path}]',
   pasteSaved: '長いテキストを {name} に保存しました',
   pasteUndo: '元に戻す',

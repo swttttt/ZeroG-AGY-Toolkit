@@ -1,12 +1,14 @@
 // How the bridge talks to Antigravity's windows: once per document for its world, the runtime
 // whose settings changed and only that one, and every window on its own time.
-import { mkdtemp, rm } from 'node:fs/promises';
+import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONFLICT_PROBE, NativeBridge } from '../src/native/bridge';
-import { createInbox } from '../src/native/enhance/wire';
+import { ENHANCE_BINDING } from '../src/native/enhance';
+import { createInbox, WINDOW_REQUESTS } from '../src/native/enhance/wire';
 import { MacAutoRelaunch } from '../src/native/auto';
 import { DEFAULT_SETTINGS } from '../src/server/store/settings';
 import type { Settings } from '../src/shared/api';
@@ -17,9 +19,11 @@ type Call = { method: string; params: Record<string, unknown> };
 type Bridge = {
   pages: Map<string, unknown>;
   running: boolean;
+  feedTimer: unknown;
   tick(): Promise<void>;
   probe(): Promise<unknown>;
   pushFeed(page: unknown, force: boolean): Promise<void>;
+  onBinding(page: unknown, params: unknown): void;
 };
 
 /** A window as the bridge keeps it, with a session that answers like Chromium (or hangs, or forgets its world). */
@@ -108,6 +112,89 @@ describe('settings changes', () => {
     await wait();
     expect(calls.some((c) => c.method === 'Page.removeScriptToEvaluateOnNewDocument')).toBe(true);
     expect(installs(calls)).toEqual([]);
+  });
+});
+
+describe('safe mode', () => {
+  it('takes the components out of the windows when its file appears, and lets them back once it is gone', async () => {
+    const { page, calls } = fakePage('p1');
+    const b = bridge as unknown as Bridge;
+    b.pages.set('p1', page);
+    bridge.apply();
+    await wait();
+    expect(installs(calls).sort()).toEqual(['enhance', 'translate']);
+    expect(b.feedTimer).not.toBeNull();
+    // A file, not a settings change: only the tick finds out.
+    calls.length = 0;
+    await writeFile(join(dir, 'safe-mode'), '');
+    await b.tick();
+    expect(calls.some((c) => c.method === 'Runtime.evaluate' && String(c.params.expression).includes('__zerogEnhance?.dispose()'))).toBe(true);
+    expect(calls.filter((c) => c.method === 'Page.removeScriptToEvaluateOnNewDocument')).toHaveLength(2);
+    expect(b.pages.size).toBe(0);
+    expect(b.feedTimer).toBeNull();
+    // Gone again: the windows get their data again (and their components on the tick that finds them).
+    await rm(join(dir, 'safe-mode'));
+    b.probe = async () => ({ state: 'missing' });
+    await b.tick();
+    expect(b.feedTimer).not.toBeNull();
+  });
+});
+
+describe('requests from a window', () => {
+  it('reach ZeroG only when they are ones the components make', async () => {
+    const call = vi.fn(async () => ({ ok: true }));
+    bridge.setServices({ feed: async () => ({}), call } as never);
+    const { page, calls } = fakePage('p1');
+    page.bindingCtx = 5;
+    const send = (msg: unknown) => (bridge as unknown as Bridge).onBinding(page, { name: ENHANCE_BINDING, payload: JSON.stringify(msg), executionContextId: 5 });
+    // A script in the window that found the binding asks for what the components never do.
+    send({ id: 1, op: 'runExternalSubagent', args: { target: 'provider', prompt: 'x' } });
+    send({ id: 2, op: 'constructor', args: {} });
+    send({ id: 3, op: 'today', args: {} });
+    await wait();
+    expect(call.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['today']);
+    const replies = calls
+      .filter((c) => c.method === 'Runtime.callFunctionOn')
+      .map((c) => (c.params.arguments as Array<{ value: unknown }>).map((a) => a.value))
+      .sort((x, y) => Number(x[0]) - Number(y[0]));
+    expect(replies).toEqual([
+      [1, false, 'unknown request'],
+      [2, false, 'unknown request'],
+      [3, true, { ok: true }],
+    ]);
+  });
+
+  it('allowed are exactly the ones the components make', () => {
+    // The runtime and its modules in src/native/enhance/.
+    const modules = join(__dirname, '../src/native/enhance');
+    const src = [join(__dirname, '../src/native/enhance-runtime.ts'), ...readdirSync(modules).map((f) => join(modules, f))].map((f) => readFileSync(f, 'utf8')).join('\n');
+    const sent = new Set<string>();
+    const dynamic: string[] = [];
+    for (const m of src.matchAll(/\brpc\b(?=[<(])/g)) {
+      // The definition itself.
+      if (/function\s+$/.test(src.slice(Math.max(0, m.index - 12), m.index))) continue;
+      let i = m.index + 3;
+      // Past the type argument, nested ones included (the '>' of an arrow is no bracket).
+      if (src[i] === '<') {
+        for (let depth = 0; i < src.length; i++) {
+          if (src[i] === '<') depth++;
+          else if (src[i] === '>' && src[i - 1] !== '=' && --depth === 0) {
+            i++;
+            break;
+          }
+        }
+      }
+      const arg = /^\(\s*(?:'([A-Za-z]+)'|([A-Za-z_$][\w$]*))/.exec(src.slice(i));
+      expect(arg, src.slice(m.index, m.index + 80)).not.toBeNull();
+      if (arg![1]) sent.add(arg![1]);
+      else dynamic.push(arg![2]!);
+    }
+    // The one request named by a variable: its parameter's type says which it can be.
+    expect(dynamic).toEqual(['op']);
+    const union = /function updPutAway\([^)]*\bop: ([^)]+)\)/.exec(src)?.[1] ?? '';
+    for (const m of union.matchAll(/'([A-Za-z]+)'/g)) sent.add(m[1]!);
+    expect(sent.size).toBeGreaterThan(20);
+    expect([...sent].sort()).toEqual([...WINDOW_REQUESTS].sort());
   });
 });
 

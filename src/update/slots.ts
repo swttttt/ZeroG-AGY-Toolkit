@@ -7,11 +7,16 @@
 //     active.json       the pointer: which slot runs, and the one to fall back to
 //     app/<version>/    one complete build per slot: server.mjs + native-i18n/ + ui/ + bin/
 //     app/.root-<v>/    files outside the slot that an update replaced (for rollback)
+//     app/.journal.json there only while an update replaces those files, one by one
 //
 // An update writes a new slot next to the running one (nothing that is in use
 // is ever touched), then replaces active.json in one rename. A slot that has
 // not yet proven it starts is "pending"; after MAX_PENDING_BOOTS starts that
 // never reported healthy, the loader goes back to the previous slot by itself.
+// Once it has proven itself, the previous slot stays as the way back (a manual
+// rollback) until the next update proves itself; older slots are removed.
+// A journal still there at a start means the update stopped half-way through
+// the files outside the slot: the loader puts them back first.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { compareSemver, isSemver } from './semver.js';
@@ -25,6 +30,17 @@ export const MAX_PENDING_BOOTS = 2;
 export const LEGACY = 'legacy';
 /** Inside a root backup: the files the update added, removed again on rollback. */
 export const CREATED_LIST = '.created.json';
+/** In app/: written before an update replaces the files outside its slot, removed once it has switched or put them back. */
+export const ROOT_JOURNAL = '.journal.json';
+
+export interface RootJournal {
+  format: 1;
+  /** The update replacing the files: once the pointer names it, the switch has happened. */
+  updateId: string;
+  /** Folder name in app/ holding the files as they were before (and CREATED_LIST). */
+  rootBackup: string;
+  at: string;
+}
 
 export interface SlotPointer {
   format: 1;
@@ -47,7 +63,16 @@ export interface SlotPointer {
   rootBackup?: string;
   /** Set by the loader when it went back to `previous` on its own. */
   rolledBack?: { from: string; to: string; reason: string; at: string; updateId?: string };
+  /**
+   * The way back the replaced version had (its own previous version and the copies kept for it),
+   * there until this switch has proven itself: when the switch is undone it comes back with that
+   * version, so an update that failed does not cost the version before it.
+   */
+  before?: WayBack;
 }
+
+/** What a pointer keeps to go back to the version before it. */
+export type WayBack = Pick<SlotPointer, 'previous' | 'rootBackup' | 'dataBackup' | 'appliedAt' | 'updateId'>;
 
 const BUSY = new Set(['EPERM', 'EBUSY', 'EACCES']);
 
@@ -72,10 +97,11 @@ export function renameSyncWhenFree(from: string, to: string, tries = 10): void {
 export function writeFileAtomicSync(path: string, data: string | Buffer, mode = 0o644): void {
   mkdirSync(dirname(path), { recursive: true });
   const tmp = `${path}.${process.pid}.${Date.now().toString(36)}.tmp`;
-  writeFileSync(tmp, data, { mode });
   try {
+    writeFileSync(tmp, data, { mode });
     renameSyncWhenFree(tmp, path);
   } catch (error) {
+    // A failed write (a full disk) leaves no temporary file behind either.
     rmSync(tmp, { force: true });
     throw error;
   }
@@ -148,6 +174,51 @@ export function restoreRootFiles(pluginDir: string, rootBackup: string): string[
   return restored;
 }
 
+const journalFile = (hubDir: string) => join(hubDir, SLOTS_DIR, ROOT_JOURNAL);
+
+export function readRootJournal(hubDir: string): RootJournal | null {
+  try {
+    const raw = JSON.parse(readFileSync(journalFile(hubDir), 'utf8')) as Partial<RootJournal>;
+    // A root backup's folder name, nothing else: a damaged journal cannot point outside app/.
+    if (raw?.format !== 1 || typeof raw.updateId !== 'string' || typeof raw.rootBackup !== 'string' || !/^\.root-[^\\/]+$/.test(raw.rootBackup)) return null;
+    return { format: 1, updateId: raw.updateId, rootBackup: raw.rootBackup, at: typeof raw.at === 'string' ? raw.at : '' };
+  } catch {
+    return null;
+  }
+}
+
+export function writeRootJournal(hubDir: string, journal: RootJournal): void {
+  writeFileAtomicSync(journalFile(hubDir), `${JSON.stringify(journal, null, 2)}\n`);
+}
+
+export function clearRootJournal(hubDir: string): void {
+  rmSync(journalFile(hubDir), { force: true });
+}
+
+/**
+ * An update that stopped (ZeroG or the computer went down) while it replaced the files outside
+ * its slot leaves its journal behind, and those files are a mix of two versions. Unless the
+ * switch itself happened (the pointer names that update), they go back to the copies kept
+ * before the first one was replaced, and only then are the journal and the copies removed.
+ * Returns the files put back, or null when there was nothing to do. Never throws: when the
+ * files cannot be written now, the journal stays and the next start tries again.
+ */
+export function recoverRootFiles(hubDir: string, pluginDir = join(hubDir, '..', '..')): string[] | null {
+  if (!existsSync(journalFile(hubDir))) return null;
+  try {
+    const journal = readRootJournal(hubDir);
+    const backup = journal ? join(hubDir, SLOTS_DIR, journal.rootBackup) : null;
+    // After the switch the copies belong to the pointer (for a rollback) and stay.
+    const switched = !!journal && readPointer(hubDir)?.updateId === journal.updateId;
+    const restored = backup && !switched ? restoreRootFiles(pluginDir, backup) : [];
+    clearRootJournal(hubDir);
+    if (backup && !switched) rmSync(backup, { recursive: true, force: true });
+    return restored;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Data files the failed version changed after it was applied go back to the copy taken before the
  * switch, so an old version never starts on data a newer one migrated. Untouched files stay as they are.
@@ -185,6 +256,8 @@ export interface SlotChoice {
   pointer: SlotPointer | null;
   /** Set when this start went back to the previous version. */
   reverted?: SlotPointer['rolledBack'];
+  /** Files outside the slot this start put back, because an update stopped while replacing them. */
+  recovered?: string[];
 }
 
 export interface ChooseOptions {
@@ -223,16 +296,46 @@ export function revertPointer(hubDir: string, pointer: SlotPointer, reason: stri
     writePointer(hubDir, { format: 1, version: LEGACY, state: 'ok', attempts: 0, updatedAt: now, rolledBack });
     return readPointer(hubDir);
   }
-  const next: SlotPointer = { format: 1, version: to, state: 'ok', attempts: 0, updatedAt: now, rolledBack };
+  // Back to the version the undone switch came from: its own way back comes back with it.
+  const back = to === pointer.previous ? restoredWayBack(hubDir, pointer.before) : {};
+  const next: SlotPointer = { format: 1, version: to, state: 'ok', attempts: 0, updatedAt: now, ...back, rolledBack };
   writePointer(hubDir, next);
   return next;
 }
 
+/** A pointer's `before`, as far as what it names is still on disk (a damaged or stale one gives nothing). */
+function restoredWayBack(hubDir: string, before: WayBack | undefined): WayBack {
+  const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
+  const previous = str(before?.previous);
+  if (!previous) return {};
+  const rootBackup = str(before?.rootBackup);
+  const root = rootBackup && existsSync(rootBackup) ? rootBackup : undefined;
+  // The pre-0.4 files come back only from their copies.
+  if (previous === LEGACY ? !root : !hasSlot(hubDir, previous)) return {};
+  const dataBackup = str(before?.dataBackup);
+  const appliedAt = str(before?.appliedAt);
+  const updateId = str(before?.updateId);
+  return {
+    previous,
+    ...(root ? { rootBackup: root } : {}),
+    ...(dataBackup && existsSync(dataBackup) ? { dataBackup } : {}),
+    ...(appliedAt ? { appliedAt } : {}),
+    ...(updateId ? { updateId } : {}),
+  };
+}
+
 /**
- * The slot this start should run. A pending slot gets MAX_PENDING_BOOTS starts to report itself
+ * The slot this start should run. Files outside the slots that an unfinished update left half
+ * replaced are put back first. A pending slot gets MAX_PENDING_BOOTS starts to report itself
  * healthy; after that, or when its files are missing, the previous slot runs instead.
  */
 export function chooseSlot(hubDir: string, opts: ChooseOptions = {}): SlotChoice {
+  const recovered = recoverRootFiles(hubDir, opts.pluginDir);
+  const choice = pickSlot(hubDir, opts);
+  return recovered?.length ? { ...choice, recovered } : choice;
+}
+
+function pickSlot(hubDir: string, opts: ChooseOptions): SlotChoice {
   let pointer = readPointer(hubDir);
   // A legacy pointer is only meaningful to the start that wrote it; read later, the loader is back.
   if (pointer?.version === LEGACY) pointer = null;
@@ -265,34 +368,28 @@ export function markHealthy(hubDir: string, version: string, now = new Date()): 
   const pointer = readPointer(hubDir);
   if (!pointer || pointer.version !== version || pointer.state !== 'pending') return null;
   const next: SlotPointer = { ...pointer, state: 'ok', attempts: 0, updatedAt: now.toISOString() };
+  // Proven: this switch is no longer undone as a failure, so the earlier way back is not needed.
+  delete next.before;
   writePointer(hubDir, next);
   return next;
 }
 
 /**
- * Once the running slot has proven itself, nothing is kept to go back to: the pointer forgets the
- * previous version and the files kept for restoring it, and every other slot and leftover goes.
- * (A full copy of the plugin folder stays in the backup folder for `install --restore`.)
+ * Once the running slot has proven itself, it and the version before it stay, with the copies the
+ * pointer keeps for going back to that one (a manual rollback); older slots and leftovers go. So
+ * exactly one previous version is kept, until the next update that proves itself replaces it.
+ * (A full copy of the plugin folder also stays in the backup folder, for `install --restore`.)
  */
-export function retirePrevious(hubDir: string, version: string, now = new Date()): string[] {
+export function retireOlder(hubDir: string, version: string): string[] {
   const pointer = readPointer(hubDir);
   if (!pointer || pointer.version !== version || pointer.state !== 'ok') return [];
-  if (pointer.previous || pointer.rootBackup || pointer.dataBackup) {
-    const next: SlotPointer = { ...pointer, updatedAt: now.toISOString() };
-    delete next.previous;
-    delete next.rootBackup;
-    delete next.dataBackup;
-    try {
-      writePointer(hubDir, next);
-    } catch {
-      // A read-only plugin folder: the old slot stays too (pruneSlots keeps the pointer's root backup).
-      return [];
-    }
-  }
-  return pruneSlots(hubDir, [version]);
+  return pruneSlots(hubDir, [version, pointer.previous]);
 }
 
-/** Old slots and leftovers: keeps the slots named and the running pointer's root backup, nothing else. */
+/**
+ * Old slots and leftovers: keeps the slots named, the running pointer's root backup and the one an
+ * unfinished update's journal still needs, nothing else.
+ */
 export function pruneSlots(hubDir: string, keep: readonly (string | undefined)[]): string[] {
   const removed: string[] = [];
   let names: string[];
@@ -303,9 +400,9 @@ export function pruneSlots(hubDir: string, keep: readonly (string | undefined)[]
   }
   const wanted = new Set(keep.filter((v): v is string => !!v));
   const pointer = readPointer(hubDir);
-  const rootKeep = pointer?.rootBackup ? pointer.rootBackup.split(/[\\/]/).pop() : undefined;
+  const rootKeep = new Set([pointer?.rootBackup?.split(/[\\/]/).pop(), readRootJournal(hubDir)?.rootBackup]);
   for (const name of names) {
-    if (wanted.has(name) || name === rootKeep) continue;
+    if (wanted.has(name) || rootKeep.has(name)) continue;
     // Staging folders of an update that never finished, root backups of older switches, old slots.
     if (name.startsWith('.staging-') || name.startsWith('.root-') || (isSemver(name) && !wanted.has(name))) {
       try {

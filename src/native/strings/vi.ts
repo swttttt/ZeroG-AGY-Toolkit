@@ -176,6 +176,7 @@ export const vi: Strings = {
   aiEnhanceLoading: 'Đang tối ưu prompt…',
   fileInsert: 'Chèn vào tin nhắn',
   fileMissing: 'Tệp này không còn nữa. Có thể nó đã bị di chuyển hoặc xóa',
+  fileShownInstead: 'Mở tệp này sẽ chạy nó, nên tệp được hiển thị trong thư mục thay vào đó',
   pasteRef: '[Văn bản đã dán, {lines} dòng, lưu tại {path}]',
   pasteSaved: 'Đã lưu nội dung dán dài thành {name}',
   pasteUndo: 'Hoàn tác',

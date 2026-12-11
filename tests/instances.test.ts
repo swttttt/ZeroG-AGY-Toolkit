@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Handler } from '../src/server/http';
 import { registerInstanceRoutes, type InstanceInfo, type InstancesResponse } from '../src/server/instance-routes';
 import {
+  ALLOWED_INSTANCE_ARGS,
   cleanInstanceArgs,
   cleanInstanceEnv,
   cleanInstanceName,
@@ -14,8 +15,10 @@ import {
   InstanceError,
   InstanceManager,
   isInside,
+  launchCommand,
   matchInstance,
   MAX_INSTANCE_ARGS,
+  splitInstanceArgs,
   type InstanceSpawnOptions,
 } from '../src/server/instances';
 
@@ -127,10 +130,21 @@ describe('instance names', () => {
 });
 
 describe('extra arguments', () => {
-  it('accepts --flag and --flag=value', () => {
+  it('accepts the listed flags, with the values each takes', () => {
     const ok = ['--disable-gpu', '--proxy-server=http://127.0.0.1:8080', '--extensions-dir=C:\\Ext\\work', ' --lang=de '];
     expect(cleanInstanceArgs(ok)).toEqual(['--disable-gpu', '--proxy-server=http://127.0.0.1:8080', '--extensions-dir=C:\\Ext\\work', '--lang=de']);
     expect(cleanInstanceArgs(undefined)).toEqual([]);
+    const more = ['--extensions-dir=/home/u/ext', '--locale=zh-CN', '--force-device-scale-factor=1.25', '--ozone-platform-hint=auto', '--disable-extensions', '--profile=Work', '--log=warn', '--proxy-bypass-list=<local>;*.example.com'];
+    expect(cleanInstanceArgs(more)).toEqual(more);
+    // Chromium reads switch names without regard to case on Windows; so does the check.
+    expect(cleanInstanceArgs(['--Disable-GPU'])).toEqual(['--Disable-GPU']);
+  });
+
+  it('lists what it accepts, as the panel shows it', () => {
+    expect(ALLOWED_INSTANCE_ARGS).toContain('--disable-gpu');
+    expect(ALLOWED_INSTANCE_ARGS).toContain('--extensions-dir=…');
+    expect(ALLOWED_INSTANCE_ARGS).toContain('--proxy-server=…');
+    expect(ALLOWED_INSTANCE_ARGS.some((a) => /sandbox|inspect|debugging|cmd-prefix|launcher|certificate|load-extension|js-flags|resolver|user-data-dir/.test(a))).toBe(false);
   });
 
   it.each([
@@ -141,23 +155,62 @@ describe('extra arguments', () => {
     ['a line break', '--a\nb'],
     ['a NUL', '--a=\u0000'],
     ['a double quote', '--a=b"c'],
+  ])('refuses %s as malformed', (_, arg) => {
+    expect(() => cleanInstanceArgs([arg])).toThrow(expect.objectContaining({ code: 'bad_param' }));
+  });
+
+  it.each([
     ['the managed data folder', '--user-data-dir=/elsewhere'],
     ['the managed data folder in other case', '--User-Data-Dir=/elsewhere'],
     ['a process type', '--type=renderer'],
+    ['a program run before every renderer', '--renderer-cmd-prefix=calc.exe'],
+    ['a program run as the GPU process', '--gpu-launcher=/tmp/x'],
+    ['a program run before every utility process', '--utility-cmd-prefix=x'],
+    ['no sandbox', '--no-sandbox'],
+    ['no GPU sandbox', '--disable-gpu-sandbox'],
+    ['no Chromium sandbox', '--disable-chromium-sandbox'],
+    ['no certificate checks', '--ignore-certificate-errors'],
+    ['no certificate checks for some keys', '--ignore-certificate-errors-spki-list=abc'],
+    ['an unpacked extension', '--load-extension=/tmp/ext'],
     ['a Node inspector', '--inspect=9229'],
     ['an extension inspector', '--inspect-brk-extensions=9333'],
+    ['a debugging port', '--remote-debugging-port=9222'],
+    ['a debugging pipe', '--remote-debugging-pipe'],
     ['a debugging port on every interface', '--remote-debugging-address=0.0.0.0'],
     ['debugging from any web page', '--remote-allow-origins=*'],
+    ['V8 flags', '--js-flags=--allow-natives-syntax'],
+    ['rewritten DNS answers', '--host-resolver-rules=MAP * 127.0.0.1'],
     ['no same-origin policy', '--disable-web-security'],
-  ])('refuses %s', (_, arg) => {
-    expect(() => cleanInstanceArgs([arg])).toThrow(InstanceError);
+    ['no workspace trust', '--disable-workspace-trust'],
+    ['proposed extension APIs', '--enable-proposed-api'],
+    ['a value on a switch', '--disable-gpu=1'],
+    ['a switch with no value where one is needed', '--extensions-dir'],
+    ['extensions from a network share', '--extensions-dir=\\\\attacker.example\\share\\ext'],
+    ['extensions from a relative folder', '--extensions-dir=ext'],
+    ['a proxy with credentials', '--proxy-server=http://user:pass@127.0.0.1:8080'],
+    ['a value outside the choices', '--ozone-platform=headless'],
+    ['a language that is not a tag', '--lang=../../x'],
+  ])('refuses %s as not allowed', (_, arg) => {
+    expect(() => cleanInstanceArgs([arg])).toThrow(expect.objectContaining({ status: 400, code: 'arg_not_allowed' }));
+  });
+
+  it('says which argument is refused and what is accepted', () => {
+    expect(() => cleanInstanceArgs(['--renderer-cmd-prefix=x'])).toThrow(/--renderer-cmd-prefix is not one of the arguments an instance takes \(--disable-gpu /);
+    expect(() => cleanInstanceArgs(['--extensions-dir=\\\\host\\share'])).toThrow(/not a network share/);
   });
 
   it('refuses more than 8, and anything but a list of text', () => {
-    expect(() => cleanInstanceArgs(Array.from({ length: MAX_INSTANCE_ARGS + 1 }, (_, i) => `--f${i}`))).toThrow(/at most 8/);
-    expect(cleanInstanceArgs(Array.from({ length: MAX_INSTANCE_ARGS }, (_, i) => `--f${i}`))).toHaveLength(8);
+    const eight = ['--disable-gpu', '--disable-lcd-text', '--disable-extensions', '--new-window', '--verbose', '--skip-welcome', '--disable-http2', '--lang=de'];
+    expect(() => cleanInstanceArgs([...eight, '--disable-updates'])).toThrow(/at most 8/);
+    expect(cleanInstanceArgs(eight)).toHaveLength(MAX_INSTANCE_ARGS);
     expect(() => cleanInstanceArgs('--disable-gpu')).toThrow(InstanceError);
     expect(() => cleanInstanceArgs([5])).toThrow(InstanceError);
+  });
+
+  it('never passes an argument it does not take, even one stored before', () => {
+    expect(splitInstanceArgs(['--disable-gpu', '--no-sandbox', '--lang=de'])).toEqual({ passed: ['--disable-gpu', '--lang=de'], refused: ['--no-sandbox'] });
+    const { args } = launchCommand('linux', EXE.linux!, { dataDir: '/d', args: ['--disable-gpu', '--renderer-cmd-prefix=x'] }, {}, '/home/u');
+    expect(args).toEqual(['--user-data-dir=/d', '--disable-gpu']);
   });
 });
 
@@ -528,7 +581,7 @@ describe('the instances file', () => {
         version: 1,
         instances: [
           good,
-          { ...good, id: 'dddddddd', args: ['--inspect=9229'] },
+          { ...good, id: 'dddddddd', args: ['--a\nb'] },
           { ...good, id: 'eeeeeeee', env: { ELECTRON_RUN_AS_NODE: '1' } },
           { ...good, id: '../../x' },
           { ...good, id: 'ffffffff', dataDir: 'relative' },
@@ -537,6 +590,23 @@ describe('the instances file', () => {
       }),
     );
     expect((await manager('linux').list()).instances.map((i) => i.id)).toEqual(['cccccccc']);
+  });
+
+  it('keeps an instance saved with an argument no longer taken, reports it, and never passes it', async () => {
+    await mkdir(dirname(file()), { recursive: true });
+    const ws = await folder('p');
+    const old = { id: 'dddddddd', name: 'old', dataDir: join(root, 'dddddddd'), args: ['--disable-gpu', '--inspect=9229', '--renderer-cmd-prefix=x'], workspace: ws, createdAt: '2026-12-01T00:00:00.000Z' };
+    await writeFile(file(), JSON.stringify({ version: 1, instances: [old] }));
+    const m = manager('linux');
+    expect((await m.list()).instances[0]).toMatchObject({ id: 'dddddddd', args: ['--disable-gpu'], refusedArgs: ['--inspect=9229', '--renderer-cmd-prefix=x'] });
+    expect(await m.launch('dddddddd')).toEqual({ alreadyRunning: false, skippedArgs: ['--inspect=9229', '--renderer-cmd-prefix=x'] });
+    expect(spawned[0]!.args).toEqual([`--user-data-dir=${old.dataDir}`, '--disable-gpu', ws]);
+    // Kept in the file until the user saves the instance's arguments again.
+    expect((JSON.parse(await readFile(file(), 'utf8')) as { instances: { args: string[] }[] }).instances[0]!.args).toEqual(old.args);
+    const saved = await m.update('dddddddd', { args: ['--disable-gpu'] });
+    expect(saved.args).toEqual(['--disable-gpu']);
+    expect(saved.refusedArgs).toBeUndefined();
+    await expect(m.update('dddddddd', { args: ['--inspect=9229'] })).rejects.toMatchObject({ status: 400, code: 'arg_not_allowed' });
   });
 
   it('leaves a file from a newer ZeroG unchanged', async () => {
@@ -561,7 +631,7 @@ describe('routes', () => {
   it('lists, creates, launches and closes', async () => {
     const call = routesFor(manager('linux'));
     const empty = (await call('GET /api/instances')).data as InstancesResponse;
-    expect(empty).toEqual({ supported: true, antigravityFound: true, processes: 'ok', root, max: 20, instances: [] });
+    expect(empty).toEqual({ supported: true, antigravityFound: true, processes: 'ok', root, max: 20, allowedArgs: [...ALLOWED_INSTANCE_ARGS], instances: [] });
     const created = await call('POST /api/instances', { name: 'Work' });
     expect(created.status).toBe(201);
     const { id } = (created.data as { instance: InstanceInfo }).instance;
@@ -580,7 +650,8 @@ describe('routes', () => {
     await expect(call('POST /api/instances/stop', { id, confirm: true })).rejects.toMatchObject({ status: 409, code: 'not_running' });
     await expect(call('POST /api/instances/launch', { id: '12345678' })).rejects.toMatchObject({ status: 404, code: 'not_found' });
     await expect(call('POST /api/instances/launch', { id: 'ABC' })).rejects.toMatchObject({ status: 400, code: 'bad_param' });
-    await expect(call('POST /api/instances', { name: 'x', args: ['--inspect'] })).rejects.toMatchObject({ status: 400, code: 'bad_param' });
+    await expect(call('POST /api/instances', { name: 'x', args: ['--inspect'] })).rejects.toMatchObject({ status: 400, code: 'arg_not_allowed' });
+    await expect(call('POST /api/instances', { name: 'x', args: ['-x'] })).rejects.toMatchObject({ status: 400, code: 'bad_param' });
     await expect(call('POST /api/instances', [])).rejects.toMatchObject({ status: 400 });
     expect((await call('POST /api/instances/remove', { id, confirm: true })).data).toEqual({ ok: true, data: 'kept' });
   });

@@ -176,6 +176,7 @@ export const ko: Strings = {
   aiEnhanceLoading: '프롬프트 최적화 중…',
   fileInsert: '메시지에 삽입',
   fileMissing: '이 파일을 찾을 수 없습니다. 이동되었거나 삭제되었을 수 있습니다',
+  fileShownInstead: '이 파일을 열면 실행되므로 대신 폴더에서 표시했습니다',
   pasteRef: '[붙여 넣은 텍스트 {lines}줄을 파일로 저장함: {path}]',
   pasteSaved: '긴 텍스트를 {name}(으)로 저장했습니다',
   pasteUndo: '실행 취소',

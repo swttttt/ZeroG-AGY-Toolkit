@@ -50,7 +50,7 @@ None of the packages carries an Authenticode or Apple signature (see [security.m
 
 **macOS disk image.** The image is the unpacked release folder with `Install ZeroG.command` and a `README.txt` at the top. The installer only reads from it, so it runs straight from the mounted image; eject it afterwards.
 
-**Homebrew.** This repository is its own tap. The cask downloads `ZeroG-AGY-Toolkit-universal.zip` from the latest stable release (the same bytes as `ZeroG-AGY-Toolkit-vX.Y.Z-universal.zip`, under a name that does not change) and runs `install.sh` for you; `brew uninstall --cask zerog-agy-toolkit` runs `uninstall.sh`. The cask is `version :latest`, so Homebrew pins no checksum (`sha256 :no_check`): the installer still checks every file against the package manifest, and from then on ZeroG updates itself from signed releases only, so `brew upgrade` is not needed. Betas are not offered through Homebrew.
+**Homebrew.** This repository is its own tap. The cask is pinned to one stable release: it downloads that release's `ZeroG-AGY-Toolkit-vX.Y.Z-universal.zip`, and Homebrew refuses it unless its SHA-256 is the one written in the cask, which a maintainer takes from the release's `SHA256SUMS.txt` after checking that list's signature (`scripts/cask.mjs`). Then it runs `install.sh` for you, which checks every file against the package manifest; `brew uninstall --cask zerog-agy-toolkit` runs `uninstall.sh`. The cask can be a release behind the newest one: from the first install on ZeroG updates itself from signed releases only, so `brew upgrade` is not needed. Betas are not offered through Homebrew.
 
 **Debian / Ubuntu package.** Installs the release to `/opt/zerog-agy-toolkit` and two commands, `zerog-agy-install` and `zerog-agy-uninstall` (same options as `install.sh` / `uninstall.sh`). The package itself never writes into anyone's home folder: every user who wants ZeroG runs `zerog-agy-install` once, as themselves and without `sudo` (it refuses to run as root). ZeroG then updates itself in that profile; a newer `.deb` only replaces the installer files in `/opt`. To remove: `zerog-agy-uninstall` as each user, then `sudo apt remove zerog-agy-toolkit`. Other distributions: use the zip.
 
@@ -96,7 +96,7 @@ Or by hand: download `ZeroG-AGY-Toolkit-vX.Y.Z-universal.zip` and `SHA256SUMS.tx
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-Options: `-Doctor` (check, change nothing), `-Restore` (reinstall the newest backup), `-Rollback` (back to the version before the last update, until the new one has confirmed itself), `-Doctor -Json`.
+Options: `-Doctor` (check, change nothing), `-Restore` (reinstall the newest backup), `-Rollback` (back to the version that ran before the last update; it is kept until the next update has confirmed itself), `-Doctor -Json`.
 
 ## macOS
 
@@ -172,7 +172,7 @@ Running the installer again (same or newer version) is an update:
 
 - ZeroG's settings and records are kept (they live in `~/.gemini/antigravity/sidecar_data/zerog`, not in the plugin folder).
 - Antigravity's conversations, settings and other plugins are not touched.
-- The replaced version is kept in `~/.zerog/backups`; `-Restore` / `--restore` puts the newest backup back, `-Rollback` / `--rollback` switches back to the version that ran before the last update, until the new one has confirmed itself; after that only the backup is left.
+- The replaced version is kept in `~/.zerog/backups`; `-Restore` / `--restore` puts the newest backup back, `-Rollback` / `--rollback` switches back to the version that ran before the last update, like Settings → Updates → **Roll back to v…**. That version stays until the next update has confirmed itself; ZeroG's data stays as it is now ([UPDATE.md](UPDATE.md#going-back-to-the-previous-version)).
 - A downgrade through the in-app updater is refused; reinstalling an older package with the installer is allowed (it is what `-Restore` does).
 - Antigravity does not need a restart: the ZeroG service is restarted through Antigravity. If that is not possible, the installer says so, and the new version starts the next time Antigravity starts the service.
 
@@ -188,7 +188,7 @@ pnpm build
 ./install.sh                     # Windows: powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-Without a `dist/` folder, `install.ps1` and `install.sh` build first (pnpm when available, npm otherwise). A build from source reports its version from `package.json`; the in-app updater installs only official releases and does not replace a development build.
+Without a `dist/` folder, `install.ps1` and `install.sh` build first, always with the exact dependency versions in `pnpm-lock.yaml` (`pnpm install --frozen-lockfile`): with pnpm when it is on PATH, else through corepack (`corepack pnpm`, the pnpm version `package.json` names); with neither they stop and say so. They never fall back to `npm install`, which would ignore the lockfile. A build from source reports its version from `package.json`; the in-app updater installs only official releases and does not replace a development build.
 
 ## Environment variables
 

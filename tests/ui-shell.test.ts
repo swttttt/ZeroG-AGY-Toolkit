@@ -195,6 +195,27 @@ describe('first render', () => {
     expect(document.documentElement.dir).toBe('rtl');
   });
 
+  it('opens in English, not Chinese, when the saved language’s dictionary does not load', async () => {
+    // The fake sidecar has no French dictionary: its request fails.
+    remember('fr');
+    history.replaceState(null, '', '/#/');
+    vi.resetModules();
+    const { startPanel } = await import('../ui/src/boot');
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    const texts: string[] = [];
+    const watch = new MutationObserver(() => texts.push(host!.textContent ?? ''));
+    watch.observe(host, { childList: true, subtree: true, characterData: true });
+    await act(async () => {
+      root = await startPanel(host!);
+    });
+    await settle();
+    watch.disconnect();
+    expect(host.querySelector('.page-head h1')?.textContent).toBe(en.dashboard.title);
+    expect(document.documentElement.lang).toBe('en');
+    expect(texts.filter((t) => CJK.test(t)), 'no frame in Chinese').toEqual([]);
+  });
+
   it('renders anyway when the dictionary is slow, and switches when it comes', async () => {
     remember('en');
     api.holdLocales = true;

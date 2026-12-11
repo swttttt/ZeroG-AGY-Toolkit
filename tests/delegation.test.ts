@@ -467,6 +467,48 @@ describe('automatic model discovery for custom API providers and local CLIs', ()
     expect(res.models.map((m) => m.id)).toEqual(['gpt-5.6-luna', 'gpt-5.6-sol']);
   });
 
+  it('peeks at what is known without starting a CLI; only a lookup starts codex app-server', async () => {
+    const started: string[][] = [];
+    // A codex that starts and ends at once, answering nothing.
+    const recordingSpawn = ((_file: string, args: string[]) => {
+      started.push(args);
+      const child = new EventEmitter() as EventEmitter & { stdin: PassThrough; stdout: EventEmitter; stderr: EventEmitter; kill: () => void };
+      child.stdin = new PassThrough();
+      child.stdout = new EventEmitter();
+      child.stderr = new EventEmitter();
+      child.kill = () => {};
+      setImmediate(() => child.emit('close', 0));
+      return child;
+    }) as unknown as typeof import('node:child_process').spawn;
+    const files = new Map<string, string>([
+      ['/usr/local/bin/codex', ''],
+      ['/home/u/.codex/config.toml', 'model = "gpt-6.2-astra"\n'],
+      ['/home/u/.codex/models_cache.json', JSON.stringify({ models: [{ slug: 'gpt-5.6-luna', display_name: 'GPT-5.6-Luna', visibility: 'list' }] })],
+    ]);
+    const discovery = new CliModelDiscovery({
+      platform: 'darwin',
+      home: '/home/u',
+      env: { PATH: '/usr/local/bin' },
+      exists: (p) => files.has(p),
+      readText: (p) => {
+        const v = files.get(p);
+        if (v === undefined) throw new Error('ENOENT');
+        return v;
+      },
+      spawnFn: recordingSpawn,
+    });
+    const peeked = await discovery.peek('codex');
+    expect(peeked).toMatchObject({ available: true, source: 'cache', configuredModel: 'gpt-6.2-astra' });
+    expect(peeked.models.map((m) => m.id)).toEqual(['gpt-5.6-luna']);
+    expect(Object.keys(await discovery.peekAll()).sort()).toEqual(['agy', 'claude', 'codex', 'gemini']);
+    expect(started).toEqual([]);
+    // A lookup starts it; what it found is then what a peek returns.
+    const found = await discovery.discover('codex', true);
+    expect(started).toEqual([['app-server', '--listen', 'stdio://']]);
+    expect(await discovery.peek('codex')).toBe(found);
+    expect(started).toHaveLength(1);
+  });
+
   it('prefers Codex Desktop bundled codex.exe when its version is newer than PATH', async () => {
     expect(compareCliVersions('codex-cli 0.174.0-alpha.17', 'codex-cli 0.146.0')).toBeGreaterThan(0);
     expect(compareCliVersions('codex-cli 0.174.0', 'codex-cli 0.174.0-alpha.17')).toBeGreaterThan(0);

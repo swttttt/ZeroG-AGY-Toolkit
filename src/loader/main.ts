@@ -23,6 +23,7 @@ const entry = (version: string) =>
 
 async function boot(): Promise<void> {
   const choice = chooseSlot(hubDir, opts);
+  if (choice.recovered) console.error(`[zerog] an update stopped while replacing files outside its slot; put back: ${choice.recovered.join(', ')}`);
   if (choice.reverted) console.error(`[zerog] ${choice.reverted.from} did not start correctly (${choice.reverted.reason}); running ${choice.reverted.to}`);
   process.env.ZEROG_HUB_DIR = hubDir;
   process.env.ZEROG_SLOT = choice.version;

@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import type { WslDistroInfo, WslStatusResponse } from '../shared/api.js';
 import { detectPlatform } from './detect.js';
+import { killProcessTree } from './process-tree.js';
 import { REMOTE_SCRIPT, SERVER_PATTERN, type ProcessRunner } from '../server/ssh-sync.js';
 
 /**
@@ -79,7 +80,9 @@ const runWslRaw = (args: string[], input = '', timeoutMs = TIMEOUT_MS): Promise<
     };
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill();
+      // Settled now, not when wsl.exe has gone; it ends with whatever it started (taskkill /T).
+      killProcessTree(child);
+      done({ code: null, stdout: Buffer.concat(chunks), stderr, timedOut });
     }, timeoutMs);
     child.stdout!.on('data', (d: Buffer) => chunks.push(d));
     child.stderr!.setEncoding('utf8').on('data', (d: string) => (stderr += d));

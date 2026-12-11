@@ -176,6 +176,7 @@ export const ptBR: Strings = {
   aiEnhanceLoading: 'Aprimorando prompt…',
   fileInsert: 'Inserir na mensagem',
   fileMissing: 'Este arquivo não está mais lá. Pode ter sido movido ou excluído',
+  fileShownInstead: 'Abrir este arquivo o executaria, então ele é mostrado na pasta',
   pasteRef: '[Texto colado, {lines} linhas, salvo em {path}]',
   pasteSaved: 'Texto longo salvo como {name}',
   pasteUndo: 'Desfazer',

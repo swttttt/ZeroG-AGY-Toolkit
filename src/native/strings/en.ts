@@ -176,6 +176,7 @@ export const en: Strings = {
   aiEnhanceLoading: 'Enhancing prompt…',
   fileInsert: 'Insert into Message',
   fileMissing: 'This file isn’t there any more. It may have been moved or deleted',
+  fileShownInstead: 'Opening this file would run it, so it is shown in its folder instead',
   pasteRef: '[Pasted text, {lines} lines, saved as {path}]',
   pasteSaved: 'Long paste saved as {name}',
   pasteUndo: 'Undo',

@@ -1,8 +1,9 @@
 import type { Dictionary } from '../runtime.js';
 
 /**
- * ZeroG's own additions and corrections to the Simplified Chinese table,
- * found by checking Antigravity 2.38 screens. Entries here win over the base.
+ * ZeroG's own additions to the Simplified Chinese table, found by checking
+ * Antigravity 2.38 screens. A text another table already has is corrected
+ * there, not repeated here (no text is in two tables: see ./index.ts).
  */
 export const ZH_CN_EXTRA: Dictionary = {
   // Home suggestions (served by Antigravity; clicking still sends the original prompt)
@@ -25,7 +26,6 @@ export const ZH_CN_EXTRA: Dictionary = {
   Medium: ['中', 'control'],
   High: ['高', 'control'],
   'Extra High': ['超高', 'control'],
-  'Search settings': '搜索设置',
   'Learn more.': '了解更多。',
   // Settings — account
   'Not in Project': '不在项目中',

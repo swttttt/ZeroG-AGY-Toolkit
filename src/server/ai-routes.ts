@@ -57,6 +57,7 @@ const RunBody = z.object({
   waitMs: num,
 });
 const IdBody = z.object({ id: text });
+const CliModelsBody = z.object({ target: text, refresh: z.boolean().nullish() });
 const ProviderSaveBody = ProviderDraft.extend({ setDefault: z.boolean().nullish() });
 const CliSaveBody = z.object({ id: text, name: text, command: text, args: z.array(z.unknown()).nullish(), enabled: z.boolean().optional() });
 const FeaturesBody = z.object({
@@ -220,17 +221,28 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
     return json(await testProvider(target, deps.fetchFn));
   });
 
-  /** Auto-discovers available models for built-in local CLIs (codex, claude, gemini, agy). */
+  const cliTarget = (raw: string | null | undefined): BuiltinCliTarget | null => {
+    const target = (raw ?? '').trim();
+    if (!target) return null;
+    if (!(BUILTIN_CLIS as readonly string[]).includes(target)) throw new HttpError(400, `target must be one of ${BUILTIN_CLIS.join(', ')}`, 'bad_param');
+    return target as BuiltinCliTarget;
+  };
+
+  /**
+   * The models of the built-in local CLIs (codex, claude, gemini, agy) as last looked up, or as their
+   * own files list them: a GET starts no program (POST below looks them up).
+   */
   routes.set('GET /api/ai/cli-models', async ({ url }) => {
-    const rawTarget = (url.searchParams.get('target') ?? '').trim();
-    const refresh = url.searchParams.get('refresh') === '1' || url.searchParams.get('refresh') === 'true';
-    if (rawTarget) {
-      if (!(BUILTIN_CLIS as readonly string[]).includes(rawTarget)) {
-        throw new HttpError(400, `target must be one of ${BUILTIN_CLIS.join(', ')}`, 'bad_param');
-      }
-      return json(await discovery.discover(rawTarget as BuiltinCliTarget, refresh));
-    }
-    return json(await discovery.discoverAll(refresh));
+    const target = cliTarget(url.searchParams.get('target'));
+    return json(target ? await discovery.peek(target) : await discovery.peekAll());
+  });
+
+  /** Looks the models up, which for Codex starts `codex app-server`; `refresh` skips the 5-minute cache. */
+  routes.set('POST /api/ai/cli-models', async (ctx) => {
+    const input = body(CliModelsBody, await ctx.body());
+    const target = cliTarget(input.target);
+    const refresh = input.refresh === true;
+    return json(target ? await discovery.discover(target, refresh) : await discovery.discoverAll(refresh));
   });
 
   /** Fetches the live model catalog from a saved or draft custom HTTP LLM provider. */
@@ -340,7 +352,8 @@ export function registerAiRoutes(routes: Map<string, Handler>, deps: AiRouteDeps
     if (typeof subagents.ensurePreferredCodex === 'function') await subagents.ensurePreferredCodex().catch(() => {});
     const cfg = settings.get().ai;
     const clis = detectAllClis(subagents);
-    const cliModels = await discovery.discoverAll(false).catch(() => undefined);
+    // What is already known: listing the targets starts no CLI.
+    const cliModels = await discovery.peekAll().catch(() => undefined);
     const reply: DelegationTargetsResponse = {
       allowMcpDelegation: Boolean(cfg.allowMcpDelegation),
       allowExternalToAgy: Boolean(cfg.allowExternalToAgy),

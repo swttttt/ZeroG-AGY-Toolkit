@@ -59,8 +59,13 @@ export function killProcessTree(child: ChildProcess, opts: ProcessTreeOptions = 
   try {
     kill(-pid, 'SIGTERM');
   } catch {
-    // Not a group leader (started without treeSpawnOptions) or already gone.
+    // Not a group leader (started without treeSpawnOptions) or already gone: the program alone,
+    // forced as well when it is still there after the grace period.
     child.kill();
+    const timer = setTimeout(() => {
+      if (running(child)) child.kill('SIGKILL');
+    }, opts.graceMs ?? 5000);
+    timer.unref?.();
     return;
   }
   // A program that ignores SIGTERM (or a child of it that does) still ends.

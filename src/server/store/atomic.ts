@@ -1,5 +1,5 @@
-import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { mkdir, open, readdir, readFile, rename, rm, stat } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 
 const BUSY = new Set(['EPERM', 'EBUSY', 'EACCES']);
@@ -27,19 +27,49 @@ export function writeFileAtomic(path: string, data: string): Promise<void> {
 async function writeOnce(path: string, data: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   const tmp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
-  const handle = await open(tmp, 'w', 0o600);
   try {
-    await handle.writeFile(data, 'utf8');
-    await handle.sync();
-  } finally {
-    await handle.close();
-  }
-  try {
+    const handle = await open(tmp, 'w', 0o600);
+    try {
+      await handle.writeFile(data, 'utf8');
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
     await renameWhenFree(tmp, path);
   } catch (error) {
-    await rm(tmp, { force: true });
+    // Whatever failed (a full disk, the rename), the temporary file goes: a store that retries
+    // every few seconds would otherwise leave one behind each time.
+    await rm(tmp, { force: true }).catch(() => {});
     throw error;
   }
+}
+
+/** The temporary name writeOnce gives: `<file>.<pid>.<8 hex digits>.tmp`. */
+const TEMP_NAME = /^.+\.\d+\.[0-9a-f]{8}\.tmp$/;
+
+/**
+ * Removes the temporary files interrupted writes left in `dirs` (not in their subfolders): a crash
+ * or a power cut between writing and renaming. Only names of the exact shape writeOnce uses, and
+ * only when older than `minAgeMs`, so a write under way in another ZeroG process is never touched.
+ * Returns the files removed; never throws.
+ */
+export async function sweepTempFiles(dirs: readonly string[], minAgeMs = 10 * 60_000, now = Date.now()): Promise<string[]> {
+  const removed: string[] = [];
+  for (const dir of new Set(dirs)) {
+    const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      if (!entry.isFile() || !TEMP_NAME.test(entry.name)) continue;
+      const file = join(dir, entry.name);
+      try {
+        if (now - (await stat(file)).mtimeMs < minAgeMs) continue;
+        await rm(file, { force: true });
+        removed.push(file);
+      } catch {
+        // Gone already, or held by another program: the next start tries again.
+      }
+    }
+  }
+  return removed;
 }
 
 /** About two seconds of retries in all, then the error is real. */

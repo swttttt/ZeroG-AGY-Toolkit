@@ -176,6 +176,7 @@ export const zhTW: Strings = {
   aiEnhanceLoading: '正在最佳化提示詞…',
   fileInsert: '插入到輸入框',
   fileMissing: '找不到這個檔案，可能已被移動或刪除',
+  fileShownInstead: '開啟這個檔案會執行它，所以改為在資料夾中顯示',
   pasteRef: '[貼上的 {lines} 行文字已存為檔案：{path}]',
   pasteSaved: '長文字已存為 {name}',
   pasteUndo: '復原',

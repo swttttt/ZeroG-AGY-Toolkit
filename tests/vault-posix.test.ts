@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { accountHash } from '../src/server/store/quota-history';
-import { emailOfCredential, idOfCredential, Keychain, POSIX_SWITCH_SCRIPT, PosixVault, runSwapCli, SecretService, swapSignIn, type CmdResult, type Exec, type PosixTargets, type SecretStore } from '../src/server/vault-posix';
+import { emailOfCredential, execWithin, idOfCredential, Keychain, POSIX_SWITCH_SCRIPT, PosixVault, runSwapCli, SecretService, swapSignIn, type CmdResult, type Exec, type PosixTargets, type SecretStore } from '../src/server/vault-posix';
 
 const ALICE = 'alice@example.com';
 const BOB = 'bob@example.com';
@@ -176,6 +176,35 @@ describe('keyring programs', () => {
     expect(store.input).toBe('eyJ0b2tlbiI6e319');
     const missing = new SecretService(async (): Promise<CmdResult> => ({ code: -1, stdout: '', stderr: '', missing: true }));
     expect(await missing.available()).toBe(false);
+  });
+
+  it('stops waiting for a keyring program that hangs, and ends it', async () => {
+    // A program stuck on an unlock prompt that never comes, deaf to SIGTERM; its pid on stdout.
+    const script = "process.on('SIGTERM', () => {}); process.stdout.write(process.pid + '\\n'); process.stdin.resume(); setInterval(() => {}, 1000);";
+    const started = Date.now();
+    const r = await execWithin(1500)(process.execPath, ['-e', script], 'never read to the end');
+    expect(Date.now() - started).toBeLessThan(2500);
+    expect(r).toMatchObject({ code: -1, timedOut: true, stderr: 'timed out' });
+    // Read as a failure by the stores, never as "no entry".
+    await expect(new SecretService(async () => r).get('gemini', 'antigravity')).rejects.toThrow('secret service read failed: timed out');
+    const pid = Number(r.stdout.trim());
+    const alive = () => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const deadline = Date.now() + 8000;
+    while (alive() && Date.now() < deadline) await new Promise((res) => setTimeout(res, 50));
+    expect(alive()).toBe(false);
+  }, 15_000);
+
+  it('runs a program to the end and hands it the input on stdin', async () => {
+    const r = await execWithin(10_000)(process.execPath, ['-e', "let s = ''; process.stdin.on('data', (d) => (s += d)).on('end', () => { process.stdout.write(s.toUpperCase()); process.exit(1); });"], 'abc');
+    expect(r).toEqual({ code: 1, stdout: 'ABC', stderr: '' });
+    expect(await execWithin(10_000)(join(tmpdir(), 'zerog-no-such-program'), [])).toMatchObject({ code: -1, missing: true });
   });
 });
 

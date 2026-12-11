@@ -176,6 +176,7 @@ export const id: Strings = {
   aiEnhanceLoading: 'Mengoptimalkan prompt…',
   fileInsert: 'Sisipkan ke pesan',
   fileMissing: 'File ini sudah tidak ada. Mungkin dipindahkan atau dihapus',
+  fileShownInstead: 'Membuka file ini akan menjalankannya, jadi file ditampilkan di foldernya',
   pasteRef: '[Teks yang ditempel, {lines} baris, disimpan sebagai {path}]',
   pasteSaved: 'Teks panjang yang ditempel disimpan sebagai {name}',
   pasteUndo: 'Urungkan',

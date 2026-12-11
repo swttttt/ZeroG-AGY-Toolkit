@@ -242,6 +242,39 @@ describe('atomic writes', () => {
     const dir = mkdtempSync(join(tmpdir(), 'zerog-busy-'));
     await expect(renameWhenFree(join(dir, 'missing'), join(dir, 'x'), 2)).rejects.toMatchObject({ code: 'ENOENT' });
   });
+
+  it('clears temporary files interrupted writes left behind, only its own and only old ones', async () => {
+    const { sweepTempFiles } = await import('../src/server/store/atomic');
+    const { existsSync, readdirSync, utimesSync } = await import('node:fs');
+    const dir = mkdtempSync(join(tmpdir(), 'zerog-sweep-'));
+    const sub = join(dir, 'cache');
+    mkdirSync(sub);
+    const old = new Date(Date.now() - 60 * 60_000);
+    const file = (path: string, age?: Date) => {
+      writeFileSync(path, 'x');
+      if (age) utimesSync(path, age, age);
+      return path;
+    };
+    const left = file(join(dir, 'accounts.json.4242.0a1b2c3d.tmp'), old);
+    const inSub = file(join(sub, 'usage-records.json.17.deadbeef.tmp'), old);
+    // A write under way right now in another ZeroG process.
+    const fresh = file(join(dir, 'settings.json.4243.00ff00ff.tmp'));
+    // Other programs' and other shapes of names.
+    const others = ['notes.tmp', 'accounts.json.tmp', 'accounts.json.4244.0A1B2C3D.tmp', 'accounts.json.x.0a1b2c3d.tmp', 'accounts.json.4242.0a1b2c3d.tmp.bak'].map((n) => file(join(dir, n), old));
+    mkdirSync(join(dir, 'folder.1.0a1b2c3d.tmp'));
+    file(join(dir, 'accounts.json'), old);
+
+    const removed = await sweepTempFiles([dir, sub, join(dir, 'missing')]);
+    expect(removed.sort()).toEqual([left, inSub].sort());
+    expect(existsSync(fresh)).toBe(true);
+    for (const o of others) expect(existsSync(o)).toBe(true);
+    expect(readdirSync(dir)).toContain('folder.1.0a1b2c3d.tmp');
+    expect(readdirSync(dir)).toContain('accounts.json');
+    // Not into subfolders that were not named.
+    const nested = file(join(sub, 'deeper.json.5.abcdef01.tmp'), old);
+    expect(await sweepTempFiles([dir])).toEqual([]);
+    expect(existsSync(nested)).toBe(true);
+  });
 });
 
 describe('after an Antigravity update', () => {

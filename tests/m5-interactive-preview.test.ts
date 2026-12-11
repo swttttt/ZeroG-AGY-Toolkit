@@ -310,13 +310,23 @@ describe('M5: in-window native search, inline edit, sidebar project drop & offli
 
     // 4. Sidebar folder drop -> calls createProject
     const sb = document.getElementById('sb')!;
-    const dropEv = new Event('drop', { bubbles: true, cancelable: true }) as Event & { dataTransfer?: unknown };
-    dropEv.dataTransfer = {
-      files: [],
-      types: ['text/uri-list'],
-      getData: (k: string) => (k === 'text/uri-list' ? 'file:///tmp/my-app' : ''),
+    const drop = (trusted: boolean) => {
+      const dropEv = new Event('drop', { bubbles: true, cancelable: true }) as Event & { dataTransfer?: unknown };
+      dropEv.dataTransfer = {
+        files: [],
+        types: ['text/uri-list'],
+        getData: (k: string) => (k === 'text/uri-list' ? 'file:///tmp/my-app' : ''),
+      };
+      // happy-dom has no isTrusted of its own.
+      Object.defineProperty(dropEv, 'isTrusted', { value: trusted });
+      sb.dispatchEvent(dropEv);
     };
-    sb.dispatchEvent(dropEv);
+    // A drop a script in the page made up opens nothing…
+    drop(false);
+    await wait(50);
+    expect(sent.some((m) => m.op === 'createProject')).toBe(false);
+    // …the user's own does.
+    drop(true);
     await wait(50);
     expect(sent.some((m) => m.op === 'createProject' && m.args?.path === '/tmp/my-app')).toBe(true);
 

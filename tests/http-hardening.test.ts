@@ -46,18 +46,35 @@ function uiDir() {
 }
 
 describe('cross-site requests', () => {
+  // The service on 47810; under `pnpm dev`, the Vite page on 47811 too.
+  const service = [47810];
+  const dev = [47810, 47811];
+
   it('tells a page of another site from the panel, the dev server and local programs', () => {
-    expect(isCrossSiteRequest({ 'sec-fetch-site': 'cross-site' })).toBe(true);
-    expect(isCrossSiteRequest({ origin: 'https://evil.example' })).toBe(true);
-    expect(isCrossSiteRequest({ origin: 'null' })).toBe(true);
-    expect(isCrossSiteRequest({ origin: 'vscode-file://vscode-app' })).toBe(true);
+    expect(isCrossSiteRequest({ 'sec-fetch-site': 'cross-site' }, dev)).toBe(true);
+    expect(isCrossSiteRequest({ origin: 'https://evil.example' }, dev)).toBe(true);
+    expect(isCrossSiteRequest({ origin: 'null' }, dev)).toBe(true);
+    expect(isCrossSiteRequest({ origin: 'vscode-file://vscode-app' }, dev)).toBe(true);
     // The panel itself, `pnpm dev` (UI on 47811 proxying to 47810), the command line and MCP.
-    expect(isCrossSiteRequest({ 'sec-fetch-site': 'same-origin', origin: 'http://127.0.0.1:47810' })).toBe(false);
-    expect(isCrossSiteRequest({ origin: 'http://127.0.0.1:47811', 'sec-fetch-site': 'same-site' })).toBe(false);
-    expect(isCrossSiteRequest({ origin: 'http://localhost:5173' })).toBe(false);
-    expect(isCrossSiteRequest({ origin: 'http://[::1]:47810' })).toBe(false);
-    expect(isCrossSiteRequest({ 'sec-fetch-site': 'none' })).toBe(false);
-    expect(isCrossSiteRequest({})).toBe(false);
+    expect(isCrossSiteRequest({ 'sec-fetch-site': 'same-origin', origin: 'http://127.0.0.1:47810' }, service)).toBe(false);
+    expect(isCrossSiteRequest({ 'sec-fetch-site': 'same-origin', origin: 'http://127.0.0.1:47811' }, dev)).toBe(false);
+    expect(isCrossSiteRequest({ origin: 'http://localhost:47811', 'sec-fetch-site': 'same-site' }, dev)).toBe(false);
+    expect(isCrossSiteRequest({ origin: 'http://[::1]:47810' }, service)).toBe(false);
+    expect(isCrossSiteRequest({ 'sec-fetch-site': 'same-origin' }, service)).toBe(false);
+    expect(isCrossSiteRequest({ 'sec-fetch-site': 'none' }, service)).toBe(false);
+    expect(isCrossSiteRequest({}, service)).toBe(false);
+  });
+
+  it('refuses the pages of other servers on this computer', () => {
+    // Another dev server, a local tool's web page, a page served on the dev port when no dev server runs.
+    expect(isCrossSiteRequest({ origin: 'http://localhost:5173' }, dev)).toBe(true);
+    expect(isCrossSiteRequest({ origin: 'http://127.0.0.1:8080', 'sec-fetch-site': 'same-site' }, dev)).toBe(true);
+    expect(isCrossSiteRequest({ origin: 'http://127.0.0.1:47811' }, service)).toBe(true);
+    expect(isCrossSiteRequest({ origin: 'http://127.0.0.1' }, service)).toBe(true);
+    // The right port, but not the service's scheme.
+    expect(isCrossSiteRequest({ origin: 'https://127.0.0.1:47810' }, service)).toBe(true);
+    // An image, script or link on another local page sends no Origin, only Sec-Fetch-Site.
+    expect(isCrossSiteRequest({ 'sec-fetch-site': 'same-site' }, dev)).toBe(true);
   });
 });
 
@@ -77,10 +94,32 @@ describe('HTTP server (standalone mode, no token): hardening', () => {
     expect((await call(port, '/api/ping', { Origin: 'https://evil.example' })).status).toBe(403);
   });
 
-  it('still answers the panel, the dev server and programs without a browser', async () => {
+  it('still answers the panel and programs without a browser', async () => {
     expect((await call(port, '/api/ping', { 'Sec-Fetch-Site': 'same-origin' })).status).toBe(200);
-    expect((await call(port, '/api/ping', { Origin: 'http://127.0.0.1:47811', 'Sec-Fetch-Site': 'same-site' })).status).toBe(200);
+    expect((await call(port, '/api/ping', { Origin: `http://127.0.0.1:${port}`, 'Sec-Fetch-Site': 'same-origin' })).status).toBe(200);
+    expect((await call(port, '/api/ping', { Origin: `http://localhost:${port}` })).status).toBe(200);
     expect((await call(port, '/api/ping')).status).toBe(200);
+  });
+
+  it('refuses the pages of other local servers, the dev port included when none was named', async () => {
+    for (const origin of ['http://127.0.0.1:47811', 'http://localhost:5173', `http://127.0.0.1:${port + 1}`]) {
+      const res = await call(port, '/api/ping', { Origin: origin, 'Sec-Fetch-Site': 'same-site' });
+      expect(res.status, origin).toBe(403);
+      expect(JSON.parse(res.body).code).toBe('cross_site');
+    }
+    expect((await call(port, '/api/ping', { 'Sec-Fetch-Site': 'same-site' })).status).toBe(403);
+  });
+
+  it('answers the page of the dev server it was told about', async () => {
+    const dev = await startServer({ port: 0, devUiPort: 47811, routes, log: quiet });
+    try {
+      const p = (dev.address() as AddressInfo).port;
+      expect((await call(p, '/api/ping', { Origin: 'http://127.0.0.1:47811', 'Sec-Fetch-Site': 'same-origin' })).status).toBe(200);
+      expect((await call(p, '/api/ping', { Origin: `http://127.0.0.1:${p}` })).status).toBe(200);
+      expect((await call(p, '/api/ping', { Origin: 'http://127.0.0.1:47812' })).status).toBe(403);
+    } finally {
+      await new Promise<void>((r) => dev.close(() => r()));
+    }
   });
 
   it('answers refused input with 400 and a stable code, not 500', async () => {

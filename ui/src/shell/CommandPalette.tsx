@@ -9,6 +9,7 @@ import { useDebounced } from '../lib/hooks';
 import { usePrefs } from '../lib/prefs';
 import { refreshAll, useResource } from '../lib/resource';
 import { navigate } from '../lib/router';
+import { catchUpIndex } from '../lib/search-index';
 import { useToast } from '../lib/toast';
 import { ALL_ITEMS } from './nav';
 
@@ -53,6 +54,8 @@ export function CommandPalette({ onClose, onToggleSidebar }: { onClose: () => vo
   const q = useDebounced(query.trim(), 220);
   const longEnough = q.length >= minQuery(q);
   const found = useResource<FindResponse>(settings.sessionIndex && longEnough ? `/api/explorer/find?q=${encodeURIComponent(q)}&limit=6` : null, { maxAgeMs: 10_000 });
+  // A search only reads the index: when it shows the index behind, ask for it to catch up.
+  useEffect(() => void catchUpIndex(found.data?.index), [found.data?.index]);
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;

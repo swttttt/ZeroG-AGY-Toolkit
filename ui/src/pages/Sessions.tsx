@@ -11,6 +11,7 @@ import { minQuery } from '../lib/format';
 import { useDebounced, useFmt, useNow } from '../lib/hooks';
 import { invalidate, isHostDown, useResource } from '../lib/resource';
 import { href, navigate, type Route } from '../lib/router';
+import { catchUpIndex } from '../lib/search-index';
 import { useToast } from '../lib/toast';
 import { PageHeader } from '../shell/PageHeader';
 import { GroupDot, SessionDetail, usePatch, workspaceName } from './SessionDetail';
@@ -364,6 +365,9 @@ export function SessionsPage({ route }: { route: Route }) {
   // Each pause in typing is a new query: the last results stay up until the new ones are in, instead of skeletons.
   const official = useResource<SearchResponse>(searching && mode === 'official' ? `/api/search?q=${encodeURIComponent(q)}` : null, { maxAgeMs: 30_000, keepPrevious: true });
   const local = useResource<FindResponse>(searching && mode === 'local' && indexOn ? `/api/explorer/find?q=${encodeURIComponent(q)}&kinds=${kinds.join(',')}` : null, { maxAgeMs: 10_000, keepPrevious: true });
+  // The explorer's GETs leave the index alone: when they show it behind, ask for it to catch up.
+  useEffect(() => void catchUpIndex(data?.index), [data?.index]);
+  useEffect(() => void catchUpIndex(local.data?.index), [local.data?.index]);
 
   // A route with a query (from the palette) switches the box to it.
   useEffect(() => {

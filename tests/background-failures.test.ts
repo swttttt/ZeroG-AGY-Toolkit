@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountSwitcher } from '../src/server/account-switch';
+import { shutDown } from '../src/server/shutdown';
 import { QuotaHistory } from '../src/server/store/quota-history';
 import type { QuotaGroup } from '../src/shared/api';
 
@@ -44,5 +45,50 @@ describe('work done in the background that fails', () => {
     expect(tick).toHaveBeenCalledTimes(2);
     expect(warn).toHaveBeenCalledWith('accounts', expect.stringMatching(/job file locked/));
     sw.stop();
+  });
+});
+
+describe('shutting down', () => {
+  const exits = () => {
+    const at: number[] = [];
+    const t0 = Date.now();
+    return { at, exit: () => at.push(Date.now() - t0) };
+  };
+
+  it('writes what is still waiting for its debounce before the process ends', async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), 'zerog-exit-'));
+    const h = new QuotaHistory(dataDir);
+    await h.load();
+    expect(h.record([group(0.4)], 'a@example.com', Date.parse('2026-12-06T10:00:00Z'))).toBe(true);
+    // The write waits two seconds for more readings: nothing is on disk yet.
+    const file = join(dataDir, 'quota-history.json');
+    expect(existsSync(file)).toBe(false);
+    const stopped = vi.fn();
+    const { at, exit } = exits();
+    // No connection is open: the server closes at once, and used to end the process right away.
+    await shutDown({ stop: stopped, settle: () => [h.flush()], close: (done) => done(), exit });
+    expect(stopped).toHaveBeenCalledOnce();
+    expect(at).toHaveLength(1);
+    expect(JSON.parse(readFileSync(file, 'utf8')).snapshots).toHaveLength(1);
+  });
+
+  it('waits for slow writes, but never longer than the limit, and a failed one does not stop it', async () => {
+    const slow = exits();
+    await shutDown({ stop: () => {}, settle: () => [new Promise((r) => setTimeout(r, 80)), Promise.reject(new Error('disk full'))], close: (done) => done(), exit: slow.exit, limitMs: 2000 });
+    expect(slow.at).toHaveLength(1);
+    expect(slow.at[0]).toBeGreaterThanOrEqual(70);
+
+    const hung = exits();
+    void shutDown({
+      stop: () => {
+        throw new Error('a timer that was never set');
+      },
+      settle: () => [new Promise(() => {})],
+      close: (done) => done(),
+      exit: hung.exit,
+      limitMs: 100,
+    });
+    await vi.waitFor(() => expect(hung.at).toHaveLength(1), { timeout: 2000 });
+    expect(hung.at[0]).toBeGreaterThanOrEqual(90);
   });
 });

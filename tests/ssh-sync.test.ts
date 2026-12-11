@@ -204,6 +204,39 @@ describe('error mapping', () => {
   });
 });
 
+describe('running ssh', () => {
+  it('settles once the time is up, even while something ssh started keeps its output open', async () => {
+    // A ProxyCommand or ControlMaster stand-in: a child that inherits the output and outlives ssh.
+    const script = `const { spawn } = require('node:child_process');
+const c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'inherit' });
+process.stdout.write(process.pid + ' ' + c.pid + '\\n');
+process.on('SIGTERM', () => {});
+setInterval(() => {}, 1000);`;
+    const started = Date.now();
+    const r = await runProcess(process.execPath, ['-e', script], { input: '', timeoutMs: 1500 });
+    expect(Date.now() - started).toBeLessThan(2500);
+    expect(r).toMatchObject({ code: null, timedOut: true });
+    const pids = r.stdout.trim().split(' ').map(Number);
+    expect(pids).toHaveLength(2);
+    const alive = (pid: number) => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    // ssh itself always ends; its child too where the system can find it (taskkill /T on Windows).
+    const deadline = Date.now() + 8000;
+    while (alive(pids[0]!) && Date.now() < deadline) await new Promise((res) => setTimeout(res, 50));
+    expect(alive(pids[0]!)).toBe(false);
+    if (process.platform === 'win32') {
+      while (alive(pids[1]!) && Date.now() < deadline) await new Promise((res) => setTimeout(res, 50));
+      expect(alive(pids[1]!)).toBe(false);
+    } else if (alive(pids[1]!)) process.kill(pids[1]!, 'SIGKILL');
+  }, 15_000);
+});
+
 describe('redaction', () => {
   it('removes access tokens, refresh tokens, JWTs, token fields and long base64', () => {
     const text = redactSecrets(`a ya29.A0b-c_d.e b 1//0gAbCdEfGh c eyJhbGciOi.eyJzdWIiOi.sig d "refresh_token": "plainvalue" e ${'QUJD'.repeat(20)} f`);

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { HttpError, type Handler, type Reply } from './http.js';
-import { InstanceError, MAX_INSTANCES, type InstanceManager } from './instances.js';
+import { ALLOWED_INSTANCE_ARGS, InstanceError, MAX_INSTANCES, type InstanceManager } from './instances.js';
 import { parseBody } from './route-util.js';
 
 /**
@@ -58,6 +58,7 @@ export function registerInstanceRoutes(routes: Map<string, Handler>, deps: Insta
       processes: list.processes,
       root: manager.root,
       max: MAX_INSTANCES,
+      allowedArgs: [...ALLOWED_INSTANCE_ARGS],
       instances: list.instances,
     };
     return json(body);

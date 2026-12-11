@@ -176,6 +176,7 @@ export const pl: Strings = {
   aiEnhanceLoading: 'Ulepszanie promptu…',
   fileInsert: 'Wstaw do wiadomości',
   fileMissing: 'Tego pliku już nie ma. Mógł zostać przeniesiony lub usunięty',
+  fileShownInstead: 'Otwarcie tego pliku uruchomiłoby go, więc jest pokazany w folderze',
   pasteRef: '[Wklejony tekst, wiersze: {lines}, zapisano jako {path}]',
   pasteSaved: 'Długi wklejony tekst zapisano jako {name}',
   pasteUndo: 'Cofnij',

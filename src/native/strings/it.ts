@@ -176,6 +176,7 @@ export const it: Strings = {
   aiEnhanceLoading: 'Ottimizzazione prompt…',
   fileInsert: 'Inserisci nel messaggio',
   fileMissing: 'Questo file non c’è più. Potrebbe essere stato spostato o eliminato',
+  fileShownInstead: 'Aprire questo file lo eseguirebbe, quindi viene mostrato nella sua cartella',
   pasteRef: '[Testo incollato, {lines} righe, salvato come {path}]',
   pasteSaved: 'Testo lungo incollato salvato come {name}',
   pasteUndo: 'Annulla',

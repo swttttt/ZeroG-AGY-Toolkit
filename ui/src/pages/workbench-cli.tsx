@@ -13,7 +13,7 @@ import type {
 import { ConfirmDialog } from '../components/dialog';
 import { Badge, Button } from '../components/ui';
 import { useI18n } from '../i18n';
-import { postJson, request } from '../lib/api';
+import { postJson } from '../lib/api';
 import { invalidate, useResource } from '../lib/resource';
 import { useToast } from '../lib/toast';
 import { BUILTIN_CLIS, errorText, type Selection } from './workbench-shared';
@@ -53,6 +53,7 @@ export function WorkbenchCli({
   const { t } = useI18n();
   const toast = useToast();
   const projects = useResource<ProjectsResponse>('/api/projects', { maxAgeMs: 60_000 });
+  // What the service already knows (a GET starts no CLI); the refresh button looks the models up.
   const catalogRes = useResource<Record<BuiltinCliTarget, CliModelsResult>>('/api/ai/cli-models', { maxAgeMs: 120_000 });
   const workspaces = useMemo(() => (projects.data?.projects ?? []).map((p) => p.path).filter(Boolean), [projects.data]);
   const form = useStore(cliStore, (s) => s);
@@ -78,7 +79,8 @@ export function WorkbenchCli({
   const refreshModels = async (tId: BuiltinCliTarget) => {
     setRefreshing(true);
     try {
-      const res = await request<CliModelsResult>(`/api/ai/cli-models?target=${encodeURIComponent(tId)}&refresh=1`);
+      // Looking them up starts the CLI (Codex lists its models through `codex app-server`): a POST.
+      const res = await postJson<CliModelsResult>('/api/ai/cli-models', { target: tId, refresh: true });
       cliStore.set((s) => ({
         catalogs: { ...s.catalogs, [tId]: res },
         ...(res.defaultModel && !s.modelChoice[tId] ? { modelChoice: { ...s.modelChoice, [tId]: res.defaultModel } } : {}),

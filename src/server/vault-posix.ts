@@ -1,9 +1,10 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
 import { appendFile, chmod, mkdir, readFile, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { killProcessTree, treeSpawnOptions } from '../platform/process-tree.js';
 import { writeFileAtomic } from './store/atomic.js';
 
 /**
@@ -71,35 +72,51 @@ export interface CmdResult {
   stderr: string;
   /** The program is not installed. */
   missing?: boolean;
+  /** The program did not finish in time and was ended. */
+  timedOut?: boolean;
 }
 /** Runs a program without a shell; `input` goes to its standard input, never on the command line. */
 export type Exec = (file: string, args: string[], input?: string) => Promise<CmdResult>;
 
-export const exec: Exec = (file, args, input) =>
-  new Promise((resolve) => {
-    let child;
-    try {
-      child = spawn(file, args, { stdio: ['pipe', 'pipe', 'pipe'] });
-    } catch (error) {
-      resolve({ code: -1, stdout: '', stderr: (error as Error).message, missing: (error as NodeJS.ErrnoException).code === 'ENOENT' });
-      return;
-    }
-    let stdout = '';
-    let stderr = '';
-    const timer = setTimeout(() => child.kill(), 20_000);
-    child.stdout.on('data', (d: Buffer) => (stdout += d.toString('utf8')));
-    child.stderr.on('data', (d: Buffer) => (stderr += d.toString('utf8')));
-    child.on('error', (error: NodeJS.ErrnoException) => {
-      clearTimeout(timer);
-      resolve({ code: -1, stdout, stderr: error.message, missing: error.code === 'ENOENT' });
+/**
+ * exec with a time limit. When it runs out the call settles at once (a keyring tool waiting on
+ * an unlock prompt that never comes must not hang a switch or a listing) and the program ends
+ * with whatever it started: SIGTERM to its process group, SIGKILL two seconds later.
+ */
+export function execWithin(timeoutMs: number): Exec {
+  return (file, args, input) =>
+    new Promise((resolve) => {
+      let child: ChildProcess;
+      try {
+        child = spawn(file, args, { stdio: ['pipe', 'pipe', 'pipe'], ...treeSpawnOptions() });
+      } catch (error) {
+        resolve({ code: -1, stdout: '', stderr: (error as Error).message, missing: (error as NodeJS.ErrnoException).code === 'ENOENT' });
+        return;
+      }
+      let stdout = '';
+      let stderr = '';
+      let settled = false;
+      let timer: NodeJS.Timeout | undefined;
+      const done = (result: CmdResult) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(result);
+      };
+      timer = setTimeout(() => {
+        killProcessTree(child, { graceMs: 2000 });
+        done({ code: -1, stdout, stderr: stderr.trim() || 'timed out', timedOut: true });
+      }, timeoutMs);
+      child.stdout!.on('data', (d: Buffer) => (stdout += d.toString('utf8')));
+      child.stderr!.on('data', (d: Buffer) => (stderr += d.toString('utf8')));
+      child.on('error', (error: NodeJS.ErrnoException) => done({ code: -1, stdout, stderr: error.message, missing: error.code === 'ENOENT' }));
+      child.on('close', (code) => done({ code: code ?? -1, stdout, stderr }));
+      child.stdin!.on('error', () => {});
+      child.stdin!.end(input ?? '');
     });
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      resolve({ code: code ?? -1, stdout, stderr });
-    });
-    child.stdin.on('error', () => {});
-    child.stdin.end(input ?? '');
-  });
+}
+
+export const exec: Exec = execWithin(20_000);
 
 // ── Keyrings ──────────────────────────────────────────────────────────────
 

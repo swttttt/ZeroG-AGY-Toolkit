@@ -287,10 +287,11 @@ export class CliModelDiscovery {
 
   constructor(private readonly deps: ModelDiscoveryDeps = {}) {}
 
+  /** Looks the models up, starting `codex app-server` for Codex's live list (and `codex --version` to pick its binary). */
   async discover(target: BuiltinCliTarget, refresh = false): Promise<CliModelsResult> {
     const hit = this.cache.get(target);
     if (!refresh && hit && Date.now() - hit.at < CLI_CACHE_TTL_MS) return hit.result;
-    const result = await this.discoverFresh(target);
+    const result = await this.discoverFresh(target, true);
     this.cache.set(target, { at: Date.now(), result });
     return result;
   }
@@ -305,7 +306,22 @@ export class CliModelDiscovery {
     return { codex, claude, gemini, agy };
   }
 
-  private async discoverFresh(target: BuiltinCliTarget): Promise<CliModelsResult> {
+  /**
+   * What is known without starting any program: the last lookup's result, however old, or else what
+   * the CLIs' own files say (Codex's models_cache.json and config.toml, the others' settings), with
+   * the binary found on PATH. For GET requests, which must not start programs; discover() does.
+   */
+  async peek(target: BuiltinCliTarget): Promise<CliModelsResult> {
+    return this.cache.get(target)?.result ?? this.discoverFresh(target, false);
+  }
+
+  async peekAll(): Promise<Record<BuiltinCliTarget, CliModelsResult>> {
+    const [codex, claude, gemini, agy] = await Promise.all([this.peek('codex'), this.peek('claude'), this.peek('gemini'), this.peek('agy')]);
+    return { codex, claude, gemini, agy };
+  }
+
+  /** `live`: Codex's list may come from `codex app-server`; without it no program is started. */
+  private async discoverFresh(target: BuiltinCliTarget, live: boolean): Promise<CliModelsResult> {
     const env = this.deps.env ?? process.env;
     const platform = this.deps.platform ?? process.platform;
     const pathMod = platform === 'win32' ? win32 : posix;
@@ -315,7 +331,7 @@ export class CliModelDiscovery {
     const fetchedAt = new Date().toISOString();
     const isRealHost = !this.deps.exists && !this.deps.spawnFn && !this.deps.platform && !this.deps.env?.ZEROG_CODEX_BIN;
     const bin =
-      target === 'codex' && isRealHost
+      target === 'codex' && isRealHost && live
         ? (await resolvePreferredCodexBinary().catch(() => ({ path: findBinary('codex', env, platform, home, exists) }))).path
         : findBinary(target, env, platform, home, exists);
 
@@ -327,15 +343,15 @@ export class CliModelDiscovery {
       } catch {
         // optional
       }
-      let live: DiscoveredModel[] | null = null;
-      if (bin) {
-        live = await queryCodexAppServerModels(bin, { platform, env, exists, readText, spawnFn: this.deps.spawnFn }).catch(() => null);
+      let listed: DiscoveredModel[] | null = null;
+      if (bin && live) {
+        listed = await queryCodexAppServerModels(bin, { platform, env, exists, readText, spawnFn: this.deps.spawnFn }).catch(() => null);
       }
       const cacheJson = readJsonFile(pathMod.join(codexHome, 'models_cache.json'), readText);
       const cached = cacheJson ? parseCodexModelsCache(cacheJson) : [];
-      const items = dedupeModels([...(live ?? []), ...cached]);
+      const items = dedupeModels([...(listed ?? []), ...cached]);
       const defaultModel = items.find((m) => m.isDefault && !m.hidden)?.id ?? items.find((m) => !m.hidden)?.id ?? items[0]?.id;
-      const source = live && live.length ? 'live' : cached.length ? 'cache' : configuredModel ? 'config' : 'none';
+      const source = listed && listed.length ? 'live' : cached.length ? 'cache' : configuredModel ? 'config' : 'none';
       return {
         target,
         available: !!bin,

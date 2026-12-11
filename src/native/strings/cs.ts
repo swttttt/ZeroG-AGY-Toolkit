@@ -176,6 +176,7 @@ export const cs: Strings = {
   aiEnhanceLoading: 'Vylepšuji prompt…',
   fileInsert: 'Vložit do zprávy',
   fileMissing: 'Tento soubor už neexistuje. Možná byl přesunut nebo smazán',
+  fileShownInstead: 'Otevřením by se tento soubor spustil, proto je zobrazen ve složce',
   pasteRef: '[Vložený text, řádků: {lines}, uloženo jako {path}]',
   pasteSaved: 'Dlouhý vložený text uložen jako {name}',
   pasteUndo: 'Zpět',

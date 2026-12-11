@@ -114,6 +114,11 @@ export interface ServerOptions {
   localToken?: string;
   uiDir?: string;
   preloadPath?: string;
+  /**
+   * The port of the panel's dev server (`pnpm dev`: Vite, which forwards /api here), whose pages
+   * may call the API in standalone mode besides the service's own. Unset outside development.
+   */
+  devUiPort?: number;
   routes: Map<string, Handler>;
   log: Logger;
 }
@@ -139,19 +144,26 @@ function bearerToken(req: IncomingMessage): string | undefined {
 const firstHeader = (value: string | string[] | undefined): string | undefined => (Array.isArray(value) ? value[0] : value)?.trim();
 
 /**
- * A request a browser sent for a page of another site: one that says so (Sec-Fetch-Site), or one
- * whose Origin is not this computer. Programs (the command line, MCP clients, curl) send neither
- * header; the panel's own requests are same-origin, and under `pnpm dev` they come through Vite's
- * proxy with the dev page's loopback Origin.
+ * A request a browser sent for a page that is not the panel: one that says it comes from another
+ * site (Sec-Fetch-Site), or one whose Origin is not one of `ports` on this computer. Pages of other
+ * local servers (another dev server on localhost, say) are other origins too, so only the service's
+ * own port passes, and the panel's dev server, whose requests come through Vite's proxy with the dev
+ * page's Origin. Programs (the command line, MCP clients, curl) send neither header; the panel's own
+ * GETs carry no Origin, its other requests its own.
  */
-export function isCrossSiteRequest(headers: IncomingMessage['headers']): boolean {
-  if (firstHeader(headers['sec-fetch-site'])?.toLowerCase() === 'cross-site') return true;
+export function isCrossSiteRequest(headers: IncomingMessage['headers'], ports: readonly number[]): boolean {
+  const fetchSite = firstHeader(headers['sec-fetch-site'])?.toLowerCase();
+  if (fetchSite === 'cross-site') return true;
   const origin = firstHeader(headers.origin);
-  if (origin === undefined || origin === '') return false;
+  // "same-site" without an Origin: a page of another local server (another port) loading a URL of
+  // the API as an image, a script or a link, which sends no Origin. The panel's requests are
+  // same-origin, also through Vite's proxy.
+  if (origin === undefined || origin === '') return fetchSite === 'same-site';
   // "null": a file:// page, a sandboxed frame or a data: URL, never the panel.
   try {
     const u = new URL(origin);
-    return !(u.protocol === 'http:' || u.protocol === 'https:') || !isLoopbackHost(u.host);
+    // The service and Vite speak plain HTTP: an https:// page on one of these ports is not theirs.
+    return u.protocol !== 'http:' || !isLoopbackHost(u.host) || !ports.includes(Number(u.port || 80));
   } catch {
     return true;
   }
@@ -248,12 +260,14 @@ export function startServer(opts: ServerOptions): Promise<Server> {
 
       if (pathname.startsWith('/api/')) {
         // Standalone mode has no token: refuse any Host that is not loopback so a
-        // DNS-rebinding page cannot read the API, refuse what a page of another site
-        // sends (a plain GET needs no preflight, and some of them read files or reach
-        // the language server), and make writes JSON-only so a cross-site form post is
-        // always stopped by the CORS preflight.
+        // DNS-rebinding page cannot read the API, refuse what a page of another origin
+        // sends, other local servers' pages included (a plain GET needs no preflight, and
+        // some of them read files or reach the language server), and make writes
+        // JSON-only so a cross-site form post is always stopped by the CORS preflight.
         if (!token && !isLoopbackHost(req.headers.host)) return sendJson(res, 403, { error: 'forbidden host', code: 'forbidden' });
-        if (!token && isCrossSiteRequest(req.headers)) return sendJson(res, 403, { error: 'cross-site request refused', code: 'cross_site' });
+        // The port the request came in on is the service's own, also when it was started on port 0.
+        const ports = opts.devUiPort ? [req.socket.localPort ?? opts.port, opts.devUiPort] : [req.socket.localPort ?? opts.port];
+        if (!token && isCrossSiteRequest(req.headers, ports)) return sendJson(res, 403, { error: 'cross-site request refused', code: 'cross_site' });
         if (method !== 'GET' && !String(req.headers['content-type'] ?? '').toLowerCase().startsWith('application/json')) {
           return sendJson(res, 415, { error: 'content-type must be application/json', code: 'unsupported_media_type' });
         }

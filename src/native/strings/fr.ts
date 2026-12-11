@@ -176,6 +176,7 @@ export const fr: Strings = {
   aiEnhanceLoading: 'Optimisation du prompt…',
   fileInsert: 'Insérer dans le message',
   fileMissing: 'Ce fichier est introuvable. Il a peut-être été déplacé ou supprimé',
+  fileShownInstead: 'Ouvrir ce fichier l’exécuterait : il est affiché dans son dossier à la place',
   pasteRef: '[Texte collé, {lines} lignes, enregistré dans {path}]',
   pasteSaved: 'Texte long enregistré sous {name}',
   pasteUndo: 'Annuler',

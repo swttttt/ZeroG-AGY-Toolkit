@@ -719,7 +719,7 @@ export const ZH_CN_BASE: Dictionary = {
   "Unsent draft": "未发送草稿",
   "Unstage change": "取消暂存",
   "Update": "更新",
-  "Update Available": "发现可用更新",
+  "Update Available": "有可用更新",
   "Updated": "更新时间",
   "Updater": "更新",
   "Upgrade": "升级",

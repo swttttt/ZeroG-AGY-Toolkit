@@ -15,7 +15,8 @@ const restart = () => {
   child?.kill();
   child = spawn(process.execPath, [outfile], {
     stdio: ['ignore', 'inherit', 'inherit'],
-    env: { ...process.env, ZEROG_PORT: String(API_PORT), ZEROG_DATA_DIR: join(root, '.dev', 'data'), ZEROG_UI_DIR: join(root, '.dev', 'no-ui') },
+    // ZEROG_UI_PORT: the API takes requests from the Vite page's origin besides its own.
+    env: { ...process.env, ZEROG_PORT: String(API_PORT), ZEROG_UI_PORT: String(UI_PORT), ZEROG_DATA_DIR: join(root, '.dev', 'data'), ZEROG_UI_DIR: join(root, '.dev', 'no-ui') },
   });
 };
 

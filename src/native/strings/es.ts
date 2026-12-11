@@ -176,6 +176,7 @@ export const es: Strings = {
   aiEnhanceLoading: 'Optimizando prompt…',
   fileInsert: 'Insertar en el mensaje',
   fileMissing: 'Este archivo ya no está. Puede que se haya movido o eliminado',
+  fileShownInstead: 'Abrir este archivo lo ejecutaría, así que se muestra en su carpeta',
   pasteRef: '[Texto pegado, {lines} líneas, guardado en {path}]',
   pasteSaved: 'Texto largo guardado como {name}',
   pasteUndo: 'Deshacer',

@@ -86,6 +86,20 @@ describe('ending a program with everything it started', () => {
     expect(never.kill).toHaveBeenCalled();
   });
 
+  it('forces the program alone too when it outlives the grace period, unless it has ended', async () => {
+    const noGroup = () => {
+      throw Object.assign(new Error('ESRCH'), { code: 'ESRCH' });
+    };
+    const stubborn = fakeChild(779);
+    killProcessTree(stubborn as unknown as ChildProcess, { platform: 'linux', kill: noGroup, graceMs: 10 });
+    const ended = fakeChild(780);
+    killProcessTree(ended as unknown as ChildProcess, { platform: 'linux', kill: noGroup, graceMs: 10 });
+    ended.exitCode = 0;
+    await new Promise((r) => setTimeout(r, 40));
+    expect(stubborn.kill.mock.calls).toEqual([[], ['SIGKILL']]);
+    expect(ended.kill.mock.calls).toEqual([[]]);
+  });
+
   it('really ends a grandchild on this system', async () => {
     // A parent that starts a long-running child of its own and prints its pid.
     const script = `const { spawn } = require('node:child_process');

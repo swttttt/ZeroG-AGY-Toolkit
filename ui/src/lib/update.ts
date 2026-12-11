@@ -90,28 +90,102 @@ export function errorText(err: UpdateErrorInfo, t: (key: MessageKey, params?: Pa
   }
 }
 
+/** How often the wait for a restart asks whether the service is back: every second on screen, rarely while the panel is hidden. */
+export const RESTART_POLL_MS = 1000;
+export const RESTART_POLL_HIDDEN_MS = 10_000;
+/** Before the first question: the service that answers right away may still be the old one, about to go away. */
+const RESTART_FIRST_MS = 1200;
+
+interface RestartWait {
+  target: string | null;
+  until: number;
+  stop?: () => boolean;
+  /** The service failed to answer since this wait began. */
+  wentAway: boolean;
+  resolve: (back: boolean) => void;
+}
+
+const restartWaits = new Set<RestartWait>();
+let restartPolling = false;
+
+const pageHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+
+/** The pause before the next question: a second, or up to RESTART_POLL_HIDDEN_MS while hidden (cut short when the panel shows again). */
+function restartPause(): Promise<void> {
+  if (!pageHidden()) return new Promise((r) => setTimeout(r, RESTART_POLL_MS));
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onShow);
+      resolve();
+    };
+    const onShow = () => {
+      if (!pageHidden()) done();
+    };
+    const timer = setTimeout(done, RESTART_POLL_HIDDEN_MS);
+    document.addEventListener('visibilitychange', onShow);
+  });
+}
+
+function endWait(w: RestartWait, back: boolean) {
+  restartWaits.delete(w);
+  w.resolve(back);
+}
+
+/** The one loop behind every waitForRestart(): asks /api/meta until no one waits any more. */
+async function pollRestart(): Promise<void> {
+  try {
+    await new Promise((r) => setTimeout(r, RESTART_FIRST_MS));
+    for (;;) {
+      const now = Date.now();
+      for (const w of [...restartWaits]) if (w.stop?.() || now >= w.until) endWait(w, false);
+      // Returns in the same turn as this check (`finally` below): a wait that starts later starts a loop of its own.
+      if (!restartWaits.size) return;
+      let version: string | undefined;
+      let answered = false;
+      try {
+        version = (await request<{ version?: string }>('/api/meta')).version;
+        answered = true;
+      } catch {
+        for (const w of restartWaits) w.wentAway = true;
+      }
+      if (answered) {
+        const back = [...restartWaits].filter((w) => (w.target ? version === w.target : w.wentAway));
+        if (back.length && !window.__ZEROG_MCP_APP__) {
+          // The page loads afresh from the new service: every wait is over.
+          window.location.reload();
+          for (const w of [...restartWaits]) endWait(w, true);
+          return;
+        }
+        for (const w of back) endWait(w, true);
+      }
+      await restartPause();
+    }
+  } catch {
+    // Nothing above is expected to throw; if something does, no wait is left hanging.
+    for (const w of [...restartWaits]) endWait(w, false);
+  } finally {
+    restartPolling = false;
+  }
+}
+
 /**
  * After the ZeroG service was asked to restart: wait until the server answers with the new
- * version (or answers again at all), then load the panel afresh from it.
+ * version (or, with no version to wait for, answers again after going away), then load the
+ * panel afresh from it. True once it is back; false when it is not within `timeoutMs`, or
+ * when `stop()` says to give up.
+ *
+ * Every caller (the update center, the notice card, a restart started from Antigravity's
+ * window) shares one loop: the service is asked once a second however many wait, and only
+ * every RESTART_POLL_HIDDEN_MS while the panel is hidden.
  */
-export async function waitForRestart(target: string | null, timeoutMs = 90_000, stop?: () => boolean): Promise<boolean> {
-  const until = Date.now() + timeoutMs;
-  let wentAway = false;
-  await new Promise((r) => setTimeout(r, 1200));
-  while (Date.now() < until) {
-    if (stop?.()) return false;
-    try {
-      const meta = await request<{ version?: string }>('/api/meta');
-      if ((target && meta.version === target) || (!target && wentAway)) {
-        if (!window.__ZEROG_MCP_APP__) window.location.reload();
-        return true;
-      }
-    } catch {
-      wentAway = true;
-    }
-    await new Promise((r) => setTimeout(r, 1000));
-  }
-  return false;
+export function waitForRestart(target: string | null, timeoutMs = 90_000, stop?: () => boolean): Promise<boolean> {
+  return new Promise((resolve) => {
+    restartWaits.add({ target, until: Date.now() + timeoutMs, stop, wentAway: false, resolve });
+    if (restartPolling) return;
+    restartPolling = true;
+    void pollRestart();
+  });
 }
 
 /** Release notes as plain blocks: headings, list items and paragraphs, links reduced to their text. Never HTML. */

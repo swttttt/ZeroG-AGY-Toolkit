@@ -42,16 +42,28 @@ const S_IFLNK = 0o120000;
 const S_IFDIR = 0o040000;
 
 /**
+ * Windows device names: a file called "nul", "COM1.txt" or "aux .js" opens the device instead,
+ * whatever the extension. Windows ignores spaces before the dot, so those count too.
+ */
+const WINDOWS_DEVICE = /^(?:con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³]) *(?:\..*)?$/i;
+
+/**
  * True for a relative path that stays inside its folder on every platform:
  * no absolute paths, drive letters, backslashes, "." or ".." parts, or names
- * Windows cannot hold.
+ * Windows cannot hold (reserved characters, a trailing dot or space, device names).
  */
 export function isSafeEntryName(name: string): boolean {
   if (!name || name.length > 400 || name.includes('\\') || name.includes('\0')) return false;
   if (name.startsWith('/') || /^[a-zA-Z]:/.test(name)) return false;
   const parts = name.replace(/\/$/, '').split('/');
-  return parts.every((p) => p !== '' && p !== '.' && p !== '..' && !/[<>:"|?*\x00-\x1f]/.test(p) && !/[. ]$/.test(p));
+  return parts.every((p) => p !== '' && p !== '.' && p !== '..' && !/[<>:"|?*\x00-\x1f]/.test(p) && !/[. ]$/.test(p) && !WINDOWS_DEVICE.test(p));
 }
+
+/**
+ * Two names that land on the same file where it matters: Windows and macOS compare names without
+ * case, and macOS also treats the composed and decomposed spelling of "é" as one name.
+ */
+const sameFileKey = (name: string): string => name.normalize('NFC').toLowerCase();
 
 export function readZip(buf: Buffer, limits: ZipLimits = DEFAULT_ZIP_LIMITS): ZipEntry[] {
   const eocdSig = Buffer.from([0x50, 0x4b, 0x05, 0x06]);
@@ -87,7 +99,7 @@ export function readZip(buf: Buffer, limits: ZipLimits = DEFAULT_ZIP_LIMITS): Zi
 
     if (flags & 0x1) throw new ZipError(`${name}: encrypted entries are not supported`);
     if (!isSafeEntryName(name)) throw new ZipError(`unsafe path in archive: ${JSON.stringify(name)}`);
-    const key = name.toLowerCase();
+    const key = sameFileKey(name);
     if (seen.has(key)) throw new ZipError(`duplicate entry: ${name}`);
     seen.add(key);
     const unixMode = madeBy === 3 ? external >>> 16 : 0;

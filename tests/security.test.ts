@@ -73,6 +73,60 @@ describe('log redaction of AI provider keys', () => {
   });
 });
 
+describe('log redaction of the sign-in tokens and passwords ZeroG handles', () => {
+  // Stand-ins put together at run time, so no secret scan takes the source for a real token.
+  const access = ['ya29', 'a0AfB_FAKEc1d2E3f4G5h6I7j8K9l0'].join('.');
+  const refresh = ['1', '', '0gFAKELm9nOpQrStUvWxYz0123456789'].join('/');
+  const secret = ['GOCSPX', 'FAKEabcDEF123_xyz'].join('-');
+
+  it('masks Google OAuth access and refresh tokens and client secrets wherever they appear', () => {
+    expect(redact(`refreshed: ${access} (3599 s)`)).toBe('refreshed: ya29.*** (3599 s)');
+    expect(redact(`stored ${refresh}`)).toBe('stored 1//***');
+    expect(redact(`client ${secret}`)).toBe('client GOCSPX-***');
+  });
+
+  it('masks OAuth fields in JSON, in JSON kept as a string, and in a form body', () => {
+    const json = JSON.stringify({ access_token: access, expires_in: 3599, refresh_token: refresh, id_token: 'eyJhbGciOi.eyJzdWIi.c2ln', client_secret: secret, token_type: 'Bearer' });
+    expect(redact(json)).toBe('{"access_token":"***","expires_in":3599,"refresh_token":"***","id_token":"***","client_secret":"***","token_type":"Bearer"}');
+    expect(redact(`{ "access_token": "opaque-value-1234" }`)).toBe('{ "access_token": "***" }');
+    expect(redact(JSON.stringify({ body: JSON.stringify({ refresh_token: 'opaque-value-1234' }) }))).toBe('{"body":"{\\"refresh_token\\":\\"***\\"}"}');
+    expect(redact(`grant_type=refresh_token&refresh_token=${refresh}&client_secret=plain-secret&client_id=123.apps.googleusercontent.com`)).toBe(
+      'grant_type=refresh_token&refresh_token=***&client_secret=***&client_id=123.apps.googleusercontent.com',
+    );
+  });
+
+  it('masks a bearer token without the header name before it', () => {
+    expect(redact('retrying with Bearer abcdefghijklmnop.qrst-uvw_xyz== now')).toBe('retrying with Bearer *** now');
+    expect(redact(`sent bearer ${access}`)).toBe('sent bearer ya29.***');
+    // The word in an error message is not a token.
+    expect(redact('HTTP 401: Invalid bearer token provided')).toBe('HTTP 401: Invalid bearer token provided');
+    expect(redact('Bearer authentication is required')).toBe('Bearer authentication is required');
+  });
+
+  it('masks the user name and password of a URL, whatever the password holds', () => {
+    expect(redact('proxy http://alice:s3cret@proxy.example.com:8080 ok')).toBe('proxy http://***@proxy.example.com:8080 ok');
+    expect(redact('proxy http://alice:p@ss!w0rd#?@10.0.0.1:3128 failed')).toBe('proxy http://***@10.0.0.1:3128 failed');
+    expect(redact('socks5h://bob:s:e;c=r$t%40@[::1]:1080')).toBe('socks5h://***@[::1]:1080');
+    expect(redact('TypeError: Invalid URL: http://carol:pa/ss?x@proxy.example:8080')).toBe('TypeError: Invalid URL: http://***@proxy.example:8080');
+    expect(redact('https://user:tok@registry.example.com/@scope/pkg')).toBe('https://***@registry.example.com/@scope/pkg');
+    expect(redact('remote https://FAKEtokenvalue123@github.com/o/r.git')).toBe('remote https://***@github.com/o/r.git');
+  });
+
+  it('leaves ordinary log lines alone: paths, versions, models, times and plain URLs', () => {
+    for (const line of [
+      'C:\\Users\\dev\\AppData\\Roaming\\Antigravity\\User\\globalStorage\\state.vscdb',
+      '/home/u/.zerog/instances/0a1b2c3d and ~/.gemini/antigravity/brain',
+      'ZeroG-AGY-Toolkit 0.6.9 (sidecar) listening on 127.0.0.1:47810; Antigravity 2.39.0; v1.2.3-beta.1',
+      'models gemini-2.5-pro, claude-sonnet-4-5, gpt-5.3-codex at 2026-12-11T10:00:00.000Z (+08:00)',
+      'GET https://registry.npmjs.org/@types/node, http://localhost:4873/@scope/pkg, http://[::1]:8080/@x',
+      'ws://127.0.0.1:9222/devtools/browser/0a1b2c3d-1111 file:///C:/x/y.txt file://C:/Users/me@corp/x 127.0.0.1//foo',
+      'session 4e5f6a7b-1111-4222-8333-944445555666 step 12 took 1500 ms',
+    ]) {
+      expect(redact(line)).toBe(line);
+    }
+  });
+});
+
 describe('file names from conversation titles', () => {
   it.each([
     ['../../evil.md', '_.._evil.md'],

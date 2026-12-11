@@ -1,7 +1,7 @@
 // Opens a downloaded release package and returns the plugin it carries, after
 // checking every file against the build's own SHA-256 manifest. Files that the
 // manifest does not list are refused, so nothing can ride along unnoticed.
-import { readFile } from 'node:fs/promises';
+// It takes the bytes, not a path: the caller hashes the very same buffer it hands in here.
 import { parseSemver } from './semver.js';
 import { sha256 } from './verify.js';
 import { readZip, ZipError } from './zip.js';
@@ -77,8 +77,4 @@ export function readPluginPackage(zip: Buffer): PluginPackage {
   }
   files.set(BUILD_MANIFEST, Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`));
   return { version: parseSemver(manifest.version)!.version, manifest, files, executable, bytes };
-}
-
-export async function openPluginPackage(path: string): Promise<PluginPackage> {
-  return readPluginPackage(await readFile(path));
 }

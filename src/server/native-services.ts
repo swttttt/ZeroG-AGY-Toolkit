@@ -1,9 +1,9 @@
 import { spawn } from 'node:child_process';
 import { activePricing } from '../shared/pricing.js';
 import { existsSync } from 'node:fs';
-import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, realpath, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join, relative } from 'node:path';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import { previewLocalFile } from '../core/file-preview.js';
 import { cleanEnv, findAntigravityApp, findAntigravityExe } from '../native/launch.js';
 import { isToolStep, type CompactStep } from '../agents/steps.js';
@@ -58,7 +58,7 @@ import {
 } from '../shared/api.js';
 import { HttpError, type Handler, type Reply } from './http.js';
 import type { Logger } from './logger.js';
-import { copyToClipboard, openInDefaultApp, revealInFolder } from './reveal.js';
+import { copyToClipboard, openOrReveal, revealInFolder } from './reveal.js';
 import { ContextCache } from './services/context.js';
 import { GitCache } from './services/git.js';
 import { QuotaForecasts } from './services/quota.js';
@@ -90,7 +90,8 @@ export interface NativeServiceDeps {
   /** Shows a file in the system's file manager; tests replace it so nothing opens. */
   reveal?: (path: string) => Promise<'ok' | 'missing'>;
   /** Opens a file in the system's default application; tests replace it so nothing opens. */
-  openFile?: (path: string) => Promise<'ok' | 'missing'>;
+  /** 'revealed': opening would have run it, so it was shown in its folder instead. */
+  openFile?: (path: string) => Promise<'ok' | 'revealed' | 'missing'>;
   /** Writes text to the OS clipboard as a fallback; tests replace it so nothing touches the host clipboard. */
   clipboard?: (text: string) => Promise<boolean>;
   /** Opens a local folder as a project in Antigravity; tests replace it so nothing spawns. */
@@ -183,13 +184,92 @@ export function cleanName(name: string): string {
   return n || 'zerog-export';
 }
 
-function uniquePath(dir: string, filename: string): string {
+/** "name.ext", then "name (2).ext", "name (3).ext" … */
+function numbered(filename: string, n: number): string {
+  if (n < 2) return filename;
   const dot = filename.lastIndexOf('.');
   const stem = dot > 0 ? filename.slice(0, dot) : filename;
   const ext = dot > 0 ? filename.slice(dot) : '';
+  return `${stem} (${n})${ext}`;
+}
+
+function uniquePath(dir: string, filename: string): string {
   let path = join(dir, filename);
-  for (let n = 2; existsSync(path) && n < 1000; n++) path = join(dir, `${stem} (${n})${ext}`);
+  for (let n = 2; existsSync(path) && n < 1000; n++) path = join(dir, numbered(filename, n));
   return path;
+}
+
+/** Whether `path` lies below `root` (both real paths). */
+function below(root: string, path: string): boolean {
+  const rel = relative(root, path);
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
+
+/**
+ * Creates the file `path` with `data`, never over anything already there: an existing file or link,
+ * even one that points nowhere, fails it with EEXIST instead of being written through. Exclusive
+ * creation alone refuses a link on POSIX systems; looking first refuses one on Windows as well,
+ * where creating a file is not promised to stop at a link. A write that fails takes the new file
+ * away again.
+ */
+async function createNew(path: string, data: string | Uint8Array): Promise<void> {
+  const taken = await lstat(path).then(
+    () => true,
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return false;
+      throw error;
+    },
+  );
+  if (taken) throw Object.assign(new Error('the file exists'), { code: 'EEXIST' });
+  const file = await open(path, 'wx');
+  let written = false;
+  try {
+    await file.writeFile(data);
+    written = true;
+  } finally {
+    await file.close().catch(() => {});
+    if (!written) await rm(path, { force: true }).catch(() => {});
+  }
+}
+
+/** A new file in `dir` named `filename`, or "name (2).ext" and on where that is taken; its name. */
+async function saveNew(dir: string, filename: string, data: string | Uint8Array): Promise<string> {
+  for (let n = 1; n < 1000; n++) {
+    const name = numbered(filename, n);
+    try {
+      await createNew(join(dir, name), data);
+      return name;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
+  }
+  throw new Error('no free file name');
+}
+
+/**
+ * The workspace's .zerog/pasted folder, made where it is missing, as a real path. A cloned
+ * repository can bring `.zerog` or `.zerog/pasted` as a link (a symlink, or a junction on Windows)
+ * to a folder somewhere else: each folder on the way has to resolve to a folder inside the
+ * workspace, or nothing is saved. The .gitignore that keeps the pastes out of git is only ever
+ * created, never written over.
+ */
+async function pasteFolder(root: string): Promise<string> {
+  const top = await realpath(root);
+  let dir = top;
+  for (const name of ['.zerog', 'pasted']) {
+    const next = join(dir, name);
+    await mkdir(next).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'EEXIST') throw error;
+    });
+    const real = await realpath(next).catch(() => null);
+    if (!real || !below(top, real) || !(await stat(real)).isDirectory()) throw new Error(`${relative(top, next).replace(/\\/g, '/')} in the workspace is not a folder inside it`);
+    dir = real;
+    if (name === '.zerog')
+      await createNew(join(dir, '.gitignore'), PASTE_GITIGNORE).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== 'EEXIST') throw error;
+      });
+  }
+  return dir;
 }
 
 const SPEED_SAMPLES = 5;
@@ -638,10 +718,23 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
     return reply;
   }
 
-  /** Pastes this server saved, the only files "undo" may delete. */
-  const pasted = new Set<string>();
+  /** Pastes this server saved, the only files "undo" may delete: the path the window got, and where it was written. */
+  const pasted = new Map<string, string>();
+  /** Saves a paste under the workspace's .zerog/pasted as a new file; the path in the workspace as the window knows it, and where it went. */
+  const savePaste = async (root: string, filename: string, data: string | Uint8Array): Promise<{ path: string; rel: string }> => {
+    const dir = await pasteFolder(root);
+    const name = await saveNew(dir, filename, data);
+    const path = join(root, '.zerog', 'pasted', name);
+    pasted.set(path, join(dir, name));
+    return { path, rel: relative(root, path).replace(/\\/g, '/') };
+  };
   const reveal = deps.reveal ?? ((path: string) => revealInFolder(path));
-  const openFile = deps.openFile ?? ((path: string) => openInDefaultApp(path));
+  const openFile =
+    deps.openFile ??
+    (async (path: string) => {
+      const result = await openOrReveal(path);
+      return result === 'opened' ? 'ok' : result;
+    });
   const clipboard = deps.clipboard ?? ((text: string) => copyToClipboard(text));
   const openProject =
     deps.openProject ??
@@ -986,10 +1079,6 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
           const reply = await callRoute(routes, 'POST /api/ai/enhance-prompt', {}, { draft: args.draft, lang: args.lang });
           return reply.kind === 'json' ? reply.data : null;
         }
-        case 'runExternalSubagent': {
-          const reply = await callRoute(routes, 'POST /api/ai/subagents/run', {}, { target: args.target, prompt: args.prompt, cwd: args.cwd, providerId: args.providerId });
-          return reply.kind === 'json' ? reply.data : null;
-        }
         case 'pasteFile': {
           if (!settings.get().nativeUi.pasteToFile) return { ok: false, code: 'off' };
           const id = idArg(args);
@@ -1001,16 +1090,9 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
           const raw = s?.workspaces[0];
           const root = raw ? deps.workspacePath(list, raw) : '';
           if (!root || !isAbsolutePath(root) || !(await isDirectory(root))) return { ok: false, code: 'no_workspace' };
-          const dir = join(root, '.zerog', 'pasted');
-          await mkdir(dir, { recursive: true });
-          const ignore = join(root, '.zerog', '.gitignore');
-          if (!existsSync(ignore)) await writeFileAtomic(ignore, PASTE_GITIGNORE);
           const safe = cleanName(rawName);
-          const path = uniquePath(dir, safe);
           const data = Buffer.from(b64, 'base64');
-          await writeFile(path, data);
-          pasted.add(path);
-          const rel = relative(root, path).replace(/\\/g, '/');
+          const { path, rel } = await savePaste(root, safe, data);
           log.info('native', `saved pasted file ${safe} (${data.length} B) for ${id.slice(0, 8)}`);
           return { ok: true, path, rel };
         }
@@ -1072,7 +1154,8 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
           const path = typeof args.path === 'string' ? args.path : '';
           if (!path) throw new Error('path is missing');
           const result = await openFile(path);
-          return result === 'ok' ? { ok: true } : { ok: false, code: 'missing' };
+          if (result === 'missing') return { ok: false, code: 'missing' };
+          return result === 'revealed' ? { ok: true, revealed: true } : { ok: true };
         }
         case 'clipboard': {
           const text = typeof args.text === 'string' ? args.text : '';
@@ -1092,22 +1175,18 @@ export function createNativeServices(deps: NativeServiceDeps): NativeServices {
           const root = raw ? deps.workspacePath(list, raw) : '';
           // Only into the conversation's own local folder, where the agent can read it without asking.
           if (!root || !isAbsolutePath(root) || !(await isDirectory(root))) return { ok: false, code: 'no_workspace' };
-          const dir = join(root, '.zerog', 'pasted');
-          await mkdir(dir, { recursive: true });
-          const ignore = join(root, '.zerog', '.gitignore');
-          if (!existsSync(ignore)) await writeFileAtomic(ignore, PASTE_GITIGNORE);
-          const path = uniquePath(dir, pasteName(text));
-          await writeFileAtomic(path, text);
-          pasted.add(path);
+          const { path } = await savePaste(root, pasteName(text), text);
           log.info('native', `saved a ${text.length}-character paste for ${id.slice(0, 8)}`);
           return { ok: true, path, lines: text.split('\n').length };
         }
         case 'pasteUndo': {
           const path = typeof args.path === 'string' ? args.path : '';
-          // Never a file this server did not write itself, moments ago, at the user's paste.
-          if (!pasted.has(path)) return { ok: false, code: 'unknown' };
+          // Never a file this server did not write itself, moments ago, at the user's paste; removed
+          // where it was written, whatever the workspace's folders point at by now.
+          const written = pasted.get(path);
+          if (!written) return { ok: false, code: 'unknown' };
           pasted.delete(path);
-          await rm(path, { force: true });
+          await rm(written, { force: true });
           return { ok: true };
         }
         case 'density': {

@@ -395,6 +395,19 @@ describe('explorer routes', () => {
     expect((await actions.list())[0]).toMatchObject({ action: 'fork', ok: true });
   });
 
+  it('only reads on GET: the index catches up when the panel asks for it', async () => {
+    const { adapter, get, post } = setup();
+    const listed = (await get('/api/explorer')) as { data: { index: { indexed: number; sessions: number } } };
+    expect(listed.data.index).toMatchObject({ indexed: 0, sessions: 1 });
+    const found = (await get('/api/explorer/find?q=again')) as { data: { total: number } };
+    expect(found.data.total).toBe(0);
+    // Neither read a conversation to index it.
+    expect(adapter.steps).not.toHaveBeenCalled();
+    await post('/api/explorer/index', { op: 'refresh' });
+    await vi.waitFor(async () => expect(((await get('/api/explorer/find?q=again')) as { data: { total: number } }).data.total).toBe(1));
+    expect(adapter.steps).toHaveBeenCalled();
+  });
+
   it('builds turns, finds text and exports', async () => {
     const { get } = setup();
     const turns = (await get(`/api/explorer/turns?id=${SESSION_ID}`)) as { data: { turns: unknown[] } };

@@ -50,15 +50,19 @@ export async function requestWithText<T>(path: string, init?: RequestInit): Prom
   }
   const text = await res.text();
   let body: unknown;
+  let json = true;
   try {
     body = text ? JSON.parse(text) : undefined;
   } catch {
-    body = undefined;
+    json = false;
   }
   if (!res.ok) {
     const b = (body ?? {}) as { error?: string; code?: string };
     throw new ApiError(res.status, b.code ?? (res.status === 401 ? 'unauthorized' : 'http'), b.error ?? `HTTP ${res.status}`);
   }
+  // A success that is not JSON (a page from something in between, a reply cut short) is a failure,
+  // not "no data": a page waiting for the data would otherwise show its placeholder for good.
+  if (!json) throw new ApiError(res.status, 'bad_reply', `The reply to ${path.split('?')[0]} is not JSON (HTTP ${res.status})`);
   return { body: body as T, text };
 }
 

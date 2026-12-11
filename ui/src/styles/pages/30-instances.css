@@ -75,6 +75,14 @@
   height: 12px;
   vertical-align: -2px;
 }
+/* Saved arguments this version no longer takes: shown in full, with why they are left out. */
+.inst__meta dd.inst__refused {
+  white-space: normal;
+  color: var(--warn);
+}
+.inst__refused small {
+  display: block;
+}
 .inst__act {
   display: flex;
   flex-wrap: wrap;
@@ -95,6 +103,13 @@
 }
 .inst-form small {
   font-size: var(--text-xs);
+}
+.inst-form__allowed {
+  max-height: 4.5em;
+  overflow-y: auto;
+  color: var(--fg-3);
+  direction: ltr;
+  unicode-bidi: plaintext;
 }
 .inst-check {
   display: flex;

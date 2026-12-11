@@ -2,6 +2,7 @@ import { execFile, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { lstat, mkdir, readdir, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep, win32 } from 'node:path';
+import { isNetworkOrDevicePath } from '../platform/local-path.js';
 import type { InstanceEnv, InstanceEnvKey, InstanceInfo } from '../shared/api.js';
 import { readJson, renameWhenFree, writeFileAtomic } from './store/atomic.js';
 
@@ -38,22 +39,61 @@ const POWERSHELL = win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32
 /** Case-insensitive file systems (Windows, macOS by default): path comparisons ignore case. */
 const FOLD_CASE = process.platform === 'win32' || process.platform === 'darwin';
 
+/** A folder on this computer's own disks, written the Windows or the POSIX way; never a network share or a device path. */
+const localFolder = (v: string) => /^([A-Za-z]:[\\/]|\/)/.test(v) && !isNetworkOrDevicePath(v);
+const oneOf =
+  (...values: string[]) =>
+  (v: string) =>
+    values.includes(v.toLowerCase());
+
 /**
- * Flags ZeroG sets itself (--user-data-dir), that would hide the main process from detection
- * (--type), or that let other programs or web pages reach into the instance (a debugging address
- * other than loopback, debugging from any web origin, a Node inspector, no same-origin policy).
+ * The only extra arguments an instance takes: Antigravity's own options and the Chromium switches
+ * people add for display, GPU, language, extensions and proxy trouble, each with the values it may
+ * have (null: a switch with no value). Everything else is refused. A list of what to refuse can never
+ * be complete: Chromium has switches that run another program for every process it starts
+ * (--renderer-cmd-prefix, --gpu-launcher, --utility-cmd-prefix), turn off its sandbox, its
+ * certificate checks or the same-origin policy, load unpacked extensions, rewrite DNS answers, or
+ * open a debugger to other programs and web pages. --user-data-dir is ZeroG's to set.
  */
-const BLOCKED_FLAGS = new Set([
-  'user-data-dir',
-  'type',
-  'inspect',
-  'inspect-brk',
-  'inspect-port',
-  'inspect-extensions',
-  'inspect-brk-extensions',
-  'remote-debugging-address',
-  'remote-allow-origins',
-  'disable-web-security',
+const ALLOWED_FLAGS: ReadonlyMap<string, ((value: string) => boolean) | null> = new Map<string, ((value: string) => boolean) | null>([
+  // Display and GPU
+  ['disable-gpu', null],
+  ['disable-gpu-compositing', null],
+  ['disable-software-rasterizer', null],
+  ['disable-lcd-text', null],
+  ['disable-smooth-scrolling', null],
+  ['force-device-scale-factor', (v) => /^\d{1,2}(\.\d{1,3})?$/.test(v) && Number(v) > 0],
+  ['force-color-profile', (v) => /^[a-z0-9-]{1,40}$/i.test(v)],
+  ['use-gl', oneOf('desktop', 'egl', 'angle', 'swiftshader')],
+  ['use-angle', oneOf('default', 'd3d9', 'd3d11', 'd3d11on12', 'warp', 'gl', 'gles', 'metal', 'vulkan', 'swiftshader')],
+  ['ozone-platform', oneOf('x11', 'wayland')],
+  ['ozone-platform-hint', oneOf('auto', 'x11', 'wayland')],
+  ['enable-wayland-ime', null],
+  ['force-renderer-accessibility', null],
+  ['disable-renderer-accessibility', null],
+  // Language
+  ['lang', (v) => /^[a-z]{2,3}([-_][a-z0-9]{2,8}){0,3}$/i.test(v)],
+  ['locale', (v) => /^[a-z]{2,3}([-_][a-z0-9]{2,8}){0,3}$/i.test(v)],
+  // Antigravity's own (those of VS Code)
+  ['extensions-dir', localFolder],
+  ['disable-extensions', null],
+  ['disable-extension', (v) => /^[a-z0-9][\w-]*\.[a-z0-9][\w.-]*$/i.test(v) && v.length <= 200],
+  ['profile', (v) => /^[\p{L}\p{N}._-]{1,64}$/u.test(v)],
+  ['new-window', null],
+  ['skip-welcome', null],
+  ['skip-release-notes', null],
+  ['disable-telemetry', null],
+  ['disable-crash-reporter', null],
+  ['disable-updates', null],
+  ['sync', oneOf('on', 'off')],
+  ['max-memory', (v) => /^\d{1,6}$/.test(v)],
+  ['log', (v) => /^([a-z0-9][\w-]*\.[a-z0-9][\w.-]*:)?(trace|debug|info|warn|warning|error|critical|off)$/i.test(v)],
+  ['verbose', null],
+  // Network: a proxy without credentials (Chromium takes none on its command line), what bypasses it, no HTTP/2
+  ['proxy-server', (v) => /^[A-Za-z0-9.:;=/_[\]-]{1,1024}$/.test(v)],
+  ['proxy-bypass-list', (v) => /^[A-Za-z0-9.*:;,_<>[\]/-]{1,2048}$/.test(v)],
+  ['no-proxy-server', null],
+  ['disable-http2', null],
 ]);
 const PROXY_PROTOCOLS = new Set(['http:', 'https:', 'socks:', 'socks4:', 'socks4a:', 'socks5:', 'socks5h:']);
 
@@ -141,8 +181,11 @@ export function cleanInstanceName(value: unknown): string {
   return name;
 }
 
-/** Extra Antigravity arguments: at most 8, each `--flag` or `--flag=value` on one line. */
-export function cleanInstanceArgs(value: unknown): string[] {
+/** The extra arguments an instance takes, as the panel lists them: `--flag`, or `--flag=…` for one with a value. */
+export const ALLOWED_INSTANCE_ARGS: readonly string[] = [...ALLOWED_FLAGS].map(([name, value]) => (value ? `--${name}=…` : `--${name}`));
+
+/** Every argument a list holds, trimmed, each `--flag` or `--flag=value` on one line; what they are is checked apart. */
+function argList(value: unknown): string[] {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value)) throw bad('args must be a list');
   if (value.length > MAX_INSTANCE_ARGS) throw bad(`at most ${MAX_INSTANCE_ARGS} extra arguments`);
@@ -151,11 +194,46 @@ export function cleanInstanceArgs(value: unknown): string[] {
     const arg = raw.trim();
     const shown = JSON.stringify(arg.slice(0, 60));
     if (!arg || arg.length > MAX_PATH || CONTROL.test(arg) || arg.includes('"')) throw bad(`argument ${shown} is empty, too long, or has a line break or a double quote`);
-    const m = /^--([A-Za-z0-9][A-Za-z0-9-]*)(?:=.*)?$/.exec(arg);
-    if (!m) throw bad(`argument ${shown} is not --flag or --flag=value`);
-    if (BLOCKED_FLAGS.has(m[1]!.toLowerCase())) throw bad(`--${m[1]!.toLowerCase()} cannot be set here`);
+    if (!/^--[A-Za-z0-9][A-Za-z0-9-]*(=.*)?$/.test(arg)) throw bad(`argument ${shown} is not --flag or --flag=value`);
     return arg;
   });
+}
+
+/** Why an argument of the right shape is not taken (see ALLOWED_FLAGS), or null when it is. */
+function argRefusal(arg: string): string | null {
+  const eq = arg.indexOf('=');
+  // Chromium reads switch names without regard to case on Windows: so does this check.
+  const name = (eq < 0 ? arg.slice(2) : arg.slice(2, eq)).toLowerCase();
+  const value = eq < 0 ? null : arg.slice(eq + 1);
+  if (!ALLOWED_FLAGS.has(name)) return `--${name} is not one of the arguments an instance takes (${ALLOWED_INSTANCE_ARGS.join(' ')})`;
+  const check = ALLOWED_FLAGS.get(name);
+  if (!check) return value === null ? null : `--${name} takes no value`;
+  if (value === null || !check(value)) return name === 'extensions-dir' ? '--extensions-dir needs an absolute folder on this computer (not a network share)' : `--${name} has a value it cannot take: ${JSON.stringify((value ?? '').slice(0, 60))}`;
+  return null;
+}
+
+/**
+ * Extra Antigravity arguments: at most 8, each `--flag` or `--flag=value` on one line, and only
+ * those ALLOWED_FLAGS lists, with a value it takes (400 `arg_not_allowed` otherwise).
+ */
+export function cleanInstanceArgs(value: unknown): string[] {
+  return argList(value).map((arg) => {
+    const refusal = argRefusal(arg);
+    if (refusal) throw new InstanceError(400, 'arg_not_allowed', refusal);
+    return arg;
+  });
+}
+
+/**
+ * Stored arguments split into those passed at launch and those this version no longer takes
+ * (saved by an earlier ZeroG, before only listed arguments were taken). Refused ones stay in
+ * instances.json and are reported, but never passed; saving the instance's arguments replaces them.
+ */
+export function splitInstanceArgs(args: readonly string[] | undefined): { passed: string[]; refused: string[] } {
+  const passed: string[] = [];
+  const refused: string[] = [];
+  for (const arg of args ?? []) (argRefusal(arg) ? refused : passed).push(arg);
+  return { passed, refused };
 }
 
 function cleanProxyUrl(key: InstanceEnvKey, value: string): string {
@@ -249,7 +327,8 @@ function parseRecord(item: unknown): InstanceRecord | null {
     if (!item || typeof item !== 'object') return null;
     const r = item as Record<string, unknown>;
     if (typeof r.id !== 'string' || !ID.test(r.id) || typeof r.createdAt !== 'string') return null;
-    const args = cleanInstanceArgs(r.args);
+    // Arguments of the right shape are kept even when no longer taken: splitInstanceArgs leaves those out at launch.
+    const args = argList(r.args);
     const env = cleanInstanceEnv(r.env);
     const workspace = r.workspace === undefined || r.workspace === null ? undefined : cleanAbsolutePath(r.workspace, 'workspace');
     return {
@@ -372,7 +451,8 @@ export function instanceEnv(base: NodeJS.ProcessEnv, extra: InstanceEnv | undefi
  * How an instance is started, per system. Windows and Linux run the program directly; macOS goes
  * through `open -n` (a new copy of the app even though Antigravity is already running). `open`
  * hands the app LaunchServices' environment rather than its own, so the proxy variables travel as
- * `--env`. The workspace comes last; it is an absolute path, so it can never read as an option.
+ * `--env`. Only the extra arguments an instance takes are passed (splitInstanceArgs). The workspace
+ * comes last; it is an absolute path, so it can never read as an option.
  */
 export function launchCommand(
   platform: NodeJS.Platform,
@@ -381,7 +461,7 @@ export function launchCommand(
   baseEnv: NodeJS.ProcessEnv,
   home: string,
 ): { file: string; args: string[]; options: InstanceSpawnOptions } {
-  const appArgs = [`--user-data-dir=${instance.dataDir}`, ...(instance.args ?? []), ...(instance.workspace ? [instance.workspace] : [])];
+  const appArgs = [`--user-data-dir=${instance.dataDir}`, ...splitInstanceArgs(instance.args).passed, ...(instance.workspace ? [instance.workspace] : [])];
   const env = instanceEnv(baseEnv, instance.env, platform);
   if (platform === 'darwin') {
     const envFlags = Object.entries(instance.env ?? {}).flatMap(([k, v]) => (typeof v === 'string' ? ['--env', `${k}=${v}`] : []));
@@ -568,8 +648,11 @@ export class InstanceManager {
     });
   }
 
-  /** Starts the instance, detached; if it already runs, Antigravity hands the request to that window. */
-  launch(id: string): Promise<{ alreadyRunning: boolean }> {
+  /**
+   * Starts the instance, detached; if it already runs, Antigravity hands the request to that window.
+   * Stored arguments this version no longer takes are left out and named in `skippedArgs`.
+   */
+  launch(id: string): Promise<{ alreadyRunning: boolean; skippedArgs?: string[] }> {
     return this.exclusive(async () => {
       const record = this.find(id);
       if (!this.supported) throw new InstanceError(501, 'unsupported', 'instances need Windows, macOS or Linux');
@@ -592,7 +675,8 @@ export class InstanceManager {
       }
       const at = this.now().toISOString();
       await this.commit(this.records.map((r) => (r.id === id ? { ...r, lastLaunchedAt: at } : r)));
-      return { alreadyRunning };
+      const { refused } = splitInstanceArgs(record.args);
+      return { alreadyRunning, ...(refused.length ? { skippedArgs: refused } : {}) };
     });
   }
 
@@ -731,12 +815,14 @@ export class InstanceManager {
   }
 
   private view(r: InstanceRecord, pids: number[]): InstanceInfo {
+    const { passed, refused } = splitInstanceArgs(r.args);
     return {
       id: r.id,
       name: r.name,
       dataDir: r.dataDir,
       ownData: isInside(this.root, r.dataDir),
-      args: r.args ?? [],
+      args: passed,
+      ...(refused.length ? { refusedArgs: refused } : {}),
       ...(r.workspace ? { workspace: r.workspace } : {}),
       env: r.env ?? {},
       createdAt: r.createdAt,

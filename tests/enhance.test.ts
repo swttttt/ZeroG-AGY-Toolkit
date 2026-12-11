@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NativeBridge, validRoute } from '../src/native/bridge';
 import { ENHANCE_BINDING, enhanceConfig, enhanceWanted } from '../src/native/enhance';
 import { ENHANCE_STRINGS } from '../src/native/enhance-strings';
@@ -193,7 +193,7 @@ describe('in-window services', () => {
       meta?: (id: string) => unknown;
       settings?: Partial<Settings>;
       reveal?: (path: string) => Promise<'ok' | 'missing'>;
-      openFile?: (path: string) => Promise<'ok' | 'missing'>;
+      openFile?: (path: string) => Promise<'ok' | 'revealed' | 'missing'>;
       clipboard?: (text: string) => Promise<boolean>;
       failList?: () => boolean;
       failSteps?: () => boolean;
@@ -532,7 +532,8 @@ describe('in-window services', () => {
     expect(revealCommand('/home/me/a.txt', false, 'linux')).toEqual({ cmd: 'xdg-open', args: ['/home/me'], verbatim: false });
     expect(revealCommand('/home/me/dir', true, 'linux').args).toEqual(['/home/me/dir']);
     expect(revealablePath('C:\\a\\b.txt', 'win32')).toBe(true);
-    expect(revealablePath('\\\\server\\share\\b.txt', 'win32')).toBe(true);
+    // Never a network share (checking one exists would send the user's sign-in to that host; tests/reveal.test.ts).
+    expect(revealablePath('\\\\server\\share\\b.txt', 'win32')).toBe(false);
     // Never a relative path, a quote that could end the argument, or a line break.
     for (const bad of ['a\\b.txt', 'C:a.txt', 'C:\\a"b.txt', 'C:\\a\nb.txt', '']) expect(revealablePath(bad, 'win32')).toBe(false);
     expect(revealablePath('/tmp/a.txt', 'linux')).toBe(true);
@@ -555,13 +556,15 @@ describe('in-window services', () => {
     const opened: string[] = [];
     const copied: string[] = [];
     const { services } = setup({
-      openFile: async (p) => (opened.push(p), p.endsWith('gone.ts') ? 'missing' : 'ok'),
+      openFile: async (p) => (opened.push(p), p.endsWith('gone.ts') ? 'missing' : p.endsWith('.exe') ? 'revealed' : 'ok'),
       clipboard: async (text) => (copied.push(text), true),
     });
     expect(await services.call('openFile', { path: '/Users/me/a.ts' })).toEqual({ ok: true });
     expect(await services.call('openFile', { path: '/Users/me/gone.ts' })).toEqual({ ok: false, code: 'missing' });
+    // A program is shown in its folder instead of being run, and the window is told so.
+    expect(await services.call('openFile', { path: 'C:\\Downloads\\setup.exe' })).toEqual({ ok: true, revealed: true });
     expect(await services.call('clipboard', { text: 'src/a.ts' })).toEqual({ ok: true });
-    expect(opened).toEqual(['/Users/me/a.ts', '/Users/me/gone.ts']);
+    expect(opened).toEqual(['/Users/me/a.ts', '/Users/me/gone.ts', 'C:\\Downloads\\setup.exe']);
     expect(copied).toEqual(['src/a.ts']);
   });
 
@@ -590,6 +593,83 @@ describe('in-window services', () => {
     // No local folder (the default fixture's is just a name) or nothing to save: the window pastes as usual.
     expect(await services.call('paste', { id: SESSION_ID, text: log })).toEqual({ ok: false, code: 'no_workspace' });
     expect(await services.call('paste', { id: PASTER, text: '   ' })).toEqual({ ok: false, code: 'size' });
+  });
+
+  describe('pastes in a workspace that links elsewhere', () => {
+    const PASTER = '33333333-2222-4333-8444-555555555555';
+    const LOG = Array.from({ length: 50 }, (_, i) => `line ${i}`).join('\n');
+    const links: string[] = [];
+    afterEach(() => {
+      // The links only, never what they point at.
+      for (const l of links.splice(0)) rmSync(l, { force: true });
+    });
+    /** A link to a folder: a junction on Windows (no rights needed), a symlink elsewhere; false where neither can be made. */
+    const linkDir = (target: string, path: string) => {
+      try {
+        symlinkSync(target, path, 'junction');
+        links.push(path);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    function workspace() {
+      const root = mkdtempSync(join(tmpdir(), 'zerog-ws-'));
+      const outside = mkdtempSync(join(tmpdir(), 'zerog-out-'));
+      const { services } = setup({ more: [session({ id: PASTER, title: 'Logs', workspaces: [root] })], settings: { nativeUi: { ...DEFAULT_SETTINGS.nativeUi, pasteToFile: true } } });
+      const pasteFile = (name: string, text: string) => services.call('pasteFile', { id: PASTER, name, contentBase64: Buffer.from(text).toString('base64') }) as Promise<{ ok: boolean; path: string; rel: string }>;
+      return { root, outside, services, pasteFile };
+    }
+
+    it('saves nothing through a .zerog or .zerog/pasted that leads out of the workspace', async ({ skip }) => {
+      const a = workspace();
+      mkdirSync(join(a.root, '.zerog'));
+      if (!linkDir(a.outside, join(a.root, '.zerog', 'pasted'))) skip();
+      await expect(a.services.call('paste', { id: PASTER, text: LOG })).rejects.toThrow('.zerog/pasted in the workspace is not a folder inside it');
+      await expect(a.pasteFile('notes.txt', 'hello')).rejects.toThrow('not a folder inside');
+      expect(readdirSync(a.outside)).toEqual([]);
+      const b = workspace();
+      linkDir(b.outside, join(b.root, '.zerog'));
+      await expect(b.services.call('paste', { id: PASTER, text: LOG })).rejects.toThrow('.zerog in the workspace is not a folder inside it');
+      // Not even the .gitignore, nor the pasted folder.
+      expect(readdirSync(b.outside)).toEqual([]);
+      // A link that stays inside the workspace is fine: the file lands in the folder it leads to.
+      const c = workspace();
+      mkdirSync(join(c.root, 'scratch'));
+      linkDir(join(c.root, 'scratch'), join(c.root, '.zerog'));
+      const saved = await c.pasteFile('notes.txt', 'hello');
+      expect(saved).toMatchObject({ ok: true, path: join(c.root, '.zerog', 'pasted', 'notes.txt'), rel: '.zerog/pasted/notes.txt' });
+      expect(readFileSync(join(c.root, 'scratch', 'pasted', 'notes.txt'), 'utf8')).toBe('hello');
+      expect(await c.services.call('pasteUndo', { path: saved.path })).toEqual({ ok: true });
+      expect(existsSync(join(c.root, 'scratch', 'pasted', 'notes.txt'))).toBe(false);
+    });
+
+    it('creates each file new: never over a file that is there, nor through a link that points out', async ({ skip }) => {
+      const { root, outside, pasteFile } = workspace();
+      const first = await pasteFile('notes.txt', 'first');
+      expect(first.rel).toBe('.zerog/pasted/notes.txt');
+      const second = await pasteFile('notes.txt', 'second');
+      expect(second.rel).toBe('.zerog/pasted/notes (2).txt');
+      expect(readFileSync(first.path, 'utf8')).toBe('first');
+      // A link to a file that is not there yet (on Windows only with the right to make links).
+      try {
+        symlinkSync(join(outside, 'planted.txt'), join(root, '.zerog', 'pasted', 'error.log'), 'file');
+      } catch {
+        skip();
+      }
+      links.push(join(root, '.zerog', 'pasted', 'error.log'));
+      const saved = await pasteFile('error.log', 'secret');
+      expect(saved.rel).toBe('.zerog/pasted/error (2).log');
+      expect(readFileSync(join(root, '.zerog', 'pasted', 'error (2).log'), 'utf8')).toBe('secret');
+      expect(existsSync(join(outside, 'planted.txt'))).toBe(false);
+      // The same for the .gitignore of a workspace that brings one as a link.
+      const other = workspace();
+      mkdirSync(join(other.root, '.zerog'));
+      symlinkSync(join(other.outside, 'ignore'), join(other.root, '.zerog', '.gitignore'), 'file');
+      links.push(join(other.root, '.zerog', '.gitignore'));
+      await other.pasteFile('notes.txt', 'x');
+      expect(readdirSync(other.outside)).toEqual([]);
+    });
   });
 
   it('copies an export with the chosen options, and not one too long for the clipboard', async () => {

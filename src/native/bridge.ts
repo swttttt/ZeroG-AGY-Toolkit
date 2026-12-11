@@ -9,7 +9,7 @@ import { hostVersionOf } from '../shared/host-anchors.js';
 import { isHubPage, listTargets, portFileCandidates, probeEndpoint, readDevtoolsPort, safePath, type CdpTarget, type EndpointProbe } from './devtools.js';
 import { ENHANCE_BINDING, enhanceConfig, enhanceSource } from './enhance.js';
 import type { EnhanceConfig } from './enhance-runtime.js';
-import { createInbox, MAX_CALL_CHARS, PART_PREFIX, type Inbox } from './enhance/wire.js';
+import { createInbox, MAX_CALL_CHARS, PART_PREFIX, WINDOW_REQUESTS, type Inbox } from './enhance/wire.js';
 import type { CustomDictionary } from './custom-dict.js';
 import { builtInTranslation, hasBuiltInTranslation, translationFor } from './i18n/index.js';
 import { nativeRuntime, type RuntimeConfig, type RuntimeStats } from './runtime.js';
@@ -63,6 +63,8 @@ const STALE_CONTEXT = /Cannot find context|context with specified id|Execution c
 /** The components' entry points, called with arguments instead of compiling a new script each time. */
 const FEED_FN = 'function (feed) { return globalThis.__zerogEnhance ? (globalThis.__zerogEnhance.feed(feed), true) : false; }';
 const REPLY_FN = 'function (id, ok, data) { globalThis.__zerogEnhance?.reply(id, ok, data); return true; }';
+/** What a window may ask of ZeroG: the requests the components make, nothing else. */
+const ALLOWED_REQUESTS: ReadonlySet<string> = new Set(WINDOW_REQUESTS);
 
 /**
  * Runs in ZeroG's world inside Antigravity's window: shows a conversation the way
@@ -311,7 +313,16 @@ export class NativeBridge {
 
   private async tick(): Promise<void> {
     const config = this.config();
-    if (!config) return;
+    if (!config) {
+      // Safe mode came on through its file, which no settings change (apply) reports: the
+      // components leave the windows here, as they do when switched off, and come back on the
+      // first tick after the file is gone.
+      this.stopFeed();
+      if (this.pages.size) await this.detachAll().catch((error) => this.note(`restoring the windows failed: ${(error as Error).message}`));
+      return;
+    }
+    // Back from safe mode: the windows get their data again (apply starts it otherwise).
+    if (config.enhance) this.startFeed();
     try {
       const probe = await this.probe();
       if (probe.state !== 'ok' || !probe.port) {
@@ -710,6 +721,9 @@ export class NativeBridge {
     let ok = true;
     let data: unknown;
     try {
+      // Only what the components themselves ask for: a script in the window that found the
+      // binding gets no further into ZeroG's services than they do.
+      if (!ALLOWED_REQUESTS.has(op)) throw new Error('unknown request');
       if (op === 'openZeroG') {
         if (!validRoute(args.route)) throw new Error('bad route');
         this.navigate(args.route);

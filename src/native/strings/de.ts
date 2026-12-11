@@ -176,6 +176,7 @@ export const de: Strings = {
   aiEnhanceLoading: 'Prompt wird optimiert…',
   fileInsert: 'In Nachricht einfügen',
   fileMissing: 'Diese Datei ist nicht mehr da. Sie wurde vielleicht verschoben oder gelöscht',
+  fileShownInstead: 'Beim Öffnen würde diese Datei ausgeführt, daher wird sie stattdessen im Ordner angezeigt',
   pasteRef: '[Eingefügter Text, {lines} Zeilen, gespeichert unter {path}]',
   pasteSaved: 'Langer Text gespeichert als {name}',
   pasteUndo: 'Rückgängig',

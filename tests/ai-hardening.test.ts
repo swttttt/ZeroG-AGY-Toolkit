@@ -366,3 +366,52 @@ describe('zerog_panel bridge talks only to its host frame', () => {
     expect(opaque.loc.hash).toBe('');
   });
 });
+
+describe('reading the local CLIs’ models starts no program', () => {
+  /** A discovery that records which of its lookups the routes used. */
+  function recordingDiscovery() {
+    const used: string[] = [];
+    const result = (target: string) => ({ target, available: false, models: [], source: 'none', fetchedAt: '2026-12-11T00:00:00.000Z' });
+    const all = () => ({ codex: result('codex'), claude: result('claude'), gemini: result('gemini'), agy: result('agy') });
+    const discovery = {
+      peek: async (t: string) => (used.push(`peek ${t}`), result(t)),
+      peekAll: async () => (used.push('peekAll'), all()),
+      discover: async (t: string, refresh: boolean) => (used.push(`discover ${t} ${refresh}`), result(t)),
+      discoverAll: async (refresh: boolean) => (used.push(`discoverAll ${refresh}`), all()),
+    };
+    return { used, discovery };
+  }
+
+  async function routesWith(discovery: object) {
+    const routes = new Map<string, Handler>();
+    // No real Codex is looked for: the injected platform and file check keep the manager off this computer.
+    const subagents = new ExternalSubagentManager({ log: quiet, platform: 'linux', env: { PATH: '/nowhere' }, exists: () => false });
+    registerAiRoutes(routes, { settings: await settingsStore(), ai: new AiHelperService(), subagents, modelDiscovery: discovery as never });
+    return (key: string, body: unknown = {}) => {
+      const [method, path] = key.split(' ') as [string, string];
+      return routes.get(`${method} ${path.split('?')[0]}`)!({ url: new URL(`http://x${path}`), method, body: async () => body } as never) as Promise<{ data: unknown }>;
+    };
+  }
+
+  it('GET answers with what is known; POST looks the models up', async () => {
+    const { used, discovery } = recordingDiscovery();
+    const call = await routesWith(discovery);
+    await call('GET /api/ai/cli-models');
+    await call('GET /api/ai/cli-models?target=codex');
+    // A GET ignores the old ?refresh=1: refreshing is a POST.
+    await call('GET /api/ai/cli-models?target=codex&refresh=1');
+    await call('GET /api/ai/subagents/targets');
+    expect(used).toEqual(['peekAll', 'peek codex', 'peek codex', 'peekAll']);
+    used.length = 0;
+    await call('POST /api/ai/cli-models', { target: 'codex', refresh: true });
+    await call('POST /api/ai/cli-models', { target: 'gemini' });
+    await call('POST /api/ai/cli-models', { target: '' });
+    expect(used).toEqual(['discover codex true', 'discover gemini false', 'discoverAll false']);
+  });
+
+  it('refuses a target that is not a built-in CLI', async () => {
+    const call = await routesWith(recordingDiscovery().discovery);
+    expect(await failure(call('GET /api/ai/cli-models?target=bash'))).toMatchObject({ status: 400, code: 'bad_param' });
+    expect(await failure(call('POST /api/ai/cli-models', { target: 'bash' }))).toMatchObject({ status: 400, code: 'bad_param' });
+  });
+});

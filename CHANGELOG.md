@@ -4,6 +4,36 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **"Open" no longer runs a program from an agent's file link.** "Open in the default app" in Antigravity's window used to do what a double-click does, which for a program, script, installer or shortcut means running it. Such a file is now shown in its folder instead, and the window says so. Both the file's name and, through a link, what it points at are checked, per system (Windows types and `PATHEXT`, macOS bundles and executables, Linux `.desktop` files, AppImages and anything with an executable bit).
+- **Additional instances take only known launch flags.** Extra arguments are checked against a list of about 40 flags and their values instead of a short block list, so flags such as `--renderer-cmd-prefix`, `--no-sandbox` or `--load-extension` are refused with a message listing what is accepted. An argument an earlier version saved that is no longer accepted is shown on the instance and left out when it starts; saving the instance removes it.
+- **Thinking translation waits for the final text and sends at most three requests at a time.** A thinking block was translated as soon as it had 20 characters and never again, and opening a long conversation sent dozens of requests at once. Now a block is translated when its turn ends or its text has stood still for a second, again if it grew, from a cache when the same text comes back, and with growing pauses after failures.
+- **The Homebrew cask installs one pinned release.** It used `version :latest` without a checksum, so a first install was checked only against the package's own manifest. It now names a version and the SHA-256 of that release's package, taken from the signed checksum list; ZeroG updates itself from there.
+- **"Roll back" works after an update, not only for a few seconds.** The version before was deleted about 3 seconds after the new one proved itself, so the rollback button and the installer's `--rollback` had nothing to go back to. It now stays until the next update proves itself, an update that fails does not cost it, and the version you roll back from is skipped instead of installing itself again. A rollback by hand keeps ZeroG's data as it is now; only a failed update is undone together with its data.
+- **The panel shows English, not Chinese, when its language file cannot be loaded, and tries again.** The language already on screen stays; with nothing loaded yet, English (ZeroG's fallback language) is shown. The file is asked for again when the panel is shown again or the ZeroG service answers again, at most 5 times, at least 10 seconds apart.
+- **Waiting for ZeroG to restart after an update asks once a second in all, and every 10 seconds in a background tab.** Two separate checks ran every second each, also in hidden tabs, for up to 15 minutes.
+- For maintainers: **`scripts/cask.mjs <version>` pins the cask** after checking the release's `SHA256SUMS.txt` signature with Node's own crypto (CONTRIBUTING, release step 6). Installing from a source checkout uses `pnpm install --frozen-lockfile` (through corepack when pnpm is missing) and never falls back to npm, which ignored the lockfile.
+
+### Fixed
+
+- **An update that stops half-way no longer leaves two versions mixed.** If ZeroG or the computer stopped while an update replaced the files outside its version folder, some were new and some old, and the copies to go back to were deleted later. A journal now marks the replacement, the boot loader goes first, and the next start puts the old files back.
+- **Creating the `safe-mode` file takes ZeroG out of Antigravity's window within seconds.** The status already said safe mode, but the components stayed until the next settings change.
+- **A full disk no longer leaves temporary files behind.** A write that failed before its rename left its `.tmp` file, one every 15 seconds while the disk stayed full; any failure now removes it, and those left by a crash are cleared at the next start.
+- **Closing ZeroG no longer loses the last few changes.** Records and settings waiting to be written were dropped when the service ended with no connection open; it now waits for them, at most 2 seconds.
+- **A hung `agy`, keyring or ssh call no longer keeps a task busy until restart.** On timeout the call now ends at once, with every process it started, and the temporary sign-in agy read from is always deleted.
+- **Updates and installs retry a folder Windows reports busy.** An antivirus scanner or the search indexer holding a just-written folder made the update fail; renames now retry for about 2 seconds.
+- **A page whose reply is not valid JSON shows an error with Retry** instead of its loading placeholder for good.
+
+### Security
+
+- **Pages on other local servers can no longer use the standalone service.** Any `localhost` port counted as ZeroG's own panel; now only ZeroG's port and the `pnpm dev` port do, and a request from another local site without an `Origin` is refused too. GET requests no longer start programs or rebuild the session index: those moved behind POST.
+- **"Show in folder" and "Open" refuse network share paths.** On Windows, merely touching `\\host\share\…` makes the system offer your sign-in (an NTLM hash) to that host. Preview already refused them; on Windows only drive paths are accepted now.
+- **A pasted file is never written through a link.** A cloned repository could bring `.zerog` or `.zerog/pasted` as a link to a folder elsewhere. Every folder on the way must now be a real folder inside the workspace, and files are only ever created new.
+- **Antigravity's window can ask ZeroG only for what its components use.** The bridge refuses any other request, the unused request that started external subagents is gone, and paste and drop ignore events a page script makes.
+- **Updates check the signed checksum list before downloading, and use what they checked.** A forged signature is refused without downloading the package, the package is read once so its hash and contents are the same bytes, translated update notes are shown only when they match the signed list, and package entries named after Windows devices or differing only in Unicode composition are refused.
+- **Logs mask more kinds of secrets.** Google OAuth tokens (`ya29.`, `1//`, `GOCSPX-`), `access_token` and similar fields in JSON and forms, a bare `Bearer` token, and the password in a `user:pass@` address even with special characters.
+
 ## [0.6.9] — 2026-12-11 · Web pages can no longer use your signed-in proxy
 
 ### Changed

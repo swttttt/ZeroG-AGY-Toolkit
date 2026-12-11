@@ -4,6 +4,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { delimiter, isAbsolute, join, parse, resolve } from 'node:path';
 import { z } from 'zod';
+import { killProcessTree } from '../platform/process-tree.js';
 import { readJson, writeFileAtomic } from './store/atomic.js';
 
 /**
@@ -200,10 +201,14 @@ export const runProcess: ProcessRunner = (file, args, opts) =>
       clearTimeout(timer);
       resolveRun(result);
     };
+    const result = (code: number | null): RunResult => ({ code, stdout, stderr, timedOut, ...(truncated ? { truncated } : {}) });
     timer = setTimeout(() => {
       timedOut = true;
-      child.kill();
-      setTimeout(() => child.kill('SIGKILL'), 2000).unref();
+      // Settled now: ssh's children (a ProxyCommand, a ControlMaster) can keep its output open
+      // long after it has gone. They end with it: taskkill /T on Windows; elsewhere SIGTERM, then
+      // SIGKILL two seconds later.
+      killProcessTree(child, { graceMs: 2000 });
+      finish(result(null));
     }, opts.timeoutMs);
     child.stdout!.setEncoding('utf8').on('data', (d: string) => {
       if (stdout.length + d.length <= cap) stdout += d;
@@ -216,7 +221,6 @@ export const runProcess: ProcessRunner = (file, args, opts) =>
     child.stderr!.setEncoding('utf8').on('data', (d: string) => {
       if (stderr.length < cap) stderr += d;
     });
-    const result = (code: number | null): RunResult => ({ code, stdout, stderr, timedOut, ...(truncated ? { truncated } : {}) });
     child.on('error', (error: NodeJS.ErrnoException) => finish({ ...result(null), error: error.code ?? 'spawn' }));
     child.on('close', (code) => finish(result(code)));
     // ssh may exit (refused, no route) before it reads its input.

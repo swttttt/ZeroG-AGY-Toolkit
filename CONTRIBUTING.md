@@ -69,6 +69,7 @@ pnpm e2e            # end-to-end update test: real builds, loopback release feed
 3. Merge to `main`, wait for CI to pass.
 4. Tag the commit on `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 5. The release workflow checks the tag against the version, runs every test on three systems, builds the package, writes `SHA256SUMS.txt` and signs it with the `ZEROG_SIGNING_KEY` secret (the workflow stops before anything is built or published when that secret is missing or does not match `keys/update-signing.pub`), publishes the GitHub release and downloads it again to verify. Only then do installed copies see the update.
+6. Pin the Homebrew cask to the published release (stable releases only): `node scripts/cask.mjs X.Y.Z`. It downloads that release's `SHA256SUMS.txt` and `SHA256SUMS.txt.sig`, checks the signature against `keys/update-signing.pub` (`keys/update-signing.previous.pub` while a key rotation runs, like the release workflow) with Node's own crypto (no dependencies), and writes the version and the SHA-256 of `ZeroG-AGY-Toolkit-vX.Y.Z-universal.zip` into `Casks/zerog-agy-toolkit.rb`; it changes nothing when the signature does not verify. Commit the cask on `main` and push. Until then Homebrew keeps installing the previous release, which then updates itself.
 
 Only versions that passed the full release workflow are published as stable; anything less is a beta (pre-release).
 

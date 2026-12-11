@@ -176,6 +176,7 @@ export const ar: Strings = {
   aiEnhanceLoading: 'جارٍ تحسين الأمر…',
   fileInsert: 'إدراج في الرسالة',
   fileMissing: 'هذا الملف لم يعد موجودًا. ربما نُقل أو حُذف',
+  fileShownInstead: 'فتح هذا الملف سيشغّله، لذا يُعرض في مجلده بدلًا من ذلك',
   pasteRef: '[نص ملصوق، {lines} أسطر، حُفظ باسم {path}]',
   pasteSaved: 'حُفظ النص الطويل الملصوق باسم {name}',
   pasteUndo: 'تراجع',

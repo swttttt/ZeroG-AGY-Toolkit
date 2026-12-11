@@ -228,6 +228,28 @@ describe('zip', () => {
     expect(() => readZip(crafted)).toThrow(/unsafe path/);
   });
 
+  it('refuses Windows device names, with or without an extension, in any part of the path', () => {
+    for (const bad of ['CON', 'con', 'top/PRN', 'AUX/x.js', 'nul.txt', 'top/NUL.tar.gz', 'com1', 'COM9.log', 'lpt1', 'LPT3.txt', 'com0', 'COM¹.txt', 'lpt²', 'conin$', 'CONOUT$.x', 'nul .txt', 'con.', 'aux ']) {
+      expect(isSafeEntryName(bad), bad).toBe(false);
+    }
+    // Only the device name itself: longer names that start the same are ordinary files.
+    for (const good of ['console.log', 'top/connect.js', 'auxiliary/x', 'nullable.ts', 'com10', 'lpt10.txt', 'comet.js', 'top/a.con', 'x.nul']) expect(isSafeEntryName(good), good).toBe(true);
+    expect(() => writeZip([{ path: 'top/nul.txt', data: Buffer.from('x') }])).toThrow(ZipError);
+    const crafted = rename(writeZip([{ path: 'top/abc.js', data: Buffer.from('x') }]), 'top/abc.js', 'top/AUX.js');
+    expect(() => readZip(crafted)).toThrow(/unsafe path/);
+  });
+
+  it('treats names that differ only in case or Unicode composition as the same file', () => {
+    // "é" composed (U+00E9) and decomposed (e + U+0301): two names in the zip, one file on macOS.
+    const composed = 'top/café.txt';
+    const decomposed = 'top/café.txt';
+    const pair = (a: string, b: string) => writeZip([{ path: a, data: Buffer.from('1') }, { path: b, data: Buffer.from('2') }]);
+    expect(() => readZip(pair(composed, decomposed))).toThrow(/duplicate entry/);
+    expect(() => readZip(pair('top/CAFÉ.txt', decomposed))).toThrow(/duplicate entry/);
+    // Different names stay different.
+    expect(readZip(pair(composed, 'top/cafe.txt'))).toHaveLength(2);
+  });
+
   it('refuses archive bombs, duplicates, corrupt data and non-zips', () => {
     const bomb = writeZip([{ path: 'zeros.bin', data: Buffer.alloc(4 * 1024 * 1024) }]);
     expect(() => readZip(bomb)).toThrow(/compression ratio/);

@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
-import { LOCALES, RTL_LOCALES, type Locale } from '../../../src/shared/api';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { LOCALES, RTL_LOCALES, type Locale, type MetaResponse } from '../../../src/shared/api';
 import { FALLBACK_LOCALE, matchLocale } from '../../../src/shared/locale';
 import { request } from '../lib/api';
+import { useResource } from '../lib/resource';
 import { zhCN } from './locales/zh-CN';
 
 /** Same shape as the base dictionary, any string values. */
@@ -56,17 +57,14 @@ export function loadLocale(locale: Locale): Promise<Messages> {
   if (cached) return Promise.resolve(cached);
   let p = pending.get(locale);
   if (!p) {
-    p = request<Messages>(`./locales/${locale}.json`).then(
-      (messages) => {
+    p = request<Messages>(`./locales/${locale}.json`)
+      .then((messages) => {
+        if (!messages || typeof messages !== 'object') throw new Error(`locales/${locale}.json holds no dictionary`);
         cache.set(locale, messages);
-        pending.delete(locale);
         return messages;
-      },
-      (error: unknown) => {
-        pending.delete(locale);
-        throw error;
-      },
-    );
+      })
+      // A failure is not remembered: the next call asks again.
+      .finally(() => pending.delete(locale));
     pending.set(locale, p);
   }
   return p;
@@ -158,30 +156,96 @@ export function applyDocumentLocale(locale: Locale): void {
   document.documentElement.dir = RTL_LOCALES.includes(locale) ? 'rtl' : 'ltr';
 }
 
-export function I18nProvider({ locale, children }: { locale: Locale; children: ReactNode }) {
-  const [dict, setDict] = useState<{ locale: Locale; messages: Messages }>(() => ({
-    locale: cache.has(locale) ? locale : DEFAULT_LOCALE,
-    messages: cache.get(locale) ?? zhCN,
-  }));
+/**
+ * A dictionary that failed to load is asked for again when the panel shows again and when the
+ * service answers again (the sidebar polls /api/meta): at most this many times for one language,
+ * and never sooner than this after the last try, so a server that cannot serve it is not pressed.
+ */
+export const LOCALE_RETRIES = 5;
+export const LOCALE_RETRY_GAP_MS = 10_000;
 
+interface Shown {
+  locale: Locale;
+  messages: Messages;
+}
+
+export function I18nProvider({ locale, children }: { locale: Locale; children: ReactNode }) {
+  const [dict, setDict] = useState<Shown>(() => {
+    const own = cache.get(locale);
+    if (own) return { locale, messages: own };
+    // Until it loads: English if that has (the language ZeroG falls back to), else the built-in table.
+    const fallback = cache.get(FALLBACK_LOCALE);
+    return fallback ? { locale: FALLBACK_LOCALE, messages: fallback } : { locale: DEFAULT_LOCALE, messages: zhCN };
+  });
+  /** Only the built-in table has been shown, never one that was chosen or loaded: a failed load then switches to English. */
+  const builtInOnly = useRef(dict.messages === zhCN && locale !== DEFAULT_LOCALE);
+  /** The language whose dictionary failed to load, and when (cleared once one loads). */
+  const [failed, setFailed] = useState<{ locale: Locale; at: number } | null>(null);
+  /** Bumped to load the dictionary again. */
+  const [attempt, setAttempt] = useState(0);
+  const tries = useRef({ locale, count: 0, at: 0 });
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a retry (a new attempt) loads the same language again
   useEffect(() => {
     let cancelled = false;
-    // Already showing it (main.tsx loaded it before the first render): nothing to change.
-    const show = (next: { locale: Locale; messages: Messages }) => setDict((d) => (d.locale === next.locale && d.messages === next.messages ? d : next));
+    const show = (next: Shown) => {
+      builtInOnly.current = false;
+      // Already showing it (main.tsx loaded it before the first render): nothing to change.
+      setDict((d) => (d.locale === next.locale && d.messages === next.messages ? d : next));
+    };
     const cached = cache.get(locale);
-    if (cached) show({ locale, messages: cached });
-    else
-      loadLocale(locale)
-        .then((messages) => {
-          if (!cancelled) show({ locale, messages });
-        })
-        .catch(() => {
-          if (!cancelled) show({ locale: DEFAULT_LOCALE, messages: zhCN });
-        });
+    if (cached) {
+      show({ locale, messages: cached });
+      setFailed(null);
+      return;
+    }
+    if (tries.current.locale !== locale) tries.current = { locale, count: 0, at: 0 };
+    tries.current.at = Date.now();
+    loadLocale(locale).then(
+      (messages) => {
+        if (cancelled) return;
+        show({ locale, messages });
+        setFailed(null);
+      },
+      () => {
+        if (cancelled) return;
+        setFailed({ locale, at: Date.now() });
+        // What is shown stays: the last dictionary that loaded. Only the built-in table, there because
+        // nothing has loaded, gives way to English, the language ZeroG falls back to (src/shared/locale.ts).
+        if (!builtInOnly.current || locale === FALLBACK_LOCALE) return;
+        loadLocale(FALLBACK_LOCALE).then(
+          (messages) => {
+            if (!cancelled && builtInOnly.current) show({ locale: FALLBACK_LOCALE, messages });
+          },
+          () => {},
+        );
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [locale]);
+  }, [locale, attempt]);
+
+  const retry = useCallback(() => {
+    const t = tries.current;
+    if (t.count >= LOCALE_RETRIES || Date.now() - t.at < LOCALE_RETRY_GAP_MS) return;
+    t.count++;
+    setAttempt((n) => n + 1);
+  }, []);
+  const missing = failed?.locale === locale ? failed : null;
+  // The service answered (a poll of /api/meta came back after the failure): it may serve the file now.
+  const answeredAt = useResource<MetaResponse>(missing ? '/api/meta' : null).updatedAt;
+  useEffect(() => {
+    if (missing && answeredAt > missing.at) retry();
+  }, [missing, answeredAt, retry]);
+  useEffect(() => {
+    if (!missing) return;
+    const onShow = () => {
+      if (document.visibilityState === 'visible') retry();
+    };
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
+  }, [missing, retry]);
 
   // Before paint, so a right-to-left language never shows a frame laid out left to right.
   useLayoutEffect(() => applyDocumentLocale(dict.locale), [dict.locale]);
