@@ -23,12 +23,13 @@
 // Before anything is left behind, the zip goes through the same checks the in-app updater runs
 // (layout, paths, every file against the build manifest), is unpacked, verified file by file, and
 // the plugin is started from the copy. The checksum list and its signature are checked again with
-// the updater's own code and the public key.
+// the public key, the same way the updater checks them.
 //
 //   pnpm release                          build first, then all of it: zip, self-test, checksums, signature
 //   node scripts/release.mjs --zip        only the zips and release.json, self-tested (no key needed)
 //   node scripts/release.mjs --sums       only SHA256SUMS.txt and its signature, over every asset in
-//                                         release/ (after the native packages were added)
+//                                         release/ (after the native packages were added); needs no
+//                                         node_modules, so the signing job installs none
 //   node scripts/release.mjs --check-key  only check that ZEROG_SIGNING_KEY belongs to the public key
 import { createHash, createPrivateKey, createPublicKey, randomBytes, sign, verify } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -288,8 +289,32 @@ async function buildZip() {
 }
 
 // ── 2. checksums and signature over every asset ─────────────────────────────
+// This step holds the signing key, so it loads nothing from node_modules: the release workflow runs
+// it in a job without dependencies, and no package (esbuild included) ever shares a process with
+// the key. These two read the list and check the signature exactly like src/update/verify.ts does,
+// with node:crypto only; tests/update-core.test.ts covers that module, and the workflow checks the
+// published signature again with OpenSSL.
+function parseChecksums(text) {
+  const out = new Map();
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^([0-9a-fA-F]{64})\s+\*?(\S.*?)\s*$/.exec(line.trim());
+    if (m) out.set(m[2], m[1].toLowerCase());
+  }
+  return out;
+}
+function verifySignature(message, signatureBase64, publicKeyPem) {
+  try {
+    const key = createPublicKey(publicKeyPem);
+    if (key.asymmetricKeyType !== 'ed25519') return false;
+    const sig = Buffer.from(signatureBase64.trim(), 'base64');
+    if (sig.length !== 64) return false;
+    return verify(null, Buffer.from(message), key, sig);
+  } catch {
+    return false;
+  }
+}
+
 async function writeSums(signer) {
-  const { parseChecksums, verifySignature } = await updaterTools();
   if (!existsSync(zipPath)) throw new Error(`release/${zipName} is missing: run "node scripts/release.mjs --zip" first`);
   const known = [zipName, stableZipName, ...PACKAGES];
   // Anything else with the product's name would look like part of this release.
