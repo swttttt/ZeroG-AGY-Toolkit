@@ -1,0 +1,104 @@
+{
+  "zh-CN": [
+    "网页不能再借用你已登录的代理",
+    "在 Antigravity 输入框打字更流畅，侧栏“运行中”分组不再闪烁",
+    "修复快速修改设置会在窗口里多装一份 ZeroG 的问题",
+    "AI 翻译侧栏标题失败时不再反复请求"
+  ],
+  "zh-TW": [
+    "網頁不能再借用你已登入的代理",
+    "在 Antigravity 輸入框打字更流暢，側欄「執行中」分組不再閃爍",
+    "修正快速修改設定會在視窗裡多裝一份 ZeroG 的問題",
+    "AI 翻譯側欄標題失敗時不再反覆請求"
+  ],
+  "ja": [
+    "Web ページがサインイン済みのプロキシを使えないように",
+    "Antigravity の入力欄での入力が軽快に、サイドバーの「実行中」グループがちらつかないように",
+    "設定をすばやく変更するとウィンドウに ZeroG がもう 1 つ入る問題を修正",
+    "AI によるサイドバータイトル翻訳が失敗しても繰り返し要求しないように"
+  ],
+  "ko": [
+    "웹 페이지가 로그인된 프록시를 더 이상 사용할 수 없습니다",
+    "Antigravity 입력창에서 입력이 더 부드러워지고, 사이드바의 '실행 중' 그룹이 더 이상 깜박이지 않습니다",
+    "설정을 빠르게 바꾸면 창에 ZeroG가 하나 더 설치되던 문제를 수정했습니다",
+    "AI 사이드바 제목 번역이 실패해도 반복해서 요청하지 않습니다"
+  ],
+  "es": [
+    "Las páginas web ya no pueden usar tu proxy con sesión iniciada",
+    "Escribir en el cuadro de entrada de Antigravity es más fluido y el grupo «En ejecución» de la barra lateral ya no parpadea",
+    "Corregido: cambiar ajustes rápidamente instalaba una copia extra de ZeroG en la ventana",
+    "La traducción con IA de los títulos de la barra lateral ya no se repite una y otra vez cuando falla"
+  ],
+  "fr": [
+    "Les pages web ne peuvent plus utiliser votre proxy authentifié",
+    "La saisie dans la zone de texte d'Antigravity est plus fluide et le groupe « En cours » de la barre latérale ne clignote plus",
+    "Correction : modifier rapidement les réglages installait une copie supplémentaire de ZeroG dans la fenêtre",
+    "La traduction IA des titres de la barre latérale n'est plus redemandée sans cesse en cas d'échec"
+  ],
+  "de": [
+    "Webseiten können deinen angemeldeten Proxy nicht mehr nutzen",
+    "Tippen im Eingabefeld von Antigravity ist flüssiger, und die Gruppe „Läuft“ in der Seitenleiste flackert nicht mehr",
+    "Behoben: Schnelle Änderungen an den Einstellungen installierten ZeroG ein zweites Mal im Fenster",
+    "Die KI-Übersetzung der Seitenleistentitel wird bei Fehlern nicht mehr ständig neu angefragt"
+  ],
+  "pt-BR": [
+    "Páginas da web não podem mais usar seu proxy autenticado",
+    "Digitar na caixa de entrada do Antigravity ficou mais fluido e o grupo \"Em execução\" da barra lateral não pisca mais",
+    "Corrigido: mudar as configurações rapidamente instalava uma cópia extra do ZeroG na janela",
+    "A tradução por IA dos títulos da barra lateral não é mais pedida repetidamente quando falha"
+  ],
+  "ru": [
+    "Веб-страницы больше не могут пользоваться вашим прокси с входом",
+    "Ввод в поле Antigravity стал плавнее, а группа «Выполняется» на боковой панели больше не мерцает",
+    "Исправлено: быстрые изменения настроек устанавливали в окно лишнюю копию ZeroG",
+    "ИИ-перевод заголовков боковой панели больше не запрашивается снова и снова при ошибке"
+  ],
+  "it": [
+    "Le pagine web non possono più usare il tuo proxy autenticato",
+    "Scrivere nella casella di input di Antigravity è più fluido e il gruppo «In esecuzione» della barra laterale non lampeggia più",
+    "Corretto: cambiare rapidamente le impostazioni installava una copia in più di ZeroG nella finestra",
+    "La traduzione IA dei titoli della barra laterale non viene più richiesta di continuo quando fallisce"
+  ],
+  "vi": [
+    "Trang web không còn dùng được proxy đã đăng nhập của bạn",
+    "Gõ trong ô nhập của Antigravity mượt hơn, nhóm \"Đang chạy\" ở thanh bên không còn nhấp nháy",
+    "Đã sửa lỗi thay đổi cài đặt nhanh làm cài thêm một bản ZeroG vào cửa sổ",
+    "Dịch tiêu đề thanh bên bằng AI không còn gửi lại liên tục khi thất bại"
+  ],
+  "tr": [
+    "Web sayfaları artık oturum açılmış proxy'nizi kullanamaz",
+    "Antigravity giriş kutusuna yazmak daha akıcı ve kenar çubuğundaki \"Çalışıyor\" grubu artık titremiyor",
+    "Düzeltildi: ayarları hızlıca değiştirmek pencereye fazladan bir ZeroG kopyası kuruyordu",
+    "Kenar çubuğu başlıklarının yapay zekâ çevirisi başarısız olunca artık sürekli yeniden istenmiyor"
+  ],
+  "pl": [
+    "Strony internetowe nie mogą już korzystać z Twojego zalogowanego proxy",
+    "Pisanie w polu wprowadzania Antigravity jest płynniejsze, a grupa „Uruchomione” na pasku bocznym już nie miga",
+    "Naprawiono: szybka zmiana ustawień instalowała w oknie dodatkową kopię ZeroG",
+    "Tłumaczenie AI tytułów na pasku bocznym nie jest już ponawiane bez przerwy po błędzie"
+  ],
+  "cs": [
+    "Webové stránky už nemohou používat váš přihlášený proxy server",
+    "Psaní do vstupního pole Antigravity je plynulejší a skupina „Spuštěno“ na postranním panelu už nebliká",
+    "Opraveno: rychlá změna nastavení instalovala do okna další kopii ZeroG",
+    "Překlad titulků postranního panelu pomocí AI se při selhání už neopakuje stále dokola"
+  ],
+  "ar": [
+    "لم يعد بإمكان صفحات الويب استخدام الوكيل المسجّل دخولك إليه",
+    "الكتابة في مربع الإدخال في Antigravity أكثر سلاسة، ولم تعد مجموعة «قيد التشغيل» في الشريط الجانبي تومض",
+    "إصلاح: تغيير الإعدادات بسرعة كان يثبّت نسخة إضافية من ZeroG في النافذة",
+    "لم تعد ترجمة عناوين الشريط الجانبي بالذكاء الاصطناعي تُطلب مرارًا عند فشلها"
+  ],
+  "id": [
+    "Halaman web tidak bisa lagi memakai proxy Anda yang sudah masuk",
+    "Mengetik di kotak input Antigravity lebih lancar, dan grup \"Berjalan\" di bilah samping tidak lagi berkedip",
+    "Diperbaiki: mengubah pengaturan dengan cepat memasang salinan ZeroG tambahan di jendela",
+    "Terjemahan AI untuk judul bilah samping tidak lagi diminta berulang kali saat gagal"
+  ],
+  "th": [
+    "หน้าเว็บไม่สามารถใช้พร็อกซีที่คุณลงชื่อเข้าใช้อีกต่อไป",
+    "พิมพ์ในช่องป้อนข้อความของ Antigravity ได้ลื่นขึ้น และกลุ่ม \"กำลังทำงาน\" ในแถบด้านข้างไม่กะพริบอีกต่อไป",
+    "แก้ไขปัญหาการเปลี่ยนการตั้งค่าอย่างรวดเร็วทำให้ติดตั้ง ZeroG ซ้ำในหน้าต่าง",
+    "การแปลชื่อในแถบด้านข้างด้วย AI ไม่ขอซ้ำแล้วซ้ำอีกเมื่อล้มเหลว"
+  ]
+}

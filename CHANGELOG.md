@@ -4,6 +4,8 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.9] — 2026-12-11 · Web pages can no longer use your signed-in proxy
+
 ### Changed
 
 - **Typing in Antigravity's input box no longer redraws every ZeroG component.** Each keystroke ran a full pass over all of them (sidebar rows, the message rail, replies, the overview); now only the parts that follow the input box update.
