@@ -1,9 +1,11 @@
 import { existsSync, openSync, readSync, closeSync, readdirSync } from 'node:fs';
 import { mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
+import { isHubPage, listTargets, portFileCandidates, probeEndpoint, readDevtoolsPort } from '../native/devtools.js';
 import { builtInTranslation } from '../native/i18n/index.js';
 import { statusLines } from '../native/i18n/sync-cli.js';
 import { findAntigravityExe } from '../native/launch.js';
+import { hostVersionOf } from '../shared/host-anchors.js';
 import { appVersionOf, HOST_APP_PAGE } from './contract.js';
 import { discoverLanguageServer } from './discovery.js';
 import { resolvePaths } from './paths.js';
@@ -17,7 +19,8 @@ import { baselineText, BinaryScanner, compareScan, dictionaryMissing, pickBaseli
  * (src/host/contract.ts, src/shared/host-anchors.ts) and compares it with the
  * baseline of an earlier version in tests/fixtures/agy/. Read-only: it fetches
  * the window's code from the running language server and reads the language
- * server's binary; nothing in Antigravity is changed.
+ * server's binary. When available it checks the live window list without
+ * attaching to any page or saving any of its URLs.
  *
  *   --install <dir>   Antigravity's install folder (found automatically otherwise)
  *   --url <url>       the language server's address, e.g. http://127.0.0.1:5246
@@ -201,11 +204,24 @@ export async function main(argv: string[], root: string): Promise<number> {
   if (o.against && !baselines.has(o.against)) throw new Error(`no baseline for ${o.against} in ${fixtures}`);
   const report = compareScan(parts, against ? baselines.get(against)! : null);
 
+  // The window bundle can pass every static check even when the bridge skips
+  // the real window. Only compare against the local instance we discovered.
+  const port = ls && window ? await readDevtoolsPort(portFileCandidates()) : null;
+  const probe = await probeEndpoint(port);
+  if (ls && port && probe.state === 'ok' && hostVersionOf(probe.browser) === version) {
+    const targets = await listTargets(port).catch(() => null);
+    if (!targets) report.problems.push('could not read the Antigravity window list');
+    else if (!targets.some((target) => isHubPage(target, port, ls.address))) report.problems.push('no Antigravity window matches the native bridge');
+    else say('native bridge: found a matching Antigravity window');
+  } else {
+    report.skipped.push('live window matching (requires the local Antigravity instance with enhanced mode active)');
+  }
+
   if (o.json) console.log(JSON.stringify(report, null, 2));
   else {
     say();
     say(`Antigravity ${version}${report.against ? `, compared with ${report.against}` : ', no earlier baseline'}`);
-    say(report.problems.length ? `\n✗ ${report.problems.length} thing(s) ZeroG uses were not found:` : '\n✓ everything ZeroG uses was found');
+    say(report.problems.length ? `\n✗ ${report.problems.length} thing(s) ZeroG uses were not found:` : '\n✓ all completed compatibility checks passed');
     for (const p of report.problems) say(`  - ${p}`);
     const list = (title: string, rec: Partial<Record<string, string[]>>) => {
       const entries = Object.entries(rec).filter(([, v]) => v?.length);

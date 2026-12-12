@@ -55,6 +55,21 @@ describe('devtools discovery', () => {
     expect(isHubPage(t({ webSocketDebuggerUrl: undefined }), 4878)).toBe(false);
   });
 
+  it('only accepts an HTTP window on the exact loopback language server port in Antigravity 2.40', () => {
+    const hub = { id: 'h', type: 'page', title: 'Antigravity', url: 'http://127.0.0.1:1793/', webSocketDebuggerUrl: 'ws://127.0.0.1:1785/devtools/page/h' };
+    expect(isHubPage(hub, 1785, 'localhost:1793')).toBe(true);
+    expect(isHubPage({ ...hub, url: hub.url + 'c/abc?token=test' }, 1785, '127.0.0.1:1793')).toBe(true);
+    for (const address of [undefined, null, '', 'localhost:1785', 'localhost:17930', 'remote.example:1793', 'localhost:1793/path', 'localhost:1793@host:1793']) {
+      expect(isHubPage(hub, 1785, address)).toBe(false);
+    }
+    for (const url of ['http://127.0.0.1:8080/', 'http://remote.example:1793/', 'http://user@127.0.0.1:1793/', 'ftp://127.0.0.1:1793/', 'data:,', 'invalid']) {
+      expect(isHubPage({ ...hub, url }, 1785, 'localhost:1793')).toBe(false);
+    }
+    expect(isHubPage({ ...hub, type: 'iframe' }, 1785, 'localhost:1793')).toBe(false);
+    expect(isHubPage(hub, 1793, 'localhost:1793')).toBe(false);
+    expect(isHubPage({ ...hub, url: 'https://127.0.0.1:4881/' }, 1785, 'localhost:1793')).toBe(true);
+  });
+
   it('drops tokens and conversation ids from page paths', () => {
     expect(safePath('https://127.0.0.1:4881/c/0b9f-1?token=secret#x')).toBe('/c/…');
     expect(safePath('https://127.0.0.1:4881/customizations?x=1')).toBe('/customizations');
@@ -316,7 +331,7 @@ describe('keeping launch flags up to date', () => {
 });
 
 /** Tiny RFC-6455 loopback server that speaks just enough CDP for NativeBridge tests. */
-async function startMockCdp(handler: (method: string, params: Record<string, unknown>) => unknown) {
+async function startMockCdp(handler: (method: string, params: Record<string, unknown>) => unknown, url = 'https://127.0.0.1:4881/') {
   const sockets = new Set<Duplex>();
   let port = 0;
   const encodeFrame = (text: string): Buffer => {
@@ -329,7 +344,7 @@ async function startMockCdp(handler: (method: string, params: Record<string, unk
     if (req.url === '/json/version') {
       res.end(JSON.stringify({ Browser: 'Chrome/152.0', 'User-Agent': 'Antigravity/2.38.0 Chrome/152.0.0.0' }));
     } else if (req.url === '/json/list') {
-      res.end(JSON.stringify([{ id: 'p1', type: 'page', title: 'Antigravity', url: 'https://127.0.0.1:4881/', webSocketDebuggerUrl: `ws://127.0.0.1:${port}/page/p1` }]));
+      res.end(JSON.stringify([{ id: 'p1', type: 'page', title: 'Antigravity', url, webSocketDebuggerUrl: `ws://127.0.0.1:${port}/page/p1` }]));
     } else {
       res.statusCode = 404;
       res.end('{}');
@@ -370,7 +385,7 @@ async function startMockCdp(handler: (method: string, params: Record<string, unk
         }
         if (opcode !== 0x1) continue;
         const msg = JSON.parse(payload.toString('utf8')) as { id: number; method: string; params?: Record<string, unknown> };
-        const result = handler(msg.method, msg.params ?? {});
+        const result = msg.method === 'Page.getFrameTree' ? { frameTree: { frame: { id: 'f1', url } } } : handler(msg.method, msg.params ?? {});
         socket.write(encodeFrame(JSON.stringify({ id: msg.id, result: result ?? {} })));
       }
     });
@@ -386,6 +401,43 @@ async function startMockCdp(handler: (method: string, params: Record<string, unk
   };
 }
 
+describe('NativeBridge window discovery', () => {
+  it('attaches translation to the 2.40 HTTP hub only while its port matches the host', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'zerog-http-hub-'));
+    const portFile = join(dir, 'DevToolsActivePort');
+    let address: string | null = null;
+    const scripts: string[] = [];
+    const cdp = await startMockCdp((method, params) => {
+      if (method === 'Page.createIsolatedWorld') return { executionContextId: 7 };
+      if (method === 'Page.addScriptToEvaluateOnNewDocument') return { identifier: String(scripts.push(String(params.source))) };
+      if (method === 'Runtime.evaluate') return { result: { value: null } };
+      return {};
+    }, 'http://127.0.0.1:1793/');
+    const bridge = new NativeBridge({
+      version: 't', dataDir: dir, settings: () => ({ ...DEFAULT_SETTINGS, nativeTranslate: true, language: 'zh-CN' }),
+      log: quiet, env: { ZEROG_DEVTOOLS_PORT_FILE: portFile }, languageServerAddress: () => address,
+    });
+    const tick = () => (bridge as unknown as { tick(): Promise<void> }).tick();
+    try {
+      await writeFile(portFile, String(cdp.port));
+      await tick();
+      expect(scripts).toHaveLength(0);
+      address = 'localhost:1793';
+      await tick();
+      expect((await bridge.status()).windows).toHaveLength(1);
+      expect(scripts.some((source) => source.includes('帮我构建一个 Web 应用'))).toBe(true);
+      expect(scripts.every((source) => source.startsWith('if (window === window.top && location.origin === "http://127.0.0.1:1793")'))).toBe(true);
+      address = 'localhost:1794';
+      await tick();
+      expect((await bridge.status()).windows).toHaveLength(0);
+    } finally {
+      await bridge.shutdown();
+      await cdp.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('NativeBridge conflict detection and stand-down', () => {
   it('pauses injection when another window plugin is active, and resumes if overridden with ZEROG_ALLOW_CONFLICT=1', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'zerog-conflict-'));
@@ -394,7 +446,6 @@ describe('NativeBridge conflict detection and stand-down', () => {
     let otherActive = true;
     const cdp = await startMockCdp((method, params) => {
       calls.push(method);
-      if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'f1' } } };
       if (method === 'Page.createIsolatedWorld') return { executionContextId: 7 };
       if (method === 'Page.addScriptToEvaluateOnNewDocument') return { identifier: `s-${calls.length}` };
       if (method === 'Runtime.evaluate') {
@@ -451,7 +502,6 @@ describe('NativeBridge conflict detection and stand-down', () => {
     let otherActive = false;
     let seq = 0;
     const cdp = await startMockCdp((method, params) => {
-      if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'f1' } } };
       if (method === 'Page.createIsolatedWorld') return { executionContextId: 9 };
       if (method === 'Page.addScriptToEvaluateOnNewDocument') return { identifier: `id-${++seq}` };
       if (method === 'Page.removeScriptToEvaluateOnNewDocument') {

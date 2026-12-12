@@ -145,13 +145,13 @@ describe('an earlier install in the same window', () => {
       isOpen: true,
       send: vi.fn(async (method: string, params: Record<string, unknown> = {}) => {
         sent.push([method, params]);
-        if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'F' } } };
+        if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'F', url: 'http://127.0.0.1:1793/' } } };
         if (method === 'Page.createIsolatedWorld') return { executionContextId: 42 };
         if (method === 'Runtime.evaluate') return { result: { value: found } };
         return {};
       }),
     };
-    const page = { session, path: '/', bindingCtx: 5 };
+    const page = { session, origin: 'http://127.0.0.1:1793', path: '/', bindingCtx: 5 };
     return { bridge, b, sent, page, lines };
   }
 
@@ -159,6 +159,14 @@ describe('an earlier install in the same window', () => {
     const { b, sent, page } = setup(['__oldEnhance']);
     await b.keepOutEarlier(page, {});
     expect(sent).toEqual([]);
+  });
+
+  it('stops if the main frame has navigated away from the matched origin', async () => {
+    const { bridge, b, sent, page } = setup(['__oldEnhance']);
+    bridge.standDownEarlier({ world: 'old', script: 'STAND_DOWN' });
+    page.origin = 'http://127.0.0.1:8080';
+    await expect(b.keepOutEarlier(page, {})).rejects.toThrow('changed origin');
+    expect(sent.map(([method]) => method)).toEqual(['Page.getFrameTree']);
   });
 
   it('runs the stand-down in that install’s world and puts its own components back', async () => {

@@ -117,7 +117,16 @@ async function main(): Promise<void> {
   // The user's own translations for Antigravity's UI, re-read whenever the file changes.
   const customDict = new CustomDictionary(paths.dataDir, log);
   await customDict.start().catch((error) => log.warn('native', `custom dictionary not loaded: ${(error as Error).message}`));
-  const bridge = new NativeBridge({ version: VERSION, dataDir: paths.dataDir, settings: () => settings.get(), log, env, compat, custom: customDict });
+  const bridge = new NativeBridge({
+    version: VERSION,
+    dataDir: paths.dataDir,
+    settings: () => settings.get(),
+    log,
+    env,
+    compat,
+    custom: customDict,
+    languageServerAddress: () => adapter.languageServerAddress,
+  });
   customDict.onChange(() => bridge.apply());
   // Only the sidecar Antigravity started writes launch flags, so only it keeps the relay's port
   // between starts; when another program took the port, what ZeroG made is rewritten to the new one.

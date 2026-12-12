@@ -26,7 +26,7 @@
 - 端口只监听 `127.0.0.1`（`Get-NetTCPConnection -State Listen` 只有 `127.0.0.1:<随机端口>`）。
 - 端口号随机，写在 `%APPDATA%\Antigravity\DevToolsActivePort`（只有当前用户可读）；macOS 上是 `~/Library/Application Support/Antigravity/DevToolsActivePort`（未在 Mac 上实测）。
 - 带网页来源（`Origin: http://evil.example`）的 WebSocket 握手被 Antigravity 拒绝：`HTTP/1.1 403 Forbidden`。所以浏览器里的网页无法控制 Antigravity。
-- ZeroG 只连接 `/json/version` 报告为 `Antigravity/<版本>` 的端口（端口文件过期、端口被别的程序占用时不连）；只附着到 `https://127.0.0.1` 的 Antigravity 窗口页面，WebSocket 必须回到同一个回环端口（`src/native/devtools.ts`）。
+- ZeroG 只连接 `/json/version` 报告为 `Antigravity/<版本>` 的调试端口，WebSocket 必须指向同一个回环端口。主窗口支持旧版的 `https://127.0.0.1` 和 2.40 的 `http://127.0.0.1`。HTTP 页面必须使用当前本机语言服务器的端口，无法确认端口时会跳过。重新加载时，翻译和增强脚本只在与原窗口同源的顶层页面运行（`src/native/devtools.ts`、`src/native/bridge.ts`）。
 - ZeroG 的代码运行在独立的隔离环境（isolated world）里，与 Antigravity 页面自己的脚本互不可见。
 
 **无法再收紧的部分**：Chromium 的调试端口没有认证机制。改用 `--remote-debugging-pipe` 需要 ZeroG 作为父进程启动并持有 Antigravity，会破坏用户正常的启动方式（快捷方式、任务栏），所以不采用。因此增强模式开着时，**本机其他程序（包括同一台电脑上其他登录用户的程序）能连上并控制 Antigravity**。处理方式：

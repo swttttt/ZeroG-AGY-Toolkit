@@ -145,12 +145,13 @@ describe('the bridge', () => {
     const sent: Array<{ method: string; params: Record<string, unknown> }> = [];
     const page = {
       id: 'p1',
+      origin: 'https://127.0.0.1:4881',
       path: '/',
       session: {
         isOpen: true,
         send: vi.fn(async (method: string, params: Record<string, unknown> = {}) => {
           sent.push({ method, params });
-          if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'f1' } } };
+          if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'f1', url: 'https://127.0.0.1:4881/' } } };
           if (method === 'Page.createIsolatedWorld') return { executionContextId: 5 };
           return { result: { value: true } };
         }),

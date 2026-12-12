@@ -102,6 +102,7 @@ export interface NativeServices {
 
 interface Page {
   id: string;
+  origin: string;
   path: string;
   session: CdpSession;
   scriptId: string | null;
@@ -138,6 +139,8 @@ export interface BridgeOptions {
   settings: () => Settings;
   log: Logger;
   env?: NodeJS.ProcessEnv;
+  /** Read each tick in case the host restarted on another port. */
+  languageServerAddress?: () => string | null;
   /** Per-version record of which parts of Antigravity's window the components found. */
   compat?: { observe(version: string): void; seen(version: string, ids: unknown[]): void };
   /** The user's custom-i18n.json. */
@@ -341,9 +344,10 @@ export class NativeBridge {
       const version = hostVersionOf(probe.browser);
       if (version) this.opts.compat?.observe(version);
       const targets = await listTargets(probe.port);
-      const hubs = targets.filter((t) => isHubPage(t, probe.port!));
-      const live = new Set(hubs.map((t) => t.id));
-      for (const [id, page] of this.pages) if (!live.has(id) || !page.session.isOpen) this.drop(id);
+      const lsAddress = this.opts.languageServerAddress?.();
+      const hubs = targets.filter((t) => isHubPage(t, probe.port!, lsAddress));
+      const live = new Map(hubs.map((t) => [t.id, new URL(t.url).origin]));
+      for (const [id, page] of this.pages) if (live.get(id) !== page.origin || !page.session.isOpen) this.drop(id);
       // Windows are looked after side by side: one that hangs only holds up itself.
       const fresh = hubs.filter((t) => !this.pages.has(t.id));
       const attached = await Promise.allSettled(fresh.map((target) => withTimeout(this.attach(target, config), WINDOW_TICK_MS)));
@@ -395,6 +399,7 @@ export class NativeBridge {
     const session = await CdpSession.connect(target.webSocketDebuggerUrl!);
     const page: Page = {
       id: target.id,
+      origin: new URL(target.url).origin,
       path: safePath(target.url),
       session,
       scriptId: null,
@@ -517,9 +522,11 @@ export class NativeBridge {
     return ask;
   }
 
-  private async askContext(page: Page): Promise<number> {
-    const tree = await page.session.send<{ frameTree: { frame: { id: string } } }>('Page.getFrameTree');
-    const world = await page.session.send<{ executionContextId: number }>('Page.createIsolatedWorld', { frameId: tree.frameTree.frame.id, worldName: WORLD, grantUniveralAccess: false });
+  private async askContext(page: Page, worldName = WORLD): Promise<number> {
+    const tree = await page.session.send<{ frameTree: { frame: { id: string; url: string } } }>('Page.getFrameTree');
+    const { frame } = tree.frameTree;
+    if (new URL(frame.url).origin !== page.origin) throw new Error('Antigravity window changed origin');
+    const world = await page.session.send<{ executionContextId: number }>('Page.createIsolatedWorld', { frameId: frame.id, worldName, grantUniveralAccess: false });
     return world.executionContextId;
   }
 
@@ -606,9 +613,8 @@ export class NativeBridge {
   private async keepOutEarlier(page: Page, config: BridgeConfig): Promise<void> {
     const earlier = this.earlier;
     if (!earlier || !page.session.isOpen) return;
-    const tree = await page.session.send<{ frameTree: { frame: { id: string } } }>('Page.getFrameTree');
-    const world = await page.session.send<{ executionContextId: number }>('Page.createIsolatedWorld', { frameId: tree.frameTree.frame.id, worldName: earlier.world, grantUniveralAccess: false });
-    const res = await page.session.send<{ result?: { value?: unknown } }>('Runtime.evaluate', { expression: earlier.script, contextId: world.executionContextId, returnByValue: true }, 3000);
+    const contextId = await this.askContext(page, earlier.world);
+    const res = await page.session.send<{ result?: { value?: unknown } }>('Runtime.evaluate', { expression: earlier.script, contextId, returnByValue: true }, 3000);
     const done = Array.isArray(res.result?.value) ? res.result.value.length : 0;
     if (!done) return;
     this.opts.log.info('native', `an earlier ZeroG install ran its components in window ${page.path || '/'}; stood them down`);
@@ -634,7 +640,9 @@ export class NativeBridge {
     const old = page[which];
     if (old) await page.session.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: old }).catch(() => {});
     page[which] = null;
-    const added = await page.session.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source, worldName: WORLD });
+    // Chromium also runs registered scripts in child frames and after navigation.
+    const guarded = `if (window === window.top && location.origin === ${JSON.stringify(page.origin)}) {\n${source}\n}`;
+    const added = await page.session.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: guarded, worldName: WORLD });
     page[which] = added.identifier;
   }
 

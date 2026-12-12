@@ -119,6 +119,11 @@ export class HostAdapter {
     return this.env.ANTIGRAVITY_SIDECAR_WEB_PORT ? 'sidecar' : 'standalone';
   }
 
+  /** The current host:port for matching native windows, without the RPC credentials. */
+  get languageServerAddress(): string | null {
+    return (this.client ?? this.discover())?.endpoint.address ?? null;
+  }
+
   private discover(): LsClient | null {
     const endpoint = discoverLanguageServer(this.paths.appDataDir, this.env);
     if (!endpoint) return null;

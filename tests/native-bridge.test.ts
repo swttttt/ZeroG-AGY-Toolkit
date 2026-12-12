@@ -32,6 +32,7 @@ function fakePage(id: string, answer: (call: Call) => unknown = () => undefined)
   let world = 5;
   const page = {
     id,
+    origin: 'https://127.0.0.1:4881',
     path: '/',
     session: {
       isOpen: true,
@@ -42,7 +43,7 @@ function fakePage(id: string, answer: (call: Call) => unknown = () => undefined)
         calls.push(call);
         const own = answer(call);
         if (own !== undefined) return own instanceof Promise ? own : own;
-        if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'f1' } } };
+        if (method === 'Page.getFrameTree') return { frameTree: { frame: { id: 'f1', url: 'https://127.0.0.1:4881/' } } };
         if (method === 'Page.createIsolatedWorld') return { executionContextId: world };
         if (method === 'Page.addScriptToEvaluateOnNewDocument') return { identifier: `s${calls.length}` };
         if (method === 'Runtime.evaluate' && params.expression === CONFLICT_PROBE) return { result: { value: null } };

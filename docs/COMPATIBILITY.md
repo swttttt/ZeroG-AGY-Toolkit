@@ -29,7 +29,7 @@ ZeroG says exactly how well each system is tested. The same level is shown by th
 |---|---|
 | 2.38.0 | Verified (Windows 11). |
 | 2.39.0 | Scanned on Windows 11: `pnpm compat:scan` found everything ZeroG uses, the host check passed, and the recorded answers pass the fixture tests. Not yet used day to day; account switching runs on it because its host check passed. |
-| 2.40.0 | Scanned on Windows 11 with ZeroG 0.6.10. The window and language server scan, read-only host check and fixture replay passed. ZeroG supports the mode picker and protects queued messages and side questions. Account switching still requires the host check on each installation. |
+| 2.40.0 | Use ZeroG 0.6.11 or later for translation and enhancements on HTTP windows. On Windows 11 we checked the live Simplified Chinese home screen, window matching, host responses and fixture replay. Account switching still requires the host check on each installation. |
 | Later 2.x | Expected to work. After an Antigravity update ZeroG checks the new version by itself (see [When Antigravity updates](#when-antigravity-updates)); components that depend on a missing element turn themselves off instead of breaking the window. |
 | Before 2.38 | Not supported. |
 
@@ -86,7 +86,7 @@ Only ids, enum names, versions and times are kept for this (in `compat.json` in 
 
 Everything ZeroG uses from Antigravity is named in one place: the window parts and theme variables in [`src/shared/host-anchors.ts`](../src/shared/host-anchors.ts), the language-server methods, enum families and values, request values, paths and the credential name in [`src/host/contract.ts`](../src/host/contract.ts). `tests/host-contract.test.ts` fails when code uses one that is not registered there, so the list stays complete.
 
-1. Update Antigravity and start it.
+1. Update Antigravity and open its main window in enhanced mode. With the local host running, the scan checks whether the native bridge can identify a window. A missing match fails the scan. If this check is skipped, verify the live window separately before release.
 2. Run `pnpm compat:scan`. Read-only: it fetches the window's code from the running language server and reads the language server's binary, then reports every registered item that is missing (exit code 1), enum values added or removed since the last recorded version, translation entries whose English text is gone, and new interface text the translation does not cover. `--json` gives everything; `--install <folder>` points it at another installation.
 3. Fix what it reports: selectors in `host-anchors.ts`, methods and enum values in `contract.ts`, the mappings in `src/agents/steps.ts` and `src/host/adapter.ts`, the translation in `src/native/i18n/` (next step).
 4. Bring every language along. The Simplified Chinese tables (`zh-cn-extra.ts` for new text, `templates.ts` for text with a number or name in it) are the one list of what ZeroG translates; Traditional Chinese is converted from them, and each other language has its table in `src/native/i18n/tables/<lang>.ts`, keyed by the English text.

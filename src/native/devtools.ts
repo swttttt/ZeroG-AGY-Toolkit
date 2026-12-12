@@ -80,11 +80,11 @@ export async function listTargets(port: number, timeoutMs = 1500): Promise<CdpTa
 }
 
 /**
- * The Antigravity window ("hub") is a top-level page served from an https
- * loopback origin. Plugin iframes (plugin://…), splash screens and DevTools
- * itself are left alone.
+ * Older hubs use a separate HTTPS listener. Since 2.40 the hub can instead
+ * share the language server's HTTP port. Accept HTTP only on that exact
+ * listener, never an unrelated local app open in the embedded browser.
  */
-export function isHubPage(target: CdpTarget, port: number): boolean {
+export function isHubPage(target: CdpTarget, port: number, lsAddress?: string | null): boolean {
   if (target.type !== 'page') return false;
   let url: URL;
   try {
@@ -92,7 +92,12 @@ export function isHubPage(target: CdpTarget, port: number): boolean {
   } catch {
     return false;
   }
-  if (url.protocol !== 'https:' || url.hostname !== '127.0.0.1') return false;
+  if (url.hostname !== '127.0.0.1' || url.username || url.password) return false;
+  if (url.protocol === 'http:') {
+    // Discovery returns host:port. The sidecar receives localhost while daemon files use 127.0.0.1.
+    const lsPort = /^(?:localhost|127\.0\.0\.1):([1-9]\d{0,4})$/i.exec(lsAddress ?? '')?.[1];
+    if (!lsPort || lsPort !== (url.port || '80')) return false;
+  } else if (url.protocol !== 'https:') return false;
   const ws = target.webSocketDebuggerUrl;
   if (!ws) return false;
   // The socket must lead back to the same loopback debugging port.

@@ -4,6 +4,12 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.11] — 2026-12-12 · Antigravity 2.40 window translation
+
+### Fixed
+
+- **Translation and window enhancements work again in Antigravity 2.40.** ZeroG now recognizes the main window served over HTTP on the local language server’s port. Earlier HTTPS windows still work. On reload, translations and enhancements stay in the main frame on the original site. The compatibility scan now checks for a matching live window when enhanced mode is available.
+
 ## [0.6.10] — 2026-12-12 · Antigravity 2.40, model quotas and document previews
 
 ### Changed
