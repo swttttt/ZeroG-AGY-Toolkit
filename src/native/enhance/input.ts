@@ -128,8 +128,7 @@ export function createInput(
     const short = turnsLeft !== undefined && turnsLeft <= RUNWAY_CHIP_AT;
     const tone = sevTone(ctx?.severity ?? '');
     const urgent = short || tone === 'warn' || tone === 'critical';
-    const label = trigger.getAttribute('aria-label') ?? trigger.textContent ?? '';
-    const q = quotaFor(label);
+    const q = quotaFor(trigger);
     // Taller box: offered only once the draft no longer fits and the box scrolls,
     // and dropped again when the draft is sent or cleared.
     if (tall && !draft().trim()) {

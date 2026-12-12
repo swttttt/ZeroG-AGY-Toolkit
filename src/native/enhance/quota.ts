@@ -13,10 +13,20 @@ export const quotaTone = (f: number) => (f <= 0.05 ? 'critical' : f <= 0.2 ? 'wa
 export function createQuota(ctx: EnhanceCtx) {
   const { cfg, feed, rpc, errText, closePop, meter, toast, confirmBox } = ctx;
   const { t, num, pct, until, resetClock, ago } = ctx.fmt;
-  function quotaFor(label: string): NativeQuotaGroup | null {
+  function quotaFor(model: string | Element): NativeQuotaGroup | null {
+    // A trigger's accessible description can also mention other models.
+    const label = typeof model === 'string' ? model : model.getAttribute('data-model-label') || model.getAttribute('aria-label') || model.textContent || '';
     const l = label.toLowerCase();
-    for (const q of feed()?.quota ?? []) if (q.models.some((m) => l.includes(m.toLowerCase()))) return q;
-    return null;
+    let best: NativeQuotaGroup | null = null;
+    let length = 0;
+    for (const q of feed()?.quota ?? []) {
+      for (const m of q.models) {
+        if (m.length <= length || !l.includes(m.toLowerCase())) continue;
+        best = q;
+        length = m.length;
+      }
+    }
+    return best;
   }
   /** At or below this, the quota card offers a saved account that had room at its last reading. */
   const QUOTA_SWITCH_AT = 0.05;

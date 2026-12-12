@@ -104,7 +104,7 @@ export function createToday(ctx: EnhanceCtx, deps: Pick<Quota, 'quotaFor' | 'buc
     weekChart(box, d.days);
     // The selected model's quota, the same bars as the overview panel.
     const trigger = document.querySelector('[data-testid="agent-input-box"] [data-testid="model-selector-trigger"]');
-    const sel = trigger ? quotaFor(trigger.getAttribute('aria-label') ?? trigger.textContent ?? '') : null;
+    const sel = trigger ? quotaFor(trigger) : null;
     const lead = sel && sel.buckets.length ? sel : (feed()?.quota ?? []).find((g) => g.buckets.length);
     if (lead) {
       const q = el('div', { class: 'zg-todayq' });

@@ -29,6 +29,7 @@ ZeroG says exactly how well each system is tested. The same level is shown by th
 |---|---|
 | 2.38.0 | Verified (Windows 11). |
 | 2.39.0 | Scanned on Windows 11: `pnpm compat:scan` found everything ZeroG uses, the host check passed, and the recorded answers pass the fixture tests. Not yet used day to day; account switching runs on it because its host check passed. |
+| 2.40.0 | Scanned on Windows 11 with ZeroG 0.6.10. The window and language server scan, read-only host check and fixture replay passed. ZeroG supports the mode picker and protects queued messages and side questions. Account switching still requires the host check on each installation. |
 | Later 2.x | Expected to work. After an Antigravity update ZeroG checks the new version by itself (see [When Antigravity updates](#when-antigravity-updates)); components that depend on a missing element turn themselves off instead of breaking the window. |
 | Before 2.38 | Not supported. |
 
@@ -117,4 +118,4 @@ Said plainly, so nobody relies on it by accident:
 - One-click account switching on macOS and Linux with a real Antigravity, its Keychain entry and a real keyring (only stand-ins so far).
 - Intel Macs, ARM Windows, ARM Linux.
 - WSL2 scenarios B and C on a real machine.
-- Antigravity versions other than 2.38.0 day to day (2.39.0 is scanned and recorded, not yet verified).
+- Day-to-day use with Antigravity versions other than 2.38.0. Both 2.39.0 and 2.40.0 have passed scans and fixture replay.

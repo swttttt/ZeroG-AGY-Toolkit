@@ -1,0 +1,108 @@
+{
+  "states": [
+    {
+      "spec": {
+        "serverName": "redacted",
+        "command": "redacted",
+        "args": [
+          "/workspace/p2"
+        ],
+        "cwd": "/workspace/p3",
+        "pluginName": "redacted",
+        "pluginRoot": "/workspace/p3",
+        "pluginDataDir": "/workspace/p4",
+        "configPath": "/workspace/p5",
+        "isGlobal": true,
+        "pluginVersion": "redacted",
+        "originalServerName": "redacted",
+        "customizationScope": "CUSTOMIZATION_SCOPE_USER_GLOBAL"
+      },
+      "status": "MCP_SERVER_STATUS_READY",
+      "tools": [
+        {
+          "name": "redacted",
+          "description": "redacted",
+          "jsonSchemaString": "{\"additionalProperties\":false,\"properties\":{},\"type\":\"redacted\"}",
+          "serverName": "redacted"
+        },
+        {
+          "name": "redacted",
+          "description": "redacted",
+          "jsonSchemaString": "{\"additionalProperties\":false,\"properties\":{\"maxTokens\":{\"description\":\"redacted\",\"maximum\":8192,\"minimum\":16,\"type\":\"redacted\"},\"model\":{\"description\":\"redacted\",\"type\":\"redacted\"},\"prompt\":{\"description\":\"redacted\",\"type\":\"redacted\"},\"providerId\":{\"description\":\"redacted\",\"type\":\"redacted\"},\"system\":{\"description\":\"redacted\",\"type\":\"redacted\"},\"temperature\":{\"description\":\"redacted\",\"maximum\":2,\"minimum\":0,\"type\":\"redacted\"}},\"required\":[\"redacted\"],\"type\":\"redacted\"}",
+          "serverName": "redacted"
+        },
+        {
+          "name": "redacted",
+          "description": "redacted",
+          "jsonSchemaString": "{\"additionalProperties\":false,\"properties\":{\"cliId\":{\"description\":\"redacted\",\"type\":\"redacted\"},\"cwd\":{\"description\":\"redacted\",\"type\":\"redacted\"},\"model\":{\"description\":\"redacted\",\"type\":\"redacted\"},\"prompt\":{\"description\":\"redacted\",\"type\":\"redacted\"},\"providerId\":{\"description\":\"redacted\",\"type\":\"redacted\"},\"system\":{\"description\":\"redacted\",\"type\":\"redacted\"},\"target\":{\"description\":\"redacted\",\"enum\":[\"redacted\",\"redacted\",\"redacted\",\"redacted\",\"redacted\",\"redacted\"],\"type\":\"redacted\"},\"waitSeconds\":{\"description\":\"redacted\",\"maximum\":25,\"minimum\":0,\"type\":\"redacted\"}},\"required\":[\"redacted\",\"redacted\"],\"type\":\"redacted\"}",
+          "serverName": "redacted"
+        },
+        {
+          "name": "redacted",
+          "description": "redacted",
+          "jsonSchemaString": "{\"additionalProperties\":false,\"properties\":{\"id\":{\"description\":\"redacted\",\"type\":\"redacted\"},\"waitSeconds\":{\"description\":\"redacted\",\"maximum\":25,\"minimum\":0,\"type\":\"redacted\"}},\"required\":[\"redacted\"],\"type\":\"redacted\"}",
+          "serverName": "redacted"
+        },
+        {
+          "name": "redacted",
+          "description": "redacted",
+          "jsonSchemaString": "{\"additionalProperties\":false,\"properties\":{\"id\":{\"description\":\"redacted\",\"type\":\"redacted\"}},\"required\":[\"redacted\"],\"type\":\"redacted\"}",
+          "serverName": "redacted"
+        }
+      ],
+      "toolErrors": [
+        "redacted",
+        "redacted",
+        "redacted",
+        "redacted",
+        "redacted"
+      ],
+      "serverInfo": {
+        "name": "redacted",
+        "version": "redacted"
+      }
+    },
+    {
+      "spec": {
+        "serverName": "redacted",
+        "command": "redacted",
+        "args": [
+          "/workspace/p6"
+        ],
+        "cwd": "/workspace/p3",
+        "serverIndex": 1,
+        "pluginName": "redacted",
+        "pluginRoot": "/workspace/p3",
+        "pluginDataDir": "/workspace/p4",
+        "configPath": "/workspace/p5",
+        "isGlobal": true,
+        "pluginVersion": "redacted",
+        "originalServerName": "redacted",
+        "customizationScope": "CUSTOMIZATION_SCOPE_USER_GLOBAL"
+      },
+      "status": "MCP_SERVER_STATUS_READY",
+      "tools": [
+        {
+          "name": "redacted",
+          "description": "redacted",
+          "jsonSchemaString": "{\"additionalProperties\":false,\"properties\":{\"route\":{\"description\":\"redacted\",\"type\":\"redacted\"}},\"type\":\"redacted\"}",
+          "serverName": "redacted"
+        },
+        {
+          "name": "redacted",
+          "description": "redacted",
+          "jsonSchemaString": "{\"additionalProperties\":false,\"properties\":{\"body\":{\"type\":\"redacted\"},\"method\":{\"enum\":[\"redacted\",\"redacted\",\"redacted\",\"redacted\",\"redacted\"],\"type\":\"redacted\"},\"path\":{\"type\":\"redacted\"}},\"required\":[\"redacted\"],\"type\":\"redacted\"}",
+          "serverName": "redacted"
+        }
+      ],
+      "toolErrors": [
+        "redacted",
+        "redacted"
+      ],
+      "serverInfo": {
+        "name": "redacted",
+        "version": "redacted"
+      }
+    }
+  ]
+}

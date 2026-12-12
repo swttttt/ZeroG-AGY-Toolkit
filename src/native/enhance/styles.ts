@@ -472,6 +472,7 @@ html[data-zg-quiet] [data-testid="conversation-row-sidebar"]:has(> [data-zg="row
 .zg-preview__tbl th{background:var(--secondary);font-weight:600;position:sticky;top:0}
 .zg-preview__doc h1,.zg-preview__doc h2,.zg-preview__doc h3{margin:12px 0 6px;font-weight:600}
 .zg-preview__doc p{margin:6px 0}
+.zg-preview__doc,.zg-preview__tbl th,.zg-preview__tbl td{white-space:pre-wrap;tab-size:4}
 .zg-preview__frame{width:100%;height:70vh;border:1px solid var(--border);border-radius:6px;background:#fff}
 [data-zg="msg-edit"]{all:unset;display:inline-flex;align-items:center;align-self:flex-start;flex:0 0 auto;height:auto;gap:3px;margin-top:4px;padding:2px 7px;border-radius:6px;font-size:11px;color:var(--muted-foreground);cursor:pointer;opacity:0;transition:opacity .15s,background-color .15s}
 [data-testid="user-message"]:hover [data-zg="msg-edit"],[data-zg="msg-edit"]:focus-visible{opacity:1}

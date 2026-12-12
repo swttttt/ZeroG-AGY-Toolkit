@@ -1,0 +1,1089 @@
+{
+  "steps": [
+    {
+      "type": "CORTEX_STEP_TYPE_USER_INPUT",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-09T03:41:43.144939Z",
+        "source": "CORTEX_STEP_SOURCE_USER_EXPLICIT",
+        "executionId": "00000000-0000-4000-8000-000000000025",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000026",
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-09T03:41:43.186378500Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted"
+      },
+      "userInput": {
+        "items": [
+          {
+            "text": "redacted"
+          }
+        ],
+        "userResponse": "redacted",
+        "activeUserState": {},
+        "userConfig": {
+          "plannerConfig": {
+            "declarativeMixinConfig": {
+              "promptSections": [
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                }
+              ],
+              "tools": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "preInvocationHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "postInvocationHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "preToolHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "postToolHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "stopHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "toolDecorators": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "forceDisableFundamentalComponents": true
+            },
+            "customizationDiscoveryConfig": {
+              "skills": {
+                "builtinSkillNames": [
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted"
+                ]
+              },
+              "agents": {
+                "builtinAgentNames": [
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted"
+                ]
+              }
+            },
+            "toolConfig": {
+              "runCommand": {
+                "autoCommandConfig": {
+                  "autoExecutionPolicy": "CASCADE_COMMANDS_AUTO_EXECUTION_EAGER"
+                }
+              }
+            },
+            "planModel": "redacted",
+            "useAiCredits": false,
+            "supportsLatexRendering": true
+          },
+          "executorConfig": {
+            "useCoreDirect": true
+          },
+          "conversationHistoryConfig": {}
+        },
+        "userAgentSpec": {
+          "builtinAgent": {
+            "defaultAgent": {
+              "isGoogle": false,
+              "isInteractive": true,
+              "surface": "AGENT_SURFACE_HUB"
+            }
+          }
+        },
+        "clientMessageId": "00000000-0000-4000-8000-000000000027"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_PLANNER_RESPONSE",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-09T03:41:43.203529200Z",
+        "viewableAt": "2026-12-09T03:41:55.107198200Z",
+        "finishedGeneratingAt": "2026-12-09T03:41:55.320131400Z",
+        "startedAt": "2026-12-09T03:41:55.320131400Z",
+        "completedAt": "2026-12-09T03:41:55.320131400Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "modelUsage": {
+          "model": "redacted",
+          "inputTokens": "14011",
+          "outputTokens": "43",
+          "thinkingOutputTokens": "34",
+          "responseOutputTokens": "9",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+          "messageId": "redacted",
+          "responseHeader": {
+            "sessionID": "0"
+          },
+          "responseId": "redacted",
+          "providerAssignedMessageId": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000025",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000026",
+          "stepIndex": 1,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_GENERATING",
+              "timestamp": "2026-12-09T03:41:55.107742200Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-09T03:41:55.320131400Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted"
+      },
+      "customExtensions": {
+        "k36": {
+          "introspectionVerdicts": {
+            "results": [
+              {
+                "name": "redacted",
+                "label": "redacted",
+                "verdict": "NON_VIOLATIVE"
+              }
+            ]
+          }
+        }
+      },
+      "plannerResponse": {
+        "response": "redacted",
+        "modifiedResponse": "redacted",
+        "thinkingSignature": "redacted",
+        "messageId": "redacted",
+        "providerAssignedMessageId": "redacted",
+        "stopReason": "STOP_REASON_STOP_PATTERN"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_USER_INPUT",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-09T03:42:52.981860400Z",
+        "source": "CORTEX_STEP_SOURCE_USER_EXPLICIT",
+        "executionId": "00000000-0000-4000-8000-000000000028",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000026",
+          "stepIndex": 2,
+          "metadataIndex": 1,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-09T03:42:53.008528600Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted"
+      },
+      "userInput": {
+        "items": [
+          {
+            "text": "redacted"
+          }
+        ],
+        "userResponse": "redacted",
+        "activeUserState": {},
+        "userConfig": {
+          "plannerConfig": {
+            "declarativeMixinConfig": {
+              "promptSections": [
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                }
+              ],
+              "tools": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "preInvocationHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "postInvocationHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "preToolHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "postToolHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "stopHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "toolDecorators": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "forceDisableFundamentalComponents": true
+            },
+            "customizationDiscoveryConfig": {
+              "skills": {
+                "builtinSkillNames": [
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted"
+                ]
+              },
+              "agents": {
+                "builtinAgentNames": [
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted"
+                ]
+              }
+            },
+            "toolConfig": {
+              "runCommand": {
+                "autoCommandConfig": {
+                  "autoExecutionPolicy": "CASCADE_COMMANDS_AUTO_EXECUTION_EAGER"
+                }
+              }
+            },
+            "planModel": "redacted",
+            "useAiCredits": false,
+            "supportsLatexRendering": true
+          },
+          "executorConfig": {
+            "useCoreDirect": true
+          },
+          "conversationHistoryConfig": {}
+        },
+        "lastUserConfig": {
+          "plannerConfig": {
+            "declarativeMixinConfig": {
+              "promptSections": [
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                }
+              ],
+              "tools": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "preInvocationHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "postInvocationHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "preToolHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "postToolHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "stopHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "toolDecorators": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "forceDisableFundamentalComponents": true
+            },
+            "customizationDiscoveryConfig": {
+              "skills": {
+                "builtinSkillNames": [
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted"
+                ]
+              },
+              "agents": {
+                "builtinAgentNames": [
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted"
+                ]
+              }
+            },
+            "toolConfig": {
+              "runCommand": {
+                "autoCommandConfig": {
+                  "autoExecutionPolicy": "CASCADE_COMMANDS_AUTO_EXECUTION_EAGER"
+                }
+              }
+            },
+            "planModel": "redacted",
+            "useAiCredits": false,
+            "supportsLatexRendering": true
+          },
+          "executorConfig": {
+            "useCoreDirect": true
+          },
+          "conversationHistoryConfig": {}
+        },
+        "userAgentSpec": {
+          "builtinAgent": {
+            "defaultAgent": {
+              "isGoogle": false,
+              "isInteractive": true,
+              "surface": "AGENT_SURFACE_HUB"
+            }
+          }
+        },
+        "clientMessageId": "00000000-0000-4000-8000-000000000029"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_PLANNER_RESPONSE",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-09T03:42:53.023110200Z",
+        "viewableAt": "2026-12-09T03:42:58.444800800Z",
+        "finishedGeneratingAt": "2026-12-09T03:43:00.703214700Z",
+        "startedAt": "2026-12-09T03:43:00.703214700Z",
+        "completedAt": "2026-12-09T03:43:00.703214700Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "modelUsage": {
+          "model": "redacted",
+          "inputTokens": "14148",
+          "outputTokens": "435",
+          "thinkingOutputTokens": "245",
+          "responseOutputTokens": "190",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+          "messageId": "redacted",
+          "responseHeader": {
+            "sessionID": "0"
+          },
+          "responseId": "redacted",
+          "providerAssignedMessageId": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000028",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000026",
+          "stepIndex": 3,
+          "metadataIndex": 1,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_GENERATING",
+              "timestamp": "2026-12-09T03:42:58.445331500Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-09T03:43:00.703214700Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted"
+      },
+      "customExtensions": {
+        "k36": {
+          "introspectionVerdicts": {
+            "results": [
+              {
+                "name": "redacted",
+                "label": "redacted",
+                "verdict": "NON_VIOLATIVE"
+              }
+            ]
+          }
+        }
+      },
+      "plannerResponse": {
+        "response": "redacted",
+        "modifiedResponse": "redacted",
+        "thinking": "redacted",
+        "thinkingSignature": "redacted",
+        "messageId": "redacted",
+        "providerAssignedMessageId": "redacted",
+        "thinkingDuration": "6.036259300s",
+        "stopReason": "STOP_REASON_STOP_PATTERN"
+      }
+    }
+  ]
+}

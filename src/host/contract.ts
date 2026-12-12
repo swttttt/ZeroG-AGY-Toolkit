@@ -153,14 +153,13 @@ export const HOST_CREDENTIALS = {
  * A selector list names one area as different Antigravity versions call it;
  * the scan wants one of them found.
  */
-export const HOST_TEXT_GUARDS = [
+const COMMON_GUARDS = [
   '[data-markdown-root]',
   '[data-testid="planner-response-text"]',
   '[data-testid="user-message-bubble"]',
   '[data-testid="user-message-content"]',
   '[data-testid="user-message-document-chip"]',
   '[data-testid="agent-message-bubble"]',
-  '[data-testid="teammate-message-bubble"]',
   '[data-testid="transcript-line-text"]',
   '[data-testid^="voice-transcript"]',
   '[data-testid="live-transcript"]',
@@ -174,7 +173,6 @@ export const HOST_TEXT_GUARDS = [
   '[data-testid^="file-tree-node"]',
   '[data-project-label]',
   '[data-testid="breadcrumb-segment"]',
-  '[data-testid="session-ref-title"]',
   '[data-testid="sidebar-agent-hover-card-title"]',
   '[data-testid="subagent-tab-header-title"]',
   '[data-testid="side-question-tab-header-title"]',
@@ -185,4 +183,20 @@ export const HOST_TEXT_GUARDS = [
   'a[href^="/c/"]',
   '[data-testid^="fastpick-item-"]',
   '[data-testid^="conversation-row"]',
+] as const;
+
+// 2.40 removed the teammate threads and session references. Keep protecting both
+// in older windows, without treating unrelated elements as renamed versions.
+export const THREAD_GUARDS = ['[data-testid="teammate-message-bubble"]', '[data-testid="session-ref-title"]'] as const;
+export const AGY_240_GUARDS = [
+  '[data-queued-msg-id] > :first-child',
+  '[data-testid="queued-message-drag-overlay"]',
+  '[data-testid^="project-invite-row-"] span.truncate:first-child',
+] as const;
+export const HOST_TEXT_GUARDS = [
+  ...COMMON_GUARDS,
+  ...THREAD_GUARDS,
+  ...AGY_240_GUARDS,
+  '[data-testid="side-question-question"] > :not(:first-child)',
+  '[data-testid="side-question-followup-user"]',
 ] as const;

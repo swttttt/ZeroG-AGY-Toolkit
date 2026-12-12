@@ -76,6 +76,30 @@ describe('in-window components', () => {
     expect(sent[0]).toMatchObject({ op: 'hello', id: SESSION_ID });
   });
 
+  it('fills missing model quotas in both menus and yields to the 2.40 picker when its own quota arrives', async () => {
+    const panel = document.body.appendChild(document.createElement('div'));
+    panel.setAttribute('data-testid', 'model-selector-panel');
+    panel.innerHTML = `
+      <div data-testid="model-selector-effort-group-row" data-model-base="Gemini 3.1 Pro"><span data-testid="model-selector-effort-group">Pro</span></div>
+      <div data-testid="model-selector-picker-row" data-model-label="Gemini 3.1 Pro (High)"><span><span data-testid="model-selector-row-label">Pro</span></span></div>`;
+    const trigger = document.querySelector('[data-testid="model-selector-trigger"]')!;
+    trigger.setAttribute('data-model-label', 'Gemini 3.1 Pro');
+    trigger.setAttribute('aria-label', 'Select a different model');
+    inject(config());
+    api().feed({ ...FEED, quota: [{ name: 'Other', models: ['Gemini'], buckets: [{ window: '5h', remaining: 0.15 }] }, ...FEED.quota!] });
+    const tags = () => Array.from(zg('mq'), (node) => node.textContent);
+    await vi.waitFor(() => expect(tags()).toEqual(['42%', '42%']));
+    expect(zg('input')[0]!.textContent).toContain('42%');
+    const picker = panel.lastElementChild!;
+    picker.insertAdjacentHTML('beforeend', '<span data-testid="model-selector-picker-quota">41% left</span>');
+    await vi.waitFor(() => expect(tags()).toEqual(['42%']));
+    expect(picker.textContent).toBe('Pro41% left');
+    picker.lastElementChild!.remove();
+    await vi.waitFor(() => expect(tags()).toEqual(['42%', '42%']));
+    picker.setAttribute('data-model-label', 'Gemini');
+    await vi.waitFor(() => expect(tags()).toEqual(['42%', '15%']));
+  });
+
   it('mounts every component from the feed, next to Antigravity’s own elements', async () => {
     inject(config());
     api().feed(FEED);

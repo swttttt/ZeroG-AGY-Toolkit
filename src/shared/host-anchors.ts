@@ -16,6 +16,8 @@
 export interface HostAnchor {
   id: HostAnchorId;
   selector: string;
+  /** First Antigravity version that ships this part, for scans of earlier releases. */
+  since?: string;
   /** Theme variables that must resolve on the selected element as well. */
   vars?: string[];
   /** settings.nativeUi options that stop working without it. */
@@ -29,6 +31,8 @@ export type HostAnchorId =
   | 'permissionsTrigger'
   | 'modelMenu'
   | 'modelEffort'
+  | 'modelPicker'
+  | 'modelPickerQuota'
   | 'sidebarRow'
   | 'rowSpinner'
   | 'newConversation'
@@ -74,6 +78,8 @@ export const HOST_ANCHORS: HostAnchor[] = [
   { id: 'modelMenu', selector: '[data-testid="model-selector-panel"]', features: ['modelQuota'] },
   // One row per model family in the open model menu, with the family's name inside (Antigravity 2.38).
   { id: 'modelEffort', selector: '[data-testid="model-selector-effort-group-row"][data-model-base] [data-testid="model-selector-effort-group"]', features: ['modelQuota'] },
+  { id: 'modelPicker', since: '2.40.0', selector: '[data-testid="model-selector-picker-row"][data-model-label] [data-testid="model-selector-row-label"]', features: ['modelQuota'] },
+  { id: 'modelPickerQuota', since: '2.40.0', selector: '[data-testid="model-selector-picker-quota"]', features: ['modelQuota'] },
   { id: 'sidebarRow', selector: '[data-testid="conversation-row-sidebar"][data-cascade-id]', features: ['sidebar', 'rowGlow', 'palette'] },
   // Antigravity's loading dots on a running conversation's row: only there while one runs.
   { id: 'rowSpinner', selector: '[data-testid="conversation-row-sidebar"] [data-testid="status-loading-spinner"]', features: ['rowGlowHideSpinner'] },

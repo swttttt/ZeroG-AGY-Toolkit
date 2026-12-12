@@ -1,0 +1,87 @@
+{
+  "zh-CN": [
+    "适配 Antigravity 2.40 的模型选择器、项目邀请和浏览器，保留排队消息和侧边对话原文",
+    "模型菜单打开时也能刷新额度，避免重复显示百分比",
+    "修复 Excel 空单元格错列、Word 换行丢失和 HTML 中文截断"
+  ],
+  "zh-TW": [
+    "支援 Antigravity 2.40 的模型選擇器、專案邀請和瀏覽器翻譯，保留排隊訊息及側邊對話原文",
+    "開啟模型選單時也能更新額度，避免重複顯示百分比",
+    "修正 Excel 空白儲存格錯位、Word 換行遺失及 HTML 中文截斷"
+  ],
+  "ja": [
+    "Antigravity 2.40 のモデル選択、プロジェクト招待、ブラウザの操作を翻訳",
+    "モデルメニューを開いたまま割り当てを更新し、残量の重複表示を解消",
+    "Excel の空白セルのずれ、Word の改行の欠落、HTML の文字切れを修正"
+  ],
+  "ko": [
+    "Antigravity 2.40의 모델 선택기, 프로젝트 초대 및 브라우저 컨트롤 번역",
+    "모델 메뉴가 열린 동안에도 할당량을 갱신하고 중복 표시를 방지",
+    "Excel 빈 셀 밀림, Word 줄 바꿈 누락 및 HTML 문자 잘림 수정"
+  ],
+  "es": [
+    "Traducción del selector de modelos, las invitaciones y el navegador de Antigravity 2.40",
+    "Las cuotas se actualizan con el menú abierto y se evita mostrar porcentajes duplicados",
+    "Se corrigen las celdas vacías en Excel, los saltos de línea en Word y el corte de caracteres en HTML"
+  ],
+  "fr": [
+    "Traduction du sélecteur de modèles, des invitations et du navigateur d’Antigravity 2.40",
+    "Les quotas s’actualisent pendant que le menu est ouvert, sans doublons",
+    "Correction des cellules vides dans Excel, des sauts de ligne dans Word et des caractères coupés en HTML"
+  ],
+  "de": [
+    "Modellauswahl, Projekteinladungen und Browserfunktionen in Antigravity 2.40 übersetzt",
+    "Modellkontingente werden im offenen Menü aktualisiert und nur einmal angezeigt",
+    "Leere Excel-Zellen, Word-Zeilenumbrüche und abgeschnittene HTML-Zeichen in der Vorschau korrigiert"
+  ],
+  "pt-BR": [
+    "Tradução do seletor de modelos, dos convites de projeto e do navegador do Antigravity 2.40",
+    "As cotas são atualizadas com o menu aberto, sem porcentagens duplicadas",
+    "Correções na prévia de células vazias no Excel, quebras de linha no Word e caracteres cortados em HTML"
+  ],
+  "ru": [
+    "Переведены выбор модели, приглашения в проекты и управление браузером в Antigravity 2.40",
+    "Квоты обновляются в открытом меню моделей без повторяющихся процентов",
+    "Исправлены сдвиг пустых ячеек Excel, пропуск переносов Word и обрыв символов HTML при просмотре"
+  ],
+  "it": [
+    "Tradotti il selettore dei modelli, gli inviti ai progetti e il browser di Antigravity 2.40",
+    "Le quote si aggiornano anche a menu aperto senza duplicare le percentuali",
+    "Corrette le anteprime di celle vuote in Excel, interruzioni di riga in Word e caratteri troncati in HTML"
+  ],
+  "vi": [
+    "Dịch bộ chọn mô hình, lời mời dự án và các nút trình duyệt của Antigravity 2.40",
+    "Hạn mức cập nhật ngay khi menu mô hình đang mở và không lặp phần trăm",
+    "Sửa lỗi lệch ô trống Excel, mất ngắt dòng Word và cắt giữa ký tự HTML khi xem trước"
+  ],
+  "tr": [
+    "Antigravity 2.40 model seçici, proje davetleri ve tarayıcı denetimleri çevrildi",
+    "Model kotaları menü açıkken güncellenir ve yüzdeler iki kez gösterilmez",
+    "Önizlemede Excel boş hücre kaymaları, Word satır sonları ve HTML karakter kesilmeleri düzeltildi"
+  ],
+  "pl": [
+    "Przetłumaczono wybór modeli, zaproszenia do projektów i obsługę przeglądarki w Antigravity 2.40",
+    "Limity modeli odświeżają się w otwartym menu bez powielania wartości procentowych",
+    "Poprawiono podgląd pustych komórek Excela, podziałów wierszy Worda i uciętych znaków HTML"
+  ],
+  "cs": [
+    "Přeložen výběr modelů, pozvánky do projektů a ovládání prohlížeče v Antigravity 2.40",
+    "Limity modelů se aktualizují i v otevřené nabídce a procenta se neopakují",
+    "Opraven náhled prázdných buněk v Excelu, zalomení řádků ve Wordu a oříznutých znaků HTML"
+  ],
+  "ar": [
+    "ترجمة أداة اختيار النماذج ودعوات المشاريع وعناصر تحكم المتصفح في Antigravity 2.40",
+    "تتحدّث حصص النماذج أثناء فتح القائمة دون تكرار النسب المئوية",
+    "إصلاح إزاحة خلايا Excel الفارغة وفواصل أسطر Word واقتطاع أحرف HTML في المعاينة"
+  ],
+  "id": [
+    "Terjemahan pemilih model, undangan proyek, dan kontrol browser Antigravity 2.40",
+    "Kuota diperbarui saat menu model terbuka tanpa menampilkan persentase ganda",
+    "Memperbaiki sel kosong Excel yang bergeser, jeda baris Word, dan karakter HTML terpotong di pratinjau"
+  ],
+  "th": [
+    "แปลตัวเลือกโมเดล คำเชิญเข้าร่วมโปรเจ็กต์ และส่วนควบคุมเบราว์เซอร์ใน Antigravity 2.40",
+    "อัปเดตโควตาขณะเปิดเมนูโมเดลและไม่แสดงเปอร์เซ็นต์ซ้ำ",
+    "แก้ไขเซลล์ว่างใน Excel ที่เลื่อนตำแหน่ง การขึ้นบรรทัดใหม่ใน Word และอักขระ HTML ที่ขาดในตัวอย่าง"
+  ]
+}

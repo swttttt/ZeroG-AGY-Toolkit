@@ -4,6 +4,18 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.10] — 2026-12-12 · Antigravity 2.40, model quotas and document previews
+
+### Changed
+
+- **ZeroG translates Antigravity 2.40’s model picker, project invitations and browser controls.** The 12 built-in window languages cover 83 more labels and 22 more message patterns. Queued messages, side questions and invited project names keep their original text. The translation also keeps protecting teammate messages and session titles on earlier versions.
+- For maintainers: **The compatibility scan checks the controls and content areas of each version.** The Windows 11 scan, read-only host check and recorded responses for 2.40.0 passed. The fixture recorder now distinguishes uppercase personal text from enum values and removes model keys and experiment IDs.
+
+### Fixed
+
+- **Model quotas refresh while the menu is open.** ZeroG fills in missing percentages in the 2.40 mode picker, removes its badge when Antigravity supplies one and picks the more specific model when names overlap. The earlier picker also refreshes when quota data arrives.
+- **Excel previews keep blank cells in place and Word previews preserve tabs and line breaks.** Empty paragraphs no longer hide tables. Wide spreadsheets report omitted columns, large Word tables stay within preview limits, and HTML previews stop at 2 MiB without cutting a UTF-8 character in half.
+
 ## [0.6.9] — 2026-12-11 · A safer service and file links, a rollback that works, and less work in every window
 
 ### Changed

@@ -741,6 +741,7 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
           const frame = el('iframe', { class: 'zg-preview__frame', sandbox: '', title: res.name });
           frame.setAttribute('srcdoc', offlineSrcdoc(res.html));
           bodyEl.replaceChildren(frame);
+          if (res.truncated) bodyEl.prepend(el('p', { class: 'zg-ctx__meta' }, t('previewTruncated')));
         }
       })
       .catch((err) => {
@@ -1139,7 +1140,8 @@ export function nativeEnhance(initial: EnhanceConfig, cometFactory?: () => Comet
     active = true;
     dirty = new Set();
     observer = new MutationObserver(onMutations);
-    observer.observe(document, { subtree: true, childList: true });
+    // Switching a preset can reuse the same trigger and row, changing only the model attributes.
+    observer.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-model-label', 'data-model-base'] });
     on(window, 'keydown', keys.onKey, true);
     on(document, 'pointerdown', overviewKeep.onTogglePointer, true);
     on(document, 'input', onInput, true);

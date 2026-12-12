@@ -1,0 +1,21 @@
+{
+  "sidecars": [
+    {
+      "sidecarId": "redacted",
+      "config": {
+        "displayName": "redacted"
+      },
+      "status": "SIDECAR_STATUS_RUNNING",
+      "startTimeMs": "1797086779858",
+      "isBundled": true
+    },
+    {
+      "sidecarId": "redacted",
+      "config": {
+        "displayName": "redacted"
+      },
+      "status": "SIDECAR_STATUS_RUNNING",
+      "startTimeMs": "1797086779855"
+    }
+  ]
+}

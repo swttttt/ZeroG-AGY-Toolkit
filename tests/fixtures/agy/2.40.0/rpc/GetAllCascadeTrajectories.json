@@ -1,0 +1,73 @@
+{
+  "trajectorySummaries": {
+    "00000000-0000-4000-8000-000000000001": {
+      "summary": "redacted",
+      "stepCount": 4,
+      "lastModifiedTime": "2026-12-09T03:43:00.703214700Z",
+      "status": "CASCADE_RUN_STATUS_IDLE",
+      "createdTime": "2026-12-09T03:41:43.050410200Z",
+      "lastUserInputTime": "2026-12-09T03:42:52.981860400Z",
+      "annotations": {
+        "title": "redacted",
+        "lastUserViewTime": "2026-12-09T12:09:01.477Z"
+      },
+      "trajectoryMetadata": {
+        "rootConversationId": "00000000-0000-4000-8000-000000000001",
+        "projectId": "redacted"
+      }
+    },
+    "00000000-0000-4000-8000-000000000003": {
+      "summary": "redacted",
+      "stepCount": 8,
+      "lastModifiedTime": "2026-12-08T02:20:54.297317100Z",
+      "status": "CASCADE_RUN_STATUS_IDLE",
+      "createdTime": "2026-12-08T02:19:30.738658Z",
+      "lastUserInputTime": "2026-12-08T02:19:30.877155400Z",
+      "annotations": {
+        "title": "redacted",
+        "lastUserViewTime": "2026-12-08T15:52:24.955Z"
+      },
+      "trajectoryMetadata": {
+        "rootConversationId": "00000000-0000-4000-8000-000000000003",
+        "projectId": "redacted"
+      }
+    },
+    "00000000-0000-4000-8000-000000000002": {
+      "summary": "redacted",
+      "stepCount": 17,
+      "lastModifiedTime": "2026-12-08T15:51:26.460462400Z",
+      "status": "CASCADE_RUN_STATUS_IDLE",
+      "createdTime": "2026-12-07T16:26:44.948046900Z",
+      "workspaces": [
+        {
+          "workspaceFolderAbsoluteUri": "file:///workspace/p1"
+        }
+      ],
+      "lastUserInputTime": "2026-12-08T15:51:03.987455300Z",
+      "annotations": {
+        "title": "redacted",
+        "lastUserViewTime": "2026-12-09T03:41:37.850Z"
+      },
+      "trajectoryMetadata": {
+        "rootConversationId": "00000000-0000-4000-8000-000000000002",
+        "projectId": "00000000-0000-4000-8000-000000000024"
+      }
+    },
+    "00000000-0000-4000-8000-000000000004": {
+      "summary": "redacted",
+      "stepCount": 82,
+      "lastModifiedTime": "2026-12-07T12:34:33.565582200Z",
+      "status": "CASCADE_RUN_STATUS_IDLE",
+      "createdTime": "2026-12-07T11:01:28.815258200Z",
+      "lastUserInputTime": "2026-12-07T12:33:19.435205100Z",
+      "annotations": {
+        "title": "redacted",
+        "lastUserViewTime": "2026-12-07T14:10:35.749Z"
+      },
+      "trajectoryMetadata": {
+        "rootConversationId": "00000000-0000-4000-8000-000000000004",
+        "projectId": "redacted"
+      }
+    }
+  }
+}

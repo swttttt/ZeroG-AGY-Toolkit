@@ -50,14 +50,13 @@ export function isPreviewableFile(path: string): boolean {
 
 /** Decodes common XML entities including numeric character references. */
 export function decodeXmlEntities(text: string): string {
-  return text
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number(dec)))
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&');
+  if (!text.includes('&')) return text;
+  const named: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+  return text.replace(/&(lt|gt|quot|apos|amp|#x[\da-fA-F]+|#\d+);/g, (_, entity: string) => {
+    if (entity[0] !== '#') return named[entity]!;
+    const cp = entity[1] === 'x' ? parseInt(entity.slice(2), 16) : Number(entity.slice(1));
+    return cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff) || !cp ? '\uFFFD' : String.fromCodePoint(cp);
+  });
 }
 
 /** Inflates one entry in zlib's thread pool, never past `limit` bytes whatever the entry declares. */
@@ -172,13 +171,21 @@ export function parseDelimited(text: string, delimiter: ',' | '\t'): PreviewShee
   let row: string[] = [];
   let cell = '';
   let inQuotes = false;
-  const endRow = () => {
+  let clipped = false;
+  let nonempty = false;
+  const endCell = () => {
+    if (cell) nonempty = true;
     if (row.length < MAX_COLS) row.push(cell);
+    else clipped = true;
     cell = '';
-    if (row.some((c) => c.length > 0)) {
+  };
+  const endRow = () => {
+    endCell();
+    if (nonempty) {
       count++;
       if (kept.length <= MAX_ROWS) kept.push(row);
     }
+    nonempty = false;
     row = [];
   };
 
@@ -198,8 +205,7 @@ export function parseDelimited(text: string, delimiter: ',' | '\t'): PreviewShee
     } else if (ch === '"') {
       inQuotes = true;
     } else if (ch === delimiter) {
-      if (row.length < MAX_COLS) row.push(cell);
-      cell = '';
+      endCell();
     } else if (ch === '\r' || ch === '\n') {
       if (ch === '\r' && clean[i + 1] === '\n') i++;
       endRow();
@@ -215,7 +221,7 @@ export function parseDelimited(text: string, delimiter: ',' | '\t'): PreviewShee
     headers: kept[0] ?? [],
     rows: kept.slice(1),
     totalRows,
-    truncated: totalRows > MAX_ROWS,
+    truncated: clipped || totalRows > MAX_ROWS,
   };
 }
 
@@ -226,40 +232,54 @@ function colLettersToIndex(letters: string): number {
   return n - 1;
 }
 
+/** Excel rich text may include pronunciation guides that are not part of the displayed value. */
+function excelText(xml: string): string {
+  const text = xml.replace(/<rPh\b[^>]*?(?:\/>|>[\s\S]*?<\/rPh>)/g, '');
+  return Array.from(text.matchAll(/<t\b[^>]*?(?:\/>|>([\s\S]*?)<\/t>)/g), (m) => decodeXmlEntities(m[1] ?? '')).join('');
+}
+
 /** One worksheet's rows: the header and the rows shown are kept, the rest only counted. */
 function parseSheet(xml: string, sharedStrings: readonly string[]): Omit<PreviewSheet, 'name'> {
   const kept: string[][] = [];
   let count = 0;
   let width = 0;
+  let clipped = false;
 
-  for (const rowMatch of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
-    const rowXml = rowMatch[1]!;
+  for (const rowMatch of xml.matchAll(/<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+    const rowXml = rowMatch[1];
+    if (!rowXml) continue;
     const cells: string[] = [];
     let fallbackCol = 0;
-    for (const cellMatch of rowXml.matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/g)) {
+    let nonempty = false;
+    // A styled but empty <c .../> still occupies a column. It must not take the next cell's body.
+    for (const cellMatch of rowXml.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const attrs = cellMatch[1]!;
-      const body = cellMatch[2]!;
+      const body = cellMatch[2] ?? '';
       const ref = /\br="([A-Za-z]+)\d+"/.exec(attrs)?.[1];
       const col = ref ? colLettersToIndex(ref) : fallbackCol;
       fallbackCol = col + 1;
-      if (col < 0 || col >= MAX_COLS) continue;
-
       const type = /\bt="([^"]+)"/.exec(attrs)?.[1] ?? '';
+      const raw = /<v>([\s\S]*?)<\/v>/.exec(body)?.[1] ?? '';
       let val = '';
       if (type === 's') {
-        const idx = Number(/<v>([\s\S]*?)<\/v>/.exec(body)?.[1] ?? -1);
+        const idx = raw.trim() ? Number(raw) : -1;
         val = Number.isInteger(idx) && idx >= 0 && idx < sharedStrings.length ? sharedStrings[idx]! : '';
       } else if (type === 'inlineStr') {
-        val = [...body.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => decodeXmlEntities(m[1]!)).join('');
+        val = excelText(body);
       } else if (type === 'b') {
-        val = /<v>1<\/v>/.test(body) ? 'TRUE' : 'FALSE';
+        val = raw === '1' ? 'TRUE' : raw === '0' ? 'FALSE' : '';
       } else {
-        val = decodeXmlEntities(/<v>([\s\S]*?)<\/v>/.exec(body)?.[1] ?? '');
+        val = decodeXmlEntities(raw);
+      }
+      if (val) nonempty = true;
+      if (col < 0 || col >= MAX_COLS) {
+        if (val) clipped = true;
+        continue;
       }
       while (cells.length <= col) cells.push('');
       cells[col] = val;
     }
-    if (!cells.some((c) => c.length > 0)) continue;
+    if (!nonempty) continue;
     count++;
     // Every row counts for the width, so the columns shown do not depend on where the cut falls.
     width = Math.max(width, cells.length);
@@ -272,7 +292,7 @@ function parseSheet(xml: string, sharedStrings: readonly string[]): Omit<Preview
     headers: kept[0] ? padRow(kept[0]) : [],
     rows: kept.slice(1).map(padRow),
     totalRows,
-    truncated: totalRows > MAX_ROWS,
+    truncated: clipped || totalRows > MAX_ROWS,
   };
 }
 
@@ -284,10 +304,7 @@ export async function parseXlsx(buf: Buffer): Promise<PreviewSheet[]> {
   const sharedStrings: string[] = [];
   const sstXml = await readText(zip, 'xl/sharedStrings.xml');
   if (sstXml !== undefined) {
-    for (const si of sstXml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) {
-      const parts = [...si[1]!.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => decodeXmlEntities(m[1]!));
-      sharedStrings.push(parts.join(''));
-    }
+    for (const si of sstXml.matchAll(/<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g)) sharedStrings.push(excelText(si[1] ?? ''));
   }
 
   // 2. Map rId -> target path from xl/_rels/workbook.xml.rels
@@ -337,15 +354,12 @@ export async function parseXlsx(buf: Buffer): Promise<PreviewSheet[]> {
 
 /** Extracts text from a `<w:p>` paragraph node, preserving `<w:tab/>` and `<w:br/>`. */
 function extractWordParagraph(pXml: string): string {
-  return decodeXmlEntities(
-    pXml
-      .replace(/<w:tab\b[^>]*\/>/g, '\t')
-      .replace(/<w:br\b[^>]*\/>/g, '\n')
-      .replace(/<\/w:r>/g, '')
-      .match(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)
-      ?.map((m) => m.replace(/^<w:t(?:\s[^>]*)?>|<\/w:t>$/g, ''))
-      .join('') ?? '',
-  ).trim();
+  let text = '';
+  for (const m of pXml.matchAll(/<w:t\b[^>]*?(?:\/>|>([\s\S]*?)<\/w:t>)|<w:(tab|br|cr)\b[^>]*\/>/g)) {
+    if (m[2]) text += m[2] === 'tab' ? '\t' : '\n';
+    else text += decodeXmlEntities(m[1] ?? '');
+  }
+  return text.trim();
 }
 
 /** Parses a .docx buffer into headings, paragraphs, and tables without external dependencies. */
@@ -361,7 +375,7 @@ export async function parseDocx(buf: Buffer): Promise<{ blocks: DocxBlock[]; tru
   const MAX_BLOCKS = 400;
 
   // Tokenize top-level tables and paragraphs in document order
-  const tokenRe = /<w:tbl\b[^>]*>[\s\S]*?<\/w:tbl>|<w:p\b[^>]*>[\s\S]*?<\/w:p>/g;
+  const tokenRe = /<w:tbl\b[^>]*?(?:\/>|>[\s\S]*?<\/w:tbl>)|<w:p\b[^>]*?(?:\/>|>[\s\S]*?<\/w:p>)/g;
   for (const m of body.matchAll(tokenRe)) {
     if (blocks.length >= MAX_BLOCKS) {
       truncated = true;
@@ -370,10 +384,19 @@ export async function parseDocx(buf: Buffer): Promise<{ blocks: DocxBlock[]; tru
     const chunk = m[0];
     if (chunk.startsWith('<w:tbl')) {
       const rows: string[][] = [];
-      for (const tr of chunk.matchAll(/<w:tr\b[^>]*>([\s\S]*?)<\/w:tr>/g)) {
+      for (const tr of chunk.matchAll(/<w:tr\b[^>]*?(?:\/>|>([\s\S]*?)<\/w:tr>)/g)) {
+        if (!tr[1]) continue;
+        if (rows.length >= MAX_ROWS) {
+          truncated = true;
+          break;
+        }
         const cells: string[] = [];
-        for (const tc of tr[1]!.matchAll(/<w:tc\b[^>]*>([\s\S]*?)<\/w:tc>/g)) {
-          const ps = [...tc[1]!.matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)].map((p) => extractWordParagraph(p[1]!)).filter(Boolean);
+        for (const tc of tr[1].matchAll(/<w:tc\b[^>]*?(?:\/>|>([\s\S]*?)<\/w:tc>)/g)) {
+          if (cells.length >= MAX_COLS) {
+            truncated = true;
+            break;
+          }
+          const ps = Array.from((tc[1] ?? '').matchAll(/<w:p\b[^>]*?(?:\/>|>([\s\S]*?)<\/w:p>)/g), (p) => extractWordParagraph(p[1] ?? '')).filter(Boolean);
           cells.push(ps.join('\n'));
         }
         if (cells.length) rows.push(cells);
@@ -419,9 +442,10 @@ export async function previewLocalFile(path: string): Promise<FilePreviewResult>
     return { kind: 'docx', format: 'docx', name, path, size: st.size, blocks, truncated };
   }
   // .html / .htm
-  const raw = await readFile(path, 'utf8');
+  const raw = await readFile(path);
   const truncated = raw.length > MAX_HTML_BYTES;
-  const html = truncated ? raw.slice(0, MAX_HTML_BYTES) : raw;
+  // Leave an incomplete UTF-8 sequence at the cut in the decoder, out of the preview.
+  const html = new TextDecoder().decode(raw.subarray(0, MAX_HTML_BYTES), { stream: truncated });
   const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1]?.trim();
   return { kind: 'html', format: 'html', name, path, size: st.size, ...(title ? { title: decodeXmlEntities(title) } : {}), html, truncated };
 }

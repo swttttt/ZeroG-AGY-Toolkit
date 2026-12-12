@@ -1,5 +1,5 @@
 import { HOST_ANCHORS, HOST_THEME_VARS } from '../shared/host-anchors.js';
-import { HOST_ENUM_VALUES, HOST_ENUMS, HOST_REQUEST_VALUES, HOST_RPC, HOST_SERVICE, HOST_TEXT_GUARDS, type HostEnumKind } from './contract.js';
+import { HOST_ENUM_VALUES, HOST_ENUMS, HOST_REQUEST_VALUES, HOST_RPC, HOST_SERVICE, HOST_TEXT_GUARDS, AGY_240_GUARDS, THREAD_GUARDS, type HostEnumKind } from './contract.js';
 
 /**
  * Static check of an Antigravity build against the host contract, before
@@ -93,15 +93,16 @@ export function selectorAlternatives(selector: string): string[] {
   return out.filter(Boolean);
 }
 
-export function scanUi(code: string): UiFindings {
+export function scanUi(code: string, version?: string): UiFindings {
   // A selector list names one part as different Antigravity versions call it: one of them found is enough.
   const missing = (selector: string) => {
     const gaps = selectorAlternatives(selector).map((s) => selectorTokens(s).filter((t) => !hasToken(code, t)));
     return gaps.some((g) => !g.length) ? [] : [...new Set(gaps.flat())];
   };
+  const absent = new Set<string>(!version ? [] : compareVersions(version, '2.40.0') >= 0 ? THREAD_GUARDS : AGY_240_GUARDS);
   return {
-    anchors: HOST_ANCHORS.map((a) => ({ id: a.id, missing: missing(a.selector) })),
-    guards: HOST_TEXT_GUARDS.map((selector) => ({ selector, missing: missing(selector) })),
+    anchors: HOST_ANCHORS.filter((a) => !a.since || !version || compareVersions(version, a.since) >= 0).map((a) => ({ id: a.id, missing: missing(a.selector) })),
+    guards: HOST_TEXT_GUARDS.filter((s) => !absent.has(s)).map((selector) => ({ selector, missing: missing(selector) })),
     themeVars: HOST_THEME_VARS.map((name) => ({ name, found: new RegExp(`${name}(?![\\w-])`).test(code) })),
   };
 }

@@ -154,7 +154,7 @@ Other plugins can live alongside ZeroG by following the [extension contract](doc
 
 ### Requirements
 
-> - **Antigravity** 2.38 or later, started at least once (verified with 2.38.0).
+> - **Antigravity** 2.38 or later, started at least once. The maintainers use 2.38.0 day to day. Versions 2.39.0 and 2.40.0 passed compatibility scans and fixture replay on Windows 11.
 > - **Windows** 10 / 11 (x64); **macOS** 11+ (Apple Silicon, Intel); **Linux**: Ubuntu 22.04 / 24.04 LTS tested in CI, other distributions experimental; **WSL2**: experimental, ZeroG goes on the side where Antigravity runs.
 > - **Node.js**: not needed for the release package — without Node.js 22.13+, the installer uses the runtime that ships with Antigravity (read only, never changed). Building from source needs Node.js 22.13+ and pnpm.
 > - **No** `npm install`, **no** administrator / root rights (only the `apt install` step of the `.deb` needs `sudo`).

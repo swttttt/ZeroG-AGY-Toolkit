@@ -70,6 +70,21 @@ describe('reading the window’s code', () => {
     expect(hasToken('<div data-testid="plain">', 'plain')).toBe(true);
   });
 
+  it('checks the content areas and model picker shipped by each Antigravity version', () => {
+    const old = scanUi('', '2.39.0');
+    const current = scanUi('', '2.40.0');
+    for (const id of ['teammate-message-bubble', 'session-ref-title']) {
+      expect(old.guards.some((g) => g.missing.includes(id))).toBe(true);
+      expect(current.guards.some((g) => g.missing.includes(id))).toBe(false);
+    }
+    for (const id of ['queued-message-drag-overlay', 'data-queued-msg-id', 'project-invite-row-']) {
+      expect(old.guards.some((g) => g.missing.includes(id))).toBe(false);
+      expect(current.guards.some((g) => g.missing.includes(id))).toBe(true);
+    }
+    expect(old.anchors.some((a) => a.id === 'modelPicker')).toBe(false);
+    expect(current.anchors.find((a) => a.id === 'modelPicker')?.missing).toContain('model-selector-picker-row');
+  });
+
   it('keeps interface text and leaves code, classes and ids out', () => {
     const code = `const a="Accept all",b="flex items-center",c='Worked for',d="FOO_BAR",e="camelCaseId",f="https://x.y",g=\`Load older\`,h="a",i="12px",j="Say \\"hi\\"";`;
     expect(uiStrings(code)).toEqual(['Accept all', 'Load older', 'Say "hi"', 'Worked for']);

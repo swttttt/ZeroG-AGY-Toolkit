@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { Window } from 'happy-dom';
 import { afterEach, describe, expect, it } from 'vitest';
-import { isPreviewableFile, openZip, parseDelimited, parseDocx, parseXlsx, previewLocalFile } from '../src/core/file-preview';
+import { decodeXmlEntities, isPreviewableFile, openZip, parseDelimited, parseDocx, parseXlsx, previewLocalFile } from '../src/core/file-preview';
 import { enhanceConfig, EXTERNAL_PLUGIN_ROOTS } from '../src/native/enhance';
 import { nativeEnhance, type EnhanceApi } from '../src/native/enhance-runtime';
 import { DEFAULT_SETTINGS } from '../src/server/store/settings';
@@ -87,6 +87,64 @@ describe('M5: offline Office (.xlsx/.csv/.tsv/.docx) and HTML preview', () => {
     const tsv = parseDelimited('Key\tValue\nlang\tzh-CN\n', '\t');
     expect(tsv.headers).toEqual(['Key', 'Value']);
     expect(tsv.rows).toEqual([['lang', 'zh-CN']]);
+  });
+
+  it('keeps blank Excel cells in place, including styled cells, empty shared strings and empty rows', async () => {
+    const [sheet] = await parseXlsx(buildZip({
+      'xl/sharedStrings.xml': '<sst><si/><si><t>Title</t></si><si><r><t>Hi</t></r><rPh sb="0" eb="1"><t>pronunciation</t></rPh></si></sst>',
+      'xl/worksheets/sheet1.xml': '<worksheet><sheetData><row/><row><c t="s"><v>1</v></c><c/><c><v>End</v></c></row>' +
+        '<row><c r="A3" s="2"/><c r="B3" t="s"><v>2</v></c><c r="C3" t="b"><v>0</v></c></row>' +
+        '<row><c t="b"/><c t="inlineStr"><is><t/></is></c><c><v>7</v></c></row></sheetData></worksheet>',
+    }));
+    expect(sheet).toMatchObject({ headers: ['Title', '', 'End'], rows: [['', 'Hi', 'FALSE'], ['', '', '7']], totalRows: 2 });
+  });
+
+  it('preserves Word tabs and breaks and never lets a blank paragraph swallow a table', async () => {
+    const doc = await parseDocx(buildZip({
+      'word/document.xml': '<w:document><w:body><w:p/><w:tbl><w:tr><w:tc><w:p/></w:tc><w:tc><w:p><w:r><w:t>B</w:t></w:r></w:p></w:tc></w:tr></w:tbl>' +
+        '<w:p><w:r><w:t>A</w:t><w:tab/><w:t>B</w:t><w:br/><w:t>1 &amp; 2</w:t><w:cr/><w:t>C</w:t></w:r></w:p></w:body></w:document>',
+    }));
+    expect(doc.blocks).toEqual([{ kind: 'table', rows: [['', 'B']] }, { kind: 'paragraph', text: 'A\tB\n1 & 2\nC' }]);
+  });
+
+  it('decodes XML only once and tolerates invalid numeric references', () => {
+    expect(decodeXmlEntities('&#38;lt; &#x26;#65; &#x1F600; &#1114112; &#xD800;')).toBe('&lt; &#65; 😀 � �');
+  });
+
+  it('caps Word tables in both dimensions and keeps the paragraphs that follow', async () => {
+    const row = (n: number) => '<w:tr>' + '<w:tc><w:p><w:r><w:t>x</w:t></w:r></w:p></w:tc>'.repeat(n) + '</w:tr>';
+    const doc = await parseDocx(buildZip({ 'word/document.xml': '<w:tbl>' + row(61) + row(1).repeat(500) + '</w:tbl><w:p><w:r><w:t>After</w:t></w:r></w:p>' }));
+    expect(doc.truncated).toBe(true);
+    const table = doc.blocks[0];
+    expect(table?.kind).toBe('table');
+    if (table?.kind === 'table') {
+      expect(table.rows).toHaveLength(500);
+      expect(table.rows[0]).toHaveLength(60);
+    }
+    expect(doc.blocks[1]).toEqual({ kind: 'paragraph', text: 'After' });
+  });
+
+  it('reports omitted columns and counts rows with data only beyond the column limit', async () => {
+    expect(parseDelimited('h\n' + ','.repeat(60) + 'hidden', ',')).toMatchObject({ totalRows: 1, truncated: true });
+    expect(parseDelimited('h\n' + ','.repeat(59) + 'shown', ',')).toMatchObject({ totalRows: 1, truncated: false });
+    const [sheet] = await parseXlsx(buildZip({
+      'xl/worksheets/sheet1.xml': '<worksheet><row><c><v>h</v></c></row><row><c r="BI2"><v>hidden</v></c></row></worksheet>',
+    }));
+    expect(sheet).toMatchObject({ headers: ['h'], totalRows: 1, truncated: true });
+  });
+
+  it('cuts HTML previews at the UTF-8 byte limit without splitting characters', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'zerog-preview-'));
+    dirs.push(dir);
+    const path = join(dir, 'utf8.html');
+    const limit = 2 * 1024 * 1024;
+    writeFileSync(path, '界'.repeat(Math.ceil(limit / 3)));
+    const preview = await previewLocalFile(path);
+    expect(preview.kind).toBe('html');
+    if (preview.kind !== 'html') return;
+    expect(preview.truncated).toBe(true);
+    expect(preview.html.length).toBe(Math.floor(limit / 3));
+    expect(preview.html.endsWith('界')).toBe(true);
   });
 
   it('parses multi-sheet .xlsx workbooks and .docx documents offline without external deps', async () => {

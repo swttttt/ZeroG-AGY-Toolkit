@@ -8,6 +8,29 @@ import type { Template } from '../runtime.js';
  * Patterns follow agy-powertools' (MIT, © 2026 WhiteBr1ck and contributors).
  */
 export const ZH_CN_TEMPLATES: Template[] = [
+  // Antigravity 2.40
+  ['^Move this conversation to "(.+)"\\?$', '', '要将此对话移至“{1}”吗？'],
+  ['^Could not open folder: (.+)$', '', '无法打开文件夹：{1}'],
+  ['^Failed to remove (.+?): (.+)$', '', '移除 {1} 失败：{2}'],
+  ['^Sort and filter conversations \\((\\d+) active\\)$', '', '排序和筛选对话（已启用 {1} 项）'],
+  ['^Opening ([a-z0-9-]+(?:\\.[a-z0-9-]+)+)$', '', '正在打开 {1}'],
+  ['^Pages load without iframe restrictions\\. Take control at any time to pause the agent, or open a (.+) tab when a site needs your personal sign-in or security key\\.$', '', '网页加载不受 iframe 限制。随时接管即可暂停智能体。若网站需要你的个人账号或安全密钥，请打开 {1} 标签页。'],
+  ['^(\\d+) invites?$', '', '{1} 份邀请'],
+  ['^(\\d+) project invitations?$', '', '{1} 份项目邀请'],
+  ['^Invited by @(.+)$', '', '由 @{1} 邀请'],
+  ['^Choose model for (.+)$', '', '为 {1} 选择模型'],
+  ['^Models for (.+)$', '', '{1} 的模型'],
+  ['^Thinking effort for (.+)$', '', '{1} 的思考深度'],
+  ['^Mode: (.+)$', '', '模式：{1}'],
+  ['^Topic: (.+)$', '', '主题：{1}'],
+  ['^Out of quota · resets in (.+)$', '', '额度已用完，{1|dur}后重置'],
+  ['^Checked out in (.+)$', '', '已在 {1} 中检出'],
+  ['^Detached at ([a-f0-9]{7,40})$', '', '分离于 {1}'],
+  ['^Moved queued message to position (\\d+) of (\\d+)$', '', '已将排队消息移至第 {1} 位，共 {2} 条'],
+  ['^Failed to add server: (.+)$', '', '添加服务器失败：{1}'],
+  ['^Failed to load MCP servers: (.+)$', '', '加载 MCP 服务器失败：{1}'],
+  ['^Failed to start sign-in to (.+?): (.+)$', '', '无法开始登录 {1}：{2}'],
+  ['^Blocked or slow to embed\\. Open it in (.+) instead\\.$', '', '嵌入被阻止或加载过慢。请在 {1} 中打开。'],
   // Agent activity
   ['^Thought for (.+)$', '', '思考了 {1|dur}'],
   ['^Thinking for (.+)$', '', '正在思考 {1|dur}'],

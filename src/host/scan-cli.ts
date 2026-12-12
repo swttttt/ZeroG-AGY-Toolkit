@@ -192,7 +192,7 @@ export async function main(argv: string[], root: string): Promise<number> {
   const dictKeys = Object.keys(builtInTranslation('zh-CN')?.dict ?? {});
   const parts: ScanParts = {
     version,
-    ...(window ? { ui: { findings: scanUi(window.code), strings: [...new Set(window.scripts.flatMap(uiStrings))].sort(), dictionaryMissing: dictionaryMissing(dictKeys, window.code) } } : {}),
+    ...(window ? { ui: { findings: scanUi(window.code, version), strings: [...new Set(window.scripts.flatMap(uiStrings))].sort(), dictionaryMissing: dictionaryMissing(dictKeys, window.code) } } : {}),
     ...(binary ? { binary } : {}),
     translated: translatedBy(),
   };

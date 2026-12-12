@@ -1,0 +1,1039 @@
+{
+  "generatorMetadata": [
+    {
+      "stepIndices": [
+        1
+      ],
+      "chatModel": {
+        "usage": {
+          "model": "redacted",
+          "inputTokens": "14011",
+          "outputTokens": "43",
+          "thinkingOutputTokens": "34",
+          "responseOutputTokens": "9",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI"
+        },
+        "chatStartMetadata": {
+          "checkpointIndex": -1,
+          "contextWindowMetadata": {
+            "estimatedTokensUsed": 20241,
+            "maxContextTokens": 512000
+          }
+        },
+        "timeToFirstToken": "11.903600600s",
+        "streamingDuration": "0.212449200s",
+        "retryInfos": [
+          {
+            "usage": {
+              "model": "redacted",
+              "inputTokens": "14011",
+              "outputTokens": "43",
+              "thinkingOutputTokens": "34",
+              "responseOutputTokens": "9",
+              "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+              "messageId": "redacted",
+              "responseHeader": {
+                "sessionID": "0"
+              },
+              "responseId": "redacted",
+              "providerAssignedMessageId": "redacted"
+            },
+            "traceId": "redacted"
+          }
+        ],
+        "responseModel": "redacted",
+        "modelDisplayName": "redacted"
+      },
+      "executionId": "00000000-0000-4000-8000-000000000025"
+    },
+    {
+      "stepIndices": [
+        3
+      ],
+      "chatModel": {
+        "usage": {
+          "model": "redacted",
+          "inputTokens": "14148",
+          "outputTokens": "435",
+          "thinkingOutputTokens": "245",
+          "responseOutputTokens": "190",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI"
+        },
+        "chatStartMetadata": {
+          "checkpointIndex": -1,
+          "contextWindowMetadata": {
+            "estimatedTokensUsed": 20340,
+            "tokenBreakdown": {
+              "groups": [
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_SYSTEM_PROMPT",
+                  "numTokens": 3395,
+                  "children": [
+                    {
+                      "name": "redacted",
+                      "numTokens": 99
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 1269
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 165
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 365
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 410
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 510
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 293
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 284
+                    }
+                  ]
+                },
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_MCP_TOOLS",
+                  "numTokens": 127,
+                  "children": [
+                    {
+                      "name": "redacted",
+                      "numTokens": 127
+                    }
+                  ]
+                },
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_SUBAGENTS",
+                  "numTokens": 2794,
+                  "children": [
+                    {
+                      "name": "redacted",
+                      "numTokens": 2794
+                    }
+                  ]
+                },
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_SKILLS",
+                  "numTokens": 2099,
+                  "children": [
+                    {
+                      "name": "redacted",
+                      "numTokens": 2099
+                    }
+                  ]
+                },
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_PLUGINS",
+                  "numTokens": 1647,
+                  "children": [
+                    {
+                      "name": "redacted",
+                      "numTokens": 1647
+                    }
+                  ]
+                },
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_TOOLS",
+                  "numTokens": 10032,
+                  "children": [
+                    {
+                      "name": "redacted",
+                      "numTokens": 254
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 793
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 300
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 280
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 311
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 811
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 146
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 681
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 526
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 314
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 236
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 562
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 949
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 127
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 582
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 703
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 1757
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 314
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 163
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 108
+                    },
+                    {
+                      "name": "redacted",
+                      "numTokens": 115
+                    }
+                  ]
+                },
+                {
+                  "name": "redacted",
+                  "type": "TOKEN_TYPE_CHAT_MESSAGES",
+                  "numTokens": 246,
+                  "children": [
+                    {
+                      "name": "0: USER_INPUT",
+                      "numTokens": 147
+                    },
+                    {
+                      "name": "1: PLANNER_RESPONSE",
+                      "numTokens": 43
+                    },
+                    {
+                      "name": "2: USER_INPUT",
+                      "numTokens": 56
+                    }
+                  ]
+                }
+              ]
+            },
+            "maxContextTokens": 512000
+          }
+        },
+        "timeToFirstToken": "5.421855100s",
+        "streamingDuration": "2.258379300s",
+        "retryInfos": [
+          {
+            "usage": {
+              "model": "redacted",
+              "inputTokens": "14148",
+              "outputTokens": "435",
+              "thinkingOutputTokens": "245",
+              "responseOutputTokens": "190",
+              "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+              "messageId": "redacted",
+              "responseHeader": {
+                "sessionID": "0"
+              },
+              "responseId": "redacted",
+              "providerAssignedMessageId": "redacted"
+            },
+            "traceId": "redacted"
+          }
+        ],
+        "responseModel": "redacted",
+        "modelDisplayName": "redacted"
+      },
+      "plannerConfig": {
+        "declarativeMixinConfig": {
+          "promptSections": [
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            },
+            {
+              "builtinName": "redacted"
+            }
+          ],
+          "tools": [
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            }
+          ],
+          "preInvocationHooks": [
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            }
+          ],
+          "postInvocationHooks": [
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            }
+          ],
+          "preToolHooks": [
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            }
+          ],
+          "postToolHooks": [
+            {
+              "name": "redacted",
+              "builtin": true
+            }
+          ],
+          "stopHooks": [
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            }
+          ],
+          "toolDecorators": [
+            {
+              "name": "redacted",
+              "builtin": true
+            },
+            {
+              "name": "redacted",
+              "builtin": true
+            }
+          ],
+          "forceDisableFundamentalComponents": true
+        },
+        "customizationDiscoveryConfig": {
+          "skills": {
+            "builtinSkillNames": [
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted"
+            ],
+            "exclude": [
+              "redacted"
+            ]
+          },
+          "agents": {
+            "builtinAgentNames": [
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted",
+              "redacted"
+            ]
+          },
+          "kindEnablement": {
+            "agent": true,
+            "flow": false,
+            "hooks": true,
+            "mcp": true,
+            "plugin": true,
+            "rule": true,
+            "skill": true,
+            "workflow": true
+          }
+        },
+        "toolConfig": {
+          "code": {
+            "disableExtensions": [
+              "redacted"
+            ],
+            "allowEditGitignore": false,
+            "applyEdits": true,
+            "skipAwaitLintErrors": false,
+            "autoFixLintsConfig": {
+              "enabled": true,
+              "notifyingPrompt": "redacted"
+            },
+            "replaceContentToolConfig": {
+              "maxFuzzyEditDistanceFraction": 0.001,
+              "allowPartialReplacementSuccess": true,
+              "fastApplyFallbackConfig": {
+                "enabled": false,
+                "promptUnchangedThreshold": 5,
+                "contentViewRadiusLines": 200,
+                "contentEditRadiusLines": 5,
+                "fastApplyModel": "redacted"
+              },
+              "showTriggeredMemories": true,
+              "disableAllowMultiple": false,
+              "useLineRange": true
+            },
+            "classifyEdit": false,
+            "provideImportance": false,
+            "useSedEdit": false,
+            "maxStoredDiffBytes": 1048576,
+            "useReplaceContentProposeCode": false
+          },
+          "grep": {
+            "maxGrepResults": 50,
+            "useCodeSearch": false,
+            "disableFallbackToLocalExecution": false
+          },
+          "find": {
+            "maxFindResults": 50,
+            "useCodeSearch": false,
+            "disableFallbackToLocalExecution": false,
+            "forceDisable": true
+          },
+          "runCommand": {
+            "maxCharsCommandStdout": 8192,
+            "forceDisable": false,
+            "autoCommandConfig": {
+              "systemAllowlist": [
+                "redacted"
+              ],
+              "sandboxSystemAllowlist": [
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted"
+              ],
+              "autoExecutionPolicy": "CASCADE_COMMANDS_AUTO_EXECUTION_EAGER"
+            },
+            "shellName": "redacted",
+            "shellPath": "redacted",
+            "forbidSearchCommands": false,
+            "enablePty": false,
+            "enablePersistentMode": false,
+            "enableTerminalSandbox": false,
+            "enableTimeoutNotification": true,
+            "enableDaemonCommands": true,
+            "searchFallbackMode": "SEARCH_FALLBACK_NONE",
+            "enablePluginAuth": true,
+            "env": {
+              "ANTIGRAVITY_AGENT": "1",
+              "GIT_EDITOR": "redacted",
+              "GIT_PAGER": "redacted",
+              "PAGER": "redacted",
+              "TERM": "redacted"
+            }
+          },
+          "viewFile": {
+            "allowViewGitignore": false,
+            "splitOutlineTool": true,
+            "showTriggeredMemories": true,
+            "maxLinesPerView": 800,
+            "includeLineNumbers": true,
+            "maxBytesPerView": 46080,
+            "maxFileSizeBytes": 104857600,
+            "maxTotalOutlineBytes": 8192,
+            "maxBytesPerOutlineItem": 512,
+            "showFullFileBytes": 8192
+          },
+          "suggestedResponse": {
+            "forceDisable": true
+          },
+          "searchWeb": {
+            "forceDisable": false,
+            "thirdPartyConfig": {
+              "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+            }
+          },
+          "mcp": {
+            "forceDisable": false,
+            "maxOutputBytes": 10240,
+            "nonBlockingTurnLoad": true
+          },
+          "listDir": {},
+          "commandStatus": {
+            "useDelta": true,
+            "maxOutputCharacters": 8192,
+            "minOutputCharacters": 1024,
+            "maxWaitDurationSeconds": 300,
+            "outputStabilizationDurationSeconds": 5,
+            "enableInputDetection": true,
+            "inputDetectionModel": "redacted"
+          },
+          "antigravityBrowser": {
+            "enableBrowserSubagentV2": true,
+            "enableArk": false,
+            "enableBrowserSubagentWebview": true,
+            "enableBrowserSubagentAutoInvoke": true,
+            "browserSubagentWebviewModel": "redacted",
+            "browserJsExecutionPolicy": "BROWSER_JS_EXECUTION_POLICY_ALWAYS_ASK"
+          },
+          "codeSearch": {
+            "forceDisable": false,
+            "useDetailedSearchGuidanceInDi": true,
+            "enableCsQueryOptimizations": false
+          },
+          "internalSearch": {
+            "maxResults": 14,
+            "maxContentLength": 5000
+          },
+          "finish": {},
+          "invokeSubagent": {
+            "enabled": true,
+            "maxNestingDepth": 10,
+            "alwaysInheritModel": false,
+            "allowFork": false,
+            "sendInitialPromptAsMessage": true,
+            "modelOptions": {
+              "options": [
+                {
+                  "description": "redacted",
+                  "inherit": {}
+                },
+                {
+                  "description": "redacted",
+                  "namedModel": {
+                    "name": "redacted",
+                    "model": {
+                      "modelName": "redacted"
+                    }
+                  }
+                },
+                {
+                  "description": "redacted",
+                  "namedModel": {
+                    "name": "redacted",
+                    "model": {
+                      "modelName": "redacted"
+                    }
+                  }
+                },
+                {
+                  "description": "redacted",
+                  "namedModel": {
+                    "name": "redacted",
+                    "model": {
+                      "modelName": "redacted"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "askQuestion": {
+            "enabled": true
+          },
+          "permissionConfig": {
+            "enterpriseConfig": {
+              "enforceWorkspaceValidation": false
+            },
+            "effectiveGrants": {
+              "allow": [
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted",
+                "redacted"
+              ],
+              "ask": [
+                "redacted"
+              ]
+            },
+            "defaultGrants": {},
+            "permissionsV2": true,
+            "effectivePermissionPreset": "AGENT_PERMISSION_PRESET_TURBO"
+          },
+          "userInteractionTimeoutSeconds": 0,
+          "wait": {
+            "enabled": false
+          },
+          "askCustomPermission": {
+            "enabled": true
+          },
+          "listPluginAccounts": {
+            "enabled": true
+          },
+          "toolOutput": {
+            "maxOutputBytes": 10240
+          },
+          "schedule": {
+            "enabled": true,
+            "enableDaemon": true
+          },
+          "forceEnableSendMessageTool": false,
+          "notifyUser": {},
+          "autoAllowAllInteractions": false
+        },
+        "planModel": "redacted",
+        "modelName": "redacted",
+        "maxOutputTokens": 262144,
+        "noToolExplanation": true,
+        "noToolSummary": false,
+        "ephemeralMessagesConfig": {
+          "enabled": false,
+          "persistenceLevel": "EPHEMERAL_MESSAGE_PERSISTENCE_LEVEL_LATEST_ONLY",
+          "browserEphemeralOptions": [
+            "redacted",
+            "redacted"
+          ],
+          "disabledHeuristics": [
+            "redacted",
+            "redacted",
+            "redacted"
+          ],
+          "useAllowlist": false
+        },
+        "retryConfig": {
+          "modelOutputRetry": {
+            "maxRetries": 4,
+            "forbidToolUse": true,
+            "retryOnlyOnInvalidArgs": false
+          },
+          "apiRetry": {
+            "maxRetries": 8,
+            "initialSleepDurationMs": 4000,
+            "exponentialMultiplier": 2,
+            "includeErrorFeedback": true,
+            "range": 0.4
+          }
+        },
+        "knowledgeConfig": {
+          "enabled": false,
+          "model": "redacted",
+          "maxContextTokens": 200000,
+          "minTurnsBetweenKnowledgeGeneration": 10000,
+          "maxKnowledgeItems": 20,
+          "maxArtifactsPerKi": 20,
+          "maxTitleLength": 100,
+          "maxSummaryLength": 1000,
+          "maxInvocations": 20
+        },
+        "agenticModeConfig": {
+          "useSlashPlan": true
+        },
+        "noWaitForPreviousTools": false,
+        "experiments": {
+          "values": {
+            "k37": {
+              "boolValue": false
+            },
+            "k38": {
+              "numberValue": 60
+            },
+            "k39": {
+              "boolValue": false
+            },
+            "k40": {
+              "boolValue": false
+            },
+            "k41": {
+              "boolValue": false
+            },
+            "k42": {
+              "boolValue": false
+            },
+            "k43": {
+              "boolValue": false
+            },
+            "k44": {
+              "boolValue": true
+            },
+            "k45": {
+              "boolValue": true
+            },
+            "k46": {
+              "boolValue": false
+            },
+            "k47": {
+              "boolValue": false
+            },
+            "k48": {
+              "boolValue": false
+            },
+            "k49": {
+              "boolValue": false
+            },
+            "k50": {
+              "boolValue": false
+            },
+            "k51": {
+              "boolValue": false
+            },
+            "k52": {
+              "boolValue": true
+            },
+            "k53": {
+              "boolValue": false
+            },
+            "k54": {
+              "boolValue": true
+            },
+            "k55": {
+              "boolValue": true
+            },
+            "k56": {
+              "boolValue": false
+            },
+            "k57": {
+              "boolValue": false
+            },
+            "k58": {
+              "boolValue": false
+            },
+            "k59": {
+              "boolValue": false
+            },
+            "k60": {
+              "boolValue": false
+            },
+            "k61": {
+              "boolValue": false
+            },
+            "k62": {
+              "boolValue": false
+            },
+            "k63": {
+              "boolValue": false
+            },
+            "k64": {
+              "boolValue": false
+            },
+            "k65": {
+              "boolValue": false
+            },
+            "k66": {
+              "boolValue": true
+            },
+            "k67": {
+              "boolValue": false
+            },
+            "k68": {
+              "boolValue": false
+            },
+            "k69": {
+              "boolValue": true
+            },
+            "k70": {
+              "boolValue": false
+            },
+            "k71": {
+              "boolValue": false
+            },
+            "k72": {
+              "boolValue": false
+            },
+            "k73": {
+              "boolValue": false
+            },
+            "k74": {
+              "boolValue": false
+            },
+            "k75": {
+              "boolValue": false
+            },
+            "k76": {
+              "boolValue": true
+            },
+            "k77": {
+              "boolValue": false
+            },
+            "k78": {
+              "boolValue": false
+            },
+            "k79": {
+              "boolValue": true
+            },
+            "k80": {
+              "boolValue": false
+            },
+            "k81": {
+              "boolValue": false
+            },
+            "k82": {
+              "boolValue": false
+            },
+            "k83": {
+              "boolValue": false
+            },
+            "k84": {
+              "boolValue": false
+            },
+            "k85": {
+              "numberValue": 3600
+            },
+            "k86": {
+              "numberValue": 14400
+            },
+            "k87": {
+              "boolValue": true
+            },
+            "k88": {
+              "boolValue": false
+            },
+            "k89": {
+              "boolValue": true
+            },
+            "k90": {
+              "boolValue": false
+            },
+            "k91": {
+              "boolValue": false
+            },
+            "k92": {
+              "boolValue": false
+            },
+            "k93": {
+              "boolValue": false
+            },
+            "k94": {
+              "boolValue": false
+            },
+            "k95": {
+              "boolValue": false
+            }
+          }
+        },
+        "disableLoopDetection": true,
+        "useAiCredits": false,
+        "supportsLatexRendering": true,
+        "customizationTokenBudget": 20000,
+        "rulesTokenBudget": 20000
+      },
+      "executionId": "00000000-0000-4000-8000-000000000028"
+    }
+  ]
+}

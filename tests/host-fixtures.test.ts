@@ -7,7 +7,7 @@ import { extractItems, extractTurns } from '../src/core/session-extract';
 import { HostAdapter } from '../src/host/adapter';
 import { HOST_ENUM_VALUES, HOST_ENUMS, HOST_REQUEST_VALUES, HOST_RPC, type HostEnumKind } from '../src/host/contract';
 import { FIXTURE_SCHEMAS, pick, Redactor } from '../src/host/record';
-import { compareVersions, SCAN_KIND, type ScanBaseline } from '../src/host/scan';
+import { compareVersions, scanUi, SCAN_KIND, type ScanBaseline } from '../src/host/scan';
 import { GeneratorMetadataResponse, type RawStep, StepsResponse, UserStatusResponse } from '../src/host/schemas';
 import { createLogger } from '../src/server/logger';
 import { HOST_ANCHORS, HOST_THEME_VARS, VERIFIED_HOST_VERSIONS } from '../src/shared/host-anchors';
@@ -64,6 +64,7 @@ describe('recorded Antigravity versions', () => {
     it.runIf(newest)('has everything the contract names, in the newest baseline', () => {
       if (baseline.anchors) {
         for (const a of HOST_ANCHORS) expect(baseline.anchors[a.id], `window part ${a.id}`).toBe(true);
+        for (const g of scanUi('', version).guards) expect(baseline.guards?.[g.selector], `translation guard ${g.selector}`).toBe(true);
         for (const name of HOST_THEME_VARS) expect(baseline.themeVars?.[name], `theme variable ${name}`).toBe(true);
       }
       if (baseline.rpc) {
@@ -234,6 +235,13 @@ describe('fixture recorder', () => {
       data: 'data:image/png;base64,AAAA',
     });
     expect(JSON.stringify(out)).not.toMatch(/someone|codename|private|user wrote|605139759151099772/);
+  });
+
+  it('does not mistake all-caps names and messages for enums, or model IDs for field names', () => {
+    const r = new Redactor();
+    expect(r.value({ title: 'MY_PROJECT', name: 'ALICE', text: '12345', content: 'DONE', type: 'USER_INPUT', models: { secret_model: {} }, mendelExperimentIds: [12345] })).toEqual({
+      title: 'redacted', name: 'redacted', text: 'redacted', content: 'redacted', type: 'USER_INPUT', models: { k1: {} },
+    });
   });
 
   it('left nothing personal in the recorded fixtures', () => {

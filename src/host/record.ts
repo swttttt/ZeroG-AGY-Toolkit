@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { z } from 'zod';
 import { hostRpcUrl, type HostRpcMethod } from './contract.js';
 import type { LsEndpoint } from './discovery.js';
-import { transcriptPath } from './paths.js';
+import { isSessionId, transcriptPath } from './paths.js';
 import {
   AuthStatusResponse,
   AvailableModelsResponse,
@@ -92,6 +92,8 @@ export function pick(schema: z.ZodType, value: unknown): unknown {
 const MAX_ITEMS = 40;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENUM = /^[A-Z][A-Z0-9_]{1,80}$/;
+// Free text can be all caps too. Keep enum spelling only on fields that carry enums.
+const ENUM_FIELD = /^(?:type|status|source|provider|priority|verdict|entrypoint|surface|customizationScope|autoExecutionPolicy|searchFallbackMode|browserJsExecutionPolicy|effectivePermissionPreset|persistenceLevel|updatedStatus|stopReason|toolSource|searchType|apiProvider|modelProvider)$/;
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
 const NUMBER = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i;
 const DURATION = /^-?\d+(\.\d+)?s$/;
@@ -103,8 +105,8 @@ const GROUP = /^\d+: [A-Z_]+$/;
 const TOOL = /^[a-z][a-z0-9_]{1,40}$/;
 /** ZeroG's own plugin, which its rule lookup asks for by name. */
 const OWN_PLUGIN = 'zerog';
-/** Under these keys nothing but enum names survives, whatever it looks like. */
-const PRIVATE_KEYS = new Set(['userStatus', 'email', 'profilePictureUrl', 'snippet', 'title', 'summary', 'workspaceName', 'query']);
+/** Text here stays private even if it resembles a number, a duration or an enum. */
+const PRIVATE_KEYS = new Set(['userStatus', 'email', 'profilePictureUrl', 'snippet', 'title', 'summary', 'workspaceName', 'query', 'content', 'thinking', 'text', 'userResponse', 'displayName']);
 
 export class Redactor {
   private ids = new Map<string, string>();
@@ -131,9 +133,9 @@ export class Redactor {
   }
 
   string(v: string, key: string, inPrivate: boolean, toolCall = false): string {
-    if (ENUM.test(v)) return v;
-    if (UUID.test(v)) return this.id(v);
     if (inPrivate) return 'redacted';
+    if (ENUM_FIELD.test(key) && ENUM.test(v)) return v;
+    if (UUID.test(v)) return this.id(v);
     // A number that is an id (a provider's session id), unlike a token count.
     if (ID_KEY.test(key) && NUMBER.test(v)) return '0';
     if (TIME.test(v) || NUMBER.test(v) || DURATION.test(v)) return v;
@@ -160,7 +162,8 @@ export class Redactor {
       // A tool call: { name, argumentsJson }.
       const call = 'argumentsJson' in v;
       for (const [k, x] of Object.entries(v)) {
-        const name = UUID.test(k) ? this.id(k) : k.includes('/') || k.includes('\\') ? this.path(k) : FIELD.test(k) ? k : this.key(k);
+        if (k === 'mendelExperimentIds') continue;
+        const name = key === 'models' ? this.key(k) : UUID.test(k) ? this.id(k) : k.includes('/') || k.includes('\\') ? this.path(k) : FIELD.test(k) ? k : this.key(k);
         out[name] = this.value(x, k, inPrivate || PRIVATE_KEYS.has(k), call && k === 'name');
       }
       return out;
@@ -206,7 +209,7 @@ export async function recordFixtures(ls: Pick<LsEndpoint, 'address' | 'csrfToken
   // One conversation, the most recently changed one the host has loaded, for steps, metadata and its transcript.
   const loaded = (raw.GetAllCascadeTrajectories as { trajectorySummaries?: Record<string, { lastModifiedTime?: string; stepCount?: number }> } | undefined)?.trajectorySummaries ?? {};
   const chosen = Object.entries(loaded)
-    .filter(([, t]) => (t.stepCount ?? 0) > 2)
+    .filter(([id, t]) => isSessionId(id) && (t.stepCount ?? 0) > 2)
     .sort((a, b) => (b[1].lastModifiedTime ?? '').localeCompare(a[1].lastModifiedTime ?? ''))[0]?.[0];
   if (!chosen) return written;
   try {

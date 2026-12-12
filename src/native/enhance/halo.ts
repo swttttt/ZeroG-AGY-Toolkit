@@ -13,7 +13,7 @@ export function haloRings(cfg: EnhanceConfig, q: NativeQuotaGroup): NativeQuotaG
   return [q.buckets.reduce((a, b) => (b.remaining < a.remaining ? b : a))];
 }
 
-export function createHalo(ctx: EnhanceCtx, deps: { quotaFor(label: string): NativeQuotaGroup | null; measureShell(): void }) {
+export function createHalo(ctx: EnhanceCtx, deps: { quotaFor(trigger: Element): NativeQuotaGroup | null; measureShell(): void }) {
   const { cfg, inputBox, inputShell, cssOf, boxOf, schedule, comets, livePhase } = ctx;
   const { quotaFor } = deps;
   /** Above half the line keeps the theme's colour; it warms as the quota runs down. */
@@ -40,7 +40,7 @@ export function createHalo(ctx: EnhanceCtx, deps: { quotaFor(label: string): Nat
   function renderHalo(): void {
     const shell = inputShell();
     const trigger = inputBox()?.querySelector('[data-testid="model-selector-trigger"]');
-    const q = cfg().features.quotaHalo && shell && trigger ? quotaFor(trigger.getAttribute('aria-label') ?? trigger.textContent ?? '') : null;
+    const q = cfg().features.quotaHalo && shell && trigger ? quotaFor(trigger) : null;
     const usable = !!shell && !!q && q.buckets.length > 0 && cssOf(shell, 'position') !== 'static';
     let h = usable ? (shell!.querySelector(':scope > [data-zg="halo"]') as HTMLElement | null) : null;
     for (const old of document.querySelectorAll('[data-zg="halo"]')) if (old !== h) old.remove();

@@ -104,6 +104,27 @@ describe('native runtime', () => {
     expect(document.getElementById('ok')!.textContent).toBe('设置');
   });
 
+  it('keeps 2.40 queued messages, side questions and invited project names as written, as well as older threads', () => {
+    document.body.innerHTML = `
+      <div data-queued-msg-id="1"><div><span title="Search">Settings</span></div><button>Search</button></div>
+      <div data-testid="queued-message-drag-overlay">Settings</div>
+      <div data-testid="side-question-question"><span>Search</span><span>Settings</span></div>
+      <div data-testid="side-question-followup-user">Settings</div>
+      <div data-testid="project-invite-row-123"><div><span class="truncate">Settings</span><span>Search</span></div></div>
+      <div data-testid="teammate-message-bubble">Settings</div>
+      <div data-testid="session-ref-title">Settings</div>`;
+    inject(config());
+    expect(document.body.textContent?.match(/Settings/g)).toHaveLength(7);
+    expect(document.querySelector('[title]')!.getAttribute('title')).toBe('Search');
+    expect(document.body.textContent?.match(/搜索/g)).toHaveLength(3);
+  });
+
+  it('translates 2.40 model, reset and invitation labels without changing names or counts', () => {
+    document.body.innerHTML = '<p>Models for Fast</p><p>Out of quota · resets in 2h 15m</p><p>3 project invitations</p><p>Invited by @Zero</p>';
+    inject({ version: 'test', translate: translationFor('zh-CN') });
+    expect(Array.from(document.querySelectorAll('p'), (p) => p.textContent)).toEqual(['Fast 的模型', '额度已用完，2 小时 15 分钟后重置', '3 份项目邀请', '由 @Zero 邀请']);
+  });
+
   it('translates a field placeholder but never what is typed in it', async () => {
     document.body.innerHTML = '<input id="i" placeholder="Search" value="Settings"><textarea id="t" placeholder="Search">Settings</textarea><div contenteditable="true"><span id="in" title="Search">Settings</span></div>';
     inject(config());
