@@ -4,6 +4,10 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- For maintainers: **Antigravity 2.40.1 has a recorded baseline.** The Windows 11 scan found every window part, language-server method and enum value ZeroG uses, no new interface text and no changed enum values; the live window matched, the host check passed and its recorded answers pass the fixture replay. ZeroG 0.6.12 needed no change for it.
+
 ## [0.6.12] — 2026-12-15 · Swarm workers in the sidebar
 
 ### Fixed

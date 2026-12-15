@@ -1,0 +1,209 @@
+{
+  "userStatus": {
+    "name": "redacted",
+    "email": "redacted",
+    "planStatus": {
+      "planInfo": {
+        "teamsTier": "redacted",
+        "planName": "redacted",
+        "cascadeWebSearchEnabled": true,
+        "knowledgeBaseEnabled": true,
+        "defaultTeamConfig": {
+          "allowMcpServers": true,
+          "allowAutoRunCommands": true
+        },
+        "canAllowCascadeInBackground": true,
+        "browserEnabled": true
+      }
+    },
+    "cascadeModelConfigData": {
+      "clientModelConfigs": [
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        },
+        {
+          "label": "redacted",
+          "supportsImages": true,
+          "quotaInfo": {
+            "remainingFraction": 1,
+            "resetTime": "redacted"
+          },
+          "modelId": "redacted"
+        }
+      ]
+    },
+    "userTier": {
+      "id": "redacted",
+      "name": "redacted"
+    },
+    "profilePictureUrl": "redacted"
+  }
+}

@@ -1,0 +1,3345 @@
+{
+  "steps": [
+    {
+      "type": "CORTEX_STEP_TYPE_USER_INPUT",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:47:16.145767700Z",
+        "source": "CORTEX_STEP_SOURCE_USER_EXPLICIT",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:47:16.183986100Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted"
+      },
+      "userInput": {
+        "items": [
+          {
+            "text": "redacted"
+          }
+        ],
+        "userResponse": "redacted",
+        "activeUserState": {},
+        "userConfig": {
+          "plannerConfig": {
+            "declarativeMixinConfig": {
+              "promptSections": [
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                },
+                {
+                  "builtinName": "redacted"
+                }
+              ],
+              "tools": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "preInvocationHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "postInvocationHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "preToolHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "postToolHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "stopHooks": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "toolDecorators": [
+                {
+                  "name": "redacted",
+                  "builtin": true
+                },
+                {
+                  "name": "redacted",
+                  "builtin": true
+                }
+              ],
+              "forceDisableFundamentalComponents": true
+            },
+            "customizationDiscoveryConfig": {
+              "skills": {
+                "builtinSkillNames": [
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted"
+                ]
+              },
+              "agents": {
+                "builtinAgentNames": [
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted",
+                  "redacted"
+                ]
+              }
+            },
+            "toolConfig": {
+              "runCommand": {
+                "autoCommandConfig": {
+                  "autoExecutionPolicy": "CASCADE_COMMANDS_AUTO_EXECUTION_EAGER"
+                }
+              }
+            },
+            "planModel": "redacted",
+            "useAiCredits": false,
+            "supportsLatexRendering": true
+          },
+          "executorConfig": {
+            "useCoreDirect": true
+          },
+          "conversationHistoryConfig": {}
+        },
+        "userAgentSpec": {
+          "builtinAgent": {
+            "defaultAgent": {
+              "isGoogle": false,
+              "isInteractive": true,
+              "surface": "AGENT_SURFACE_HUB"
+            }
+          }
+        },
+        "clientMessageId": "00000000-0000-4000-8000-000000000028"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_PLANNER_RESPONSE",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:47:16.205765700Z",
+        "viewableAt": "2026-12-13T07:47:21.106623400Z",
+        "finishedGeneratingAt": "2026-12-13T07:47:22.823228700Z",
+        "startedAt": "2026-12-13T07:47:22.823228700Z",
+        "completedAt": "2026-12-13T07:47:22.823228700Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "modelUsage": {
+          "model": "redacted",
+          "inputTokens": "13977",
+          "outputTokens": "449",
+          "thinkingOutputTokens": "378",
+          "responseOutputTokens": "71",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+          "messageId": "redacted",
+          "responseHeader": {
+            "sessionID": "0"
+          },
+          "responseId": "redacted",
+          "providerAssignedMessageId": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 1,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_GENERATING",
+              "timestamp": "2026-12-13T07:47:21.106623400Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:47:22.823228700Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted"
+      },
+      "customExtensions": {
+        "k36": {
+          "introspectionVerdicts": {
+            "results": [
+              {
+                "name": "redacted",
+                "label": "redacted",
+                "verdict": "NON_VIOLATIVE"
+              }
+            ]
+          }
+        }
+      },
+      "plannerResponse": {
+        "thinking": "redacted",
+        "messageId": "redacted",
+        "providerAssignedMessageId": "redacted",
+        "toolCalls": [
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"query\":\"redacted\"}",
+            "thinkingSignature": "redacted"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"query\":\"redacted\"}"
+          }
+        ],
+        "thinkingDuration": "6.073405300s",
+        "stopReason": "STOP_REASON_STOP_PATTERN"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:47:22.279171Z",
+        "viewableAt": "2026-12-13T07:47:22.825446100Z",
+        "finishedGeneratingAt": "2026-12-13T07:47:22.825446100Z",
+        "startedAt": "2026-12-13T07:47:22.827504700Z",
+        "completedAt": "2026-12-13T07:47:26.621898Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"query\":\"redacted\"}",
+          "thinkingSignature": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 2,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:47:22.825446100Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:47:22.827504700Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:47:26.621898Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:47:22.515515100Z",
+        "viewableAt": "2026-12-13T07:47:22.825965200Z",
+        "finishedGeneratingAt": "2026-12-13T07:47:22.825965200Z",
+        "startedAt": "2026-12-13T07:47:26.622973100Z",
+        "completedAt": "2026-12-13T07:47:31.751875700Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 3,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:47:22.825965200Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:47:26.622973100Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:47:31.751875700Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_PLANNER_RESPONSE",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:47:31.755344500Z",
+        "viewableAt": "2026-12-13T07:47:35.562903700Z",
+        "finishedGeneratingAt": "2026-12-13T07:47:36.094890400Z",
+        "startedAt": "2026-12-13T07:47:36.094890400Z",
+        "completedAt": "2026-12-13T07:47:36.094890400Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "modelUsage": {
+          "model": "redacted",
+          "inputTokens": "3093",
+          "outputTokens": "245",
+          "thinkingOutputTokens": "120",
+          "responseOutputTokens": "125",
+          "cacheReadTokens": "13978",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+          "messageId": "redacted",
+          "responseHeader": {
+            "sessionID": "0"
+          },
+          "responseId": "redacted",
+          "providerAssignedMessageId": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 4,
+          "metadataIndex": 1,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_GENERATING",
+              "timestamp": "2026-12-13T07:47:35.562903700Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:47:36.094890400Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted"
+      },
+      "customExtensions": {
+        "k36": {
+          "introspectionVerdicts": {
+            "results": [
+              {
+                "name": "redacted",
+                "label": "redacted",
+                "verdict": "NON_VIOLATIVE"
+              }
+            ]
+          }
+        }
+      },
+      "plannerResponse": {
+        "messageId": "redacted",
+        "providerAssignedMessageId": "redacted",
+        "toolCalls": [
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"query\":\"redacted\"}",
+            "thinkingSignature": "redacted"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"query\":\"redacted\"}"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"query\":\"redacted\"}"
+          }
+        ],
+        "stopReason": "STOP_REASON_STOP_PATTERN"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:47:35.562903700Z",
+        "viewableAt": "2026-12-13T07:47:36.098069400Z",
+        "finishedGeneratingAt": "2026-12-13T07:47:36.098069400Z",
+        "startedAt": "2026-12-13T07:47:36.100290900Z",
+        "completedAt": "2026-12-13T07:47:38.773387Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"query\":\"redacted\"}",
+          "thinkingSignature": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 5,
+          "metadataIndex": 1,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:47:36.098069400Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:47:36.100290900Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:47:38.773387Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:47:35.714069Z",
+        "viewableAt": "2026-12-13T07:47:36.098584500Z",
+        "finishedGeneratingAt": "2026-12-13T07:47:36.098584500Z",
+        "startedAt": "2026-12-13T07:47:38.775010700Z",
+        "completedAt": "2026-12-13T07:47:42.997057300Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 6,
+          "metadataIndex": 1,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:47:36.098584500Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:47:38.775010700Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:47:42.997057300Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:47:36.027200700Z",
+        "viewableAt": "2026-12-13T07:47:36.099117900Z",
+        "finishedGeneratingAt": "2026-12-13T07:47:36.099117900Z",
+        "startedAt": "2026-12-13T07:47:43.000499300Z",
+        "completedAt": "2026-12-13T07:47:46.922838500Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 7,
+          "metadataIndex": 1,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:47:36.099117900Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:47:43.000499300Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:47:46.922838500Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_PLANNER_RESPONSE",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:47:46.926774400Z",
+        "viewableAt": "2026-12-13T07:47:50.817162300Z",
+        "finishedGeneratingAt": "2026-12-13T07:47:51.816696400Z",
+        "startedAt": "2026-12-13T07:47:51.816696400Z",
+        "completedAt": "2026-12-13T07:47:51.816696400Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "modelUsage": {
+          "model": "redacted",
+          "inputTokens": "3386",
+          "outputTokens": "270",
+          "thinkingOutputTokens": "137",
+          "responseOutputTokens": "133",
+          "cacheReadTokens": "17069",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+          "messageId": "redacted",
+          "responseHeader": {
+            "sessionID": "0"
+          },
+          "responseId": "redacted",
+          "providerAssignedMessageId": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 8,
+          "metadataIndex": 2,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_GENERATING",
+              "timestamp": "2026-12-13T07:47:50.817162300Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:47:51.816696400Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted"
+      },
+      "customExtensions": {
+        "k36": {
+          "introspectionVerdicts": {
+            "results": [
+              {
+                "name": "redacted",
+                "label": "redacted",
+                "verdict": "NON_VIOLATIVE"
+              }
+            ]
+          }
+        }
+      },
+      "plannerResponse": {
+        "messageId": "redacted",
+        "providerAssignedMessageId": "redacted",
+        "toolCalls": [
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}",
+            "thinkingSignature": "redacted"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}"
+          }
+        ],
+        "stopReason": "STOP_REASON_STOP_PATTERN"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:47:50.817678Z",
+        "viewableAt": "2026-12-13T07:47:51.818806900Z",
+        "finishedGeneratingAt": "2026-12-13T07:47:51.818806900Z",
+        "startedAt": "2026-12-13T07:47:51.820888900Z",
+        "completedAt": "2026-12-13T07:47:57.443427200Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}",
+          "thinkingSignature": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 9,
+          "metadataIndex": 2,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:47:51.818806900Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:47:51.820888900Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:47:57.443427200Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "domain": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:47:50.931186600Z",
+        "viewableAt": "2026-12-13T07:47:51.819329200Z",
+        "finishedGeneratingAt": "2026-12-13T07:47:51.819329200Z",
+        "startedAt": "2026-12-13T07:47:57.445491200Z",
+        "completedAt": "2026-12-13T07:48:02.148648100Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 10,
+          "metadataIndex": 2,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:47:51.819329200Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:47:57.445491200Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:48:02.148648100Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "domain": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:47:51.162205700Z",
+        "viewableAt": "2026-12-13T07:47:51.819329200Z",
+        "finishedGeneratingAt": "2026-12-13T07:47:51.819329200Z",
+        "startedAt": "2026-12-13T07:48:02.149883300Z",
+        "completedAt": "2026-12-13T07:48:05.512487400Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 11,
+          "metadataIndex": 2,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:47:51.819329200Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:48:02.149883300Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:48:05.512487400Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "domain": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_PLANNER_RESPONSE",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:48:05.516113500Z",
+        "viewableAt": "2026-12-13T07:48:09.414400900Z",
+        "finishedGeneratingAt": "2026-12-13T07:48:10.533646400Z",
+        "startedAt": "2026-12-13T07:48:10.533646400Z",
+        "completedAt": "2026-12-13T07:48:10.533646400Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "modelUsage": {
+          "model": "redacted",
+          "inputTokens": "3754",
+          "outputTokens": "277",
+          "thinkingOutputTokens": "137",
+          "responseOutputTokens": "140",
+          "cacheReadTokens": "20453",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+          "messageId": "redacted",
+          "responseHeader": {
+            "sessionID": "0"
+          },
+          "responseId": "redacted",
+          "providerAssignedMessageId": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 12,
+          "metadataIndex": 3,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_GENERATING",
+              "timestamp": "2026-12-13T07:48:09.414400900Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:48:10.533646400Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted"
+      },
+      "customExtensions": {
+        "k36": {
+          "introspectionVerdicts": {
+            "results": [
+              {
+                "name": "redacted",
+                "label": "redacted",
+                "verdict": "NON_VIOLATIVE"
+              }
+            ]
+          }
+        }
+      },
+      "plannerResponse": {
+        "thinking": "redacted",
+        "messageId": "redacted",
+        "providerAssignedMessageId": "redacted",
+        "toolCalls": [
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"query\":\"redacted\"}",
+            "thinkingSignature": "redacted"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"query\":\"redacted\"}"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"query\":\"redacted\"}"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"query\":\"redacted\"}"
+          }
+        ],
+        "thinkingDuration": "3.993249700s",
+        "stopReason": "STOP_REASON_STOP_PATTERN"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:48:09.509363200Z",
+        "viewableAt": "2026-12-13T07:48:10.536208500Z",
+        "finishedGeneratingAt": "2026-12-13T07:48:10.536208500Z",
+        "startedAt": "2026-12-13T07:48:10.540318400Z",
+        "completedAt": "2026-12-13T07:48:14.936490100Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"query\":\"redacted\"}",
+          "thinkingSignature": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 13,
+          "metadataIndex": 3,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:48:10.536208500Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:48:10.540318400Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:48:14.936490100Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:48:09.700294100Z",
+        "viewableAt": "2026-12-13T07:48:10.536724100Z",
+        "finishedGeneratingAt": "2026-12-13T07:48:10.536724100Z",
+        "startedAt": "2026-12-13T07:48:14.937999700Z",
+        "completedAt": "2026-12-13T07:48:18.991050100Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 14,
+          "metadataIndex": 3,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:48:10.536724100Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:48:14.937999700Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:48:18.991050100Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:48:10.024733500Z",
+        "viewableAt": "2026-12-13T07:48:10.536724100Z",
+        "finishedGeneratingAt": "2026-12-13T07:48:10.536724100Z",
+        "startedAt": "2026-12-13T07:48:18.995566800Z",
+        "completedAt": "2026-12-13T07:48:21.690084100Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 15,
+          "metadataIndex": 3,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:48:10.536724100Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:48:18.995566800Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:48:21.690596600Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:48:10.138958800Z",
+        "viewableAt": "2026-12-13T07:48:10.537241Z",
+        "finishedGeneratingAt": "2026-12-13T07:48:10.537241Z",
+        "startedAt": "2026-12-13T07:48:21.694948400Z",
+        "completedAt": "2026-12-13T07:48:31.958899300Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 16,
+          "metadataIndex": 3,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:48:10.537241Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:48:21.694948400Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:48:31.958899300Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_PLANNER_RESPONSE",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:48:31.971734800Z",
+        "viewableAt": "2026-12-13T07:48:36.090391800Z",
+        "finishedGeneratingAt": "2026-12-13T07:48:37.568768100Z",
+        "startedAt": "2026-12-13T07:48:37.568768100Z",
+        "completedAt": "2026-12-13T07:48:37.568768100Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "modelUsage": {
+          "model": "redacted",
+          "inputTokens": "3227",
+          "outputTokens": "341",
+          "thinkingOutputTokens": "146",
+          "responseOutputTokens": "195",
+          "cacheReadTokens": "24205",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+          "messageId": "redacted",
+          "responseHeader": {
+            "sessionID": "0"
+          },
+          "responseId": "redacted",
+          "providerAssignedMessageId": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 17,
+          "metadataIndex": 4,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_GENERATING",
+              "timestamp": "2026-12-13T07:48:36.090391800Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:48:37.568768100Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted"
+      },
+      "customExtensions": {
+        "k36": {
+          "introspectionVerdicts": {
+            "results": [
+              {
+                "name": "redacted",
+                "label": "redacted",
+                "verdict": "NON_VIOLATIVE"
+              }
+            ]
+          }
+        }
+      },
+      "plannerResponse": {
+        "thinking": "redacted",
+        "messageId": "redacted",
+        "providerAssignedMessageId": "redacted",
+        "toolCalls": [
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}",
+            "thinkingSignature": "redacted"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"query\":\"redacted\"}"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"query\":\"redacted\"}"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"query\":\"redacted\"}"
+          }
+        ],
+        "thinkingDuration": "4.250702300s",
+        "stopReason": "STOP_REASON_STOP_PATTERN"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:48:36.222437100Z",
+        "viewableAt": "2026-12-13T07:48:37.571412300Z",
+        "finishedGeneratingAt": "2026-12-13T07:48:37.571412300Z",
+        "startedAt": "2026-12-13T07:48:37.572950100Z",
+        "completedAt": "2026-12-13T07:48:41.489342100Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}",
+          "thinkingSignature": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 18,
+          "metadataIndex": 4,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:48:37.571412300Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:48:37.572950100Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:48:41.489342100Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "domain": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:48:36.614651500Z",
+        "viewableAt": "2026-12-13T07:48:37.571412300Z",
+        "finishedGeneratingAt": "2026-12-13T07:48:37.571412300Z",
+        "startedAt": "2026-12-13T07:48:41.491532Z",
+        "completedAt": "2026-12-13T07:48:45.877431300Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 19,
+          "metadataIndex": 4,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:48:37.571412300Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:48:41.491532Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:48:45.877431300Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:48:36.918911600Z",
+        "viewableAt": "2026-12-13T07:48:37.571412300Z",
+        "finishedGeneratingAt": "2026-12-13T07:48:37.571412300Z",
+        "startedAt": "2026-12-13T07:48:45.881161800Z",
+        "completedAt": "2026-12-13T07:48:50.221002100Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 20,
+          "metadataIndex": 4,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:48:37.571412300Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:48:45.881161800Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:48:50.221002100Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:48:37.209932200Z",
+        "viewableAt": "2026-12-13T07:48:37.571924600Z",
+        "finishedGeneratingAt": "2026-12-13T07:48:37.571924600Z",
+        "startedAt": "2026-12-13T07:48:50.227175600Z",
+        "completedAt": "2026-12-13T07:48:52.778486800Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 21,
+          "metadataIndex": 4,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:48:37.571924600Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:48:50.227175600Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:48:52.778486800Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_PLANNER_RESPONSE",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:48:52.788573800Z",
+        "viewableAt": "2026-12-13T07:48:57.803604Z",
+        "finishedGeneratingAt": "2026-12-13T07:48:59.256418200Z",
+        "startedAt": "2026-12-13T07:48:59.256418200Z",
+        "completedAt": "2026-12-13T07:48:59.256418200Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "modelUsage": {
+          "model": "redacted",
+          "inputTokens": "4387",
+          "outputTokens": "345",
+          "thinkingOutputTokens": "152",
+          "responseOutputTokens": "193",
+          "cacheReadTokens": "27430",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+          "messageId": "redacted",
+          "responseHeader": {
+            "sessionID": "0"
+          },
+          "responseId": "redacted",
+          "providerAssignedMessageId": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 22,
+          "metadataIndex": 5,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_GENERATING",
+              "timestamp": "2026-12-13T07:48:57.803604Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:48:59.256418200Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted"
+      },
+      "customExtensions": {
+        "k36": {
+          "introspectionVerdicts": {
+            "results": [
+              {
+                "name": "redacted",
+                "label": "redacted",
+                "verdict": "NON_VIOLATIVE"
+              }
+            ]
+          }
+        }
+      },
+      "plannerResponse": {
+        "messageId": "redacted",
+        "providerAssignedMessageId": "redacted",
+        "toolCalls": [
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}",
+            "thinkingSignature": "redacted"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"query\":\"redacted\"}"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"query\":\"redacted\"}"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"query\":\"redacted\"}"
+          }
+        ],
+        "stopReason": "STOP_REASON_STOP_PATTERN"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:48:57.804121400Z",
+        "viewableAt": "2026-12-13T07:48:59.262511600Z",
+        "finishedGeneratingAt": "2026-12-13T07:48:59.262511600Z",
+        "startedAt": "2026-12-13T07:48:59.267485300Z",
+        "completedAt": "2026-12-13T07:49:02.239029900Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}",
+          "thinkingSignature": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 23,
+          "metadataIndex": 5,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:48:59.262511600Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:48:59.267485300Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:49:02.239029900Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "domain": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:48:58.248035Z",
+        "viewableAt": "2026-12-13T07:48:59.263230600Z",
+        "finishedGeneratingAt": "2026-12-13T07:48:59.263230600Z",
+        "startedAt": "2026-12-13T07:49:02.241600100Z",
+        "completedAt": "2026-12-13T07:49:05.471770800Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 24,
+          "metadataIndex": 5,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:48:59.263230600Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:49:02.241600100Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:49:05.471770800Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:48:58.647829500Z",
+        "viewableAt": "2026-12-13T07:48:59.263736900Z",
+        "finishedGeneratingAt": "2026-12-13T07:48:59.263736900Z",
+        "startedAt": "2026-12-13T07:49:05.482908300Z",
+        "completedAt": "2026-12-13T07:49:09.107939200Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 25,
+          "metadataIndex": 5,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:48:59.263736900Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:49:05.482908300Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:49:09.107939200Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:48:58.858534200Z",
+        "viewableAt": "2026-12-13T07:48:59.263736900Z",
+        "finishedGeneratingAt": "2026-12-13T07:48:59.263736900Z",
+        "startedAt": "2026-12-13T07:49:09.109499600Z",
+        "completedAt": "2026-12-13T07:49:12.622451400Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 26,
+          "metadataIndex": 5,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:48:59.263736900Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:49:09.109499600Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:49:12.622451400Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_PLANNER_RESPONSE",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:49:12.626545100Z",
+        "viewableAt": "2026-12-13T07:49:16.559478700Z",
+        "finishedGeneratingAt": "2026-12-13T07:49:18.317807300Z",
+        "startedAt": "2026-12-13T07:49:18.317807300Z",
+        "completedAt": "2026-12-13T07:49:18.317807300Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "modelUsage": {
+          "model": "redacted",
+          "inputTokens": "4446",
+          "outputTokens": "456",
+          "thinkingOutputTokens": "249",
+          "responseOutputTokens": "207",
+          "cacheReadTokens": "31815",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+          "messageId": "redacted",
+          "responseHeader": {
+            "sessionID": "0"
+          },
+          "responseId": "redacted",
+          "providerAssignedMessageId": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 27,
+          "metadataIndex": 6,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_GENERATING",
+              "timestamp": "2026-12-13T07:49:16.559478700Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:49:18.317807300Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted"
+      },
+      "customExtensions": {
+        "k36": {
+          "introspectionVerdicts": {
+            "results": [
+              {
+                "name": "redacted",
+                "label": "redacted",
+                "verdict": "NON_VIOLATIVE"
+              }
+            ]
+          }
+        }
+      },
+      "plannerResponse": {
+        "thinking": "redacted",
+        "messageId": "redacted",
+        "providerAssignedMessageId": "redacted",
+        "toolCalls": [
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}",
+            "thinkingSignature": "redacted"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"query\":\"redacted\"}"
+          }
+        ],
+        "thinkingDuration": "4.599170500s",
+        "stopReason": "STOP_REASON_STOP_PATTERN"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:49:17.225715600Z",
+        "viewableAt": "2026-12-13T07:49:18.320413100Z",
+        "finishedGeneratingAt": "2026-12-13T07:49:18.320413100Z",
+        "startedAt": "2026-12-13T07:49:18.323735400Z",
+        "completedAt": "2026-12-13T07:49:24.548464700Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}",
+          "thinkingSignature": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 28,
+          "metadataIndex": 6,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:49:18.320413100Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:49:18.323735400Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:49:24.548464700Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "domain": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:49:17.423178100Z",
+        "viewableAt": "2026-12-13T07:49:18.321507500Z",
+        "finishedGeneratingAt": "2026-12-13T07:49:18.321507500Z",
+        "startedAt": "2026-12-13T07:49:24.553462800Z",
+        "completedAt": "2026-12-13T07:49:31.217055600Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 29,
+          "metadataIndex": 6,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:49:18.321507500Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:49:24.553462800Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:49:31.217055600Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "domain": "redacted",
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:49:17.695278Z",
+        "viewableAt": "2026-12-13T07:49:18.321507500Z",
+        "finishedGeneratingAt": "2026-12-13T07:49:18.321507500Z",
+        "startedAt": "2026-12-13T07:49:31.218624700Z",
+        "completedAt": "2026-12-13T07:49:34.830771300Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 30,
+          "metadataIndex": 6,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:49:18.321507500Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:49:31.218624700Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:49:34.830771300Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "domain": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:49:18.051424500Z",
+        "viewableAt": "2026-12-13T07:49:18.322021600Z",
+        "finishedGeneratingAt": "2026-12-13T07:49:18.322021600Z",
+        "startedAt": "2026-12-13T07:49:34.832345Z",
+        "completedAt": "2026-12-13T07:49:38.812758Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 31,
+          "metadataIndex": 6,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:49:18.322021600Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:49:34.832345Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:49:38.812758Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_PLANNER_RESPONSE",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:49:38.820985500Z",
+        "viewableAt": "2026-12-13T07:49:42.530697700Z",
+        "finishedGeneratingAt": "2026-12-13T07:49:43.726088800Z",
+        "startedAt": "2026-12-13T07:49:43.726088800Z",
+        "completedAt": "2026-12-13T07:49:43.726088800Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "modelUsage": {
+          "model": "redacted",
+          "inputTokens": "4571",
+          "outputTokens": "334",
+          "thinkingOutputTokens": "232",
+          "responseOutputTokens": "102",
+          "cacheReadTokens": "36259",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+          "messageId": "redacted",
+          "responseHeader": {
+            "sessionID": "0"
+          },
+          "responseId": "redacted",
+          "providerAssignedMessageId": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 32,
+          "metadataIndex": 7,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_GENERATING",
+              "timestamp": "2026-12-13T07:49:42.530697700Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:49:43.726088800Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted"
+      },
+      "customExtensions": {
+        "k36": {
+          "introspectionVerdicts": {
+            "results": [
+              {
+                "name": "redacted",
+                "label": "redacted",
+                "verdict": "NON_VIOLATIVE"
+              }
+            ]
+          }
+        }
+      },
+      "plannerResponse": {
+        "thinking": "redacted",
+        "messageId": "redacted",
+        "providerAssignedMessageId": "redacted",
+        "toolCalls": [
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}",
+            "thinkingSignature": "redacted"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}"
+          }
+        ],
+        "thinkingDuration": "4.149449500s",
+        "stopReason": "STOP_REASON_STOP_PATTERN"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:49:42.970435Z",
+        "viewableAt": "2026-12-13T07:49:43.732266900Z",
+        "finishedGeneratingAt": "2026-12-13T07:49:43.732266900Z",
+        "startedAt": "2026-12-13T07:49:43.735110900Z",
+        "completedAt": "2026-12-13T07:49:48.339451400Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}",
+          "thinkingSignature": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 33,
+          "metadataIndex": 7,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:49:43.732266900Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:49:43.735110900Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:49:48.339451400Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "domain": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:49:43.250294600Z",
+        "viewableAt": "2026-12-13T07:49:43.732266900Z",
+        "finishedGeneratingAt": "2026-12-13T07:49:43.732266900Z",
+        "startedAt": "2026-12-13T07:49:48.344081500Z",
+        "completedAt": "2026-12-13T07:49:52.321233100Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 34,
+          "metadataIndex": 7,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:49:43.732266900Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:49:48.344081500Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:49:52.321233100Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "domain": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_PLANNER_RESPONSE",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:49:52.329330800Z",
+        "viewableAt": "2026-12-13T07:49:57.146462500Z",
+        "finishedGeneratingAt": "2026-12-13T07:50:00.571756700Z",
+        "startedAt": "2026-12-13T07:50:00.571756700Z",
+        "completedAt": "2026-12-13T07:50:00.571756700Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "modelUsage": {
+          "model": "redacted",
+          "inputTokens": "3219",
+          "outputTokens": "613",
+          "thinkingOutputTokens": "435",
+          "responseOutputTokens": "178",
+          "cacheReadTokens": "40828",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+          "messageId": "redacted",
+          "responseHeader": {
+            "sessionID": "0"
+          },
+          "responseId": "redacted",
+          "providerAssignedMessageId": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 35,
+          "metadataIndex": 8,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_GENERATING",
+              "timestamp": "2026-12-13T07:49:57.146462500Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:50:00.571756700Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted"
+      },
+      "customExtensions": {
+        "k36": {
+          "introspectionVerdicts": {
+            "results": [
+              {
+                "name": "redacted",
+                "label": "redacted",
+                "verdict": "NON_VIOLATIVE"
+              }
+            ]
+          }
+        }
+      },
+      "plannerResponse": {
+        "thinking": "redacted",
+        "messageId": "redacted",
+        "providerAssignedMessageId": "redacted",
+        "toolCalls": [
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}",
+            "thinkingSignature": "redacted"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"query\":\"redacted\"}"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"query\":\"redacted\"}"
+          },
+          {
+            "id": "redacted",
+            "name": "search_web",
+            "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}"
+          }
+        ],
+        "thinkingDuration": "7.004560100s",
+        "stopReason": "STOP_REASON_STOP_PATTERN"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:49:59.333890900Z",
+        "viewableAt": "2026-12-13T07:50:00.578539100Z",
+        "finishedGeneratingAt": "2026-12-13T07:50:00.578539100Z",
+        "startedAt": "2026-12-13T07:50:00.584237Z",
+        "completedAt": "2026-12-13T07:50:03.415681700Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}",
+          "thinkingSignature": "redacted"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 36,
+          "metadataIndex": 8,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:50:00.578539100Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:50:00.584237Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:50:03.415681700Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "domain": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:49:59.590293700Z",
+        "viewableAt": "2026-12-13T07:50:00.579070200Z",
+        "finishedGeneratingAt": "2026-12-13T07:50:00.579070200Z",
+        "startedAt": "2026-12-13T07:50:03.419361Z",
+        "completedAt": "2026-12-13T07:50:06.021068500Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 37,
+          "metadataIndex": 8,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:50:00.579070200Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:50:03.419361Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:50:06.021068500Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:49:59.727468800Z",
+        "viewableAt": "2026-12-13T07:50:00.579070200Z",
+        "finishedGeneratingAt": "2026-12-13T07:50:00.579070200Z",
+        "startedAt": "2026-12-13T07:50:06.032895600Z",
+        "completedAt": "2026-12-13T07:50:09.344128600Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 38,
+          "metadataIndex": 8,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:50:00.579070200Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:50:06.032895600Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:50:09.344128600Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    },
+    {
+      "type": "CORTEX_STEP_TYPE_SEARCH_WEB",
+      "status": "CORTEX_STEP_STATUS_DONE",
+      "metadata": {
+        "createdAt": "2026-12-13T07:50:00.132633300Z",
+        "viewableAt": "2026-12-13T07:50:00.579583900Z",
+        "finishedGeneratingAt": "2026-12-13T07:50:00.579583900Z",
+        "startedAt": "2026-12-13T07:50:09.346699900Z",
+        "completedAt": "2026-12-13T07:50:13.075264800Z",
+        "source": "CORTEX_STEP_SOURCE_MODEL",
+        "toolCall": {
+          "id": "redacted",
+          "name": "search_web",
+          "argumentsJson": "{\"domain\":\"redacted\",\"query\":\"redacted\"}"
+        },
+        "generatorModel": "redacted",
+        "executionId": "00000000-0000-4000-8000-000000000026",
+        "sourceTrajectoryStepInfo": {
+          "trajectoryId": "00000000-0000-4000-8000-000000000027",
+          "stepIndex": 39,
+          "metadataIndex": 8,
+          "cascadeId": "00000000-0000-4000-8000-000000000001"
+        },
+        "internalMetadata": {
+          "statusTransitions": [
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_PENDING",
+              "timestamp": "2026-12-13T07:50:00.579583900Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_RUNNING",
+              "timestamp": "2026-12-13T07:50:09.346699900Z"
+            },
+            {
+              "updatedStatus": "CORTEX_STEP_STATUS_DONE",
+              "timestamp": "2026-12-13T07:50:13.075264800Z"
+            }
+          ]
+        },
+        "modelApiContentId": "redacted",
+        "toolSource": "CORTEX_COMPONENT_SOURCE_BUILTIN"
+      },
+      "searchWeb": {
+        "query": "redacted",
+        "domain": "redacted",
+        "webDocuments": [
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          },
+          {
+            "documentId": "redacted",
+            "url": "redacted",
+            "title": "redacted"
+          }
+        ],
+        "summary": "redacted",
+        "thirdPartyConfig": {
+          "provider": "THIRD_PARTY_WEB_SEARCH_PROVIDER_GEMINI"
+        },
+        "searchType": "SEARCH_WEB_TYPE_WEB"
+      }
+    }
+  ]
+}
