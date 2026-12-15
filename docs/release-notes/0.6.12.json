@@ -1,0 +1,53 @@
+{
+  "zh-CN": [
+    "侧边栏“进行中”分组不再把蜂群子会话单独列出，改为计入发起它们的主会话"
+  ],
+  "zh-TW": [
+    "側邊欄「進行中」群組不再單獨列出蜂群子工作階段，改為計入發起它們的主工作階段"
+  ],
+  "ja": [
+    "サイドバーの「実行中」グループに Swarm のワーカーが個別の会話として表示されなくなりました"
+  ],
+  "ko": [
+    "사이드바 '진행 중' 그룹에 Swarm 워커가 별도 대화로 표시되지 않음"
+  ],
+  "es": [
+    "Los trabajadores de Swarm ya no aparecen como conversaciones aparte en el grupo «Activos» de la barra lateral"
+  ],
+  "fr": [
+    "Les workers Swarm n’apparaissent plus comme des conversations distinctes dans le groupe « En cours »"
+  ],
+  "de": [
+    "Schwarm-Worker erscheinen in der Gruppe „Aktiv“ der Seitenleiste nicht mehr als eigene Unterhaltungen"
+  ],
+  "pt-BR": [
+    "Os workers do Swarm não aparecem mais como conversas separadas no grupo “Ativos” da barra lateral"
+  ],
+  "ru": [
+    "Исполнители Swarm больше не показываются отдельными беседами в группе «Активные» боковой панели"
+  ],
+  "it": [
+    "I worker di Swarm non compaiono più come conversazioni separate nel gruppo «Attivi» della barra laterale"
+  ],
+  "vi": [
+    "Các worker của Swarm không còn hiện thành hội thoại riêng trong nhóm “Đang chạy” ở thanh bên"
+  ],
+  "tr": [
+    "Sürü çalışanları kenar çubuğundaki “Aktif” grubunda artık ayrı konuşmalar olarak görünmüyor"
+  ],
+  "pl": [
+    "Workery Swarm nie są już pokazywane jako osobne rozmowy w grupie „Aktywne” na pasku bocznym"
+  ],
+  "cs": [
+    "Pracovníci Swarmu se ve skupině „Aktivní“ na postranním panelu už nezobrazují jako samostatné konverzace"
+  ],
+  "ar": [
+    "لم تعد عمليات Swarm الفرعية تظهر كمحادثات منفصلة في مجموعة «نشطة» في الشريط الجانبي"
+  ],
+  "id": [
+    "Worker Swarm tidak lagi tampil sebagai percakapan terpisah di grup “Aktif” pada bilah samping"
+  ],
+  "th": [
+    "Worker ของ Swarm จะไม่แสดงเป็นบทสนทนาแยกในกลุ่ม “กำลังทำงาน” ที่แถบด้านข้างอีกต่อไป"
+  ]
+}

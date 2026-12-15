@@ -84,3 +84,48 @@ describe('host connection check', () => {
     expect(calls.filter((u) => u.endsWith('/healthz'))).toHaveLength(2);
   });
 });
+
+describe('conversation list: what Antigravity shows inside another conversation', () => {
+  const COORD = '0c000000-1111-4222-8333-444444444444';
+  const id = (n: number) => `0${n}000000-1111-4222-8333-444444444444`;
+  const running = { status: 'CASCADE_RUN_STATUS_RUNNING', stepCount: 3 };
+  const trajectories = {
+    trajectorySummaries: {
+      // The swarm's coordinator: a main conversation names itself as its root.
+      [COORD]: { ...running, annotations: { title: '分析云端连接问题' }, trajectoryMetadata: { rootConversationId: COORD } },
+      // A worker linked by its parent only, its root naming itself.
+      [id(1)]: { ...running, summary: 'Swarm Worker (lib-cleanup)', trajectoryMetadata: { rootConversationId: id(1), parentConversationId: COORD } },
+      // A worker linked both ways, started like a subagent.
+      [id(2)]: { ...running, summary: 'Swarm Worker (prefs)', trajectoryMetadata: { rootConversationId: COORD, parentConversationId: COORD, subagentSpec: { role: 'prefs' } } },
+      // A side question and a battle-mode fork: never in the list either.
+      [id(3)]: { ...running, trajectoryType: 'CORTEX_TRAJECTORY_TYPE_SIDE_QUESTION', trajectoryMetadata: { rootConversationId: id(3), parentConversationId: COORD } },
+      [id(4)]: { ...running, trajectoryMetadata: { rootConversationId: id(4), isBattleModeFork: true } },
+      [id(5)]: { ...running, trajectoryMetadata: { rootConversationId: id(5), sourceMetadata: { hideFromConversationList: true } } },
+      // A fork the user made is a conversation of the list.
+      [id(6)]: { ...running, summary: 'my fork', forkParentConversationId: COORD, trajectoryMetadata: { rootConversationId: id(6) } },
+    },
+  };
+  const fetchImpl = (async (url: string) => {
+    const method = String(url).split('/').at(-1);
+    if (method === 'GetAllCascadeTrajectories') return new Response(JSON.stringify(trajectories));
+    if (method === 'SearchConversations') return new Response(JSON.stringify({ results: [{ cascadeId: COORD, title: '分析云端连接问题' }] }));
+    return new Response('not found', { status: 404 });
+  }) as unknown as typeof fetch;
+
+  it('links swarm workers to their coordinator and marks every unlisted one', async () => {
+    const sessions = await new HostAdapter(PATHS, quiet, ENV, fetchImpl).sessions();
+    const by = (sid: string) => sessions.find((s) => s.id === sid)!;
+    expect(by(COORD)).toMatchObject({ running: true });
+    expect(by(COORD).rootId).toBeUndefined();
+    expect(by(COORD).hidden).toBeUndefined();
+    expect(by(id(1))).toMatchObject({ rootId: COORD, hidden: true });
+    expect(by(id(2))).toMatchObject({ rootId: COORD, hidden: true });
+    expect(by(id(3))).toMatchObject({ rootId: COORD, hidden: true });
+    for (const n of [4, 5]) {
+      expect(by(id(n)).hidden, id(n)).toBe(true);
+      expect(by(id(n)).rootId).toBeUndefined();
+    }
+    expect(by(id(6)).hidden).toBeUndefined();
+    expect(by(id(6))).toMatchObject({ forkParentId: COORD });
+  });
+});

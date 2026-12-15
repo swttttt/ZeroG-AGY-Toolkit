@@ -143,12 +143,18 @@ export const TrajectoriesResponse = z.object({
         lastUserInputTime: z.string().optional(),
         workspaces: z.array(Workspace).optional(),
         annotations: z.object({ title: z.string().optional(), starred: z.boolean().optional(), pinned: z.boolean().optional(), archived: z.boolean().optional(), tags: z.array(z.string()).optional(), lastUserViewTime: z.string().optional() }).optional(),
+        // CORTEX_TRAJECTORY_TYPE_…: side questions and commit messages are not in the conversation list.
+        trajectoryType: z.string().optional(),
         trajectoryMetadata: z
           .object({
             projectId: z.string().optional(),
             rootConversationId: z.string().optional(),
+            // The conversation that started this one: a subagent's, a swarm worker's, a side question's.
+            parentConversationId: z.string().optional(),
             // Set on a subagent: the role the agent that started it gave it.
             subagentSpec: z.object({ typeName: z.string().optional(), role: z.string().optional() }).optional(),
+            isBattleModeFork: z.boolean().optional(),
+            sourceMetadata: z.object({ hideFromConversationList: z.boolean().optional() }).optional(),
           })
           .optional(),
         forkParentConversationId: z.string().optional(),

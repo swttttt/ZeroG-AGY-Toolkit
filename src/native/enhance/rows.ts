@@ -163,14 +163,21 @@ export function createRows(ctx: EnhanceCtx, deps: Pick<Visuals, 'still' | 'fx' |
       // The clocks change every second, so they are not part of the signature: the buttons are
       // built again only when the list itself changes, and keep their hover tooltip, focus and a
       // click in progress while the time ticks (updated in place below).
-      const sig = `${activeEntries.length}|${items.map((x) => `${x.id}:${x.st.state}:${x.title}`).join('\n')}`;
+      const sig = `${activeEntries.length}|${items.map((x) => `${x.id}:${x.st.state}:${x.title}:${x.st.subagents ?? 0}`).join('\n')}`;
       if (activeBox.getAttribute('data-zg-sig') !== sig) {
         activeBox.setAttribute('data-zg-sig', sig);
         const headEl = el('div', { class: 'zg-ag__head' }, t('activeGroup', { n: num(activeEntries.length) }));
         const listEl = el('div', { class: 'zg-ag__list' });
         for (const { id, st, lbl, title } of items) {
           const btn = el('button', { type: 'button', class: 'zg-ag__item', 'data-state': st.state, title: lbl.title });
-          btn.append(el('span', { class: 'zg-dot' }), el('span', { class: 'zg-ag__title' }, title), el('span', { class: 'zg-ag__meta' }, lbl.text));
+          btn.append(el('span', { class: 'zg-dot' }), el('span', { class: 'zg-ag__title' }, title));
+          // Its subagents and swarm workers are counted here, not listed: the split mark and how many.
+          if (st.subagents) {
+            const sub = el('span', { class: 'zg-sub' });
+            sub.append(icon('split', 11), el('span', {}, num(st.subagents)));
+            btn.append(sub);
+          }
+          btn.append(el('span', { class: 'zg-ag__meta' }, lbl.text));
           btn.addEventListener('click', (e) => {
             e.stopPropagation();
             openConversation(id);

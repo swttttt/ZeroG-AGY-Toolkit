@@ -69,6 +69,26 @@ function nonEmpty(s: string | undefined): string | undefined {
   return t ? t : undefined;
 }
 
+/** A link to a conversation other than `id` itself; a main conversation names itself as its root. */
+function otherConversation(link: string | undefined, id: string): string | undefined {
+  const t = nonEmpty(link);
+  return t && t.toLowerCase() !== id.toLowerCase() ? t : undefined;
+}
+
+type Trajectory = NonNullable<z.infer<typeof TrajectoriesResponse>['trajectorySummaries']>[string];
+/** Conversation types Antigravity runs for another conversation and never lists. */
+const UNLISTED_TYPES = new Set(['CORTEX_TRAJECTORY_TYPE_SIDE_QUESTION', 'CORTEX_TRAJECTORY_TYPE_COMMIT_MESSAGE_GENERATION']);
+
+/**
+ * Antigravity's own rule for a conversation of its list (its window bundle, 2.40): no parent, no
+ * subagent role, not a battle-mode fork, not a side question or commit message, not marked hidden.
+ * The others (subagents, swarm workers…) are shown inside the conversation that started them.
+ */
+function listedByHost(t: Trajectory): boolean {
+  const m = t.trajectoryMetadata;
+  return !nonEmpty(m?.parentConversationId) && !m?.subagentSpec && !m?.isBattleModeFork && !m?.sourceMetadata?.hideFromConversationList && !UNLISTED_TYPES.has(t.trajectoryType ?? '');
+}
+
 type PlanInfo = NonNullable<NonNullable<NonNullable<z.infer<typeof UserStatusResponse>['userStatus']>['planStatus']>['planInfo']>;
 
 /** Only what the host states; a flag it leaves out stays unknown rather than false. */
@@ -313,6 +333,7 @@ export class HostAdapter {
       const prev = byId.get(id);
       const status = shortStatus(t.status);
       const workspaces = (t.workspaces ?? []).map((w) => w.workspaceFolderAbsoluteUri).filter((u): u is string => Boolean(u)).map(uriToPath);
+      const rootId = otherConversation(t.trajectoryMetadata?.rootConversationId, id) ?? otherConversation(t.trajectoryMetadata?.parentConversationId, id);
       byId.set(id, {
         id,
         // A subagent has neither title nor summary; its role says what it was for.
@@ -325,7 +346,8 @@ export class HostAdapter {
         lastUserInputAt: nonEmpty(t.lastUserInputTime),
         workspaces: workspaces.length ? workspaces : (prev?.workspaces ?? []),
         projectId: nonEmpty(t.trajectoryMetadata?.projectId),
-        rootId: t.trajectoryMetadata?.rootConversationId && t.trajectoryMetadata.rootConversationId !== id ? t.trajectoryMetadata.rootConversationId : undefined,
+        rootId,
+        ...(rootId || !listedByHost(t) ? { hidden: true } : {}),
         forkParentId: nonEmpty(t.forkParentConversationId),
       });
     }

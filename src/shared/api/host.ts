@@ -114,8 +114,17 @@ export interface SessionSummary {
   lastUserInputAt?: string;
   workspaces: string[];
   projectId?: string;
-  /** Root conversation when another agent started this one (loaded conversations only). */
+  /**
+   * Root conversation when another agent started this one (loaded conversations only): the
+   * host's root link, or its parent link when the root link names no other conversation.
+   */
   rootId?: string;
+  /**
+   * Antigravity keeps this conversation out of its own list (loaded conversations only): another
+   * one started it (a subagent, a swarm worker, a side question), or it is a battle-mode fork or
+   * marked hidden. Absent when listed.
+   */
+  hidden?: boolean;
   /** Conversation this one was forked from (loaded conversations only). */
   forkParentId?: string;
 }

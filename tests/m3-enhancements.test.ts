@@ -301,7 +301,7 @@ describe('M3: in-window runtime features (happy-dom)', () => {
       ],
       rows: {
         [CID]: { state: 'running', since: new Date(Date.now() - 5000).toISOString(), steps: 2, background: 0 },
-        [OTHER1]: { state: 'waiting', since: new Date(Date.now() - 10_000).toISOString(), steps: 3, background: 0 },
+        [OTHER1]: { state: 'waiting', since: new Date(Date.now() - 10_000).toISOString(), steps: 3, background: 0, subagents: 4 },
       },
       groups: {},
       dates: {
@@ -347,6 +347,11 @@ describe('M3: in-window runtime features (happy-dom)', () => {
     expect(document.querySelector(`[data-cascade-id="${CID}"] [data-zg="row-date"]`)?.textContent).toBe('12/06');
     const activeGroup = document.querySelector('[data-zg="active-group"]');
     expect(activeGroup?.textContent).toContain('进行中 (2)');
+    // Swarm workers and subagents are counted on the conversation that started them, not listed.
+    const agItems = [...(activeGroup?.querySelectorAll('.zg-ag__item') ?? [])];
+    expect(agItems.map((b) => b.querySelector('.zg-ag__title')?.textContent)).toEqual(['Current Chat', 'Running Chat']);
+    expect(agItems[0]!.querySelector('.zg-sub')).toBeNull();
+    expect(agItems[1]!.querySelector('.zg-sub')?.textContent).toBe('4');
     expect(document.querySelector(`[data-cascade-id="${OTHER3}"]`)?.hasAttribute('data-zg-folded')).toBe(true);
     const moreBtn = document.querySelector('[data-zg="proj-more"]') as HTMLButtonElement | null;
     expect(moreBtn).not.toBeNull();

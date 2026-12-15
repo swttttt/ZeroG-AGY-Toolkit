@@ -454,6 +454,8 @@ html[data-zg-quiet] [data-testid="conversation-row-sidebar"]:has(> [data-zg="row
 .zg-ag__item .zg-dot{width:6px;height:6px;border-radius:9999px;background:var(--primary);flex:none;animation:zg-pulse 1.5s ease-in-out infinite}
 .zg-ag__title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .zg-ag__meta{flex:none;font-size:11px;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.zg-ag__item .zg-sub{flex:none;display:inline-flex;align-items:center;gap:2px;font-size:11px;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.zg-ag__item .zg-sub svg{flex:none;opacity:.8}
 [data-zg-folded]{display:none!important}
 [data-zg="proj-more"]{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:4px;width:calc(100% - 16px);margin:2px 8px 4px;padding:3px 8px;border-radius:6px;font-size:11.5px;color:var(--muted-foreground);cursor:pointer}
 [data-zg="proj-more"]:hover{background:var(--secondary);color:var(--foreground)}

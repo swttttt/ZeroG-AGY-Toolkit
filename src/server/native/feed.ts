@@ -20,6 +20,26 @@ const MTIME_SLACK_MS = 2_000;
 /** How long a session list that could not be refreshed still stands in for the window's feed. */
 const LIST_STALE_MS = 30_000;
 
+/** A conversation of Antigravity's own list, not one shown inside another (a subagent, a swarm worker). */
+const listed = (s: SessionSummary): boolean => !s.rootId && !s.hidden;
+
+/**
+ * The conversation of the list that `s` was started from, following root links up (a worker of
+ * a swarm that a worker started). Undefined when the chain leaves the list or loops.
+ */
+function ownerOf(list: readonly SessionSummary[], s: SessionSummary): string | undefined {
+  const seen = new Set([s.id]);
+  let id = s.rootId;
+  while (id && !seen.has(id)) {
+    seen.add(id);
+    const up = list.find((x) => x.id === id);
+    if (!up) return undefined;
+    if (listed(up)) return up.id;
+    id = up.rootId;
+  }
+  return undefined;
+}
+
 /**
  * The parts of the window's feed that cover the whole list: the conversation list itself (with the
  * last good one standing in while the host is slow), quota groups with their pace and forecast, the
@@ -74,10 +94,16 @@ export function createFeedParts(ctx: NativeContext) {
   const rowsFor = async (list: readonly SessionSummary[]): Promise<Record<string, NativeRowState>> => {
     const out: Record<string, NativeRowState> = {};
     const now = Date.now();
-    // Subagents are conversations of their own that Antigravity lists with the conversation as their root.
-    const kids = (id: string) => list.filter((x) => x.rootId === id && x.running).length;
-    // Running conversations only: a few at most, and their steps are cached by the tracker.
-    for (const s of list.filter((x) => x.running).slice(0, 8)) {
+    // Subagents and swarm workers are conversations of their own that Antigravity shows inside the
+    // one that started them, never in its list: they get no row, and count on that one's row.
+    const kids = new Map<string, number>();
+    for (const x of list) {
+      if (!x.running || listed(x)) continue;
+      const owner = ownerOf(list, x);
+      if (owner) kids.set(owner, (kids.get(owner) ?? 0) + 1);
+    }
+    // Running conversations of the list only: a few at most, and their steps are cached by the tracker.
+    for (const s of list.filter((x) => x.running && listed(x)).slice(0, 8)) {
       try {
         const steps = await tracker.steps(s);
         const sum = summarize(s, steps, { from: 0, to: now, now });
@@ -89,7 +115,7 @@ export function createFeedParts(ctx: NativeContext) {
           ...(sum.plan ? { plan: { done: sum.plan.done, total: sum.plan.total } } : {}),
           ...(sum.current ? { current: { ...(sum.current.kind ? { kind: sum.current.kind } : {}), ...(sum.current.target ? { target: sum.current.target.slice(0, 120) } : {}) } } : {}),
           background: sum.backgroundTasks,
-          ...(kids(s.id) ? { subagents: kids(s.id) } : {}),
+          ...(kids.get(s.id) ? { subagents: kids.get(s.id) } : {}),
         };
       } catch (error) {
         out[s.id] = lastRows[s.id] ?? { state: agentState(s), steps: s.stepCount, background: 0 };
@@ -133,7 +159,7 @@ export function createFeedParts(ctx: NativeContext) {
       () => null,
     );
   const unreadFor = async (list: readonly SessionSummary[], open: string | null): Promise<number | undefined> => {
-    const shown = list.filter((s) => !s.rootId && !s.running);
+    const shown = list.filter((s) => listed(s) && !s.running);
     const now = Date.now();
     const changed: SessionSummary[] = [];
     const due: SessionSummary[] = [];

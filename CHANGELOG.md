@@ -4,6 +4,12 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.12] — 2026-12-15 · Swarm workers in the sidebar
+
+### Fixed
+
+- **Swarm workers no longer show up as separate conversations in the sidebar’s “Active” group.** Each worker, subagent or side question used to get its own entry there, next to the conversation that started it. ZeroG now follows Antigravity’s own rule for which conversations belong in its list, including workers linked only by their parent conversation. The workers are counted on their coordinator’s entry with the subagent mark, and they no longer take any of the 8 places for running conversations. They are also left out of the unread count in the title bar.
+
 ## [0.6.11] — 2026-12-12 · Antigravity 2.40 window translation
 
 ### Fixed

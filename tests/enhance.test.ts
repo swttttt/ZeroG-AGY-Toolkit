@@ -414,6 +414,31 @@ describe('in-window services', () => {
     expect(feed.rows['a1111111-1111-4222-8333-444444444444']?.subagents).toBeUndefined();
   });
 
+  it('keeps swarm workers out of the running rows and counts them on the conversation that started them', async () => {
+    const worker = (n: number, rootId: string) => session({ id: `f${n}000000-1111-4222-8333-444444444444`, title: `Swarm Worker (w${n})`, rootId, hidden: true, running: true, status: 'CASCADE_RUN_STATUS_RUNNING' });
+    const W1 = 'f1000000-1111-4222-8333-444444444444';
+    const listed = (n: number) => session({ id: `e${n}000000-1111-4222-8333-444444444444`, title: `Chat ${n}`, running: true, status: 'CASCADE_RUN_STATUS_RUNNING' });
+    const { services } = setup({
+      more: [
+        // Four workers of the swarm OTHER coordinates, and one of a swarm that worker 1 started.
+        worker(1, OTHER),
+        worker(2, OTHER),
+        worker(3, OTHER),
+        worker(4, OTHER),
+        worker(5, W1),
+        // Unlisted without a link to follow (a battle-mode fork): no row, counted nowhere.
+        session({ id: 'f6000000-1111-4222-8333-444444444444', title: 'fork', hidden: true, running: true }),
+        ...[1, 2, 3, 4, 5, 6, 7].map(listed),
+      ],
+    });
+    const feed = await services.feed(null);
+    // Only conversations of Antigravity's list, as many as before: the workers take none of the places.
+    expect(Object.keys(feed.rows)).toEqual([OTHER, ...[1, 2, 3, 4, 5, 6, 7].map((n) => `e${n}000000-1111-4222-8333-444444444444`)]);
+    expect(Object.keys(feed.rows).some((id) => id.startsWith('f'))).toBe(false);
+    expect(feed.rows[OTHER]!.subagents).toBe(5);
+    expect(Object.keys(feed.titles ?? {}).some((id) => id.startsWith('f'))).toBe(false);
+  });
+
   it('counts unread conversations by Antigravity’s own rule', async () => {
     const id = (n: number) => `b${n}000000-1111-4222-8333-444444444444`;
     const view = (iso: string) => `last_user_view_time {\n  seconds: ${Date.parse(iso) / 1000}\n}\n`;
@@ -425,6 +450,7 @@ describe('in-window services', () => {
         session({ id: id(4), title: 'archived', modifiedAt: '2026-12-05T10:00:00.000Z' }),
         session({ id: id(5), title: 'never opened', modifiedAt: '2026-12-05T10:00:00.000Z' }),
         session({ id: id(6), title: 'a subagent', modifiedAt: '2026-12-05T10:00:00.000Z', rootId: id(2) }),
+        session({ id: id(8), title: 'a side question', modifiedAt: '2026-12-05T10:00:00.000Z', hidden: true }),
         session({ id: id(7), title: 'same second', modifiedAt: '2026-12-05T10:00:00.400Z' }),
       ],
     });
@@ -437,7 +463,7 @@ describe('in-window services', () => {
     ann(4, `archived: true\n${view('2026-12-05T09:00:00.000Z')}`);
     ann(7, view('2026-12-05T10:00:00.000Z'));
     ann(SESSION_ID, view('2026-12-05T11:00:00.000Z'));
-    // Unread: 1 (changed), 3 (marked), 5 (never opened). Not: running, archived, subagents, same second.
+    // Unread: 1 (changed), 3 (marked), 5 (never opened). Not: running, archived, subagents, unlisted, same second.
     expect((await services.feed(null)).unread).toBe(3);
     const now = Date.now();
     vi.useFakeTimers({ toFake: ['Date'] });
