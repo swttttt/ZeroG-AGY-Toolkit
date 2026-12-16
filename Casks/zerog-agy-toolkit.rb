@@ -12,8 +12,8 @@
 # behind the newest release: after this first install ZeroG updates itself (signed releases only),
 # so `brew upgrade` is not needed. Betas are not offered through Homebrew.
 cask "zerog-agy-toolkit" do
-  version "0.6.12"
-  sha256 "9aa906c713ef419d4f37b09afbde4f1a6e9ec90edd5cdb7cd2a5b224a8f1a275"
+  version "0.6.13"
+  sha256 "463c7fbea5cf6d2439110462982880c1517ab029cb74aa1be4fb762eae74f7d6"
 
   url "https://github.com/swttttt/ZeroG-AGY-Toolkit/releases/download/v#{version}/ZeroG-AGY-Toolkit-v#{version}-universal.zip"
   name "ZeroG-AGY-Toolkit"
