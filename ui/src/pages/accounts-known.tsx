@@ -11,7 +11,7 @@ import { useFmt, useNow } from '../lib/hooks';
 import { invalidate } from '../lib/resource';
 import { useToast } from '../lib/toast';
 import { AccountAvatar, UnsaveSignInDialog, type SwitchStart } from './AccountSwitch';
-import { AgyNotice, RefreshQuotaButton, refreshErrorText } from './accounts-auto';
+import { RefreshQuotaButton, refreshErrorText } from './accounts-auto';
 import { fold } from './settings-index';
 
 const ALL = '__all__';
@@ -123,7 +123,7 @@ function QuotaBlock({ rec, live, only, now, compact }: { rec: AccountRecord; liv
           </div>
         </div>
       ))}
-      <span className="subtle acct-q__at">{live ? t('accounts.quotaLive') : rec.quota.source === 'agy' ? t('accounts.quotaViaAgy', { time: fmt.relative(rec.quota.at, now) }) : t('accounts.quotaAsOf', { time: fmt.relative(rec.quota.at, now) })}</span>
+      <span className="subtle acct-q__at">{live ? t('accounts.quotaLive') : t(rec.quota.source === 'agy' ? 'accounts.quotaViaAgy' : rec.quota.source === 'desktop' ? 'accounts.quotaViaDesktop' : 'accounts.quotaAsOf', { time: fmt.relative(rec.quota.at, now) })}</span>
       {!live && rec.refreshError && rec.refreshError.at >= rec.quota.at && (
         <span className="acct-q__err" title={fmt.dateTime(rec.refreshError.at)}>
           {t('accounts.refreshFailedAt', { time: fmt.relative(rec.refreshError.at, now), reason: refreshErrorText(rec.refreshError.code, t) })}
@@ -251,7 +251,6 @@ export function KnownCard({ data, onSwitch }: { data: AccountsResponse; onSwitch
       }
     >
       <p className="subtle acct-known__note">{t('accounts.knownNote')}</p>
-      {data.vault.supported && data.vault.saved.some((id) => id !== cur) && <AgyNotice agy={data.agy} />}
       {many && (
         <div className="acct-tools">
           <label className="search acct-tools__search">

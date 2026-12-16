@@ -50,7 +50,7 @@ const Rec = z.object({
   firstSeen: z.string(),
   lastSeen: z.string(),
   plan: z.object({ name: z.string().optional(), tier: z.string().optional(), teamsTier: z.string().optional() }).optional(),
-  quota: z.object({ at: z.string(), groups: z.array(Quota), source: z.enum(['host', 'agy']).optional() }).optional(),
+  quota: z.object({ at: z.string(), groups: z.array(Quota), source: z.enum(['host', 'desktop', 'agy']).optional() }).optional(),
   proxy: z.string().max(300).optional(),
   refreshError: z.object({ at: z.string(), code: z.string().max(60) }).optional(),
   days: z.array(z.string()).default([]),
@@ -230,7 +230,7 @@ export class AccountBook {
         if (was > 0 && g.remaining <= 0) event({ kind: 'quota-empty', account: id, detail: g.name });
         if (was <= 0 && g.remaining > 0) event({ kind: 'quota-back', account: id, detail: g.name });
       }
-      const same = rec.quota && rec.quota.source !== 'agy' && quotaKey(rec.quota.groups) === quotaKey(groups);
+      const same = rec.quota && (!rec.quota.source || rec.quota.source === 'host') && quotaKey(rec.quota.groups) === quotaKey(groups);
       if (!same || now - Date.parse(rec.quota!.at) > QUOTA_REFRESH_MS) {
         rec.quota = { at, groups, source: 'host' };
         if (!same) this.dirty = true;
@@ -241,10 +241,10 @@ export class AccountBook {
   }
 
   /**
-   * A reading of an account that is not signed in, through Antigravity's own CLI. Never replaces a
+   * A reading of an account that is not signed in, through Antigravity. Never replaces a
    * newer reading, and never touches the signed-in account (Antigravity reports that one itself).
    */
-  refreshed(id: string, quota: readonly QuotaGroup[] | null, error?: string, now = Date.now()): AccountRecord | null {
+  refreshed(id: string, quota: readonly QuotaGroup[] | null, error?: string, now = Date.now(), source: 'desktop' | 'agy' = 'agy'): AccountRecord | null {
     const rec = this.accounts.find((a) => a.id === id);
     if (!rec || id === this.active) return null;
     const at = new Date(now).toISOString();
@@ -259,7 +259,7 @@ export class AccountBook {
         if (was > 0 && g.remaining <= 0) this.events.push({ at, kind: 'quota-empty', account: id, detail: g.name });
         if (was <= 0 && g.remaining > 0) this.events.push({ at, kind: 'quota-back', account: id, detail: g.name });
       }
-      if (!rec.quota || Date.parse(rec.quota.at) <= now) rec.quota = { at, groups, source: 'agy' };
+      if (!rec.quota || Date.parse(rec.quota.at) <= now) rec.quota = { at, groups, source };
       delete rec.refreshError;
     }
     this.dirty = true;

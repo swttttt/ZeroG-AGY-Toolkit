@@ -2,6 +2,7 @@ import { createAccountVault } from './account-vault.js';
 import { createSecretKeyStore } from './settings-key.js';
 import { runSwapCli } from './vault-posix.js';
 import { AgyQuota } from './agy-quota.js';
+import { desktopReader } from './desktop-quota.js';
 import { installShims, type ShimResult } from './cli-shims.js';
 import { createLocalToken, removeEndpoint, writeEndpoint } from './endpoint-file.js';
 import { AiHelperService } from './ai-client.js';
@@ -200,9 +201,9 @@ async function main(): Promise<void> {
       accountAt: () => accountTimeline([...accounts.history(1000)].reverse()).at,
     },
   });
-  // Saved sign-ins (one-click switching) and the quota of accounts that are not signed in, read through agy.
+  // Saved sign-ins and quota from the bundled runtime, with agy as an optional fallback.
   const vault = await createAccountVault();
-  const agy = vault.supported ? new AgyQuota({ vault, accounts, log }) : null;
+  const agy = vault.supported ? new AgyQuota({ vault, accounts, log, env, desktop: () => desktopReader(env, () => adapter.hostVersion()) }) : null;
   // After an Antigravity update: record the new version, check what ZeroG reads, clear switching on it.
   const hostWatch = new HostWatch({ compat, version: () => adapter.hostVersion(), adapter, health: rpcHealth, paths, vault, log });
   hostWatch.start();
@@ -344,7 +345,7 @@ async function main(): Promise<void> {
       const body = await hooks.accountsBody();
       const locale = settings.get().language;
       const refreshed: Record<string, string> = {};
-      for (const a of body.accounts) if (a.quota?.source === 'agy') refreshed[a.id] = a.quota.at;
+      for (const a of body.accounts) if (a.quota?.source === 'agy' || a.quota?.source === 'desktop') refreshed[a.id] = a.quota.at;
       const exe = await findAntigravityExe(env).catch(() => null);
       const enhanced = await bridge
         .status()
@@ -407,15 +408,15 @@ async function main(): Promise<void> {
   const quotaTimer = setInterval(() => void readQuota(), QUOTA_INTERVAL_MS);
   quotaTimer.unref();
 
-  // Saved accounts' quota, read through agy at the interval the user chose (off by default).
+  // Saved accounts' quota, read at the interval the user chose (off by default).
   const refreshSaved = async () => {
     const want = settings.get().accountRefresh;
     if (!agy || !want.enabled) return;
     const last = agy.lastRunAt ? Date.parse(agy.lastRunAt) : 0;
     if (Date.now() - last < want.intervalMin * 60_000) return;
     try {
-      await agy.refreshAll(accounts.activeId);
-      void hooks.autoSwitch?.check();
+      const result = await agy.refreshAll(accounts.activeId);
+      if (result.read) void hooks.autoSwitch?.check();
       void publishTray();
     } catch (error) {
       log.debug('accounts', `saved accounts not refreshed: ${(error as Error).message}`);

@@ -242,8 +242,8 @@ export interface AccountView {
   savedSignIn: boolean | null;
   lastSeen: string;
   note?: string;
-  /** Last known quota; source "agy": read in the background through Antigravity's CLI while another account was signed in. */
-  quota?: { at: string; source?: 'host' | 'agy'; groups: { name: string; remainingPct: number; resetsAt?: string }[] };
+  /** Last known quota from the active host, an isolated desktop service, or the optional agy CLI. */
+  quota?: { at: string; source?: 'host' | 'desktop' | 'agy'; groups: { name: string; remainingPct: number; resetsAt?: string }[] };
 }
 
 export interface AccountsView {

@@ -11,10 +11,10 @@ import type { AccountBook } from './store/accounts.js';
 import { accountHash } from './store/quota-history.js';
 
 /**
- * The quota of accounts that are not signed in, read through Antigravity's own command-line tool
- * (agy ≥ 1.5.22, `agy usage --json`). agy runs in a private, temporary home that holds only that
+ * Read saved accounts with Antigravity's bundled language server first. The optional fallback
+ * is agy ≥ 1.5.22 (`agy usage --json`). Each runs in a private, temporary home that holds only that
  * account's saved sign-in, so the request is made by Antigravity's own client exactly as when you
- * run it yourself; ZeroG holds no OAuth secret and calls no Google service. When agy renews the
+ * run it yourself. ZeroG holds no OAuth secret and calls no Google service. When either renews the
  * tokens, the saved sign-in keeps the new ones. The temporary home is deleted afterwards.
  *
  * A reading only counts when agy's log shows it used that profile and signed in as that account:
@@ -195,8 +195,7 @@ async function removeHome(home: string, log: Logger): Promise<void> {
 export function agyEnv(base: NodeJS.ProcessEnv, home: string, proxy?: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const [k, v] of Object.entries(base)) {
-    if (/^(ELECTRON_|ANTIGRAVITY_|ZEROG_|VSCODE_)/i.test(k)) continue;
-    if (/^(GEMINI_API_KEY|GOOGLE_API_KEY|GOOGLE_APPLICATION_CREDENTIALS|AGY_ADC_AUTH|GOOGLE_GEMINI_BASE_URL|CLOUD_CODE_URL)$/i.test(k)) continue;
+    if (/^(ELECTRON_|ANTIGRAVITY_|ZEROG_|VSCODE_|AGY_(?!CA_CERT$)|GEMINI_|GOOGLE_|CLOUDSDK_|XDG_|CLOUD_CODE_URL$)/i.test(k)) continue;
     env[k] = v;
   }
   Object.assign(env, {
@@ -205,19 +204,30 @@ export function agyEnv(base: NodeJS.ProcessEnv, home: string, proxy?: string): N
     TMPDIR: home,
     TMP: home,
     TEMP: home,
+    APPDATA: home,
+    LOCALAPPDATA: home,
+    XDG_CONFIG_HOME: join(home, '.config'),
+    XDG_CACHE_HOME: join(home, '.cache'),
+    XDG_DATA_HOME: join(home, '.local', 'share'),
     GEMINI_HOME: join(home, '.gemini'),
     AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1',
     AGY_CLI_NONINTERACTIVE_HEADLESS: '1',
     AGY_CLI_DISABLE_AUTO_UPDATE: 'true',
   });
-  if (proxy) for (const k of ['HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY', 'https_proxy', 'http_proxy', 'all_proxy']) env[k] = proxy;
+  if (proxy) {
+    for (const k of Object.keys(env)) if (/^no_proxy$/i.test(k)) delete env[k];
+    for (const k of ['HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY', 'https_proxy', 'http_proxy', 'all_proxy']) env[k] = proxy;
+  }
   return env;
 }
+
+export type DesktopReader = (opts: { id: string; home: string; env: NodeJS.ProcessEnv }) => Promise<QuotaGroup[]>;
 
 export interface AgyQuotaDeps {
   vault: AccountVault;
   accounts: AccountBook;
   log: Logger;
+  desktop?: () => Promise<DesktopReader | null>;
   env?: NodeJS.ProcessEnv;
   platform?: NodeJS.Platform;
   run?: AgyRunner;
@@ -244,17 +254,18 @@ export class AgyQuota {
     return this.deps.find ? this.deps.find() : findAgy(this.deps.env ?? process.env, this.deps.platform ?? process.platform);
   }
 
-  async status(): Promise<AgyStatus> {
+  async status(probe = true): Promise<AgyStatus> {
     const bin = this.find();
-    const v = bin ? await this.version(bin) : null;
+    const v = bin ? await this.version(bin, probe) : null;
     return { bin, version: v ? v.join('.') : null, supported: !!v && versionOk(v), running: this.busy };
   }
 
-  private async version(bin: string): Promise<[number, number, number] | null> {
+  private async version(bin: string, probe = true): Promise<[number, number, number] | null> {
     // agy can update in place while the panel stays open. Retry failed probes too.
     const file = await stat(bin).catch(() => null);
     const cached = this.versionCache;
     if (file && cached?.bin === bin && cached.mtimeMs === file.mtimeMs && cached.size === file.size) return cached.version;
+    if (!probe) return null;
     const dir = await mkdtemp(join(this.deps.tmpRoot ?? tmpdir(), 'zerog-agy-'));
     try {
       const r = await (this.deps.run ?? runAgy)(bin, ['--version'], { cwd: dir, env: agyEnv(this.deps.env ?? process.env, dir), timeoutMs: 6000 });
@@ -271,39 +282,59 @@ export class AgyQuota {
     if (this.busy) return { ok: false, code: 'busy' };
     this.busy = id;
     try {
-      const groups = await this.read(id);
-      this.deps.accounts.refreshed(id, groups);
-      this.deps.log.info('accounts', `quota of ${id} read through agy (${groups.length} group(s))`);
+      const { groups, source } = await this.read(id);
+      this.deps.accounts.refreshed(id, groups, undefined, Date.now(), source);
+      this.deps.log.info('accounts', `quota of ${id} read through ${source} (${groups.length} group(s))`);
       return { ok: true, groups };
     } catch (error) {
       const code: AgyCode = error instanceof AgyError ? error.code : 'failed';
       if (!code.startsWith('cli-')) this.deps.accounts.refreshed(id, null, code);
-      this.deps.log.info('accounts', `quota of ${id} not read through agy: ${code}`);
+      this.deps.log.info('accounts', `quota of ${id} not read: ${code}`);
       return { ok: false, code };
     } finally {
       this.busy = null;
     }
   }
 
-  private async read(id: string): Promise<QuotaGroup[]> {
+  private async read(id: string): Promise<{ groups: QuotaGroup[]; source: 'desktop' | 'agy' }> {
+    const desktop = await this.deps.desktop?.().catch(() => null);
+    let primary: AgyError | undefined;
+    if (desktop) {
+      try {
+        return { groups: await this.inProfile(id, desktop), source: 'desktop' };
+      } catch (e) {
+        primary = e instanceof AgyError ? e : new AgyError('failed');
+        if (!['timeout', 'bad-response', 'failed'].includes(primary.code)) throw primary;
+      }
+    }
     const bin = this.find();
-    if (!bin) throw new AgyError('cli-missing');
+    if (!bin) throw primary ?? new AgyError('cli-missing');
     const v = await this.version(bin);
-    if (!v) throw new AgyError('cli-version');
-    if (!versionOk(v)) throw new AgyError('cli-outdated');
+    if (!v) throw primary ?? new AgyError('cli-version');
+    if (!versionOk(v)) throw primary ?? new AgyError('cli-outdated');
+    return { groups: await this.inProfile(id, bin), source: 'agy' };
+  }
+
+  private async inProfile(id: string, reader: DesktopReader | string): Promise<QuotaGroup[]> {
     const home = await mkdtemp(join(this.deps.tmpRoot ?? tmpdir(), 'zerog-agy-'));
     const profile = join(home, '.gemini', 'antigravity-cli');
-    const tokenFile = join(profile, 'antigravity-oauth-token');
+    const tokenFile = typeof reader === 'string' ? join(profile, 'antigravity-oauth-token') : join(home, '.gemini', 'jetski-standalone-oauth-token');
     try {
-      if (!(await this.deps.vault.exportTo(id, tokenFile))) throw new AgyError('not-saved');
+      if (this.deps.accounts.activeId === id || !(await this.deps.vault.exportTo(id, tokenFile, true))) throw new AgyError('not-saved');
       const proxy = this.deps.accounts.list().find((a) => a.id === id)?.proxy;
-      const r = await (this.deps.run ?? runAgy)(bin, ['usage', '--json'], { cwd: home, env: agyEnv(this.deps.env ?? process.env, home, proxy), timeoutMs: 30_000 });
-      if (r.timedOut) throw new AgyError('timeout');
-      if (r.code !== 0) throw new AgyError(classifyAgy(r.stdout, r.stderr));
-      const groups = parseAgyUsage(r.stdout);
-      const who = agyIdentity(await readFile(join(profile, 'cli.log'), 'utf8').catch(() => ''));
-      if (!who || !who.fileStorage || accountHash(who.email) !== id) throw new AgyError('identity-mismatch');
-      // agy may have renewed the tokens: the saved sign-in keeps the newest ones.
+      const env = agyEnv(this.deps.env ?? process.env, home, proxy);
+      let groups: QuotaGroup[];
+      if (typeof reader === 'function') {
+        groups = await reader({ id, home, env });
+      } else {
+        const r = await (this.deps.run ?? runAgy)(reader, ['usage', '--json'], { cwd: home, env, timeoutMs: 30_000 });
+        if (r.timedOut) throw new AgyError('timeout');
+        if (r.code !== 0) throw new AgyError(classifyAgy(r.stdout, r.stderr));
+        groups = parseAgyUsage(r.stdout);
+        const who = agyIdentity(await readFile(join(profile, 'cli.log'), 'utf8').catch(() => ''));
+        if (!who || !who.fileStorage || accountHash(who.email) !== id) throw new AgyError('identity-mismatch');
+      }
+      if (this.deps.accounts.activeId === id) throw new AgyError('identity-mismatch');
       await this.deps.vault.importRenewed(id, tokenFile).catch(() => false);
       return groups;
     } finally {
@@ -320,12 +351,12 @@ export class AgyQuota {
     let read = 0;
     let code: AgyCode | undefined;
     for (const id of saved) {
-      if (id === signedIn) continue;
+      if (id === signedIn || id === this.deps.accounts.activeId) continue;
       const r = await this.refresh(id);
       if (r.ok) read++;
-      else if (r.code.startsWith('cli-') || r.code === 'busy') {
-        code = r.code;
-        break;
+      else {
+        code ??= r.code;
+        if (r.code === 'busy' || r.code.startsWith('cli-')) break;
       }
     }
     this.lastRunAt = new Date().toISOString();

@@ -66,6 +66,7 @@ describe.each([
     // On the Keychain the value carries go-keyring's prefix, as Antigravity writes it.
     if (store?.kind === 'keychain') expect(store.items.get('gemini/antigravity')).toMatch(/^go-keyring-base64:/);
     expect(await v.activeId()).toBe(A);
+    expect(await v.exportTo(A, join(t.vaultDir, '..', 'export', 'saved-only'), true)).toBe(false);
     expect(await v.save(B)).toBe('mismatch');
     expect(await v.save(A)).toBe('saved');
     expect(await v.list(0)).toEqual({ saved: [A], backup: false });

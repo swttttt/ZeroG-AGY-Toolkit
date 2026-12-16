@@ -79,7 +79,7 @@ export const UserStatusResponse = z.object({
     .optional(),
 });
 
-export const QuotaSummaryResponse = z.object({
+const quotaSummary = (remainingFraction: z.ZodType<number>) => z.object({
   response: z
     .object({
       groups: z
@@ -91,9 +91,10 @@ export const QuotaSummaryResponse = z.object({
               .array(
                 z.object({
                   bucketId: z.string().optional(),
+                  disabled: z.boolean().optional(),
                   displayName: z.string().optional(),
                   window: z.string().optional(),
-                  remainingFraction: fraction,
+                  remainingFraction,
                   resetTime: z.string().optional(),
                 }),
               )
@@ -104,6 +105,10 @@ export const QuotaSummaryResponse = z.object({
     })
     .optional(),
 });
+
+export const QuotaSummaryResponse = quotaSummary(fraction);
+// Saved readings can drive a switch. Reject malformed fractions instead of clamping them.
+export const SavedQuotaSummaryResponse = quotaSummary(z.number().min(0).max(1).default(0));
 
 export const AvailableModelsResponse = z.object({
   response: z

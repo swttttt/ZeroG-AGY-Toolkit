@@ -51,7 +51,7 @@
 | `/usr/bin/security`（macOS 钥匙串，切换账号） | `spawn` + 参数数组，20 秒后连同它启动的进程一起结束；服务名、账号名和值先按格式校验；写入用 `security -i`，命令从标准输入读入，值不出现在进程列表里；不支持交互模式的旧版 macOS 回退为把值放在命令行上（见第 7 节） |
 | `secret-tool`（Linux Secret Service，切换账号） | `spawn` + 参数数组，20 秒后连同它启动的进程一起结束；`store` 的值经标准输入传入 |
 | macOS / Linux 切换脚本（`/bin/sh` 分离运行） | 脚本内容是固定文本（`POSIX_SWITCH_SCRIPT`），所有值作为位置参数传入并始终加引号；macOS 用 `osascript` 的 `on run argv` 请 Antigravity 退出，Linux 向 Antigravity 的主进程发 SIGTERM；读写登录由 ZeroG 自己的运行时完成（`--zerog-account-swap`），任务文件里只有账号 id 和存放位置，没有登录 |
-| `agy`（读取其他账号的额度） | `spawn` + 参数数组（`--version`、`usage --json`），不经 shell；环境和临时目录见第 11 节；超时 30 秒 |
+| 桌面后台服务、备用 `agy`（其他账号额度） | 直接启动桌面版随附的 `language_server`，以独立主目录运行，读取限时 25 秒。备用 `agy usage --json` 限时 30 秒。两者均不经过 shell，详见第 11 节 |
 | `ssh`（登录同步） | `spawn` + 参数数组，`--` 结束选项后才是主机；主机名先按白名单校验；远端运行的脚本是固定文本，经标准输入送入（第 14 节） |
 | 实例（Antigravity 可执行文件；Windows 上用 PowerShell 列出和关闭进程；macOS 用 `open -n -a`；其他系统用 `ps`） | 参数数组；额外参数只接受白名单里的（第 15 节）；PowerShell 的输入走 `ZEROG_PS_INPUT` |
 | 托盘助手（Windows PowerShell、macOS `osascript -l JavaScript`、Linux `yad`） | 脚本内容固定在代码里，不拼进用户数据，显示的文字都从 `tray-state.json` 读；macOS 的 `curl` 经 NSTask 以参数数组启动（不经 shell），macOS 和 Linux 的令牌都经标准输入交给 `curl`（`-K -`），不出现在命令行上（第 16 节） |
@@ -88,7 +88,7 @@
 - 账号记录只存邮箱的短哈希和打码邮箱。
 - 设置、索引等数据文件原子写入（临时文件 + 重命名），权限 0600；同一文件的写入排队，Windows 上文件被占用时短暂重试。
 - 诊断包不含对话、提示词、邮箱、凭据，主目录替换为 `~`（有测试）。
-- 账号的代理地址（每个账号可选）明文存在账号记录 `accounts.json` 里，切换到该账号时出现在 Antigravity 的启动参数（`--proxy-server=`）和环境变量里，agy 读取该账号时也用它。代码校验协议（`http`、`https`、`socks5`、`socks5h`）和字符，地址里有用户名或密码直接拒绝（否则会明文写进 `accounts.json` 并出现在启动参数里），和实例的代理一样（见第 15 节）。
+- 账号的代理地址（每个账号可选）明文存在账号记录 `accounts.json` 里，切换到该账号时出现在 Antigravity 的启动参数（`--proxy-server=`）和环境变量里，桌面服务和 agy 读取该账号时也用它。代码校验协议（`http`、`https`、`socks5`、`socks5h`）和字符，地址里有用户名或密码直接拒绝（否则会明文写进 `accounts.json` 并出现在启动参数里），和实例的代理一样（见第 15 节）。
 - 卸载：移除插件（留备份）、恢复快捷方式（Windows）或删除 ZeroG 的启动器（macOS、Linux）、删除 ZeroG 在各系统上保存的登录、请托盘助手退出并删除它的文件、删除 `~/.zerog/bin` 里的命令行启动器；不碰 Antigravity 的会话、配置、自己的登录（以及 `agy` 的登录）和其他插件。实例和 SSH 同步日志保留（见 [UNINSTALL.md](UNINSTALL.md)）。卸载器**不**处理的 v0.6 产物：0.6.2 及更早已经恢复过的快捷方式上留下的代理参数（第 18 节）、写进 SSH 主机或 WSL 发行版的登录和 `~/.zerog/synced-settings.json`（第 19 节）、工作区里的 `.zerog/pasted/`（第 21 节）。加密设置里密钥用的那把钥匙（见下）即使加上 `--remove-data` 也留在系统凭据库里。
 - 设置文件 `<数据目录>/settings.json`（0600）从 v0.6.7 起不再明文存放 AI 服务的 API 密钥和代理密码（第 17、18 节）：它们以 AES-256-GCM 加密后放在文件的 `sealed` 里，原来的位置留空（代理地址保留用户名）。32 字节的钥匙放在系统凭据库里，每个数据目录一把，和浏览器保管已存密码的钥匙一样：Windows 凭据管理器（普通凭据 `zerog-agy:settings-key:<数据目录的哈希>`，只在本机）、macOS 登录钥匙串或 Linux Secret Service（服务 `zerog-agy`，账号 `settings-key-<哈希>`）。钥匙在凭据库那边生成（Windows 上在 PowerShell 里），从不出现在命令行或环境变量里，只在有密钥要读或要存时才去取。旧版本明文保存的密钥在第一次启动时移过去；更新时备份的旧 `settings.json`（`~/.zerog/backups/data-*`）里仍是明文，直到这些备份被删除。
   - 没有凭据库（Linux 上没有 Secret Service）时，密钥照旧明文留在 `settings.json`。凭据库存在但不响应（钥匙环锁着）时，保存新密钥会失败，而不是退回明文；启动时打不开的加密密钥原样留在文件里，凭据库能响应后再取回。钥匙已经没了（凭据被删、数据目录拷到了别的电脑），加密的密钥就再也打不开，需要重新输入（会写日志）。
@@ -119,7 +119,7 @@
 - 左侧栏入口的 `zerog_api` 工具能调用 ZeroG 的全部接口，它只给页面用、不给智能体用，靠的是 Antigravity 遵守 MCP Apps 的 `visibility: ["app"]` 标记（第 20 节）。宿主不遵守时，智能体也能调用它。
 - 带密码的代理经本机中继转发（第 18 节）：中继在 `127.0.0.1` 上不要求认证，本机任何程序（包括其他登录用户的程序）都能借它用这个代理，代理那头看到的是这个用户的账号。中继也没法要求认证：Chromium 的 `--proxy-server` 不带凭据（代理要求认证时 Antigravity 会弹出自己的代理登录框），而放进启动参数的密钥，本机其他程序能从进程列表里读到。中继的端口第一次启动时从 20000–32767 里选定（不在各系统分配给出站连接的端口范围内），记在 ZeroG 的数据文件夹里，以后每次都用它。Antigravity 关着时，本机别的程序可以占用这个端口：之后 Antigravity 启动时经代理的请求就交给了它（HTTPS 的内容仍受 TLS 保护），直到重启 Antigravity；中继改用新端口，把 ZeroG 改过的快捷方式和启动器改到新端口，并在代理设置里提示重启 Antigravity。
 - 自定义 CSS 原样注入 Antigravity 窗口（只转义 `</style`）。它不属于本机设置，所以会随导入的设置文件、共享文件夹里的 `settings-sync.json`、SSH 主机上的 `synced-settings.json` 进来（应用前自动备份当前设置）。能写这些位置的人可以借 CSS 改变窗口外观，或用 `url()` 让窗口连到外部地址。只从自己信任的文件夹和主机拉取设置。
-- 登录在磁盘上的副本：Linux 没有密钥环时，ZeroG 保存的登录是 `~/.zerog/vault` 里只有本人可读的文件（和 Antigravity 自己的备用文件同等保护）；agy 读取额度时，系统临时目录下的 `zerog-agy-*` 里有一份该账号的登录，读完即删，但 ZeroG 服务恰好在这时被强行结束的话会留下。
+- 登录在磁盘上的副本：Linux 没有密钥环时，ZeroG 保存的登录是 `~/.zerog/vault` 里只有本人可读的文件（和 Antigravity 自己的备用文件同等保护）；通过桌面服务或 agy 读取额度时，系统临时目录下的 `zerog-agy-*` 里有一份该账号的登录，读完即删，但 ZeroG 服务恰好在这时被强行结束的话会留下。
 - 多开实例的数据目录和工作区（第 15 节）在 Windows 上仍接受网络共享路径。
 - 不支持 `security -i` 的旧版 macOS 上，写入钥匙串时登录会短暂出现在 `security` 的命令行上，同一台电脑上的其他进程这时能看到。
 - macOS 和 Linux 的切换账号、自动切换只用替身测试过（见第 5 节）。
@@ -179,19 +179,19 @@
 
 macOS 和 Linux 为实验性（见第 5 节）。卸载时删除 ZeroG 保存的副本，Antigravity 自己的条目不动。
 
-## 11. 通过 agy 读取其他账号的额度（默认关闭）
+## 11. 读取其他账号的额度（定时读取默认关闭）
 
-Antigravity 一次只登录一个账号。其他账号的额度可以交给 Antigravity 的官方 CLI `agy` 读取（`agy usage --json`，需要 agy 1.5.22 或更新）。
+从 v0.6.14 起，单个、全部和定时读取优先使用桌面版随附的 `language_server`。找不到服务、调用失败、超时或返回内容不可用时，可以使用已安装的官方 CLI（`agy usage --json`，1.5.22 或更新）。账号身份不符、登录失效或需要验证时停止本次读取，保留原读数。
 
 | 项目 | 做法 | 位置 |
 |---|---|---|
 | 开关 | 账号 → 后台读取与自动切换，默认关闭；间隔 15 分钟到 6 小时；每个账号另有「读取额度」按钮；一次只读一个账号 | `src/server/agy-quota.ts` |
-| 找 agy | `ZEROG_AGY_BIN`、agy 安装器的目录、`PATH`；先运行 `agy --version` 检查版本 | `findAgy` |
-| 隔离 | 每次新建一个临时目录（系统临时目录下 `zerog-agy-*`）作为 agy 的主目录，里面只放该账号保存的登录（0600）；`HOME`、`USERPROFILE`、`TMP` / `TEMP` / `TMPDIR`、`GEMINI_HOME` 都指向它；`AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`（只用这个文件里的登录）、`AGY_CLI_NONINTERACTIVE_HEADLESS=1`、`AGY_CLI_DISABLE_AUTO_UPDATE=true`；去掉 `ELECTRON_*`、`ANTIGRAVITY_*`、`ZEROG_*`、`VSCODE_*`（其中有 Sidecar 令牌）以及 `GEMINI_API_KEY`、`GOOGLE_API_KEY`、`GOOGLE_APPLICATION_CREDENTIALS`、`AGY_ADC_AUTH`、`GOOGLE_GEMINI_BASE_URL`、`CLOUD_CODE_URL`；结束后（成功、失败或超时）先删登录文件，再删整个目录，失败会重试，15 秒后再试一次。v0.6.9 起 agy 30 秒内没结束，就连同它启动的进程一起结束（它自己的进程组，Windows 上是进程树），这次读取立即算失败，不再等它 | `agyEnv` |
-| 身份核对 | 只有 agy 的日志表明它用的是文件里的登录、且登录的邮箱就是该账号时，读数才算数；否则记为 `identity-mismatch`，不写入 | `agy-quota.ts` |
-| 续期的令牌 | agy 续期后的登录写回 ZeroG 保存的副本，只在文件里仍是同一账号时写 | `importRenewed` |
-| 网络 | 由 agy 发起：以 Antigravity 自己的客户端身份连 Google 读取额度；该账号设了代理时经代理。ZeroG 不持有任何 OAuth 客户端密钥，自己不连 Google | `agyEnv` |
-| 显示 | 读数标明「通过 agy」和读取时间；失败显示原因 | |
+| 查找程序 | 仅在桌面版的资源目录查找服务。备用路径按 `ZEROG_AGY_BIN`、安装器目录、`PATH` 查找，并在需要时检查 `agy --version` | `desktop-quota.ts`、`findAgy` |
+| 隔离 | 每次新建一个临时目录（系统临时目录下 `zerog-agy-*`）作为读取程序的主目录，里面只放该账号保存的登录（0600）；`HOME`、`USERPROFILE`、`TMP` / `TEMP` / `TMPDIR`、`GEMINI_HOME` 都指向它；`AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`（只用这个文件里的登录）、`AGY_CLI_NONINTERACTIVE_HEADLESS=1`、`AGY_CLI_DISABLE_AUTO_UPDATE=true`；去掉 `ELECTRON_*`、`ANTIGRAVITY_*`、`ZEROG_*`、`VSCODE_*`（其中有 Sidecar 令牌）以及 `GEMINI_API_KEY`、`GOOGLE_API_KEY`、`GOOGLE_APPLICATION_CREDENTIALS`、`AGY_ADC_AUTH`、`GOOGLE_GEMINI_BASE_URL`、`CLOUD_CODE_URL`；结束后（成功、失败或超时）先删登录文件，再删整个目录，失败会重试，15 秒后再试一次。v0.6.9 起 agy 30 秒内没结束，就连同它启动的进程一起结束（它自己的进程组，Windows 上是进程树），这次读取立即算失败，不再等它 | `agyEnv` |
+| 身份核对 | 独立服务只在报告使用文件登录后才会被查询。ZeroG 用本次生成的随机令牌访问本机回环地址，在 `RetrieveUserQuotaSummary` 前后各调用一次 `GetUserStatus`，两次邮箱摘要都必须对应目标账号。备用 CLI 通过日志核对文件存储和登录邮箱。无法确认就丢弃读数 | `desktop-quota.ts`、`agy-quota.ts` |
+| 续期的令牌 | 官方程序续期后的登录写回 ZeroG 保存的副本，只在文件里仍是同一账号时写 | `importRenewed` |
+| 网络 | 由官方桌面服务或 agy 发起：以 Antigravity 自己的客户端身份连 Google 读取额度；该账号设了代理时经代理。ZeroG 不持有任何 OAuth 客户端密钥，自己不连 Google | `agyEnv` |
+| 显示 | 标明读取时间和来源（桌面版或 agy），失败显示原因 | |
 
 ## 12. 低额度时的建议与自动切换
 
@@ -371,7 +371,7 @@ ZeroG 没有遥测或统计上报。下表是 v0.6.2 会产生的全部网络连
 | 汇率 | 用户点「立即获取」，或打开每天自动更新（默认关） | `api.frankfurter.dev` |
 | AI 服务 | 配置了服务后：思考翻译、标题翻译、Tab 补全打开后自动发送；提示词增强、测试连接、经服务运行子代理在点击时（默认没有服务、全关） | 用户填写的地址；留空时 `api.openai.com`、`api.anthropic.com`、`generativelanguage.googleapis.com` |
 | 外部子代理 `codex` / `claude` | 用户点「委派执行」并确认时 | 由这些程序自己决定 |
-| `agy` 读取额度 | 用户点击，或打开后台读取（默认关） | 由 agy 连 Google（第 11 节） |
+| 读取其他账号额度 | 用户点击，或打开后台读取（默认关） | 由桌面服务或 agy 连 Google（第 11 节） |
 | `ssh` | 用户点击：登录同步、远程读取、设置推送和拉取 | 用户选定的主机 |
 | 代理测试 | 用户点「测试」 | 用户填写的代理，经它到 `www.googleapis.com:443` |
 | 代理中继 | 全局代理开着且带用户名密码时（默认关） | 用户的上游代理，转发 Antigravity 交给中继的请求 |

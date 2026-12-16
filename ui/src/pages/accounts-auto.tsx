@@ -1,10 +1,10 @@
-import { ArrowLeftRight, CloudCog, ExternalLink, Lightbulb, RefreshCw, RotateCcw, Server, Square, Terminal, X } from 'lucide-react';
+import { ArrowLeftRight, CloudCog, Lightbulb, RefreshCw, RotateCcw, Server, Square, X } from 'lucide-react';
 import { useState } from 'react';
 import { ACCOUNT_REFRESH_INTERVALS, type AccountRecord, type AccountsResponse, type SshHostsInfo, type SshLogInfo, type SshRestoreReply, type SshStopReply, type SshSyncReply } from '../../../src/shared/api';
 import { ConfirmDialog } from '../components/dialog';
 import { Field } from '../components/field';
 import { ErrorState, SkeletonRows } from '../components/states';
-import { Badge, Button, Card, Segmented } from '../components/ui';
+import { Button, Card, Segmented } from '../components/ui';
 import { useI18n, type I18n, type MessageKey } from '../i18n';
 import { ApiError, postJson } from '../lib/api';
 import { useFmt, useNow } from '../lib/hooks';
@@ -29,7 +29,7 @@ function sshErrorText(e: unknown, t: I18n['t']): string {
 
 const label = (rec: AccountRecord | undefined) => (rec ? rec.note || rec.masked : '');
 
-/** A stale CLI status should never prevent a retry after installing or upgrading agy. */
+/** One action for both the desktop reader and its optional fallback. */
 function useQuotaRefresh(rec?: AccountRecord) {
   const { t } = useI18n();
   const toast = useToast();
@@ -38,8 +38,10 @@ function useQuotaRefresh(rec?: AccountRecord) {
     setBusy(true);
     try {
       const r = await postJson<{ ok: boolean; code?: string; read?: number }>('/api/accounts/refresh-quota', rec ? { id: rec.id } : {});
-      if (!r.ok) toast(refreshErrorText(r.code ?? 'failed', t), 'bad');
-      else toast(rec ? t('accounts.refreshOk', { account: label(rec) }) : t('accounts.refreshAllDone', { n: r.read ?? 0 }));
+      if (!r.ok) {
+        const done = r.read ? t('accounts.refreshAllDone', { n: r.read }) + ' · ' : '';
+        toast(done + refreshErrorText(r.code ?? 'failed', t), 'bad');
+      } else toast(rec ? t('accounts.refreshOk', { account: label(rec) }) : t('accounts.refreshAllDone', { n: r.read ?? 0 }));
     } catch (e) {
       toast((e as Error).message, 'bad');
     } finally {
@@ -50,13 +52,6 @@ function useQuotaRefresh(rec?: AccountRecord) {
   return { busy, run };
 }
 
-function agyProblem(agy: AccountsResponse['agy'], t: I18n['t']) {
-  if (!agy.found) return t('accounts.agyMissing');
-  if (!agy.version) return t('accounts.rErr_cli_version');
-  return t('accounts.agyOutdated', { version: agy.version });
-}
-
-/** Reads one saved account's quota now, through agy. */
 export function RefreshQuotaButton({ rec, data }: { rec: AccountRecord; data: AccountsResponse }) {
   const { t } = useI18n();
   const { busy, run } = useQuotaRefresh(rec);
@@ -66,21 +61,7 @@ export function RefreshQuotaButton({ rec, data }: { rec: AccountRecord; data: Ac
   let title = t('accounts.refreshQuota');
   if (loading) title = t('common.loading');
   else if (agy.running) title = t('accounts.rErr_busy');
-  else if (!agy.supported) title = `${agyProblem(agy, t)} · ${t('common.retry')}`;
   return <Button size="sm" variant="ghost" iconOnly icon={RefreshCw} loading={loading} disabled={!!agy.running} aria-label={t('accounts.refreshQuota')} title={title} onClick={() => void run()} />;
-}
-
-export function AgyNotice({ agy }: { agy: AccountsResponse['agy'] }) {
-  const { t } = useI18n();
-  if (agy.supported) return null;
-  return (
-    <p className="callout callout--warn">
-      {agyProblem(agy, t)}
-      <a className="inline-link" href="https://antigravity.google/docs/getting-started/?tab=cli" target="_blank" rel="noreferrer noopener">
-        Antigravity CLI (agy ≥ 1.5.22) <ExternalLink aria-hidden size={14} />
-      </a>
-    </p>
-  );
 }
 
 /** The signed-in account runs low and a saved one still has quota: one click over. */
@@ -106,7 +87,7 @@ export function SuggestionBanner({ data, onSwitch }: { data: AccountsResponse; o
   );
 }
 
-/** Background readings of saved accounts through agy, and what to do when the signed-in one runs low. */
+/** Background readings of saved accounts, and what to do when the signed-in one runs low. */
 export function AutomationCard({ data }: { data: AccountsResponse }) {
   const { t } = useI18n();
   const fmt = useFmt();
@@ -119,22 +100,7 @@ export function AutomationCard({ data }: { data: AccountsResponse }) {
   const others = data.vault.saved.filter((id) => id !== data.current?.id).length;
   const minutes = (n: number) => (n < 60 ? t('accounts.everyMin', { n }) : t('accounts.everyHour', { n: n / 60 }));
   return (
-    <Card
-      title={t('accounts.autoTitle')}
-      icon={CloudCog}
-      className="span-12"
-      actions={
-        agy.supported ? (
-          <Badge tone="ok" icon={Terminal}>
-            agy {agy.version}
-          </Badge>
-        ) : (
-          <Badge tone="warn" icon={Terminal}>
-            {agyProblem(agy, t)}
-          </Badge>
-        )
-      }
-    >
+    <Card title={t('accounts.autoTitle')} icon={CloudCog} className="span-12">
       <p className="subtle acct-known__note">{t('accounts.autoNote')}</p>
       <Field id="accountRefresh" label={t('accounts.bgRefresh')} hint={t('accounts.bgRefreshHint')}>
         <Segmented<'on' | 'off'>

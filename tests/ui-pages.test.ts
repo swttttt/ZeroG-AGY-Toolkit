@@ -464,17 +464,16 @@ describe('reading a saved account from the accounts page', () => {
     }
   });
 
-  it('explains a missing agy and lets the same button retry after installation', async () => {
+  it('refreshes directly without agy and allows retry after an unavailable service', async () => {
     const data = fx.accounts(true);
     const saved = data.accounts[1]!;
-    const ready = data.agy;
     data.agy = { found: false, supported: false, version: null, running: null };
     const posts: unknown[] = [];
     const sidecar = vi.spyOn(window.sidecar!, 'fetch').mockImplementation(async (path, init) => {
       if (path === '/api/accounts') return Response.json(data);
       if (path === '/api/accounts/refresh-quota') {
         posts.push(JSON.parse(String(init?.body)));
-        return Response.json(posts.length === 1 ? { ok: false, code: 'cli-missing' } : { ok: true });
+        return Response.json(posts.length === 1 ? { ok: false, code: 'timeout' } : { ok: true });
       }
       return sidecarFetch(path, init);
     });
@@ -483,14 +482,14 @@ describe('reading a saved account from the accounts page', () => {
       const rows = () => host!.querySelectorAll<HTMLButtonElement>(`button[aria-label="${en.accounts.refreshQuota}"]`);
       expect(rows()).toHaveLength(1);
       expect(rows()[0]!.disabled).toBe(false);
-      expect(rows()[0]!.title).toContain(en.accounts.agyMissing);
+      expect(rows()[0]!.title).toBe(en.accounts.refreshQuota);
       const guide = 'a[href*="antigravity.google/docs/getting-started"]';
-      expect(host!.querySelector(guide)).toBeTruthy();
+      expect(host!.querySelector(guide)).toBeNull();
       await act(async () => rows()[0]!.click());
       await settle();
-      expect(host!.querySelector('.toast--bad')?.textContent).toContain(en.accounts.rErr_cli_missing);
+      expect(host!.querySelector('.toast--bad')?.textContent).toContain(en.accounts.rErr_timeout);
 
-      data.agy = ready;
+      if (saved.quota) saved.quota.source = 'desktop';
       await act(async () => rows()[0]!.click());
       await settle();
       expect(posts).toEqual([{ id: saved.id }, { id: saved.id }]);

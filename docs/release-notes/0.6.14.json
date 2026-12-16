@@ -1,0 +1,53 @@
+{
+  "zh-CN": [
+    "已保存账号的额度优先通过 Antigravity 桌面版读取，agy 仅作备用"
+  ],
+  "zh-TW": [
+    "已儲存帳號的額度優先透過 Antigravity 桌面版讀取，agy 僅供備用"
+  ],
+  "ja": [
+    "保存したアカウントの割り当ては Antigravity デスクトップ版で確認し、必要な場合のみ agy を使用します"
+  ],
+  "ko": [
+    "저장된 계정의 할당량은 Antigravity 데스크톱에서 확인하며 필요한 경우에만 agy를 사용합니다"
+  ],
+  "es": [
+    "Las cuentas guardadas consultan la cuota con Antigravity de escritorio y usan agy como alternativa"
+  ],
+  "fr": [
+    "Les quotas des comptes enregistrés passent par Antigravity pour ordinateur, avec agy en secours"
+  ],
+  "de": [
+    "Antigravity Desktop prüft das Kontingent gespeicherter Konten, agy dient als Ersatz"
+  ],
+  "pt-BR": [
+    "As cotas das contas salvas são lidas pelo Antigravity para desktop, com agy como alternativa"
+  ],
+  "ru": [
+    "Квоты сохранённых аккаунтов проверяются через Antigravity для ПК, agy используется как запасной вариант"
+  ],
+  "it": [
+    "Le quote degli account salvati vengono lette con Antigravity desktop, con agy come alternativa"
+  ],
+  "vi": [
+    "Đọc hạn mức tài khoản đã lưu qua Antigravity trên máy tính, chỉ dùng agy khi cần"
+  ],
+  "tr": [
+    "Kayıtlı hesapların kotası Antigravity masaüstünden okunur, agy yedek olarak kullanılır"
+  ],
+  "pl": [
+    "Limity zapisanych kont odczytuje aplikacja Antigravity, a agy służy jako opcja zapasowa"
+  ],
+  "cs": [
+    "Kvóty uložených účtů čte desktopová aplikace Antigravity, agy slouží jako záloha"
+  ],
+  "ar": [
+    "تُقرأ حصص الحسابات المحفوظة عبر تطبيق Antigravity لسطح المكتب ويُستخدم agy عند الحاجة فقط"
+  ],
+  "id": [
+    "Kuota akun tersimpan dibaca melalui Antigravity desktop, dengan agy sebagai cadangan"
+  ],
+  "th": [
+    "อ่านโควตาบัญชีที่บันทึกไว้ผ่าน Antigravity บนเดสก์ท็อป โดยใช้ agy เป็นทางสำรอง"
+  ]
+}

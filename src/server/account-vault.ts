@@ -190,12 +190,14 @@ switch ([string]$in.op) {
   }
   'forget' { $out = @{ ok = [ZgVault]::Delete($Prefix + [string]$in.id) } }
   'export' {
-    # The sign-in of one account, written to a file only this user can read (the CLI's profile, an SSH payload).
+    # The sign-in of one account, written to a file only this user can read (a quota check, an SSH payload).
     $id = [string]$in.id
     $blob = $null
-    $e = [ZgVault]::Read($Active)
-    if ($e -and (Get-ZgIdOf $e.Blob) -eq $id) { $blob = $e.Blob }
-    else { $p = Read-ZgPacked ($Prefix + $id); if ($p -and $p.blob) { $blob = [byte[]]$p.blob } }
+    if (-not $in.savedOnly) {
+      $e = [ZgVault]::Read($Active)
+      if ($e -and (Get-ZgIdOf $e.Blob) -eq $id) { $blob = $e.Blob }
+    }
+    if (-not $blob) { $p = Read-ZgPacked ($Prefix + $id); if ($p -and $p.id -eq $id -and $p.blob) { $blob = [byte[]]$p.blob } }
     if (-not $blob) { $out = @{ ok = $false } }
     else {
       $file = [string]$in.file
@@ -205,7 +207,7 @@ switch ([string]$in.op) {
     }
   }
   'import' {
-    # The CLI renewed the tokens: keep them, only if the file still holds that account.
+    # Antigravity renewed the tokens: keep them, only if the file still holds that account.
     $id = [string]$in.id; $file = [string]$in.file
     $out = @{ ok = $false }
     if (Test-Path -LiteralPath $file) {
@@ -329,9 +331,9 @@ export interface AccountVault {
   forget(id: string): Promise<boolean>;
   /** Removes every sign-in ZeroG saved (uninstall); Antigravity's own entry is never touched. */
   purge(): Promise<number>;
-  /** Writes the saved sign-in of `id` to `file` (only this user can read it): the CLI's profile, an SSH payload. */
-  exportTo(id: string, file: string): Promise<boolean>;
-  /** The CLI renewed the tokens of `id` in `file`: keep them, if the file still holds that account. */
+  /** Writes the saved sign-in of `id` to `file` (only this user can read it): a quota check, an SSH payload. */
+  exportTo(id: string, file: string, savedOnly?: boolean): Promise<boolean>;
+  /** Antigravity renewed the tokens of `id` in `file`: keep them, if the file still holds that account. */
   importRenewed(id: string, file: string): Promise<boolean>;
 }
 
@@ -388,9 +390,9 @@ export class WindowsVault implements AccountVault {
     return r.present ? r.id : undefined;
   }
 
-  async exportTo(id: string, file: string): Promise<boolean> {
+  async exportTo(id: string, file: string, savedOnly = false): Promise<boolean> {
     if (!ACCOUNT_ID.test(id)) throw new Error('bad account id');
-    return (await this.op<{ ok: boolean }>('export', { id, file })).ok;
+    return (await this.op<{ ok: boolean }>('export', { id, file, savedOnly })).ok;
   }
 
   async importRenewed(id: string, file: string): Promise<boolean> {

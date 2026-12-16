@@ -57,7 +57,7 @@ ZeroG says exactly how well each system is tested. The same level is shown by th
 | Packages ([INSTALL.md](INSTALL.md#packages)) | `…-windows-setup.exe`; `Install ZeroG.cmd` in the zip | `.dmg`; Homebrew cask; `Install ZeroG.command` in the zip | `.deb` (Debian, Ubuntu); other distributions: the zip | the zip, with `--target` |
 | One-click account switching | ✓ (Windows Credential Manager) | experimental: the login Keychain through `/usr/bin/security` | experimental: the Secret Service (GNOME Keyring, KWallet) through `secret-tool`; without a keyring, Antigravity's fallback file and owner-only copies in `~/.zerog/vault` | as the side it is installed on |
 | Switching the sign-in of Antigravity's CLI `agy` along | ✓ when `~/.gemini/antigravity-cli` exists | experimental, as switching | experimental, as switching | as installed |
-| Quota of saved accounts through `agy` (background readings, "read now") | ✓ with agy 1.5.22 or newer | ✓ with agy 1.5.22 or newer | ✓ with agy 1.5.22 or newer | as installed |
+| Quota of saved accounts via the desktop service (background readings, "read now") | ✓ (agy 1.5.22+ optional) | ✓ (agy 1.5.22+ optional) | ✓ (agy 1.5.22+ optional) | as installed |
 | Low-quota suggestion; automatic switching | ✓ | ✓ suggestion; automatic switching experimental, as switching | ✓ suggestion; automatic switching experimental, as switching | as installed |
 | Proxy per account (when ZeroG starts Antigravity, and for agy) | ✓ | ✓ | ✓ | as installed |
 | Sign-in on SSH hosts | ✓ with the OpenSSH client (a Windows optional feature) | ✓ | ✓ (`ssh` installed) | as installed |
@@ -70,6 +70,8 @@ ZeroG says exactly how well each system is tested. The same level is shown by th
 | SSH remote usage, cross-device settings sync | ✓ with the OpenSSH client | ✓ | ✓ (`ssh` installed) | as installed |
 | WSL2 distribution detection, sign-in sync, stopping the WSL-side server | ✓ (`wsl.exe`) | — | — | from the Windows side |
 | Agent rules, usage, quota, context, sessions, tasks, prompts | ✓ | ✓ | ✓ | ✓ |
+
+ZeroG 0.6.14 verified the bundled quota service on Windows 11 with Antigravity 2.41.1 using a temporary profile for the signed-in account. Separate saved accounts, macOS and Linux were tested with stand-ins. The desktop RPC and its startup messages can change with Antigravity updates. The optional CLI fallback needs agy 1.5.22 or newer.
 
 ✓ = available. On systems below **Verified**, "available" means implemented and covered by tests, not run with Antigravity there. "Experimental" in a cell: implemented and tested against stand-ins for the Keychain, the keyring and Antigravity, never with a real Antigravity on that system. Sign-in on SSH hosts needs a remote machine with a POSIX `sh` (it writes into `~/.gemini` there). Since Antigravity 2.6 every instance shares the one Google sign-in kept in the system credential store, so instances separate projects and settings, not accounts. The rows new in 0.5 (from switching `agy` along to the command line) are implemented and covered by tests on Windows, macOS and Linux; on Windows the tray icon has also been run for real, the others not yet against a real Antigravity and agy. The rows new in 0.6 (the translation row, the left-sidebar entry, the standalone proxy, AI helpers, SSH remote usage and WSL2) are implemented and covered by tests; outside Windows they have not yet been run with a real Antigravity, and the WSL2 row not yet on a WSL2 machine.
 

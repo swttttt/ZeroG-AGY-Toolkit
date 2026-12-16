@@ -4,6 +4,12 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.14] — 2026-12-16 · Saved-account quota without a separate CLI
+
+### Changed
+
+- **Saved accounts use Antigravity Desktop for quota checks, with agy as a fallback.** Refresh one account, all saved accounts or use the background schedule without installing a separate CLI. Each check runs in an isolated temporary profile and verifies the account before saving a reading. If the desktop service is missing or cannot return a usable reading, ZeroG can use [agy 1.5.22 or newer](https://antigravity.google/docs/getting-started/?tab=cli). A sign-in or identity error stops the check and keeps the previous reading.
+
 ## [0.6.13] — 2026-12-16 · Saved account refresh and Antigravity 2.41.1
 
 ### Fixed

@@ -43,10 +43,9 @@ export interface AccountRecord {
   lastSeen: string;
   plan?: { name?: string; tier?: string; teamsTier?: string };
   /**
-   * Last quota reading: from Antigravity while this account was signed in, or (source "agy") read in the
-   * background through Antigravity's official CLI while another account is signed in. Official values, possibly old.
+   * Last quota reading from the active host, an isolated desktop service, or the optional agy CLI.
    */
-  quota?: { at: string; groups: AccountQuotaSnap[]; source?: 'host' | 'agy' };
+  quota?: { at: string; groups: AccountQuotaSnap[]; source?: 'host' | 'desktop' | 'agy' };
   /** Proxy this account goes through when ZeroG starts Antigravity for it (switch) or reads its quota: http(s):// or socks5(h)://. */
   proxy?: string;
   /** Why the last background quota reading failed (a code), and when. */
@@ -76,7 +75,7 @@ export interface AccountsResponse {
   switchJob: AccountSwitchJob | null;
   /** The signed-in account runs low and a saved one has quota left (accountAutoSwitch). */
   suggestion: AccountSuggestion | null;
-  /** Reading saved accounts' quota through Antigravity's CLI (agy). */
+  /** Saved-account refresh progress and optional CLI diagnostics. */
   agy: AgyInfo;
 }
 
@@ -101,7 +100,7 @@ export interface AgyInfo {
   /** Where agy is, if found. */
   found: boolean;
   version: string | null;
-  /** agy ≥ 1.5.22 (it has `agy usage --json`). */
+  /** True once a fallback probe confirms agy ≥ 1.5.22. */
   supported: boolean;
   /** Account being read now. */
   running: string | null;

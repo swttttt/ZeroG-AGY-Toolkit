@@ -45,6 +45,7 @@ describe('picking an account', () => {
     expect(pickAccount(active, [rec('b', [{ name: 'G', remaining: 0.25 }])], 0.1, NOW)).toBeNull();
     const dead = rec('b', [{ name: 'G', remaining: 0.9 }], iso(NOW - 3_600_000), { refreshError: { at: iso(NOW - 60_000), code: 'invalid-grant' } });
     expect(pickAccount(active, [dead], 0.1, NOW)).toBeNull();
+    expect(pickAccount(active, [{ ...dead, refreshError: { at: iso(NOW), code: 'identity-mismatch' } }], 0.1, NOW)).toBeNull();
     const old = rec('b', [{ name: 'G', remaining: 0.9 }], iso(NOW - 48 * 3_600_000));
     expect(pickAccount(active, [old], 0.1, NOW)).not.toBeNull();
     expect(pickAccount(active, [old], 0.1, NOW, 24 * 3_600_000)).toBeNull();

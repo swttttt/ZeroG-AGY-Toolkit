@@ -2,7 +2,7 @@ import { closeSync, mkdtempSync, openSync, writeFileSync, mkdirSync, existsSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AgyError, AgyQuota, agyEnv, agyIdentity, classifyAgy, findAgy, parseAgyUsage, parseAgyVersion, runAgy, versionOk, type AgyRunner } from '../src/server/agy-quota';
+import { AgyError, AgyQuota, agyEnv, agyIdentity, classifyAgy, findAgy, parseAgyUsage, parseAgyVersion, runAgy, versionOk, type AgyRunner, type DesktopReader } from '../src/server/agy-quota';
 import type { AccountVault } from '../src/server/account-vault';
 import { createLogger } from '../src/server/logger';
 import { AccountBook } from '../src/server/store/accounts';
@@ -99,8 +99,8 @@ describe('agy output', () => {
   });
 });
 
-describe('reading a saved account through agy', () => {
-  async function setup(opts: { email?: string; file?: boolean; exit?: number; stdout?: string; stderr?: string; saved?: boolean; version?: string; installed?: boolean; hangHoldingLogMs?: number } = {}) {
+describe('reading a saved account through the desktop service or agy', () => {
+  async function setup(opts: { desktop?: DesktopReader; extra?: string; email?: string; file?: boolean; exit?: number; stdout?: string; stderr?: string; saved?: boolean; version?: string; installed?: boolean; hangHoldingLogMs?: number } = {}) {
     const dir = mkdtempSync(join(tmpdir(), 'zerog-agy-'));
     const accounts = new AccountBook(dir);
     await accounts.load();
@@ -113,7 +113,8 @@ describe('reading a saved account through agy', () => {
     const vault = {
       supported: true,
       kind: 'file',
-      exportTo: async (id: string, file: string) => {
+      exportTo: async (id: string, file: string, savedOnly?: boolean) => {
+        expect(savedOnly).toBe(true);
         exported.push(id);
         if (opts.saved === false) return false;
         mkdirSync(join(file, '..'), { recursive: true });
@@ -124,7 +125,7 @@ describe('reading a saved account through agy', () => {
         imported.push(id);
         return true;
       },
-      list: async () => ({ saved: [A, B], backup: false }),
+      list: async () => ({ saved: opts.extra ? [A, B, opts.extra] : [A, B], backup: false }),
     } as unknown as AccountVault;
     const calls: { args: string[]; env: NodeJS.ProcessEnv; home: string }[] = [];
     const run: AgyRunner = async (_bin, args, o) => {
@@ -144,11 +145,76 @@ describe('reading a saved account through agy', () => {
     };
     const bin = join(dir, 'agy');
     if (opts.installed !== false) writeFileSync(bin, 'fake');
-    const agy = new AgyQuota({ vault, accounts, log: quiet, run, find: () => (existsSync(bin) ? bin : null), tmpRoot: dir });
+    const agy = new AgyQuota({ vault, accounts, log: quiet, run, desktop: async () => opts.desktop ?? null, find: () => (existsSync(bin) ? bin : null), tmpRoot: dir });
     return { agy, accounts, exported, imported, calls, bin };
   }
 
-  it('reports missing agy for both buttons and reads the account once it is installed', async () => {
+  it.each([true, false])('uses the desktop service without even probing the CLI (installed: %s)', async (installed) => {
+    const homes: string[] = [];
+    const { agy, accounts, calls, exported, imported, bin } = await setup({
+      installed,
+      desktop: async ({ home, id, env }) => {
+        homes.push(home);
+        expect(id).toBe(A);
+        expect(env.HTTPS_PROXY).toBe('http://127.0.0.1:7890');
+        expect(env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE).toBe('1');
+        expect(existsSync(join(home, '.gemini', 'jetski-standalone-oauth-token'))).toBe(true);
+        expect(existsSync(join(home, '.gemini', 'antigravity-cli'))).toBe(false);
+        return parseAgyUsage(usage(0.26));
+      },
+    });
+    await agy.status(false);
+    expect((await agy.refresh(A)).ok).toBe(true);
+    expect(await agy.refreshAll(B)).toEqual({ read: 1 });
+    expect(calls).toEqual([]);
+    expect(exported).toEqual([A, A]);
+    expect(imported).toEqual([A, A]);
+    expect(new Set(homes).size).toBe(2);
+    expect(homes.some((home) => existsSync(home))).toBe(false);
+    expect(accounts.list().find((a) => a.id === A)?.quota?.source).toBe('desktop');
+    await accounts.flush();
+    const reloaded = new AccountBook(join(bin, '..'));
+    await reloaded.load();
+    expect(reloaded.list().find((a) => a.id === A)?.quota).toMatchObject({ source: 'desktop', groups: [{ remaining: 0.26 }] });
+  });
+
+  it('uses a new isolated profile for the CLI fallback when the desktop service fails', async () => {
+    let primary = '';
+    const { agy, accounts, calls, exported, imported } = await setup({ desktop: async ({ home }) => {
+      primary = home;
+      throw new AgyError('bad-response');
+    } });
+    expect((await agy.refresh(A)).ok).toBe(true);
+    expect(calls.map((c) => c.args[0])).toEqual(['--version', 'usage']);
+    expect(calls[1]!.home).not.toBe(primary);
+    expect(existsSync(primary)).toBe(false);
+    expect(exported).toEqual([A, A]);
+    expect(imported).toEqual([A]);
+    expect(accounts.list().find((a) => a.id === A)?.quota?.source).toBe('agy');
+  });
+
+  it.each(['identity-mismatch', 'invalid-grant', 'auth-required', 'verification-required', 'subscription-required', 'region'] as const)('stops on %s without retrying the account or replacing the last reading', async (code) => {
+    const { agy, accounts, calls, imported } = await setup({ desktop: async () => { throw new AgyError(code); } });
+    const before = accounts.list().find((a) => a.id === A)?.quota;
+    expect(await agy.refresh(A)).toEqual({ ok: false, code });
+    expect(accounts.list().find((a) => a.id === A)?.quota).toEqual(before);
+    expect(calls).toEqual([]);
+    expect(imported).toEqual([]);
+  });
+
+  it('continues the batch without agy and keeps the real failure code', async () => {
+    const extra = accountHash('other@example.com')!;
+    const { agy, calls, imported, exported } = await setup({ installed: false, extra, desktop: async ({ id }) => {
+      if (id === A) throw new AgyError('timeout');
+      return parseAgyUsage(usage(0.5));
+    } });
+    expect(await agy.refreshAll(B)).toEqual({ read: 1, code: 'timeout' });
+    expect(calls).toEqual([]);
+    expect(exported).toEqual([A, extra]);
+    expect(imported).toEqual([extra]);
+  });
+
+  it('reports missing agy when there is no desktop service and reads the account once agy is installed', async () => {
     const { agy, calls, bin, exported } = await setup({ installed: false });
     expect(await agy.refreshAll(B)).toEqual({ read: 0, code: 'cli-missing' });
     expect(await agy.refresh(A)).toEqual({ ok: false, code: 'cli-missing' });

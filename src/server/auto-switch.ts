@@ -5,7 +5,7 @@ import type { AccountBook } from './store/accounts.js';
 /**
  * When the signed-in account runs low, points at a saved account that still has quota in the same
  * groups: as a notification ("suggest"), or by switching to it when nothing is running ("auto").
- * Readings of other accounts come from the last time they were signed in or from agy; a window whose
+ * Readings of other accounts come from the last time they were signed in or from a background reading. A window whose
  * reset time has passed counts as full again.
  */
 
@@ -15,7 +15,7 @@ const AUTO_GAP_MS = 30 * 60_000;
 const MARGIN = 0.2;
 /** Readings older than this are not trusted for an automatic switch (a suggestion still uses them). */
 const AUTO_MAX_AGE_MS = 24 * 3600_000;
-const DEAD = new Set(['invalid-grant', 'auth-required', 'verification-required', 'subscription-required', 'region']);
+const DEAD = new Set(['invalid-grant', 'auth-required', 'verification-required', 'subscription-required', 'region', 'identity-mismatch', 'not-saved']);
 
 export interface AutoSwitchDeps {
   accounts: AccountBook;

@@ -98,7 +98,7 @@ export function registerAccountRoutes(routes: Map<string, Handler>, deps: Accoun
   }
   async function agyInfo(): Promise<AgyInfo> {
     if (!deps.agy) return { found: false, version: null, supported: false, running: null };
-    const s = await deps.agy.status().catch(() => null);
+    const s = await deps.agy.status(false).catch(() => null);
     const last = deps.agy.lastRunAt;
     return { found: !!s?.bin, version: s?.version ?? null, supported: !!s?.supported, running: s?.running ?? null, ...(last ? { lastRunAt: last } : {}) };
   }
@@ -196,10 +196,10 @@ export function registerAccountRoutes(routes: Map<string, Handler>, deps: Accoun
     return json({ ok: true });
   });
 
-  // Reads saved accounts' quota through agy, now (the user pressed refresh): one account, or all of them.
+  // Reads saved accounts' quota now (the user pressed refresh): one account, or all of them.
   routes.set('POST /api/accounts/refresh-quota', async (ctx) => {
     needVault();
-    if (!deps.agy) throw new HttpError(501, "reading other accounts needs Antigravity's CLI (agy)", 'unsupported');
+    if (!deps.agy) throw new HttpError(501, 'saved account quota unavailable', 'unsupported');
     const input = body(RefreshBody, await ctx.body());
     if (input.id !== undefined) {
       const id = accountOf(input.id);

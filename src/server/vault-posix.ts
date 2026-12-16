@@ -481,17 +481,17 @@ export class PosixVault {
   }
 
   /** Writes the sign-in of `id` to `file` (owner-only), for the CLI's quota reading and for SSH. */
-  async exportTo(id: string, file: string): Promise<boolean> {
+  async exportTo(id: string, file: string, savedOnly = false): Promise<boolean> {
     if (!ID.test(id)) throw new Error('bad account id');
-    const active = await this.readActive();
+    const active = savedOnly ? null : await this.readActive();
     const blob = active && idOfCredential(active) === id ? active : (await this.readPacked(`acct:${id}`))?.blob;
-    if (!blob) return false;
+    if (!blob || idOfCredential(blob) !== id) return false;
     await mkdir(join(file, '..'), { recursive: true, mode: 0o700 });
     await writePrivate(file, blob);
     return true;
   }
 
-  /** The CLI renewed the tokens of `id` in `file`: keep them, if the file still holds that account. */
+  /** Antigravity renewed the tokens of `id` in `file`: keep them, if the file still holds that account. */
   async importRenewed(id: string, file: string): Promise<boolean> {
     if (!ID.test(id) || !exists(file)) return false;
     const blob = (await readFile(file, 'utf8')).trim();
