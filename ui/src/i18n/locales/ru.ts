@@ -1810,6 +1810,7 @@ export const messages: Messages = {
     quotaViaAgy: 'Прочитано через agy {time}',
     rErr_cli_missing: 'Не найден инструмент командной строки Antigravity — agy',
     rErr_cli_outdated: 'agy слишком старый; нужна версия 1.5.22 или новее',
+    rErr_cli_version: 'Не удалось определить версию agy. Проверьте команду agy --version.',
     rErr_not_saved: 'Для этого аккаунта нет сохранённого входа',
     rErr_auth_required: 'Сохранённый вход истёк; войдите в этот аккаунт заново',
     rErr_invalid_grant: 'Вход отозван или истёк (invalid_grant); войдите в этот аккаунт заново',

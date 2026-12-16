@@ -1810,6 +1810,7 @@ export const messages: Messages = {
     quotaViaAgy: '{time}透過 agy 讀取',
     rErr_cli_missing: '找不到 Antigravity 命令列工具 agy',
     rErr_cli_outdated: 'agy 版本太舊，需要 1.5.22 或更新',
+    rErr_cli_version: '無法讀取 agy 版本，請確認 agy --version 能正常執行',
     rErr_not_saved: '這個帳號沒有儲存的登入',
     rErr_auth_required: '儲存的登入已失效，需要重新登入這個帳號',
     rErr_invalid_grant: '登入已被撤銷或過期（invalid_grant），需要重新登入這個帳號',

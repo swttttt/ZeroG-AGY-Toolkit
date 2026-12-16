@@ -3,9 +3,11 @@ import { HOST_ENUM_VALUES, HOST_ENUMS, HOST_REQUEST_VALUES, HOST_RPC, HOST_SERVI
 import {
   baselineText,
   BinaryScanner,
+  catalogMessages,
   compareScan,
   compareVersions,
   dictionaryMissing,
+  englishCatalogPath,
   hasToken,
   pickBaseline,
   scanUi,
@@ -15,6 +17,8 @@ import {
   textHash,
   toBaseline,
   uiStrings,
+  windowAssets,
+  windowStrings,
   type ScanParts,
 } from '../src/host/scan';
 
@@ -45,6 +49,34 @@ const fineUi = (strings: string[] = [], missing: string[] = []): NonNullable<Sca
 });
 
 describe('reading the window’s code', () => {
+  it('reads local scripts and styles with or without the 2.41 cache keys', () => {
+    const html = [
+      '<link rel="stylesheet" href="/jetbox.css?v=4374f81b" />',
+      '<script src="/main.js?v=2247c7df"></script>',
+      '<script src="/main.js?v=2247c7df#again"></script>',
+      '<script src="/other.mjs"></script><link href="/old.css">',
+      '<script src="//elsewhere/main.js"></script><link href="https://elsewhere/main.css">',
+      '<img src="/icon.png?name=other.js">',
+    ].join('\n');
+    expect(windowAssets(html)).toEqual([
+      { path: '/jetbox.css?v=4374f81b', script: false },
+      { path: '/main.js?v=2247c7df', script: true },
+      { path: '/other.mjs', script: true },
+      { path: '/old.css', script: false },
+    ]);
+  });
+
+  it('checks the English catalog without treating message metadata as interface text', () => {
+    expect(englishCatalogPath('/main.js', 'const label = "Accept all"')).toBeNull();
+    expect(englishCatalogPath('/main.js?other=1&v=2247c7df', '"/i18n/"')).toBe('/i18n/en.json?v=2247c7df');
+    expect(englishCatalogPath('/main.js', '"/i18n/"')).toBe('/i18n/en.json');
+    const messages = catalogMessages(JSON.stringify({ 100: { message: 'Accept all' }, 101: { message: 'New $ITEM$', placeholders: { ITEM: { content: 'Other' } } } }));
+    expect(messages).toEqual(['Accept all', 'New $ITEM$']);
+    expect(windowStrings(['const s = "Keep"'], messages)).toEqual(['Accept all', 'Keep']);
+    expect(dictionaryMissing(['Accept all', 'Other', 'Keep'], 'const s = "Keep"', messages)).toEqual(['Other']);
+    expect(() => catalogMessages('{}')).toThrow(/no messages/);
+  });
+
   it('takes what a selector needs from it', () => {
     expect(selectorTokens('[data-testid="conversation-row-sidebar"] .agy-user-bubble')).toEqual(['conversation-row-sidebar', 'agy-user-bubble']);
     expect(selectorTokens('body[data-agy-font]')).toEqual(['data-agy-font']);

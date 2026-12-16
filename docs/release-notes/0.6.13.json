@@ -1,0 +1,70 @@
+{
+  "zh-CN": [
+    "安装或升级 agy 后，无需重启即可重试刷新已保存账号的额度",
+    "适配 Antigravity 2.41.1，补充 167 条界面翻译"
+  ],
+  "zh-TW": [
+    "安裝或更新 agy 後，無須重新啟動即可重試讀取已儲存帳號的額度",
+    "支援 Antigravity 2.41.1，新增 167 條介面翻譯"
+  ],
+  "ja": [
+    "agy のインストールや更新後、再起動せずに保存済みアカウントの割り当てを再取得できます",
+    "Antigravity 2.41.1 に対応し、画面の翻訳を 167 件追加しました"
+  ],
+  "ko": [
+    "agy 설치 또는 업데이트 후 재시작 없이 저장된 계정의 할당량을 다시 조회할 수 있습니다",
+    "Antigravity 2.41.1 지원 및 인터페이스 번역 167개 추가"
+  ],
+  "es": [
+    "Vuelve a consultar la cuota de cuentas guardadas tras instalar o actualizar agy, sin reiniciar",
+    "Compatibilidad con Antigravity 2.41.1 y 167 textos de interfaz traducidos"
+  ],
+  "fr": [
+    "Après installation ou mise à jour d’agy, actualisez le quota des comptes enregistrés sans redémarrer",
+    "Prise en charge d’Antigravity 2.41.1 et traduction de 167 textes de l’interface"
+  ],
+  "de": [
+    "Nach Installation oder Update von agy das Kontingent gespeicherter Konten ohne Neustart neu abrufen",
+    "Unterstützung für Antigravity 2.41.1 und 167 neue Übersetzungen der Oberfläche"
+  ],
+  "pt-BR": [
+    "Após instalar ou atualizar o agy, consulte a cota das contas salvas sem reiniciar",
+    "Suporte ao Antigravity 2.41.1 e tradução de 167 textos da interface"
+  ],
+  "ru": [
+    "После установки или обновления agy можно обновить квоту сохранённых аккаунтов без перезапуска",
+    "Поддержка Antigravity 2.41.1 и перевод 167 новых элементов интерфейса"
+  ],
+  "it": [
+    "Dopo aver installato o aggiornato agy, aggiorna la quota degli account salvati senza riavviare",
+    "Supporto per Antigravity 2.41.1 e traduzione di 167 testi dell’interfaccia"
+  ],
+  "vi": [
+    "Sau khi cài hoặc cập nhật agy, hãy thử lại việc đọc hạn mức tài khoản đã lưu mà không cần khởi động lại",
+    "Hỗ trợ Antigravity 2.41.1 và bổ sung 167 bản dịch giao diện"
+  ],
+  "tr": [
+    "agy kurulumu veya güncellemesinden sonra kayıtlı hesapların kotasını yeniden başlatmadan yenileyin",
+    "Antigravity 2.41.1 desteği ve 167 yeni arayüz çevirisi"
+  ],
+  "pl": [
+    "Po instalacji lub aktualizacji agy odśwież limit zapisanych kont bez ponownego uruchamiania",
+    "Obsługa Antigravity 2.41.1 i 167 nowych tłumaczeń interfejsu"
+  ],
+  "cs": [
+    "Po instalaci nebo aktualizaci agy lze znovu načíst kvótu uložených účtů bez restartu",
+    "Podpora Antigravity 2.41.1 a 167 nových překladů rozhraní"
+  ],
+  "ar": [
+    "يمكنك تحديث حصة الحسابات المحفوظة بعد تثبيت agy أو تحديثه دون إعادة التشغيل",
+    "دعم Antigravity 2.41.1 وإضافة 167 ترجمة لنصوص الواجهة"
+  ],
+  "id": [
+    "Muat ulang kuota akun tersimpan setelah memasang atau memperbarui agy tanpa memulai ulang",
+    "Dukungan untuk Antigravity 2.41.1 dan 167 terjemahan antarmuka baru"
+  ],
+  "th": [
+    "ลองรีเฟรชโควตาบัญชีที่บันทึกไว้ได้โดยไม่ต้องรีสตาร์ตหลังติดตั้งหรืออัปเดต agy",
+    "รองรับ Antigravity 2.41.1 และเพิ่มคำแปลในหน้าจอ 167 รายการ"
+  ]
+}

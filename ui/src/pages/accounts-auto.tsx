@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CloudCog, Lightbulb, RefreshCw, RotateCcw, Server, Square, Terminal, X } from 'lucide-react';
+import { ArrowLeftRight, CloudCog, ExternalLink, Lightbulb, RefreshCw, RotateCcw, Server, Square, Terminal, X } from 'lucide-react';
 import { useState } from 'react';
 import { ACCOUNT_REFRESH_INTERVALS, type AccountRecord, type AccountsResponse, type SshHostsInfo, type SshLogInfo, type SshRestoreReply, type SshStopReply, type SshSyncReply } from '../../../src/shared/api';
 import { ConfirmDialog } from '../components/dialog';
@@ -13,7 +13,7 @@ import { invalidate, useResource } from '../lib/resource';
 import { useToast } from '../lib/toast';
 import type { SwitchStart } from './AccountSwitch';
 
-const REFRESH_CODES = ['cli-missing', 'cli-outdated', 'not-saved', 'auth-required', 'invalid-grant', 'verification-required', 'subscription-required', 'region', 'identity-mismatch', 'timeout', 'bad-response', 'failed', 'busy'] as const;
+const REFRESH_CODES = ['cli-missing', 'cli-outdated', 'cli-version', 'not-saved', 'auth-required', 'invalid-grant', 'verification-required', 'subscription-required', 'region', 'identity-mismatch', 'timeout', 'bad-response', 'failed', 'busy'] as const;
 const THRESHOLDS = [0.05, 0.1, 0.2, 0.3] as const;
 const SSH_CODES = ['bad_host', 'bad_payload', 'busy', 'no_ssh', 'auth', 'hostkey', 'unreachable', 'timeout', 'remote', 'no_backup', 'no_signin', 'no_account'] as const;
 
@@ -29,28 +29,58 @@ function sshErrorText(e: unknown, t: I18n['t']): string {
 
 const label = (rec: AccountRecord | undefined) => (rec ? rec.note || rec.masked : '');
 
-/** Reads one saved account's quota now, through agy. */
-export function RefreshQuotaButton({ rec, data }: { rec: AccountRecord; data: AccountsResponse }) {
+/** A stale CLI status should never prevent a retry after installing or upgrading agy. */
+function useQuotaRefresh(rec?: AccountRecord) {
   const { t } = useI18n();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  if (!data.vault.supported || !data.vault.saved.includes(rec.id) || rec.id === data.current?.id) return null;
-  const ready = data.agy.supported && !data.agy.running;
   const run = async () => {
     setBusy(true);
     try {
-      const r = await postJson<{ ok: boolean; code?: string }>('/api/accounts/refresh-quota', { id: rec.id });
-      invalidate('/api/accounts');
-      if (r.ok) toast(t('accounts.refreshOk', { account: label(rec) }));
-      else toast(refreshErrorText(r.code ?? 'failed', t), 'bad');
+      const r = await postJson<{ ok: boolean; code?: string; read?: number }>('/api/accounts/refresh-quota', rec ? { id: rec.id } : {});
+      if (!r.ok) toast(refreshErrorText(r.code ?? 'failed', t), 'bad');
+      else toast(rec ? t('accounts.refreshOk', { account: label(rec) }) : t('accounts.refreshAllDone', { n: r.read ?? 0 }));
     } catch (e) {
       toast((e as Error).message, 'bad');
     } finally {
+      invalidate('/api/accounts');
       setBusy(false);
     }
   };
-  const title = ready ? t('accounts.refreshQuota') : data.agy.found ? t('accounts.agyOutdated', { version: data.agy.version ?? '?' }) : t('accounts.agyMissing');
-  return <Button size="sm" variant="ghost" iconOnly icon={RefreshCw} loading={busy} disabled={!ready} aria-label={title} title={title} onClick={() => void run()} />;
+  return { busy, run };
+}
+
+function agyProblem(agy: AccountsResponse['agy'], t: I18n['t']) {
+  if (!agy.found) return t('accounts.agyMissing');
+  if (!agy.version) return t('accounts.rErr_cli_version');
+  return t('accounts.agyOutdated', { version: agy.version });
+}
+
+/** Reads one saved account's quota now, through agy. */
+export function RefreshQuotaButton({ rec, data }: { rec: AccountRecord; data: AccountsResponse }) {
+  const { t } = useI18n();
+  const { busy, run } = useQuotaRefresh(rec);
+  if (!data.vault.supported || !data.vault.saved.includes(rec.id) || rec.id === data.current?.id) return null;
+  const { agy } = data;
+  const loading = busy || agy.running === rec.id;
+  let title = t('accounts.refreshQuota');
+  if (loading) title = t('common.loading');
+  else if (agy.running) title = t('accounts.rErr_busy');
+  else if (!agy.supported) title = `${agyProblem(agy, t)} · ${t('common.retry')}`;
+  return <Button size="sm" variant="ghost" iconOnly icon={RefreshCw} loading={loading} disabled={!!agy.running} aria-label={t('accounts.refreshQuota')} title={title} onClick={() => void run()} />;
+}
+
+export function AgyNotice({ agy }: { agy: AccountsResponse['agy'] }) {
+  const { t } = useI18n();
+  if (agy.supported) return null;
+  return (
+    <p className="callout callout--warn">
+      {agyProblem(agy, t)}
+      <a className="inline-link" href="https://antigravity.google/docs/getting-started/?tab=cli" target="_blank" rel="noreferrer noopener">
+        Antigravity CLI (agy ≥ 1.5.22) <ExternalLink aria-hidden size={14} />
+      </a>
+    </p>
+  );
 }
 
 /** The signed-in account runs low and a saved one still has quota: one click over. */
@@ -81,25 +111,12 @@ export function AutomationCard({ data }: { data: AccountsResponse }) {
   const { t } = useI18n();
   const fmt = useFmt();
   const now = useNow(60_000);
-  const toast = useToast();
   const { settings, update } = usePrefs();
-  const [busy, setBusy] = useState(false);
+  const { busy, run: refreshAll } = useQuotaRefresh();
   if (!data.vault.supported) return null;
   const save = (patch: Parameters<typeof update>[0]) => void update(patch).catch(() => {});
   const { agy } = data;
   const others = data.vault.saved.filter((id) => id !== data.current?.id).length;
-  const refreshAll = async () => {
-    setBusy(true);
-    try {
-      const r = await postJson<{ ok: boolean; read?: number }>('/api/accounts/refresh-quota', {});
-      invalidate('/api/accounts');
-      toast(t('accounts.refreshAllDone', { n: r.read ?? 0 }));
-    } catch (e) {
-      toast((e as Error).message, 'bad');
-    } finally {
-      setBusy(false);
-    }
-  };
   const minutes = (n: number) => (n < 60 ? t('accounts.everyMin', { n }) : t('accounts.everyHour', { n: n / 60 }));
   return (
     <Card
@@ -113,7 +130,7 @@ export function AutomationCard({ data }: { data: AccountsResponse }) {
           </Badge>
         ) : (
           <Badge tone="warn" icon={Terminal}>
-            {agy.found ? t('accounts.agyOutdated', { version: agy.version ?? '?' }) : t('accounts.agyMissing')}
+            {agyProblem(agy, t)}
           </Badge>
         )
       }
@@ -139,7 +156,7 @@ export function AutomationCard({ data }: { data: AccountsResponse }) {
               </option>
             ))}
           </select>
-          <Button size="sm" icon={RefreshCw} loading={busy || !!agy.running} disabled={!agy.supported || !others} onClick={() => void refreshAll()}>
+          <Button size="sm" icon={RefreshCw} loading={busy || !!agy.running} disabled={!others} onClick={() => void refreshAll()}>
             {t('accounts.refreshAll')}
           </Button>
         </div>

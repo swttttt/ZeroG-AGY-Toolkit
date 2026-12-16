@@ -154,7 +154,7 @@ Other plugins can live alongside ZeroG by following the [extension contract](doc
 
 ### Requirements
 
-> - **Antigravity** 2.38 or later, started at least once. The maintainers use 2.38.0 day to day. Versions 2.39.0, 2.40.0 and 2.40.1 passed compatibility scans and fixture replay on Windows 11.
+> - **Antigravity** 2.38 or later, started at least once. The maintainers use 2.38.0 day to day. Versions 2.39.0, 2.40.0, 2.40.1 and 2.41.1 passed compatibility scans and fixture replay on Windows 11.
 > - **Windows** 10 / 11 (x64); **macOS** 11+ (Apple Silicon, Intel); **Linux**: Ubuntu 22.04 / 24.04 LTS tested in CI, other distributions experimental; **WSL2**: experimental, ZeroG goes on the side where Antigravity runs.
 > - **Node.js**: not needed for the release package — without Node.js 22.13+, the installer uses the runtime that ships with Antigravity (read only, never changed). Building from source needs Node.js 22.13+ and pnpm.
 > - **No** `npm install`, **no** administrator / root rights (only the `apt install` step of the `.deb` needs `sudo`).
@@ -398,6 +398,9 @@ No. No telemetry, no servers. By default it only checks for updates (can be turn
 
 **Does it modify Antigravity?**
 It never changes Antigravity's install folder, `config.json` or conversations; its sign-in changes only when you switch accounts (or turned on automatic switching). Window components are added to the page only in enhanced mode and disappear when switched off.
+
+**How do I refresh another account’s quota?**
+Save that account’s sign-in and install [Google’s Antigravity CLI (agy)](https://antigravity.google/docs/getting-started/?tab=cli) 1.5.22 or later. Click the refresh button on its row in Accounts to retry. Background readings can stay off. Antigravity supplies the current account’s quota directly. The CLI reads one saved account at a time, and the buttons become available again when it finishes.
 
 **Does an update restart Antigravity?**
 No. ZeroG asks Antigravity to restart only ZeroG's own sidecar; Antigravity's window and running agents are not affected.

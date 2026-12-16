@@ -4,8 +4,15 @@ All notable changes to ZeroG-AGY-Toolkit are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.13] — 2026-12-16 · Saved account refresh and Antigravity 2.41.1
+
+### Fixed
+
+- **Retry quota refresh for saved accounts after installing or updating agy without restarting ZeroG.** The Accounts page links to [Google’s CLI setup instructions](https://antigravity.google/docs/getting-started/?tab=cli) when needed. While a reading is in progress, its row shows a spinner and the other rows explain why they are waiting.
+
 ### Changed
 
+- **Antigravity 2.41.1 support and 167 new interface translations.** The compatibility scan follows versioned script and stylesheet URLs and reads the new English message catalog. All 12 built-in languages cover the new labels. The Windows 11 scan, host check and fixture replay passed.
 - For maintainers: **Antigravity 2.40.1 has a recorded baseline.** The Windows 11 scan found every window part, language-server method and enum value ZeroG uses, no new interface text and no changed enum values; the live window matched, the host check passed and its recorded answers pass the fixture replay. ZeroG 0.6.12 needed no change for it.
 
 ## [0.6.12] — 2026-12-15 · Swarm workers in the sidebar

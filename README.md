@@ -154,7 +154,7 @@ ZeroG 运行时，终端里的 `zerog` 命令可以查看状态、额度、账�
 
 ### 环境要求
 
-> - **Antigravity** 2.38 或更高版本，且至少启动过一次。2.38.0 已通过日常使用验证，2.39.0、2.40.0 和 2.40.1 已通过 Windows 11 兼容性扫描和回放测试。
+> - **Antigravity** 2.38 或更高版本，且至少启动过一次。2.38.0 已通过日常使用验证，2.39.0、2.40.0、2.40.1 和 2.41.1 已通过 Windows 11 兼容性扫描和回放测试。
 > - **Windows** 10 / 11（x64）；**macOS** 11+（Apple Silicon、Intel）；**Linux**：Ubuntu 22.04 / 24.04 LTS 在 CI 中测试，其他发行版为实验性；**WSL2**：实验性，ZeroG 装在 Antigravity 实际运行的一侧。
 > - **Node.js**：发行包不需要另装——没有 Node.js 22.13+ 时，安装器使用 Antigravity 自带的运行时（只读取，不修改）。从源码构建需要 Node.js 22.13+ 和 pnpm。
 > - **不需要** `npm install`，**不需要**管理员 / root 权限（`.deb` 只有 `apt install` 这一步需要 `sudo`）。
@@ -398,6 +398,9 @@ flowchart LR
 
 **会修改 Antigravity 吗？**
 不修改它的安装目录、`config.json` 或会话；它的登录只在你切换账号（或开启自动切换）时更换。窗口组件只在增强模式下注入页面，关掉即还原。
+
+**如何刷新其他账号的额度？**
+先为该账号保存登录，再安装 [Google 官方命令行工具 agy](https://antigravity.google/docs/getting-started/?tab=cli)（1.5.22 或更高版本）。在「账号」页点击对应行的刷新按钮即可重试，无需开启后台读取。当前账号的额度由 Antigravity 直接提供。一次只能读取一个账号，读取结束后按钮会恢复。
 
 **更新时需要重启 Antigravity 吗？**
 不需要。ZeroG 只请 Antigravity 重启 ZeroG 自己的 Sidecar；Antigravity 窗口和正在运行的 Agent 不受影响。

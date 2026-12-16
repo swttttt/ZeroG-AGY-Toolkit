@@ -1810,6 +1810,7 @@ export const messages: Messages = {
     quotaViaAgy: 'agy ile okundu {time}',
     rErr_cli_missing: 'Antigravity’nin komut satırı aracı agy bulunamadı',
     rErr_cli_outdated: 'agy çok eski; 1.5.22 veya daha yenisi gerekli',
+    rErr_cli_version: 'agy sürümü okunamadı. agy --version komutunu kontrol edin.',
     rErr_not_saved: 'Bu hesap için kayıtlı oturum bilgisi yok',
     rErr_auth_required: 'Kayıtlı oturumun süresi dolmuş; bu hesapta yeniden oturum açın',
     rErr_invalid_grant: 'Oturum iptal edildi veya süresi doldu (invalid_grant); bu hesapta yeniden oturum açın',

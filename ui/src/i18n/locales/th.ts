@@ -1810,6 +1810,7 @@ export const messages: Messages = {
     quotaViaAgy: 'อ่านผ่าน agy เมื่อ {time}',
     rErr_cli_missing: 'ไม่พบเครื่องมือบรรทัดคำสั่งของ Antigravity (agy)',
     rErr_cli_outdated: 'agy เก่าเกินไป ต้องใช้ 1.5.22 ขึ้นไป',
+    rErr_cli_version: 'อ่านเวอร์ชัน agy ไม่ได้ โปรดตรวจสอบว่า agy --version ทำงานได้',
     rErr_not_saved: 'บัญชีนี้ไม่มีการลงชื่อเข้าใช้ที่บันทึกไว้',
     rErr_auth_required: 'การลงชื่อเข้าใช้ที่บันทึกไว้หมดอายุแล้ว โปรดลงชื่อเข้าใช้บัญชีนี้อีกครั้ง',
     rErr_invalid_grant: 'การลงชื่อเข้าใช้ถูกเพิกถอนหรือหมดอายุ (invalid_grant) โปรดลงชื่อเข้าใช้บัญชีนี้อีกครั้ง',

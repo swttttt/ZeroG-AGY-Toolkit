@@ -1810,6 +1810,7 @@ export const messages: Messages = {
     quotaViaAgy: 'Odczytano przez agy {time}',
     rErr_cli_missing: 'Nie znaleziono narzędzia wiersza poleceń Antigravity — agy',
     rErr_cli_outdated: 'agy jest zbyt stary; wymagana jest wersja 1.5.22 lub nowsza',
+    rErr_cli_version: 'Nie udało się odczytać wersji agy. Sprawdź, czy działa agy --version.',
     rErr_not_saved: 'Brak zapisanych danych logowania dla tego konta',
     rErr_auth_required: 'Zapisane dane logowania wygasły; zaloguj się ponownie na to konto',
     rErr_invalid_grant: 'Logowanie zostało unieważnione lub wygasło (invalid_grant); zaloguj się ponownie na to konto',

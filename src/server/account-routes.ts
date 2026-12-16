@@ -205,12 +205,12 @@ export function registerAccountRoutes(routes: Map<string, Handler>, deps: Accoun
       const id = accountOf(input.id);
       if (id === accounts.activeId) throw new HttpError(409, 'the signed-in account is read from Antigravity', 'active_account');
       const r = await deps.agy.refresh(id);
-      void deps.auto?.check();
+      if (r.ok) void deps.auto?.check();
       return json(r.ok ? { ok: true } : { ok: false, code: r.code });
     }
-    const n = await deps.agy.refreshAll(accounts.activeId);
-    void deps.auto?.check();
-    return json({ ok: true, read: n });
+    const result = await deps.agy.refreshAll(accounts.activeId);
+    if (result.read) void deps.auto?.check();
+    return json({ ok: !result.code, ...result });
   });
 
   routes.set('POST /api/accounts/suggestion/dismiss', async () => {

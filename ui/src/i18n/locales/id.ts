@@ -1810,6 +1810,7 @@ export const messages: Messages = {
     quotaViaAgy: 'Dibaca melalui agy {time}',
     rErr_cli_missing: 'Alat command line Antigravity, agy, tidak ditemukan',
     rErr_cli_outdated: 'agy terlalu lama; perlu versi 1.5.22 atau lebih baru',
+    rErr_cli_version: 'Versi agy tidak dapat dibaca. Pastikan agy --version berfungsi.',
     rErr_not_saved: 'Akun ini tidak punya data login tersimpan',
     rErr_auth_required: 'Data login tersimpan sudah kedaluwarsa; masuk lagi ke akun ini',
     rErr_invalid_grant: 'Login dicabut atau kedaluwarsa (invalid_grant); masuk lagi ke akun ini',

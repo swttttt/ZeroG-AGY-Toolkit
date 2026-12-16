@@ -1,0 +1,44 @@
+{
+  "response": {
+    "groups": [
+      {
+        "displayName": "redacted",
+        "description": "redacted",
+        "buckets": [
+          {
+            "bucketId": "redacted",
+            "displayName": "redacted",
+            "window": "redacted",
+            "remainingFraction": 0.9942364,
+            "resetTime": "2026-12-20T03:22:49Z"
+          },
+          {
+            "bucketId": "redacted",
+            "displayName": "redacted",
+            "window": "redacted",
+            "remainingFraction": 1,
+            "resetTime": "2026-12-16T13:25:35Z"
+          }
+        ]
+      },
+      {
+        "displayName": "redacted",
+        "description": "redacted",
+        "buckets": [
+          {
+            "bucketId": "redacted",
+            "displayName": "redacted",
+            "window": "redacted",
+            "remainingFraction": 1
+          },
+          {
+            "bucketId": "redacted",
+            "displayName": "redacted",
+            "window": "redacted",
+            "remainingFraction": 1
+          }
+        ]
+      }
+    ]
+  }
+}

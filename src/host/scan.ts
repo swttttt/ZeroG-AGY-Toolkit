@@ -34,6 +34,37 @@ export interface ScanBaseline {
 
 // ── the window's code ──────────────────────────────────────────────────
 
+/** Since 2.41 the window gives scripts and styles a cache key, e.g. /main.js?v=2247c7df. */
+export function windowAssets(html: string): { path: string; script: boolean }[] {
+  const assets = new Map<string, boolean>();
+  for (const m of html.matchAll(/(?:src|href)="(\/(?!\/)[^"?#]+\.(m?js|css)(?:\?[^"#]*)?)(?:#[^"]*)?"/g)) {
+    assets.set(m[1]!, m[2] !== 'css');
+  }
+  return Array.from(assets, ([path, script]) => ({ path, script }));
+}
+
+/** 2.41 moved most English labels out of main.js. The catalog uses the same cache key. */
+export function englishCatalogPath(path: string, source: string): string | null {
+  const [file, query] = path.split('?');
+  if (file !== '/main.js' || !source.includes('/i18n/')) return null;
+  const version = new URLSearchParams(query).get('v');
+  return '/i18n/en.json' + (version ? `?v=${encodeURIComponent(version)}` : '');
+}
+
+/** Only message values are interface text. Ignore ids and placeholder definitions. */
+export function catalogMessages(json: string): string[] {
+  const entries = JSON.parse(json) as Record<string, { message?: unknown }>;
+  const messages = Object.values(entries).flatMap((entry) => (typeof entry?.message === 'string' ? [entry.message] : []));
+  if (!messages.length) throw new Error('no messages in the English interface catalog');
+  return messages;
+}
+
+/** Treat messages with substitutions like JS templates with expressions. */
+export function windowStrings(scripts: string[], messages: string[]): string[] {
+  const labels = messages.filter((m) => !/\$[A-Z0-9_]+\$/i.test(m));
+  return [...new Set([...scripts.flatMap(uiStrings), ...uiStrings(JSON.stringify(labels))])].sort();
+}
+
 /** What a selector needs to exist: data-testid values, other attribute names (and values), class names. */
 export function selectorTokens(selector: string): string[] {
   const out: string[] = [];
@@ -233,8 +264,9 @@ export function uiStrings(code: string): string[] {
 }
 
 /** Dictionary entries (English text) not found in the code, raw or escaped. */
-export function dictionaryMissing(keys: string[], code: string): string[] {
-  return keys.filter((k) => !code.includes(k) && !code.includes(JSON.stringify(k).slice(1, -1))).sort();
+export function dictionaryMissing(keys: string[], code: string, messages: string[] = []): string[] {
+  const catalog = messages.join('\n');
+  return keys.filter((k) => !catalog.includes(k) && !code.includes(k) && !code.includes(JSON.stringify(k).slice(1, -1))).sort();
 }
 
 // ── the language server's binary ───────────────────────────────────────

@@ -1810,6 +1810,7 @@ export const messages: Messages = {
     quotaViaAgy: 'Letta tramite agy {time}',
     rErr_cli_missing: 'Lo strumento da riga di comando di Antigravity, agy, non è stato trovato',
     rErr_cli_outdated: 'agy è troppo vecchio; serve la versione 1.5.22 o successiva',
+    rErr_cli_version: 'Impossibile leggere la versione di agy. Verifica che agy --version funzioni.',
     rErr_not_saved: 'Nessun accesso salvato per questo account',
     rErr_auth_required: 'L’accesso salvato è scaduto; accedi di nuovo a questo account',
     rErr_invalid_grant: 'L’accesso è stato revocato o è scaduto (invalid_grant); accedi di nuovo a questo account',

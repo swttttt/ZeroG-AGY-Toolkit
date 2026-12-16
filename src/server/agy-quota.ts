@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { killProcessTree, treeSpawnOptions } from '../platform/process-tree.js';
@@ -27,6 +27,7 @@ const OUTPUT_LIMIT = 256 * 1024;
 export type AgyCode =
   | 'cli-missing'
   | 'cli-outdated'
+  | 'cli-version'
   | 'not-saved'
   | 'auth-required'
   | 'invalid-grant'
@@ -235,7 +236,7 @@ export class AgyQuota {
   private busy: string | null = null;
   /** When the last round over every saved account ended. */
   lastRunAt: string | null = null;
-  private versionCache: { bin: string; version: [number, number, number] | null } | null = null;
+  private versionCache: { bin: string; mtimeMs: number; size: number; version: [number, number, number] } | null = null;
 
   constructor(private readonly deps: AgyQuotaDeps) {}
 
@@ -250,12 +251,15 @@ export class AgyQuota {
   }
 
   private async version(bin: string): Promise<[number, number, number] | null> {
-    if (this.versionCache?.bin === bin) return this.versionCache.version;
+    // agy can update in place while the panel stays open. Retry failed probes too.
+    const file = await stat(bin).catch(() => null);
+    const cached = this.versionCache;
+    if (file && cached?.bin === bin && cached.mtimeMs === file.mtimeMs && cached.size === file.size) return cached.version;
     const dir = await mkdtemp(join(this.deps.tmpRoot ?? tmpdir(), 'zerog-agy-'));
     try {
       const r = await (this.deps.run ?? runAgy)(bin, ['--version'], { cwd: dir, env: agyEnv(this.deps.env ?? process.env, dir), timeoutMs: 6000 });
       const version = r.code === 0 ? parseAgyVersion(r.stdout) : null;
-      this.versionCache = { bin, version };
+      this.versionCache = file && version ? { bin, mtimeMs: file.mtimeMs, size: file.size, version } : null;
       return version;
     } finally {
       await removeHome(dir, this.deps.log);
@@ -273,7 +277,7 @@ export class AgyQuota {
       return { ok: true, groups };
     } catch (error) {
       const code: AgyCode = error instanceof AgyError ? error.code : 'failed';
-      if (code !== 'cli-missing' && code !== 'cli-outdated') this.deps.accounts.refreshed(id, null, code);
+      if (!code.startsWith('cli-')) this.deps.accounts.refreshed(id, null, code);
       this.deps.log.info('accounts', `quota of ${id} not read through agy: ${code}`);
       return { ok: false, code };
     } finally {
@@ -285,7 +289,8 @@ export class AgyQuota {
     const bin = this.find();
     if (!bin) throw new AgyError('cli-missing');
     const v = await this.version(bin);
-    if (!v || !versionOk(v)) throw new AgyError('cli-outdated');
+    if (!v) throw new AgyError('cli-version');
+    if (!versionOk(v)) throw new AgyError('cli-outdated');
     const home = await mkdtemp(join(this.deps.tmpRoot ?? tmpdir(), 'zerog-agy-'));
     const profile = join(home, '.gemini', 'antigravity-cli');
     const tokenFile = join(profile, 'antigravity-oauth-token');
@@ -310,16 +315,20 @@ export class AgyQuota {
   }
 
   /** Every saved account but the signed-in one, one after another. */
-  async refreshAll(signedIn: string | null): Promise<number> {
+  async refreshAll(signedIn: string | null): Promise<{ read: number; code?: AgyCode }> {
     const { saved } = await this.deps.vault.list(0);
-    let n = 0;
+    let read = 0;
+    let code: AgyCode | undefined;
     for (const id of saved) {
       if (id === signedIn) continue;
       const r = await this.refresh(id);
-      if (r.ok) n++;
-      else if (r.code === 'cli-missing' || r.code === 'cli-outdated' || r.code === 'busy') break;
+      if (r.ok) read++;
+      else if (r.code.startsWith('cli-') || r.code === 'busy') {
+        code = r.code;
+        break;
+      }
     }
     this.lastRunAt = new Date().toISOString();
-    return n;
+    return code ? { read, code } : { read };
   }
 }

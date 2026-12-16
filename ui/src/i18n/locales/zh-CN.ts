@@ -1808,6 +1808,7 @@ export const zhCN = {
     quotaViaAgy: '{time}通过 agy 读取',
     rErr_cli_missing: '没有找到 Antigravity 命令行工具 agy',
     rErr_cli_outdated: 'agy 版本太旧，需要 1.5.22 或更高',
+    rErr_cli_version: '无法读取 agy 版本，请检查 agy --version 能否正常运行',
     rErr_not_saved: '这个账号没有保存的登录',
     rErr_auth_required: '保存的登录已失效，需要重新登录这个账号',
     rErr_invalid_grant: '登录已被撤销或过期（invalid_grant），需要重新登录这个账号',

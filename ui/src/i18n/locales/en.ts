@@ -1810,6 +1810,7 @@ export const messages: Messages = {
     quotaViaAgy: 'Read through agy {time}',
     rErr_cli_missing: 'Antigravity’s command-line tool agy was not found',
     rErr_cli_outdated: 'agy is too old; 1.5.22 or newer is needed',
+    rErr_cli_version: 'Could not read the agy version. Check that agy --version works.',
     rErr_not_saved: 'No saved sign-in for this account',
     rErr_auth_required: 'The saved sign-in has expired; sign in to this account again',
     rErr_invalid_grant: 'The sign-in was revoked or expired (invalid_grant); sign in to this account again',

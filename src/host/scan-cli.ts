@@ -10,7 +10,7 @@ import { appVersionOf, HOST_APP_PAGE } from './contract.js';
 import { discoverLanguageServer } from './discovery.js';
 import { resolvePaths } from './paths.js';
 import { recordFixtures } from './record.js';
-import { baselineText, BinaryScanner, compareScan, dictionaryMissing, pickBaseline, scanUi, SCAN_KIND, toBaseline, uiStrings, type ScanBaseline, type ScanParts } from './scan.js';
+import { baselineText, BinaryScanner, catalogMessages, compareScan, dictionaryMissing, englishCatalogPath, pickBaseline, scanUi, SCAN_KIND, toBaseline, windowAssets, windowStrings, type ScanBaseline, type ScanParts } from './scan.js';
 
 /*
  * pnpm compat:scan [options]
@@ -66,12 +66,14 @@ async function fetchText(url: string, timeoutMs = 30_000): Promise<string> {
 }
 
 /** The window's page and the scripts and styles it loads, from the language server. */
-async function readWindowCode(base: string): Promise<{ version: string | null; code: string; scripts: string[]; assets: string[] }> {
+async function readWindowCode(base: string) {
   const html = await fetchText(`${base}${HOST_APP_PAGE}`, 5000);
-  const assets = [...new Set([...html.matchAll(/(?:src|href)="(\/[^"?#]+\.(?:m?js|css))"/g)].map((m) => m[1]!))];
-  const parts = await Promise.all(assets.map((a) => fetchText(`${base}${a}`)));
-  const scripts = parts.filter((_, i) => /\.m?js$/.test(assets[i]!));
-  return { version: appVersionOf(html), code: [html, ...parts].join('\n'), scripts, assets };
+  const assets = windowAssets(html);
+  const parts = await Promise.all(assets.map(({ path }) => fetchText(`${base}${path}`)));
+  const scripts = parts.filter((_, i) => assets[i]!.script);
+  const paths = assets.map((a) => a.path);
+  const catalog = paths.map((path, i) => englishCatalogPath(path, parts[i]!)).find(Boolean);
+  return { version: appVersionOf(html), code: [html, ...parts].join('\n'), scripts, catalog, assets: paths };
 }
 
 /** package.json's version inside resources/app.asar, when the window is not running. */
@@ -180,6 +182,19 @@ export async function main(argv: string[], root: string): Promise<number> {
     }
   } else say('window code: not read (Antigravity is not running)');
 
+  // Keep the window checks even if the separate catalog cannot be read. Never save
+  // an incomplete catalog as the baseline for the next version.
+  let messages: string[] = [];
+  let catalogError: string | null = null;
+  if (base && window?.catalog) {
+    try {
+      messages = catalogMessages(await fetchText(`${base}${window.catalog}`));
+      say(`English catalog: ${window.catalog} (${messages.length} messages)`);
+    } catch (error) {
+      catalogError = `English catalog not read (${(error as Error).message})`;
+    }
+  }
+
   // 2. The language server's binary.
   const resources = await findResources(o.install);
   const binaryFile = resources ? findBinary(resources) : null;
@@ -195,7 +210,7 @@ export async function main(argv: string[], root: string): Promise<number> {
   const dictKeys = Object.keys(builtInTranslation('zh-CN')?.dict ?? {});
   const parts: ScanParts = {
     version,
-    ...(window ? { ui: { findings: scanUi(window.code, version), strings: [...new Set(window.scripts.flatMap(uiStrings))].sort(), dictionaryMissing: dictionaryMissing(dictKeys, window.code) } } : {}),
+    ...(window ? { ui: { findings: scanUi(window.code, version), strings: windowStrings(window.scripts, messages), dictionaryMissing: dictionaryMissing(dictKeys, window.code, messages) } } : {}),
     ...(binary ? { binary } : {}),
     translated: translatedBy(),
   };
@@ -203,6 +218,11 @@ export async function main(argv: string[], root: string): Promise<number> {
   const against = o.against ?? pickBaseline(version, [...baselines.keys()]);
   if (o.against && !baselines.has(o.against)) throw new Error(`no baseline for ${o.against} in ${fixtures}`);
   const report = compareScan(parts, against ? baselines.get(against)! : null);
+  if (catalogError) {
+    report.problems.push(catalogError);
+    report.dictionaryGone = [];
+    report.newText = [];
+  }
 
   // The window bundle can pass every static check even when the bridge skips
   // the real window. Only compare against the local instance we discovered.
@@ -247,7 +267,7 @@ export async function main(argv: string[], root: string): Promise<number> {
     if (report.skipped.length) say(`\nnot checked: ${report.skipped.join(', ')}`);
   }
 
-  if (o.save) {
+  if (o.save && !catalogError) {
     const dir = join(fixtures, version);
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, 'scan.json'), baselineText(toBaseline(parts)));

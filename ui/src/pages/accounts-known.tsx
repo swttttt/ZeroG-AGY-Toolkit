@@ -11,7 +11,7 @@ import { useFmt, useNow } from '../lib/hooks';
 import { invalidate } from '../lib/resource';
 import { useToast } from '../lib/toast';
 import { AccountAvatar, UnsaveSignInDialog, type SwitchStart } from './AccountSwitch';
-import { RefreshQuotaButton, refreshErrorText } from './accounts-auto';
+import { AgyNotice, RefreshQuotaButton, refreshErrorText } from './accounts-auto';
 import { fold } from './settings-index';
 
 const ALL = '__all__';
@@ -251,6 +251,7 @@ export function KnownCard({ data, onSwitch }: { data: AccountsResponse; onSwitch
       }
     >
       <p className="subtle acct-known__note">{t('accounts.knownNote')}</p>
+      {data.vault.supported && data.vault.saved.some((id) => id !== cur) && <AgyNotice agy={data.agy} />}
       {many && (
         <div className="acct-tools">
           <label className="search acct-tools__search">

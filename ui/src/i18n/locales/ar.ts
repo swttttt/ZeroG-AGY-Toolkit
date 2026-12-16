@@ -1810,6 +1810,7 @@ export const messages: Messages = {
     quotaViaAgy: 'قُرئت عبر agy {time}',
     rErr_cli_missing: 'لم يُعثر على أداة سطر أوامر Antigravity المسماة agy',
     rErr_cli_outdated: 'إصدار agy قديم جدًا؛ يلزم 1.5.22 أو أحدث',
+    rErr_cli_version: 'تعذرت قراءة إصدار agy. تحقق من عمل الأمر agy --version.',
     rErr_not_saved: 'لا يوجد تسجيل دخول محفوظ لهذا الحساب',
     rErr_auth_required: 'انتهت صلاحية تسجيل الدخول المحفوظ؛ سجّل الدخول إلى هذا الحساب مرة أخرى',
     rErr_invalid_grant: 'أُلغي تسجيل الدخول أو انتهت صلاحيته (invalid_grant)؛ سجّل الدخول إلى هذا الحساب مرة أخرى',

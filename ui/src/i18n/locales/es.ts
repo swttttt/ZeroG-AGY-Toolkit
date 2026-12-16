@@ -1810,6 +1810,7 @@ export const messages: Messages = {
     quotaViaAgy: 'Leída a través de agy {time}',
     rErr_cli_missing: 'No se encontró agy, la herramienta de línea de comandos de Antigravity',
     rErr_cli_outdated: 'agy es demasiado antiguo; se necesita 1.5.22 o posterior',
+    rErr_cli_version: 'No se pudo leer la versión de agy. Comprueba que agy --version funciona.',
     rErr_not_saved: 'Esta cuenta no tiene un inicio de sesión guardado',
     rErr_auth_required: 'El inicio de sesión guardado ha caducado; vuelve a iniciar sesión en esta cuenta',
     rErr_invalid_grant: 'El inicio de sesión se revocó o caducó (invalid_grant); vuelve a iniciar sesión en esta cuenta',

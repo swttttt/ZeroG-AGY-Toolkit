@@ -1810,6 +1810,7 @@ export const messages: Messages = {
     quotaViaAgy: '{time} agy로 읽음',
     rErr_cli_missing: 'Antigravity 명령줄 도구 agy를 찾을 수 없습니다',
     rErr_cli_outdated: 'agy 버전이 너무 낮습니다. 1.5.22 이상이 필요합니다',
+    rErr_cli_version: 'agy 버전을 읽을 수 없습니다. agy --version이 실행되는지 확인하세요.',
     rErr_not_saved: '이 계정에 저장된 로그인이 없습니다',
     rErr_auth_required: '저장된 로그인이 만료되었습니다. 이 계정으로 다시 로그인하세요',
     rErr_invalid_grant: '로그인이 취소되었거나 만료되었습니다(invalid_grant). 이 계정으로 다시 로그인하세요',

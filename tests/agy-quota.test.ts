@@ -100,7 +100,7 @@ describe('agy output', () => {
 });
 
 describe('reading a saved account through agy', () => {
-  async function setup(opts: { email?: string; file?: boolean; exit?: number; stdout?: string; stderr?: string; saved?: boolean; version?: string; hangHoldingLogMs?: number } = {}) {
+  async function setup(opts: { email?: string; file?: boolean; exit?: number; stdout?: string; stderr?: string; saved?: boolean; version?: string; installed?: boolean; hangHoldingLogMs?: number } = {}) {
     const dir = mkdtempSync(join(tmpdir(), 'zerog-agy-'));
     const accounts = new AccountBook(dir);
     await accounts.load();
@@ -142,9 +142,39 @@ describe('reading a saved account through agy', () => {
       }
       return { code: opts.exit ?? 0, stdout: opts.stdout ?? usage(0.42), stderr: opts.stderr ?? '', timedOut: false };
     };
-    const agy = new AgyQuota({ vault, accounts, log: quiet, run, find: () => '/fake/agy', tmpRoot: dir });
-    return { agy, accounts, exported, imported, calls };
+    const bin = join(dir, 'agy');
+    if (opts.installed !== false) writeFileSync(bin, 'fake');
+    const agy = new AgyQuota({ vault, accounts, log: quiet, run, find: () => (existsSync(bin) ? bin : null), tmpRoot: dir });
+    return { agy, accounts, exported, imported, calls, bin };
   }
+
+  it('reports missing agy for both buttons and reads the account once it is installed', async () => {
+    const { agy, calls, bin, exported } = await setup({ installed: false });
+    expect(await agy.refreshAll(B)).toEqual({ read: 0, code: 'cli-missing' });
+    expect(await agy.refresh(A)).toEqual({ ok: false, code: 'cli-missing' });
+    expect(calls).toEqual([]);
+    expect(exported).toEqual([]);
+    writeFileSync(bin, 'installed');
+    expect(await agy.refreshAll(B)).toEqual({ read: 1 });
+    expect(exported).toEqual([A]);
+  });
+
+  it('retries a failed version probe and notices an upgrade at the same path without restarting', async () => {
+    const opts = { version: '' };
+    const { agy, calls, bin, accounts, exported } = await setup(opts);
+    expect(await agy.refresh(A)).toEqual({ ok: false, code: 'cli-version' });
+    opts.version = 'agy 1.5.21';
+    expect(await agy.status()).toMatchObject({ version: '1.5.21', supported: false });
+    expect(await agy.refreshAll(B)).toEqual({ read: 0, code: 'cli-outdated' });
+    expect(calls).toHaveLength(2);
+    expect(exported).toEqual([]);
+    expect(accounts.list().find((a) => a.id === A)!.refreshError).toBeUndefined();
+    opts.version = 'agy 1.5.32';
+    writeFileSync(bin, 'updated');
+    expect((await agy.refresh(A)).ok).toBe(true);
+    expect(await agy.status()).toMatchObject({ version: '1.5.32', supported: true });
+    expect(calls.filter((c) => c.args[0] === '--version')).toHaveLength(3);
+  });
 
   it('records the reading, keeps renewed tokens, uses the proxy and removes the private home', async () => {
     const { agy, accounts, imported, calls } = await setup();
@@ -200,7 +230,7 @@ describe('reading a saved account through agy', () => {
   it('reads every saved account but the signed-in one', async () => {
     const { agy, exported } = await setup();
     // Bob is signed in (observed last): only Alice is read.
-    expect(await agy.refreshAll(B)).toBe(1);
+    expect(await agy.refreshAll(B)).toEqual({ read: 1 });
     expect(exported).toEqual([A]);
     expect(agy.lastRunAt).not.toBeNull();
   });

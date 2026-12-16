@@ -1810,6 +1810,7 @@ export const messages: Messages = {
     quotaViaAgy: 'Đọc qua agy {time}',
     rErr_cli_missing: 'Không tìm thấy công cụ dòng lệnh agy của Antigravity',
     rErr_cli_outdated: 'agy quá cũ; cần 1.5.22 trở lên',
+    rErr_cli_version: 'Không đọc được phiên bản agy. Kiểm tra xem agy --version có chạy được không.',
     rErr_not_saved: 'Tài khoản này chưa có thông tin đăng nhập đã lưu',
     rErr_auth_required: 'Thông tin đăng nhập đã lưu đã hết hạn; hãy đăng nhập lại tài khoản này',
     rErr_invalid_grant: 'Đăng nhập đã bị thu hồi hoặc hết hạn (invalid_grant); hãy đăng nhập lại tài khoản này',

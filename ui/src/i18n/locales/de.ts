@@ -1810,6 +1810,7 @@ export const messages: Messages = {
     quotaViaAgy: 'Über agy gelesen {time}',
     rErr_cli_missing: 'Das Befehlszeilenwerkzeug agy von Antigravity wurde nicht gefunden',
     rErr_cli_outdated: 'agy ist zu alt; 1.5.22 oder neuer ist erforderlich',
+    rErr_cli_version: 'agy-Version nicht lesbar. Prüfe, ob agy --version funktioniert.',
     rErr_not_saved: 'Keine gespeicherte Anmeldung für dieses Konto',
     rErr_auth_required: 'Die gespeicherte Anmeldung ist abgelaufen; melden Sie sich erneut bei diesem Konto an',
     rErr_invalid_grant: 'Die Anmeldung wurde widerrufen oder ist abgelaufen (invalid_grant); melden Sie sich erneut bei diesem Konto an',

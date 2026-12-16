@@ -434,6 +434,75 @@ describe('panel pages, Antigravity running', () => {
   });
 });
 
+describe('reading a saved account from the accounts page', () => {
+  beforeAll(() => {
+    api.up = true;
+  });
+
+  it('shows the account being read, explains a busy reader and restores the button on the next update', async () => {
+    const data = fx.accounts(true);
+    data.agy.running = data.accounts[1]!.id;
+    const sidecar = vi.spyOn(window.sidecar!, 'fetch').mockImplementation((path, init) => (path === '/api/accounts' ? Promise.resolve(Response.json(data)) : sidecarFetch(path, init)));
+    try {
+      await show(await loadPanel(), 'en', 'accounts');
+      const { invalidate } = await import('../ui/src/lib/resource');
+      const button = () => host!.querySelector<HTMLButtonElement>(`button[aria-label="${en.accounts.refreshQuota}"]`)!;
+      expect(button().getAttribute('aria-busy')).toBe('true');
+      expect(button().disabled).toBe(true);
+      data.agy.running = 'another-account';
+      await act(async () => invalidate('/api/accounts'));
+      await settle();
+      expect(button().title).toBe(en.accounts.rErr_busy);
+      expect(button().disabled).toBe(true);
+      data.agy.running = null;
+      await act(async () => invalidate('/api/accounts'));
+      await settle();
+      expect(button().disabled).toBe(false);
+      expect(button().title).toBe(en.accounts.refreshQuota);
+    } finally {
+      sidecar.mockRestore();
+    }
+  });
+
+  it('explains a missing agy and lets the same button retry after installation', async () => {
+    const data = fx.accounts(true);
+    const saved = data.accounts[1]!;
+    const ready = data.agy;
+    data.agy = { found: false, supported: false, version: null, running: null };
+    const posts: unknown[] = [];
+    const sidecar = vi.spyOn(window.sidecar!, 'fetch').mockImplementation(async (path, init) => {
+      if (path === '/api/accounts') return Response.json(data);
+      if (path === '/api/accounts/refresh-quota') {
+        posts.push(JSON.parse(String(init?.body)));
+        return Response.json(posts.length === 1 ? { ok: false, code: 'cli-missing' } : { ok: true });
+      }
+      return sidecarFetch(path, init);
+    });
+    try {
+      await show(await loadPanel(), 'en', 'accounts');
+      const rows = () => host!.querySelectorAll<HTMLButtonElement>(`button[aria-label="${en.accounts.refreshQuota}"]`);
+      expect(rows()).toHaveLength(1);
+      expect(rows()[0]!.disabled).toBe(false);
+      expect(rows()[0]!.title).toContain(en.accounts.agyMissing);
+      const guide = 'a[href*="antigravity.google/docs/getting-started"]';
+      expect(host!.querySelector(guide)).toBeTruthy();
+      await act(async () => rows()[0]!.click());
+      await settle();
+      expect(host!.querySelector('.toast--bad')?.textContent).toContain(en.accounts.rErr_cli_missing);
+
+      data.agy = ready;
+      await act(async () => rows()[0]!.click());
+      await settle();
+      expect(posts).toEqual([{ id: saved.id }, { id: saved.id }]);
+      expect(host!.querySelector('.toast--ok')?.textContent).toContain(saved.masked);
+      expect(host!.querySelector(guide)).toBeNull();
+      expect(rows()[0]!.title).toBe(en.accounts.refreshQuota);
+    } finally {
+      sidecar.mockRestore();
+    }
+  });
+});
+
 // The pages' 503 handling does not depend on the language: English (where Chinese text would also show).
 describe('panel pages, Antigravity closed', () => {
   let App: ComponentType;

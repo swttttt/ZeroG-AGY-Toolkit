@@ -272,7 +272,7 @@ export function AccountsPage() {
     navigate('accounts', undefined, true);
   }, [ask]);
   const job = data?.switchJob;
-  const live = !!job && ['starting', 'closing', 'swapping', 'verifying'].includes(job.state);
+  const live = !!data?.agy.running || (!!job && ['starting', 'closing', 'swapping', 'verifying'].includes(job.state));
   useEffect(() => setFast(live), [live]);
   const hostDown = isHostDown(res.error) || (data && !data.hostConnected);
   return (

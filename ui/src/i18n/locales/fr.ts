@@ -1810,6 +1810,7 @@ export const messages: Messages = {
     quotaViaAgy: 'Relevé via agy {time}',
     rErr_cli_missing: 'L’outil en ligne de commande d’Antigravity, agy, est introuvable',
     rErr_cli_outdated: 'agy est trop ancien ; la version 1.5.22 ou plus récente est requise',
+    rErr_cli_version: 'Version d’agy illisible. Vérifiez que la commande agy --version fonctionne.',
     rErr_not_saved: 'Aucune connexion enregistrée pour ce compte',
     rErr_auth_required: 'La connexion enregistrée a expiré ; reconnectez-vous à ce compte',
     rErr_invalid_grant: 'La connexion a été révoquée ou a expiré (invalid_grant) ; reconnectez-vous à ce compte',

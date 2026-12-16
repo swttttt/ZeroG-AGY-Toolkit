@@ -1810,6 +1810,7 @@ export const messages: Messages = {
     quotaViaAgy: 'Lida via agy {time}',
     rErr_cli_missing: 'A ferramenta de linha de comando do Antigravity, agy, não foi encontrada',
     rErr_cli_outdated: 'O agy é muito antigo; é necessária a versão 1.5.22 ou mais recente',
+    rErr_cli_version: 'Não foi possível ler a versão do agy. Verifique se agy --version funciona.',
     rErr_not_saved: 'Esta conta não tem login salvo',
     rErr_auth_required: 'O login salvo expirou; entre novamente nesta conta',
     rErr_invalid_grant: 'O login foi revogado ou expirou (invalid_grant); entre novamente nesta conta',

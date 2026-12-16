@@ -1810,6 +1810,7 @@ export const messages: Messages = {
     quotaViaAgy: 'Přečteno přes agy {time}',
     rErr_cli_missing: 'Nástroj příkazového řádku Antigravity agy nebyl nalezen',
     rErr_cli_outdated: 'agy je příliš staré; je potřeba verze 1.5.22 nebo novější',
+    rErr_cli_version: 'Nelze zjistit verzi agy. Ověřte, že funguje příkaz agy --version.',
     rErr_not_saved: 'Tento účet nemá uložené přihlášení',
     rErr_auth_required: 'Uložené přihlášení vypršelo; přihlaste se k tomuto účtu znovu',
     rErr_invalid_grant: 'Přihlášení bylo odvoláno nebo vypršelo (invalid_grant); přihlaste se k tomuto účtu znovu',

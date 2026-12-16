@@ -1810,6 +1810,7 @@ export const messages: Messages = {
     quotaViaAgy: '{time}に agy で読み取り',
     rErr_cli_missing: 'Antigravity のコマンドラインツール agy が見つかりません',
     rErr_cli_outdated: 'agy が古すぎます。1.5.22 以降が必要です',
+    rErr_cli_version: 'agy のバージョンを取得できません。agy --version が実行できるか確認してください。',
     rErr_not_saved: 'このアカウントには保存されたサインインがありません',
     rErr_auth_required: '保存されたサインインの期限が切れました。このアカウントでもう一度サインインしてください',
     rErr_invalid_grant: 'サインインが取り消されたか期限切れです（invalid_grant）。このアカウントでもう一度サインインしてください',
